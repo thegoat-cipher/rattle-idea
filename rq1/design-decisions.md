@@ -6,7 +6,7 @@ rejected alternatives, and what it forces in the paper/M1. No repo code was chan
 
 ---
 
-## D1. What happens to `table_overflow` and `type_overflow`?
+## D1. What happens to `table_overflow`, `type_overflow`, `heap_overflow`, and `user_abort`?
 
 **Facts.** `AbortKind` has five constructors (`semantics/language/src/Syntax.antt`):
 `user_abort`, `stack_overflow`, `heap_overflow`, `type_overflow`, `table_overflow`. In
@@ -14,17 +14,25 @@ rejected alternatives, and what it forces in the paper/M1. No repo code was chan
 `Machine.antt:61` maps `reserve for_tables` to `table_overflow`, and
 `semantics/README.md:77` says `reserve for_tables` is emitted as a function starts if it has
 a generic parameter or term, at every `with_witness`, and at `dyn` generic methods.
-`Fold.antt:83–87` imposes no condition on `table_overflow`/`type_overflow`. So after RQ1,
-a generic program's `total` can still be discharged by a table abort, and any program with
-a too-deep type by `type_overflow`.
+`Fold.antt:83–87` imposes no condition on `table_overflow`/`type_overflow`.
+`heap_overflow` is `aborted _` too (a limit may ban it via `DoesOnly.runs_out_of_heap`,
+`Limit.antt:45–54`) and `user_abort` is accepted when `may_panic = true`. So after RQ1 a
+generic program's `total` can still be discharged by a table abort, an allocation abort, a
+too-deep type, or a permitted panic; all count as halting and satisfy `ensures` vacuously.
+Also note `semantics/README.md:77` allows a backend to count a full table cache as a stack
+overflow on entry; `Runtime::Overflow` is the shared overflow trap, so L3 must not classify
+that trap as `stack_overflow` without the MIR cause.
 
 **Options.**
 
 - **A (stack-only, explicit residual).** Theorem 1 and Corollary 1 are scoped to
-  `stack_overflow`. The theorem's "there exists a completed run" conclusion gets a side
-  condition: no reachable `reserve for_tables` and no `type_overflow` (e.g. monomorphic,
-  statically-laid-out code). Generic code is covered for stack safety only, and the paper
-  says its `total` may still be vacuous via tables until a later phase.
+  `stack_overflow` (both `StackFault` and explicit `aborted stack_overflow`). The theorem's
+  "there exists a completed run / ends `exited`" conclusion gets the side condition
+  `NoResidualAbort(K,p)`: no reachable `heap_overflow` (e.g. no heap calls or a limit that
+  bans it), no reachable `reserve for_tables`, no `type_overflow` (monomorphic,
+  statically-laid-out code), and `K.may_panic = false`/no reachable `abort user_abort`. Generic
+  or allocating code is covered for stack safety only, and the paper says its `total` may
+  still be vacuous via the other channels until a later phase.
 - **B (add a table budget to RQ1).** Extend the certificate/logic with a second weight
   `ψ` and a room bound for `reserve for_tables`. `RuntimeConfig.table_space` is
   *"loaded with the file, so no theorem uses it"* (`Budget.antt:29`), and no machine-code
@@ -32,19 +40,21 @@ a too-deep type by `type_overflow`.
   runtime/layout model. It would double the M1 surface and is not needed to close the
   stack escape hatch.
 - **C (fold tables into a later paper; record as `OPEN` in the manifest).** Same theorem
-  as A; the residual ledger (P3.5) lists `table_overflow` and `type_overflow` as `OPEN`
-  with a pointer to a future bounded-tables paper.
+  as A; the residual ledger (P3.5) lists `heap_overflow`, `table_overflow`, `type_overflow`
+  as `OPEN` (they can still satisfy `ensures`) and permitted `user_abort` where
+  `may_panic = true`, with pointers to P3.2/bounded-tables fixes.
 
-**Recommendation: A + C.** Keep P3.1/M1 monomorphic (no `for_tables` emissions). State in
-the abstract and theorem: *stack escape removed; total non-vacuity holds for programs in
-the table-free fragment, and residual channels are listed.* Do not phrase Corollary 1 as
-"all vacuity removed" or "every `total` now makes progress". In E2, `R-table`/`R-type`
-cases are reported as expected residuals, not failures. A bounded-tables extension is a
-natural P3.2/P3.5 follow-up; note it in §8.
+**Recommendation: A + C.** Keep P3.1/M1 monomorphic and allocation-free (no `for_tables`,
+no heap calls, no panic). State in the abstract and theorem: *stack escape removed; total
+progress holds for programs in the residual-abort-free fragment (`NoResidualAbort(K,p)`),
+and residual channels are listed.* Do not phrase Corollary 1 as "all vacuity removed" or
+"every `total` now makes progress". In E2, `R-heap`/`R-table`/`R-type`/`R-panic` cases are
+reported as expected residuals, not failures. A bounded-tables/heap extension is a natural
+P3.2/P3.5 follow-up; note it in §8.
 
-**Forces in M1:** toy subset excludes generics/witnesses so `reserve for_tables` never
-occurs; the instrumented machine leaves the `for_tables → table_overflow` rule intact (it
-is not a `StackFault`). `Keep^B` says "no `StackFault`", not "no abort".
+**Forces in M1:** toy subset excludes generics/witnesses/heap/panic so none of those
+residual aborts occur; the instrumented machine leaves `for_tables → table_overflow` intact
+and `Keep^B` forbids both `StackFault` and explicit `aborted stack_overflow`, not every abort.
 
 ---
 
@@ -66,11 +76,13 @@ inherently distinct without a contract convention (§3 of `runtime-notes.md`).
 
 **Options.**
 
-- **H1 (outcome excluded from the claim).** `Claim`/`MeetsClaim` convention: a preamble
+- **H1 (outcome excluded from the claim).** `Claim`/`MeetsClaim` convention: a handshake
   refusal is a launch-failure outcome, not a `MayEndAs` case. The top-level statement says
-  "for every launch whose resource limits satisfy the ledger, every fair run ...; otherwise
-  the executable exits before `main` with status `H_fail` and no correctness is claimed."
-  The status `H_fail` is reserved and documented; the verifier/artifact prints it.
+  "for every launch whose resource limits satisfy the ledger, every fair run ...; **if the
+  preamble's claimed-room check fails**, the executable exits before `main` with `H_fail`
+  and no correctness is claimed." Other ledger failures (no memory, debugger, signals,
+  foreign code, unloadable file) promise **no** terminal outcome; only "no correctness is
+  claimed". The `H_fail` outcome is documented; the verifier/artifact prints it.
 - **H2 (make `ensures` reject `H_fail`).** Add a compiler-generated conjunct
   `status ≠ H_fail` to every claim. This means `IsBuiltFrom` no longer proves the user's
   claim as written, only a strengthened one; and preamble refusal still fails `meets`,
@@ -78,19 +90,22 @@ inherently distinct without a contract convention (§3 of `runtime-notes.md`).
 - **H3 (map preamble refusal to `aborted stack_overflow`).** That is exactly the vacuity
   being removed; reject.
 
-**Recommendation: H1.** Make the launch precondition explicit in the ledger and theorem
-(`HandshakeOk`/`RLIMIT_STACK ≥ B + E_rt`). On failure, exit with a reserved `H_fail` before
-`main`, print a one-line diagnostic naming the required and actual limits, and make no
-claim. The theorem's non-vacuity corollary quantifies over inputs *and* feasible
-environments, not inputs alone. The paper's `IsBuiltFrom_φ` composition (L3) must account
-for this pre-main outcome: either add a `PreambleRefused` case to the executable-level
-`MeetsClaim` statement's antecedent (an explicit "or") or state the top-level guarantee as
-a conditional theorem and prove the refusal branch is observable and distinguishable.
-The manifest records `handshake.exit_status` and `exit_status_rejected_by_ensures: true`
-(meaning the claim does not count refusal as success, not that `ensures` syntactically
-mentions it).
+**Recommendation: H1.** Make the launch precondition explicit in the ledger and theorem:
+`Handshake_code(E, B)` = the code relation (preamble performs the effective claimed-room
+check after `claim_stack`); `Handshake_ok launch host world B` = the run/world premise that
+at that point the **actual effective claimed room** (not raw `RLIMIT_STACK` alone) is
+`≥ B + E_rt + E_sig`. On failure, exit with `exit_group(H_fail)` before `main`,
+print a one-line diagnostic naming the required and actual room, and make no claim. The
+theorem's non-vacuity corollary quantifies over inputs *and* feasible environments, not
+inputs alone. The paper's `IsBuiltFrom_φ` composition (L3) must account for this pre-main
+outcome: state a `MeetsClaim_φ`/top-level guarantee conditioned on `Handshake_ok launch
+host world B` (not a launch-only predicate) and prove
+the refusal branch is observable and distinguishable. The manifest records the symbolic state
+`handshake.outcome_on_failure: "H_fail_exit_excluded_from_claim"` and
+`handshake_refusal_excluded_from_claim: true` (under H1 the claim never sees the refusal; it
+is not a syntactic rejection by `ensures` and not a numeric reserved status).
 
-**Forces in M1:** the toy theorem takes `HandshakeOk` as an abstract parameter; no preamble
+**Forces in M1:** the toy theorem takes `Handshake_ok launch host world B` as an abstract parameter; no
 code in M1. L3 owns the composition detail. E5 diagnostic must be distinct from panic/abort
 statuses. **[check]** exact `H_fail` value: none exists today and every `u8` is a legal
 `main` return, so H1 must state refusal as its own outcome, not rely on a magic status
@@ -123,12 +138,13 @@ pub record RuntimeConfig where
 
 - **Grounded startup facts** (`runtime-notes.md` §1–§2, git anchors there):
   `runtime/src/thread.rt` `run_program` already does `sysinfo` → optional vDSO record →
-  `pick_most` (r13 = default/`stack_size`, r14 = min(mem+swap, `MAX_STACK_BYTES`)) →
+  `pick_most` (r13 = min(default/`stack_size`, `MAX_STACK_BYTES`), r14 = min(mem+swap,
+  `MAX_STACK_BYTES`) floored at default) →
   `getrlimit(RLIMIT_STACK)` → `pick_sizes` (cap at r14, fallback to default) →
   `claim_stack(reserve, failed)` (probes `rt_sigprocmask(3, rbx, 0, 8)`, halves r12 on
   refusal) → `run_main` (sets `r15 = claimed_bottom + reserve`, rbx = r13, `make_tables`,
   ignores SIGPIPE, `Call main` thunk) → post-return `exit_group(rax)`. `reserve = 4112`
-  (`tables/src/reserve.rt:9–10`, `Reserve.antt:21–22`); `ENTRY_BYTES = 16`; thunk is
+  (`tables/src/reserve.rt:9–13`, `Reserve.antt:21–22`); `ENTRY_BYTES = 16`; thunk is
   `Sub rsp,8; Cmp rsp,r15; JumpIf Less -> Runtime::Overflow; ...; Add rsp,8; Jump main`;
   initial slack `BYTES_ABOVE_PATH = 9216`; runtime routines below `r15` use ≤16 bytes, or a
   page for a clock (`lib.rt:7–8`).
@@ -137,30 +153,40 @@ pub record RuntimeConfig where
   effective claimed room can be smaller than `RLIMIT_STACK`. Check the effective room
   **after `claim_stack` succeeds and before `run_main`/`call main`** — e.g. compare the
   distance from the entry `rsp` to `r15` (or `rbx`/claimed span minus top slack) against
-  `B_root + E_rt (+ E_sig)` using checked `ℕ`/unsigned arithmetic — and on failure
+  `B_root + E_rt + E_sig` (`E_sig = 0` when no handlers are subscribed) using checked
+  `ℕ`/unsigned arithmetic — and on failure
   `Mov rdi, Imm(H_fail); exit_group`. Redirect `claim_stack`'s `failed` path
   (`Runtime::Overflow` breakpoint today) to `H_fail` exit, not SIGTRAP. Both `getrlimit` and
   `exit_group` are already emitted and in `IsAlwaysNeeded` (`Executable.antt:118–121`,
   `DETAILS.md:66`); the handshake adds no syscall permission and no stack use. No `mmap`
   stack switch for main.
-- **`E_rt` components known today:** thunk 8 bytes, `reserve` 4112, `ENTRY_BYTES` 16,
-  initial-stack slack `BYTES_ABOVE_PATH` 9216, runtime helper frames below `r15` (≤16
-  bytes; clock page), vDSO `Settings.vdsoStack` = 4088 (`DETAILS.md:46`). Which of these
-  sit above vs below verified `main`'s entry `rsp` and how they combine with `r15` is a
-  [check] algebra for L3/runtime-proof wiring (`runtime-notes.md` §4.4); `B_root` must be
-  defined against the `rsp` at verified `main` entry. `E_sig` (handler frames) remains new.
+- **`E_rt` components known today:** thunk 8 bytes, `reserve` 4112 (which already covers
+  `stack_bytes`+return address, or two words + the vDSO clock page per `Reserve.antt:18–22`,
+  so do **not** add vDSO 4088 on top of `reserve`), `ENTRY_BYTES` 16, initial-stack slack
+  `BYTES_ABOVE_PATH` 9216 (above the verified `main` entry `rsp`), runtime helper frames
+  below `r15` (≤16 bytes; clock page). The model's `Settings.usual.vdsoStack` is 256 while
+  the compiler assumes 4088 for the real vDSO (`DETAILS.md:46`); it is covered by the existing
+  `reserve`. Which of these combine below `entry_rsp` with `r15` is a [check] algebra for
+  L3/runtime-proof wiring (`runtime-notes.md` §4.4); `B_root` must be defined against the
+  `rsp` at verified `main` entry. `E_sig` (handler frames) remains new and is added once as
+  `B_root + E_rt + E_sig`.
 - **Config wiring:** add `main_stack_budget` and `main_runtime_reserve` to
   `Budget.antt:26–31` and mirror as `u64` in `runtime/src/config.rt` (`Model`, builders,
   getters) — `runtime-notes.md` §4 lists all `RuntimeConfig` literals/tests that break if
   the record changes, plus `runtime_config()` in `codegen/src/program.rt:47–51`,
   `cli/src/arguments.rt:534–538`, `proofs.rt:645–655`. Keep `RuntimeConfig::new(reserve)`
-  arity so callers compile; define policy defaults explicitly (`0` = no check? policy
-  [check]). `stack_size`/`thread_overhead` stay spawn-only; `CountsReserve` stays on
-  `thread_overhead`.
+  arity so callers compile; proposed CLI flag `--main-stack-budget` (default 8 MiB, `0` =
+  no check/legacy; **policy proposal**, implement alongside the field `[check]`), recorded
+  in the config hash/manifest; E1/E8 rebuild with explicit `RuntimeConfig.main_stack_budget`
+  values rather than assuming an existing flag. `stack_size` is the thread default and also
+  the fallback/floor in `pick_most` /
+  `pick_sizes` for the main claim path, so it is not spawn-only; only `thread_overhead` is
+  spawn/model-only in runtime. `CountsReserve` stays on `thread_overhead`.
 
-**Forces in E6:** tables for O0–O3 differ, so the budget check in the preamble must use the
-`B_root` chosen for that image/config; don't hard-code one global default in the artifact
-without tying it to the config hash.
+**Forces in E6:** available optimization levels in the CLI are dev (default), `-O3`,
+`--baseline` (`arguments.rt:175–179,781–785`; plus `--whole-program` where relevant), not
+O0–O2/LTO; tables change across those levels, so the budget check must use the `B_root`
+chosen for that image/config and record it with the config hash.
 
 ---
 
@@ -185,31 +211,32 @@ budget. The contract clause for `f` must be one of:
 
 **Recommended rule shape (ghost allowance).**
 
-Treat the allowance as per-thread ghost state (not a consumable linear resource, because
-the same stack credit is reused by every sequential callee):
+Treat the allowance as a single-owner per-thread ghost cell (linear in the sense that it
+is never duplicated, but its value is updated and reused across sequential calls and
+restored on return by the call rule):
 
 ```
-Allow(n)         -- ghost predicate: this thread has n bytes of stack budget left
-call g at node:  from Allow(n), derive n ≥ w(g); continuation gets Allow(n)
-                 callee's body gets Allow(n − w(g))
-return:          pop the callee frame; restore Allow(n)
-reserve for_scope / allocate_stack / find_thread_local: no ghost change (covered by φ)
-entry main:      Allow(B_root) at new_thread; first call charges w(main)
+Allow(m)         -- single-owner ghost cell: this thread has m bytes of stack budget left
+call g at node:  from Allow(m), require w(g) ≤ m; continuation gets Allow(m)
+                 callee's body gets Allow(m − w(g))
+return:          pop the callee frame; the call rule's conclusion restores the caller's
+                 saved Allow(m) (no standalone entailment Allow(k) ⊩ Allow(l) for l > k)
+reserve for_scope / allocate_stack / find_thread_local: no ghost change (covered by w)
+entry main:      Allow(B_root − w(main)) at verified main body (caller pays w(main))
 ```
 
-A function's verified contract is a family of triples parameterized by `n` (the
-`Ghost` value can include `n`, or the triple can be quantified over `given n`), with the
-obligation:
+A function's verified contract is a family of triples parameterized by the body allowance
+`n` (the `Ghost` value can include `n`, or the triple can be quantified over `given n`):
 
 ```
-∀ n. n ≥ w(f) → { Allow(n − w(f)) } body_f { Allow(n − w(f)) }   (no StackFault)
+∀ n. n ≥ need_f(args) → { Allow(n) } body_f { Allow(n) }   (no StackFault / no stack abort)
 ```
 
-where at each call node to `g` the proof requires `n_current ≥ w(g)` and the callee is
-instantiated at `n_current − w(g)`. Because `w(g)` may be 0, recursion is still closed by
-the `Measure` decreasing; when `w(g) > 0`, the arithmetic also decreases. A caller of `f`
-gets the obligation `n_parent ≥ w(f) + need_f(args)` or, if the contract exposes only the
-allowance-indexed family, checks the callee instantiated at `n_parent − w(f)`.
+where `need_f(args)` is the additional body allowance after `f`'s own frame is paid (M1's
+`ResRow` convention), and at each call node to `g` the proof requires `w(g) ≤ n_current` and
+instantiates the callee body at `n_current − w(g)`. A caller of `f` needs
+`w(f) + need_f(args) ≤ m` before the call. Because `w(g)` may be 0, recursion is still
+closed by the `Measure` decreasing; when `w(g) > 0`, the arithmetic also decreases.
 
 The **contract language** should let a function expose (1) when closed expressions over
 named parameters suffice (non-recursive/generic code, many simple recursions with a bound
@@ -218,18 +245,20 @@ arithmetic (P0). Generic code passes its own `n`/bound parameters through (E10).
 
 **Rejected alternatives.**
 
-- *Linear `credit`/separation split*: spending `w(g)` from `Allow(n)` would consume it and
-  prevent a second sequential call; a split `Allow(n) ⇔ Allow(n−w) ∗ Allow(w)` could work
-  only if the `Allow(w)` half is never spent, which is just ghost-state bookkeeping.
+- *Using linear futex `credit`/separation split directly*: the issue is not that `Allow` is
+  linear (M1 uses a linear single-owner cell updated by the call rule); it is that
+  `Milestones.credit` is a futex-milestone permission with no byte arithmetic, and
+  `sep.Cost` is a `Measure → Measure` termination function. A new guarded `Allow` algebra and
+  call rule are required; a free split/restore entailment is unsound (budget inflation).
 
   **M1 refinement (`m1-killgate.md` §3):** `Allow n := variable T_allow 0 whole n` is a
-  single-owner linear ghost cell (`Ghost.exclusive`; never `halve`); the guarded `Allow n ⊢
-  upd (Allow (n − φ))` / restore laws are the only ways to change it, never raw
-  `Ghost.change`; the toy `Resources` must carry `T_allow : Table ℕ`, and if that plumbing
-  requires touching trusted `triples`/`Machine` records, M1's stop trigger (b) fires.
-  `Rule.calls` has no numeric premise, so the call rule is a new composite rule with
-  explicit `le : φ ≤ m` and `enough : need(args) ≤ m − φ` arguments; `Leading.by_ghost` is
-  not used (it requires futex `mint`).
+  single-owner linear ghost cell (`Ghost.exclusive`; never `halve`); only the call rule
+  changes the allowance (guarded `m → m − w(g)`), never raw `Ghost.change`, and there is no
+  free `Allow (n−φ) ⊢ Allow n` law. The toy `Resources` must carry `T_allow : Table ℕ`, and
+  if that plumbing requires touching trusted `triples`/`Machine` records, M1's stop trigger
+  (b) fires. `Rule.calls` has no numeric premise, so the call rule is a new composite rule
+  with explicit `le : w(g) ≤ m` and `enough : need(args) ≤ m − w(g)` arguments;
+  `Leading.by_ghost` is not used (it requires futex `mint`).
 - *Ordinal/credit ledger indexed by the recursion measure*: unnecessary if `Allow(n)` is
   threaded per activation; `Measure` already handles termination and `n` handles budget.
 - *Reusing `sep.Cost`*: wrong codomain (ordinal measure), not bytes.
@@ -243,36 +272,44 @@ this algebra typechecks in the available time box without new axioms.
 ## D5. Symbolic weights vs literals: make `⊢_res` parametric in `w`
 
 **Issue.** The plan says `φ(f)` is the only number shared with the logic and that the
-analyzer runs on the final image (`φ` depends on O-level, inlining, spills). If the logic
-proof contains literal `φ(f)` constants from one build, the proof must be re-checked (or
-rewritten) for every O-level, contradicting the "identical programs at O0–O3" robustness
-goal. Also the table is only known after codegen, while user contracts are written before.
+analyzer runs on the final image (`φ` depends on optimization level, inlining, spills). If
+the logic proof contains literal `φ(f)` constants from one build, the proof must be
+re-checked (or rewritten) for every build, contradicting the "identical programs at
+Dev/-O3/--baseline" robustness goal. Also the table is only known after codegen, while user
+contracts are written before.
 
 **Recommendation.** Two levels:
 
 - **`⊢_res^w p : K@B` is symbolic in a weight symbol table `w : FunctionId → ℕ`.** The logic
   proof derives a finite set of closed arithmetic side conditions `Side(w, B, params)` —
-  e.g. `B ≥ w(main)`, `w(f) ≥ 0`, `B ≥ w(main) + (n+1)·w(rec)`, `n_current ≥ w(g)` at
-  each call. It proves `Keep` for any `w` satisfying `Side`, independent of codegen.
+  e.g. `w(f) ≥ 0`, `B ≥ w(main) + (n+1)·w(rec)` (one parameter times one weight symbol),
+  `w(g) ≤ m_current` at each call. It proves `Keep` for any `w` satisfying `Side`,
+  independent of codegen.
 - **At artifact assembly, instantiate:** the untrusted analyzer emits `φ` and a
   certificate; the small checker verifies the certificate for the exact image; the build
-  evaluates `Side(φ, B, params)` in checked `ℕ` arithmetic (AnTT does the arithmetic, not
-  the untrusted analyzer); `TableAgree` records that `φ` is the table used.
+  proves/checks `Side(φ, B, params)` in closed `ℕ` arithmetic under `requires` — the
+  obligation is **`∀ x ⊨ requires. Side(φ, B, params(x))`**, an AnTT proof obligation, not
+  mere substitution of constants unless `params` are closed; and `TableAgree(φ, w, p)`
+  records that `φ` is the table used.
 
-Then the same logic proof serves O0–O3/LTO builds; only the certificate and the arithmetic
-instantiation change. E6 should say "logic proof symbolic; side-condition recheck per
-build", not "nothing rechecks". The function's contract clause uses `w(f)` as a named
-symbol in the proof, resolved at instantiation; user-facing budget expressions use source
-parameters and closed arithmetic, not `φ` names, unless the build tool exposes them.
+Then the same symbolic logic proof serves Dev, `-O3`, `--baseline`, `-O3 --whole-program` builds;
+only the certificate and the side-condition check change. E6 states this ("symbolic proof
+unchanged; side conditions rechecked per build", not "nothing rechecks"). The function's
+contract clause uses `w(f)` as a named symbol in the proof, resolved at instantiation;
+user-facing budget expressions use source parameters and closed arithmetic, not `φ` names,
+unless the build tool exposes them.
 
 **Risk.** If P0 canonical syntax does not allow a distinguished weight symbol table, the
 symbolic side conditions may be inexpressible. Fallback: prove with the table abstracted
 in AnTT as a parameter (function variable) and instantiate at link; this is essentially
 the same and should be checked against AnTT's module/variable mechanism in M1.
 
-**Forces:** `IsBuiltFrom_φ` must carry `TableAgree(φ, w)`; manifest stores `phi_hash`,
-side-condition hash, and both logic proof hash and checker verdict. The theorem statement
-uses `⊢_res` instantiated at `φ`.
+**Forces:** `IsBuiltFrom_φ` must carry `TableAgree(φ, w, p)` (one signature everywhere:
+concrete `φ` from the certificate, symbolic `w`, program `p`); the manifest stores
+`phi_hash`, `side_condition_hash`/`side_conditions_ok` (with the `∀ x ⊨ requires`
+obligation or its checked result), the symbolic logic proof hash (`⊢_res^w`), and the
+checker verdict/`certificate_hash`. The theorem statement uses `⊢_res^w` with `w := φ`
+under `TableAgree` + `Side(φ,B,params)`.
 
 ---
 
@@ -283,7 +320,9 @@ Minimal interface RQ1 needs (to be reconciled with P0's output format):
 
 - a `stack` clause on function contracts and on `main`'s claim: closed arithmetic over
   *named parameters only* (no tactics, implicits, unqualified names), with `+`, `*` by
-  numerals, `≤`, and explicit `ℕ`; no subtraction except under a syntactic `a ≥ b` guard;
+  numerals (and a single parameter times one weight symbol — or one parameter times a
+  numeral — in symbolic side conditions; no parameter×parameter products), `≤`, and
+  explicit `ℕ`; no subtraction except under a syntactic `a ≥ b` guard;
 - a distinguished set of **weight symbols** `w(f)` (resolved at link to `φ(f)`) for
   allowance-indexed obligations; if P0 does not permit them, the contract clause is
   supplied as an abstract predicate parameter instead;
@@ -300,9 +339,9 @@ parameter to the stack logic) and let P0 handle only user-side numerals. Record 
 
 | ID | Decision | Status |
 |---|---|---|
-| D1 | Stack-only escape closure; tables/type are `OPEN` residual; monomorphic M1 fragment | [proposed] |
-| D2 | Handshake refusal is an explicit pre-main launch-failure outcome; theorem conditioned on `HandshakeOk`; no vacuous success | [proposed] |
-| D3 | Separate `main_stack_budget` (`B_root`) + `main_runtime_reserve` (`E_rt`) in `RuntimeConfig`; `stack_size` stays spawns-only; preamble checks `getrlimit` | [proposed] |
-| D4 | Allowance-indexed contract via per-thread ghost `Allow(n)`; call spends into callee allowance, returns restore; recursion closed by `Measure` | [proposed] |
-| D5 | `⊢_res^w` symbolic in `w`; arithmetic side conditions instantiated at `φ` with checked arithmetic | [proposed] |
+| D1 | Stack-only escape closure; heap/table/type/permitted-panic are `OPEN` residual; monomorphic, allocation-free, panic-free M1 fragment for progress (`NoResidualAbort`) | [proposed] |
+| D2 | Handshake refusal is an explicit pre-main launch-failure outcome; theorem/`MeetsClaim_φ` conditioned on `Handshake_ok launch host world B`; no vacuous success; only claimed-room refusal promises `H_fail` | [proposed] |
+| D3 | Separate `main_stack_budget` (`B_root`) + `main_runtime_reserve` (`E_rt`) in `RuntimeConfig`; `stack_size` is thread default and claim-path fallback, not spawn-only; preamble checks effective claimed room after `claim_stack` (not just `getrlimit`); `reserve` already covers vDSO page | [proposed] |
+| D4 | Allowance-indexed contract via single-owner per-thread ghost cell `Allow(n)`; call rule spends `m → m − w(g)` and restores caller's `m` by rule conclusion (no free restore entailment); recursion closed by `Measure` | [proposed] |
+| D5 | `⊢_res^w` symbolic in `w`; `Side(w,B,params)` instantiated at `φ` with a checked `∀ x ⊨ requires` obligation; `TableAgree(φ,w,p)` | [proposed] |
 | D6 | Closed budget syntax + weight symbols interface to P0 | [check] |

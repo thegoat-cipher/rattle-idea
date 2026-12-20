@@ -25,11 +25,11 @@ things I could not settle from the documents alone.
 | `rattle/logic/triples/src/Fold.antt` | `Fold`, `Allows`, `MayAbort`, `IsTotal` |
 | `rattle/logic/triples/src/Measure.antt` | termination measure tree |
 | `rattle/logic/triples/src/Rule.antt`, `Leading.antt` | `Logic` ghost contracts, loop/recursion rules |
-| `rattle/logic/sep/src/Cost.antt`, `Measure.antt` | `Cost = Measure → Measure` (termination, not bytes) |
+| `rattle/logic/triples/src/Measure.antt`; `sep/src/Cost.antt` imports it | `Cost = Measure → Measure` (termination measure, not bytes; `Measure.antt:61–62`) |
 | `rattle/logic/triples/src/Milestones.antt`, `Obligations.antt` | futex "credits" (linear permissions) |
 | `rattle/compiler/backend/refinement/function/src/Frames.antt` | existing abstract frame list per thread |
 | `rattle/compiler/backend/codegen/specs/Program.antt` | `IsBuiltFrom` record (line 78) |
-| `x86-model/x86-user/docs/CLAIM.md` | L11 vDSO 4088, L13 stack within limit, L18 growth, L20, U6, fairness |
+| `x86-model/x86-user/docs/CLAIM.md` | L11 vDSO (`Settings.vdsoStack`), L13 stack within limit, L18 growth, L20, U7, fairness |
 | `rattle/logic/ownership/**`, `sep/**`, `triples/**` (source listings) | feasibility scan |
 
 ---
@@ -91,10 +91,11 @@ things I could not settle from the documents alone.
    stack path. `type_overflow` likewise. **Therefore:**
    - Corollary 1 must be phrased *"no program can discharge `total`/`never_panics` via a
      permitted **stack** overflow"*, not as removal of all vacuity.
-   - Theorem 1 must either (a) take a budget for tables too (or assume the program is
-     table-free / non-generic / no `reserve for_tables` reachable), or (b) explicitly list
-     `table_overflow` and `type_overflow` as residual channels in the precondition ledger
-     and in §8, and state that total non-vacuity does not hold while they remain.
+   - Theorem 1 must either (a) take budgets for tables/heap and rule out panic, or (b) explicitly
+     list `heap_overflow`, `table_overflow`, `type_overflow`, and permitted `user_abort`
+     (`may_panic = true`) as residual channels in the precondition ledger and in §8, and state
+     that total non-vacuity / "exists a completed run" holds only when none of them is reachable.
+     `MayEndAs` at `Guarantee.antt:68–71` gives all of these `Unit`/may_panic.
    - `E2`'s "all lose verdict" must be scoped the same way, or generic witnesses will keep a
      vacuous verdict via tables and look like a failure of the scheme.
    - `RuntimeConfig.table_space` is *"loaded with the file, so no theorem uses it"*
@@ -112,8 +113,10 @@ things I could not settle from the documents alone.
    That is why the new corollary "at least one completed run exists" is genuinely new, and
    why it needs an extra premise: a fair run must exist from the start state (fairness is a
    property of runs; it is not automatic). Put "the environment supplies at least one fair
-   run" in the ledger or derive it from the CLAIM.md fairness premises. **[check]** whether
-   `Terminates` in `Fairness.antt` already carries existence.
+   run" in the ledger or derive it from the CLAIM.md fairness premises. Resolved (no):
+   `Fairness.antt:90–100` defines `NeverHalts` as all states `running` and `Terminates` as
+   `(run) → Starts ... → Assumed run → ¬ (NeverHalts run)` — universal over runs, no existence.
+   §9 and `proof-obligations.md:23` state this as fact.
 
 4. **The theorem must be consistent with `MeetsClaim`'s treatment of external kills.**
    `DETAILS.md:111–113`: a killed process keeps `always` and the limit, but `ensures` says
@@ -131,18 +134,22 @@ things I could not settle from the documents alone.
      resource premise (RLIMIT, memory, no overcommit refusal), not just `x ⊨ requires`;
    - the verified build's `IsBuiltFrom`-style theorem must still list the handshake-failure
      run as a legitimate executable run, and the contract system must say what it claims on
-     it. Simplest paper position: the root claim `K` is *not claimed* for runs whose preamble
-     fails; `MeetsClaim` is conditioned on `handshake_ok`, or the exit status is reserved and
-     `ensures` is required to reject it. Mark this as an explicit open design point in L3.
+     it. The paper position (design-decisions D2, option H1): the root claim `K` is *not
+     claimed* for runs whose preamble refuses; the theorem/`MeetsClaim_φ` is conditioned on
+     `Handshake_ok`, and the refusal is an explicit pre-main launch-failure outcome `H_fail`
+     (not a reserved numeric code; `main` may return any `u8`). Relying only on `ensures`
+     rejecting `H_fail` is not enough (it would still falsify unconditional `meets` and every
+     `u8` is a legal return). L3 owns the composition detail.
 
-6. **`RLIMIT_STACK` is not the only resource premise.** `DETAILS.md:105`: *"Under
-   `ulimit -v` or strict overcommit, what ours claims is lost to the heap."* `CLAIM.md` L13
+6. **The claimed room, not just `RLIMIT_STACK`, is the resource premise.** `DETAILS.md:105`:
+   *"Under `ulimit -v` or strict overcommit, what ours claims is lost to the heap."* `CLAIM.md` L13
    says "at the start the stack is within its limit"; L18 handles growth and `pagingError`
-   when the stack cannot grow other than for `RLIMIT_STACK` or a mapping below it. The ledger
-   needs: `RLIMIT_STACK ≥ B + E_rt`, `RLIMIT_AS`/commit/overcommit enough for `B` pages plus
-   statics and tables (or accept only runs where Linux can bring in pages / is not killed
-   externally), and no other process lowering the limit (CLAIM U6 already lists changing
-   the stack limit as an outside act).
+   when the stack cannot grow other than for `RLIMIT_STACK` or a mapping below it. The runtime
+   caps `RLIMIT_STACK` by memory/swap and halves on refusal (`runtime-notes.md` §1–§2), so the
+   ledger needs: **effective claimed room after `claim_stack` ≥ `B + E_rt + E_sig`**,
+   `RLIMIT_AS`/commit/overcommit/RAM+swap covering `B` bytes (plus statics/tables, or accept
+   only runs where Linux can bring in pages / is not killed externally), and no other process
+   lowering the limit (`CLAIM.md` U7 at line 200 lists changing the stack limit as an outside act).
 
 7. **Stack-clash probes are a new program duty, not inherited from CLAIM.md.** Searching
    CLAIM.md for guard/probe finds: L13 guard pages below `mmap_base`, L18 `probeReadable` for
@@ -152,15 +159,15 @@ things I could not settle from the documents alone.
    section as a new obligation with a concrete definition (e.g. any straight-line `rsp`
    decrease `≥ 4096` must be decomposed into page-checked touches, or the checker rejects).
 
-8. **`RuntimeConfig.stack_size` is the spawned-thread default, not the root budget.**
+8. **`RuntimeConfig.stack_size` is the thread default, not the root budget.**
    `Budget.antt:26–31`: `stack_size` is *"the default for a thread"*; `DETAILS.md:11`:
    "`ulimit -s` sets `stack_size`. The compiler's default applies only if the limit is above
    about 21 TiB ... `main` runs on Linux's own stack. Ours claims the limit ... Then its
-   other threads get the default." So for RQ1 the root capacity is the *claimed main-stack
-   limit*, not `config.stack_size`. Add a separate `main_stack_budget` (or whatever P0's
-   canonical syntax names it) to the build/runtime metadata; note that `E_rt` is the runtime
-   reserve (`DETAILS.md:11` mentions `thread_overhead`; for main only runtime startup/final
-   exit frames are on the same stack).
+   other threads get the default." The runtime uses `stack_size` both as the spawn default
+   and as the fallback/floor in the main claim path (`pick_most`/`pick_sizes`,
+   `runtime-notes.md:16,18,36`), so it is not spawn-only. Still, the root budget proved for
+   `main` is a separate number: add `main_stack_budget` to the build/runtime metadata; `E_rt`
+   is the extra runtime reserve/room, not `config.stack_size`.
 
    **Grounded startup (replaces earlier [check]):** `runtime-notes.md` §1–§2; the runtime
    already emits `sysinfo`, `getrlimit(RLIMIT_STACK)`, and probes its stack with
@@ -169,25 +176,34 @@ things I could not settle from the documents alone.
    `main_thunk.rt` (`Sub rsp,8; Cmp rsp,r15; JumpIf Less -> Runtime::Overflow; ...; Jump
    main`). `exit_group` is already emitted after `main`. So the handshake is **not new
    syscall plumbing**: it extends the existing `claim_stack` protocol with an explicit
-   `B_root + E_rt` comparison. Caveats: (a) the raw `RLIMIT_STACK` is capped by memory/swap
+   `B_root + E_rt + E_sig` comparison. Caveats: (a) the raw `RLIMIT_STACK` is capped by memory/swap
    (`pick_most`) and halved by `claim_stack` on refusal, so the check must use the
    *effective claimed room* (after `claim_stack`, before `run_main`), not only the raw
    `[rsi]` limit; (b) `claim_stack` failure currently jumps to `Runtime::Overflow`
-   (`0xcc 0x0b` → SIGTRAP/SIGILL), so a distinct `H_fail` exit must be added; (c) `E_rt`
-   must include the thunk's 8 bytes, `reserve`, `ENTRY_BYTES=16`, the initial-stack slack
-   `BYTES_ABOVE_PATH=9216`, runtime routines below `r15` (≤16 bytes, or a page for a clock,
-   `lib.rt:7–8`), and vDSO 4088; define `B_root` against the rsp seen at verified `main`
-   entry. All calls are already in `IsAlwaysNeeded` (`Executable.antt:118–121`,
-   `DETAILS.md:66`), so no new syscall permission is needed. The existing `r15` checks at
-   prologue/routine calls are a second line of defence but are **not** a substitute for the
-   L2 certificate (they are runtime checks, not the theorem).
+   (`0xcc 0x0f 0x0b` → SIGTRAP/SIGILL), so a distinct `H_fail` exit must be added; (c) `E_rt`
+   needs one accounting convention: `reserve = 4112` already has room for `stack_bytes` and a
+   return address, or for two words and the vDSO clock page (`Reserve.antt:18–22`), so do
+   not add vDSO 4088 on top of it; runtime helper room below `r15` (≤16 bytes, or a page
+   for a clock, `lib.rt:7–8`) is also covered by this `reserve`. Other pieces: thunk 8
+   bytes, `ENTRY_BYTES=16`, initial slack `BYTES_ABOVE_PATH=9216` (above the verified
+   `main` entry `rsp`). Define `B_root` against the
+   `rsp` at verified `main` entry; the exact algebra is a runtime-spec lemma. All calls are
+   already in `IsAlwaysNeeded` (`Executable.antt:118–121`, `DETAILS.md:66`), so no new syscall
+   permission is needed. The existing `r15` checks at prologue/routine calls are a second
+   line of defence but are **not** a substitute for the L2 certificate (runtime checks, not
+   the theorem).
 
-9. **Signal envelope.** CLAIM.md L11 gives `Settings.vdsoStack` (4088 bytes per
-   `DETAILS.md:46`); L12 says *"the size of stacks for handlers is not checked strictly"*;
+9. **Signal envelope.** The model's `Settings.usual.vdsoStack` is **256** (valid only requires
+   `vdsoStack + 8 ≤ pageBytes`; `X86User/Linux/Settings.antt:54,65`), distinct from the
+   compiler's assumption that the real vDSO `__vdso_clock_gettime` uses at most **4088** caller
+   bytes (`DETAILS.md:46`: "uses at most 4088 bytes of its caller's stack"; `CLAIM.md` L11 at
+   line 258 names `Settings.vdsoStack` without fixing 4088). Runtime `reserve = 4112` already
+   covers the vDSO page (`Reserve.antt:18–22`), so count it once through `reserve` rather than
+   adding 4088 separately. L12 says *"the size of stacks for handlers is not checked strictly"*;
    `DETAILS.md:49–57` enumerates the inherited signal restrictions. `E_sig` is a new
    quantity the model has no current bound for. Define it as the worst-case kernel-written
-   signal frame + handler frame for subscribed signals, include it in `B_root + E_rt`, and
-   require handlers to be certified too (or excluded from the subset for M1/paper 1). The
+   signal frame + handler frame for subscribed signals, include it in `B_root + E_rt + E_sig`,
+   and require handlers to be certified too (or excluded from the subset for M1/paper 1). The
    plan already puts SIGALTSTACK and unbounded nesting out; consistent.
 
 10. **`alloc`/heap/type aborts remain; the ledger's "residual abort channels" is the place
@@ -248,12 +264,17 @@ MIR semantics (as in `Guarantee.antt`/`Machine.antt`):
   `exhausts` or `reserves`) and then `ret`, so all fair runs halt; `Terminates` holds.
 - `always`, `keeps_limit` (`none`), `threads_return` are trivial/absent.
 
-So `IsVerified` can hold. In the compiled executable, the first prologue probe of the frame
-hits the guard page: the only executable outcome is `aborted stack_overflow` (or a
-stack-growth fault that the model records as a kill/fault; both are `Unit`/unclaimed in the
-same way), and `MeetsClaim` is satisfied by `MayEndAs _ (aborted _) _ = Unit`. That is the
-exact sentence of `THREAT_MODEL_DETAILS.md:21`: an executable that reports an overflow at
-once satisfies the contract.
+So `IsVerified` can hold. In the compiled executable, the first prologue check compares the
+lowered `rsp` against `r15` before any touch (`Codegen.antt:57–67`, `prologue.rt:87–90`);
+it jumps to `Runtime::Overflow` (`0xcc 0x0f 0x0b` → `SIGTRAP` → `overflowed`,
+`Observe.antt:302–307`). The executable-level statement is `MeetsClaim`/`KeepsClaim`
+(`Claim.antt:52–97`), not the MIR-level `MayEndAs` equation: `KeepsClaim` forbids `crashed`
+(`has_not_crashed`) and demands `ensures` only of `exited code` (`Claim.antt:56`). So the
+overflow run is `overflowed`, not `exited`, and the contract has no `ensures` demand on it —
+that is how an executable that reports an overflow at once satisfies the claim. That matches
+`THREAT_MODEL_DETAILS.md:21`: an executable that reports an overflow at once satisfies it.
+(Do not call a stack-growth fault "Unit/unclaimed": a `crashed` status is forbidden, and the
+MIR `MayEndAs _ (aborted _) _ = Unit` is a different layer from `MeetsClaim`.)
 
 This witness is stronger than "endless recursion": the MIR program genuinely terminates
 and returns `0` on its non-aborting runs; the compiled artifact makes no progress at all.
@@ -262,10 +283,10 @@ and returns `0` on its non-aborting runs; the compiled artifact makes no progres
 
 Instrumented MIR (`Runs_B` below) sees `used = φ(main) = F` at entry. If `B < F` the step is
 `StackFault`; `Keep^B_K` fails and there is no derivation. If `B ≥ F` a genuine proof exists,
-but then the handshake requires an environment with `RLIMIT_STACK ≥ B + E_rt`, and in the
-original 8 MiB environment the preamble exits with the reserved failure status instead of
-running `main`. Under the "claim not made when handshake fails" convention of §1.5 the old
-vacuous verdict is gone. The program is not rejected for all budgets: it is rejected for
+but then the handshake requires an environment whose **effective claimed room after
+`claim_stack`** is at least `B + E_rt + E_sig` (`runtime-notes.md` §2), and in the original 8 MiB
+environment the preamble exits via `exit_group(H_fail)` instead of
+running `main`. Under the H1 convention of §1.5 the old vacuous verdict is gone. The program is not rejected for all budgets: it is rejected for
 every budget that is actually smaller than its frame, and for larger budgets the runtime
 refuses to pretend the stack exists. That is the intended behaviour; say it that way.
 
@@ -330,24 +351,31 @@ Paper-ready:
 ```
 Keep^B_K(p)  ≡  ∀ x. x ⊨ requires(p) → ∀ r ∈ Runs_B(p,x).
     NoStackFault(r)
-  ∧ Effects(r) ⊆ Allowed(K)
-  ∧ (K.total = some A  →  NonKilledFairHalts(r) ∧ Ends(r) ⊨ ensures(K))
+  ∧ NoStackAbort(r)                       -- no halted (aborted stack_overflow) outcome
+  ∧ Effects(r) ⊆ Allowed(K)               -- (defined in M1/outline; calls, aborts per K)
+  ∧ (∀ o tr. Ends(r,o,tr) → MayEndAs K o tr)
+  ∧ (K.total = some A  →  NonKilledFairHalts(r))
   ∧ (K.total = none    →  Returns(r) → Ends(r) ⊨ ensures(K))
 ```
 
-with `Effects(r)` being the MIR-level observable actions (calls, allowed aborts) and
-`NonKilledFairHalts` dropping only the external-fatal-signal runs per §1.4. `StackFault` is
-not a `⊨ ensures` case; that is the whole change from `MayEndAs`.
+`NoStackAbort` is essential: a program with an explicit `abort stack_overflow` statement
+(`Syntax.antt`/`Denotation.antt:240`) reaches `ending → halted (aborted stack_overflow)`
+(`Machine.antt:53`), passes `NoStackFault`, and `MayEndAs _ (aborted _) _ = Unit` would accept
+it. `Keep^B` forbids that outcome outright; Corollary 1 covers it. `NonKilledFairHalts` drops
+only external-fatal-signal runs per §1.4. `StackFault`/`aborted stack_overflow` are not
+`⊨ ensures` cases. `K.total = some A` only says halting for fair non-killed runs; a residual
+abort still counts as halted, so "completed run" needs `NoResidualAbort(K,p)` (§4.3).
 
 `Runs_B` is over the sequential subset; for `K.total = some _` the fairness premise is the
-one in `Claim.total` (`Meets`). A `partial` claim may end in a non-stack abort as before;
-only `total` plus `NoStackFault` gives existence of a completed run, plus one fair run.
+one in `Claim.total` (`Meets`). Only `total` + `NoStackFault` + `NoStackAbort` + absence of
+residual aborts + existence of a fair run gives a completed run.
 
 ### 3.3 `⊢_res p : K@B`
 
-A judgment of a new resource-extended triple logic. Its rules only need to be fixed for M1
-(§5); the shape proposed for the paper is in §4.2. Semantics: L1 proves
-`⊢_res p : K@B → Keep^B_K(p)`.
+A judgment of a new resource-extended triple logic, symbolic in `w` with side conditions
+`Side(w, B, params)`. Its rules only need to be fixed for M1 (§5); the shape proposed for
+the paper is in §4.2. Semantics: L1 proves `⊢_res^w p : K@B → Keep^B_K(p)`; instantiation
+at `φ` under `TableAgree(φ,w,p)` and `Side(φ,B,params)` is L1.instantiate.
 
 ---
 
@@ -355,14 +383,16 @@ A judgment of a new resource-extended triple logic. Its rules only need to be fi
 
 ### 4.1 `IsBuiltFrom_φ`
 
-Let `E` be the final ELF image (`file_of bytes` in `Program.antt:78`), `φ : FunctionId → ℕ`
-the logic's table (a finite map, canonical serialization from P0). A stack certificate is a
-pair `(π, ρ)` where:
+Let `E` be the final ELF image (`file_of bytes` in `Program.antt:84,88`; the `IsBuiltFrom`
+record is `:78–88`), `w : FunctionId → ℕ` the logic's symbolic weight table, and
+`φ : FunctionId → ℕ` the concrete table decoded by the untrusted analyzer from `E`'s
+certificate (canonical serialization from P0). A stack certificate is a pair `(π, ρ)` where:
 
 - `π` gives per-PC/range invariants: for each function `f` and each program point `pc` in
-  `f`, an entry-relative stack offset `d(pc)` (bytes below entry `rsp`) and a range
-  `[lo(pc), hi(pc)]`; decoded from the x86 subset and checked flow-insensitively across
-  direct jumps/calls/returns. `φ(f) = max_{pc ∈ f} hi(pc)` as a table entry.
+  `f`, an entry-relative stack-offset interval `[lo(pc), hi(pc)]` (bytes below entry
+  `rsp`; a singleton where exact `rsp` is required) decoded from the x86 subset and checked
+  flow-sensitively over successor edges; `φ(f)` bounds the frame's offsets and all
+  `[rsp±disp]`/red-zone accesses/touches, not merely `max hi` of an interval.
 - `ρ` is the call-site target map: for each indirect call site, a finite superset of
   admissible targets, closed over address-taken functions, `dyn`/vtable tables and function
   pointers; the set must cover everything the MIR program can put there (proved by the
@@ -378,13 +408,18 @@ pair `(π, ρ)` where:
 With `V(φ, E, π, ρ)` the decoded relation computed by the small checker:
 
 ```
-IsBuiltFrom_φ(p, E)  ≡  IsBuiltFrom(...)(p, E)
-                       ∧  ∃ π ρ.  V(φ, E, π, ρ)  ∧  TableAgree(φ, p)
+IsBuiltFrom_φ(p, E, w, B)  ≡  IsBuiltFrom(...)(p, E)
+                             ∧  ∃ φ π ρ.  V(φ, E, π, ρ)  ∧  TableAgree(φ, w, p)
+                             ∧  Handshake_code(E, B)
 ```
 
 `V` is a decidable check on the final bytes; the analyzer that proposes `(π,ρ)` is untrusted.
-`TableAgree` is the only bridge between machine bytes and the logic: the numbers in `φ` are
-literally the same canonical constants in both.
+`TableAgree(φ, w, p)` is the single bridge relation: `w` is the logic's symbolic table,
+`φ` is the concrete table decoded from the certificate, and the relation says they agree on
+every reachable function/entry of `p` and that the domains cover `p`. The logic proof is
+symbolic in `w` (side conditions `Side(w, B, params)`, first-actions §4.3 / design D5); at
+build time `Side(φ, B, params)` is checked in closed arithmetic under `requires`, not assumed
+from `w`. (See `proof-obligations.md` for the domain/entry conventions.)
 
 *Paper delta to state explicitly:* the existing `IsBuiltFrom` is a `Type 1` record with
 `meets : ...` and `is_compiled : ...` (`Program.antt:78–86`); we add `StackCert` as a new
@@ -399,20 +434,25 @@ A per-function *numeral* `b_f` cannot type unbounded recursion (§1.11). Use a g
 allowance:
 
 ```
-Allow(n)        -- ghost ownership of n unused stack bytes on the current thread
-call g rule:    { Allow(n) } call g { Allow(n) }        side condition  n ≥ φ(g)  (or  n ≥ w(g))
-                and callee is verified at allowance n − φ(g) after entry
-return:         restoration of Allow(n) is ghost only (the machine's rsp unwinds)
+Allow(n)        -- linear single-owner ghost cell holding n unused stack bytes on the thread
+call g rule:    { Allow(m) } call g { Allow(m) }   side condition  w(g) ≤ m
+                callee body is verified at Allow(m − w(g)) after entry
+return:         the caller's saved Allow(m) is restored by the call rule's conclusion
+                (machine rsp unwinds); there is NO standalone Allow(k) ⊩ Allow(l) law for l > k
 ```
 
+The call rule takes `m` and `g` from the call expression and ties spend and restoration to
+the same `m, w(g)`; exposing a free entailment `Allow (n − φ) ⊩ Allow n` would let any
+`Allow k` become `Allow(k + φ)` (budget inflation). Spend is `m → m − w(g)`; restoration
+is only the call rule's conclusion after the callee returns, never a re-usable entailment.
 The contract of `f` in `Logic` (`Rule.antt:65–74`: `Ghost`, `fold`, `pre`, `post`) carries
-the allowance variable; the allowance is a ghost parameter just like the futex-milestone
-ghosts, but the algebra is `ℕ` with `n − φ(g)` guarded by `n ≥ φ(g)`. For recursion, the
-callee ghost is instantiated at the strictly smaller allowance `n − φ(g)` (and the measure
-in `Fold.measure` still proves termination; a `φ = 0` recursive call needs the measure
-alone). For a concrete contract a function may expose the minimal safe allowance when it is
-a closed expression of its parameters; otherwise it exposes the allowance-indexed clause.
-Call sites then receive obligations in closed arithmetic (P0 canonical syntax).
+the allowance variable; the algebra is `ℕ` with `m − w(g)` guarded by `w(g) ≤ m`. For
+recursion, the callee ghost is instantiated at `m − w(g)` (and the measure in `Fold.measure`
+still proves termination; a `w(g) = 0` recursive call needs the measure alone). For a
+concrete contract a function may expose the minimal safe allowance when it is a closed
+expression of its parameters; otherwise it exposes the allowance-indexed clause. Call sites
+then receive obligations in closed arithmetic (P0 canonical syntax; see D5/D6 for weight
+symbols).
 
 *Why not `sep.Cost` or futex `credit`:* `Cost = Measure → Measure`
 (`triples/src/Measure.antt:61`, `sep/src/Cost.antt`) is the termination measure passed to
@@ -425,38 +465,50 @@ without changing the machine semantics.
 ### 4.3 Theorem 1 (restated, consistent with §1.3–1.6)
 
 > **Theorem 1 (Stack-Bounded Totality).** Let `p` be a sequential MIR program (no reachable
-> `spawn`), `K` a claim with `total`satisfied, `B` a root budget, `E` the final executable,
-> and `φ` the shared weight table. Assume:
-> (i) `⊢_res p : K@B`;
-> (ii) `IsBuiltFrom_φ(p, E)` with a valid checked certificate;
-> (iii) **Precondition ledger** (environment and model): the x86-64-v3 / Linux 6.18 model
->     `CLAIM.md` holds; `main` runs on Linux's stack; `RLIMIT_STACK ≥ B + E_rt`;
->     `RLIMIT_AS`/commit/memory allows `B` pages and the statics; no other process changes
->     the limit; Linux grows the stack on touch within the limit; the probe obligations of
->     (ii) hold; `vDSO ≤ 4088` bytes and `E_sig` bounds any delivered handler frames; the
->     inherited signal regime of `DETAILS.md:49–65` holds (no `sigaltstack`, no unbounded
->     nesting); no debugger/tracer/special files; no foreign code; a fair non-killed run
->     exists; the preamble handshake succeeds.
+> `spawn`), `K` a claim with `total = some A`, `B` a root budget, `E` the final executable,
+> `w` the logic's symbolic weight table, and `φ` the concrete table decoded from the
+> certificate. Assume:
+> (i) `⊢_res^w p : K@B` with side conditions `Side(w, B, params)` proved symbolically;
+> (ii) `IsBuiltFrom_φ(p, E, w, B)` (valid certificate for `E`, `TableAgree(φ, w, p)`,
+>      `Handshake_code(E, B)`);
+> (iii) **build condition:** `Side(φ, B, params)` holds for every input `x ⊨ requires`;
+> (iv) **Precondition ledger** (environment and model): the x86-64-v3 / Linux 6.18 model
+>     `CLAIM.md` holds; `main` runs on Linux's stack; the **effective claimed room after
+>     `claim_stack`** is `≥ B + E_rt + E_sig`; `RLIMIT_AS`/commit/RAM+swap covers `B` bytes
+>     and the statics/tables; no other process changes the limit; Linux grows the stack on
+>     touch within the limit; the probe obligations of (ii) hold; the vDSO is bounded by
+>     `DETAILS.md:46` (4088, covered by `reserve`) and `E_sig` bounds delivered handler
+>     frames; the inherited signal regime of `DETAILS.md:49–65` holds (no `sigaltstack`, no
+>     unbounded nesting); no debugger/tracer/special files; no foreign code; a fair
+>     non-killed run exists; the preamble handshake succeeds.
 >
-> Then for every `x ⊨ requires` whose environment satisfies (iii), every fair run of `E` on
+> Then for every `x ⊨ requires` whose environment satisfies (iv), every fair run of `E` on
 > `x` that is not killed by an external fatal signal:
 > 1. makes the same system calls as a matching run in `Runs_B(p,x)`;
-> 2. never takes a `StackFault` (equivalently, never aborts `stack_overflow`);
-> 3. if `K` is total, ends with `ensures`; if `K` is partial, every return satisfies
->    `ensures`.
-> Consequently, provided (iii) supplies a fair run, at least one completed run exists.
+> 2. never takes a `StackFault` and never ends `aborted stack_overflow`;
+> 3. if `K` is total (and after the stack is safe), the run ends with `ensures`; if `K` is
+>    partial, every returning/exiting run satisfies `ensures`. A `total` run may still end
+>    in a residual non-stack abort (`heap_overflow`, `table_overflow`, `type_overflow`, or a
+>    permitted `user_abort` when `may_panic = true`) and satisfy `ensures` vacuously; this is
+>    not a completed run.
+> Consequently, if in addition `NoResidualAbort(K,p)` holds (no reachable `heap_overflow`,
+> `table_overflow`, `type_overflow`, and `may_panic = false`/no permitted `user_abort`) and
+> (iv) supplies a fair non-killed run, every such run ends `exited` with `ensures`, so at
+> least one completed run exists.
 
-> **Corollary 1 (escape hatch removed, stack-scoped).** Any `total` / non-panic `ensures`
-> proof whose only discharge on some run is a stack abort has no `⊢_res` derivation for any
-> `B` (in the instrumented semantics the abort is a `StackFault`, which `Keep^B` forbids).
-> `table_overflow`/`type_overflow` are not covered.
-> Monotonicity: `⊢_res p : K@B` and `B' ≥ B`... **[check]** monotonicity direction:
-> a derivation at `B` yields one at `B' ≥ B` only if contracts are stated with `≤`/allowance
-> monotone; `Allow(n)` weakening needs an explicit rule. State the direction carefully.
+> **Corollary 1 (escape hatch removed, stack-scoped).** No `total` / non-panic `ensures`
+> proof whose only discharge on some run is a stack abort — including an explicit MIR
+> `abort stack_overflow` — has a `⊢_res` derivation for any `B`: `Keep^B_K` forbids both
+> `StackFault` and `halted (aborted stack_overflow)`. `heap_overflow`, `table_overflow`,
+> `type_overflow`, and permitted `user_abort` are not covered.
+> Monotonicity: `⊢_res^w p : K@B` ⇒ `B' ≥ B`... **[check]** direction and rules
+> (`Allow(n)` weakening needs an explicit rule; do not assert until an entailment is stated).
 
-> **Corollary 2 (scope).** Non-vacuity of *progress* given a satisfiable `requires` **and**
-> a resource-feasible environment (iii); not specification consistency (`requires { ⊥ }` is
-> out of scope) and not other abort channels.
+> **Corollary 2 (scope).** Non-vacuity of *progress* requires: satisfiable `requires`, a
+> resource-feasible environment (iv) with a fair non-killed run, **`K.total = some A`**, and
+> **`NoResidualAbort(K,p)`** (no heap/table/type abort, `may_panic = false`/no permitted
+> `user_abort`). Without `NoResidualAbort`, `total` still allows a vacuous residual abort.
+> Specification consistency (`requires { ⊥ }`) is out of scope.
 
 **L1/L2/L3 split:**
 
@@ -490,8 +542,8 @@ Purpose: prove the *shape* of L1+L2+L3 in AnTT for a toy before any analyzer exi
   usual_assumptions; detaches = false; limit = none }`; root budget `B : ℕ` arbitrary /
   universally quantified.
 - **Weight table:** `φ : FunctionId → ℕ` with **three** concrete functions, e.g.
-  `φ(main)=64, φ(loop)=48, φ(rec)=32` bytes; fixed by the certificate equation
-  `φ = w`.
+  `φ(main)=64, φ(loop)=48, φ(rec)=32` bytes; the M1 fixed-weight special case where
+  `TableAgree(φ, w, p)` holds with `w := φ` (symbolic `w` is L3).
 - **Certificate/machine (L2 toy):** a 15–25 instruction mini-assembly (push/pop, `sub rsp
   imm`, `add rsp imm`, `mov [rsp+off]`, `call`, `ret`, one indirect `call rax`, a `cmp/jcc`),
   a per-PC `rsp` offset invariant, a probe rule for `imm ≥ 4096`, and a `Valid` predicate.
@@ -566,9 +618,11 @@ versus a `tests`-only development library) so trusted definitions stay untouched
 3. Write the `StackMachine` decorator + projection lemma; keep it free of any change to
    `Machine.antt`.
 4. Only after M1 items 1–4: certificate format details, analyzer on final image, preamble
-   handshake, E1–E10 harness. Note the handshake needs the claimed main-stack limit from
-   `getrlimit` (already in `NeedsCall`, `DETAILS.md:66`) and `exit_group`; confirm exact
-   runtime startup order in `rattle/compiler/backend/runtime`.
+   handshake, E1–E10 harness. The handshake insertion is grounded in `runtime-notes.md` §1–§2:
+   the runtime already does `getrlimit`, `sysinfo`, and `claim_stack`/`rt_sigprocmask(3,…)`
+   and `exit_group`; add the effective-claimed-room check after `claim_stack` before
+   `run_main` and redirect the failure path to `exit_group(H_fail)` (no new syscalls;
+   `NeedsCall` already lists them, `DETAILS.md:66`).
 
 ---
 
@@ -577,14 +631,20 @@ versus a `tests`-only development library) so trusted definitions stay untouched
 - Scope, split accounting (`φ(f)` per-invocation from per-PC invariants; logic sums along
   the chain; no textbook `S(f)`), kill-gate, E6–E10, precondition ledger, no-main-mmap,
   probe obligation: sound and consistent with the tree.
-- Must-fix wording: "escape hatch removed" is stack-scoped; `table_overflow`/`type_overflow`
-  still satisfy `ensures`; "at least one completed run" needs existence of a fair run;
-  killed runs follow `MeetsClaim`; handshake failure is outside `main`'s contract.
+- Must-fix wording: "escape hatch removed" is stack-scoped; `heap_overflow`,
+  `table_overflow`, `type_overflow`, and permitted `user_abort` still satisfy `ensures`;
+  "at least one completed run" needs `K.total = some A`, `NoResidualAbort(K,p)`, existence
+  of a fair non-killed run, and a feasible environment; killed runs follow `MeetsClaim`
+  (they keep `always`, `limit`, `has_not_crashed`, and an `Explanation`, not `ensures`);
+  handshake failure is outside `main`'s contract (explicit pre-main outcome, conditioned on
+  `Handshake_ok`).
 - Must-decide before L1: contracts are allowance-indexed, not a constant numeral per
-  function, for recursive code; and the root budget is the claimed main-stack limit, not
-  `RuntimeConfig.stack_size`.
-- Must-build in M1: a new numeric `Allow` ghost algebra and a new stack-abort judgment;
-  neither is present in `sep`, `triples`, or `guarantees` today.
+  function, for recursive code; the root budget is `main_stack_budget` (the root limit)
+  checked against the effective claimed room after `claim_stack`, not `stack_size`
+  (which is still the thread default/fallback seed for the claim path).
+- Must-build in M1: a new numeric `Allow` ghost cell and call rule with **no free restore
+  entailment**, no stack-abort outcome in `Keep^B`, and a new stack-abort judgment; none of
+  these are in `sep`, `triples`, or `guarantees` today.
 
 ---
 
@@ -612,17 +672,23 @@ even total   ≠   every fair run meets ensures on the return path (aborts skip 
 and the only thing that rules out an immediate stack abort is running the executable.
 
 **What RQ1 changes.** `Keep^B_K` (`Runs_B` with the new `Keep^B` definition) adds
-`NoStackFault(r)` and keeps `Ends(r) ⊨ ensures(K)` on returning runs. With the handshake /
-ledger supplying the stack and a fair run existing, Corollary 2 gives **progress**:
-`∃ completed run`. The old statement does not imply this; it is a new consequence, not a
-restatement. This is why `table_overflow` still matters (generic `total` can abort before
-returning), why the corollary needs `HandshakeOk` and a feasible environment, and why the
-paper should use the word **progress** on its own line in the abstract and theorem, not
-tuck it inside "termination".
+`NoStackFault(r)` and `NoStackAbort(r)` and keeps `MayEndAs`/`ensures` on returning/exiting
+runs. With the handshake/ledger supplying stack and a fair run existing, Corollary 2 gives
+**progress: `∃ completed run`** — but only for a `total = some A` claim in a
+**residual-abort-free** fragment (`NoResidualAbort(K,p)`: no heap/table/type abort, no
+permitted `user_abort`/panic) with a fair non-killed run and feasible environment. Without
+that guard, `heap_overflow`/`table_overflow`/`type_overflow`/permitted panic still count as
+halting and satisfy `ensures` vacuously (`MayEndAs _ (aborted _) _ = Unit`). The old
+statement does not imply this; it is a new consequence, not a restatement. This is why all
+residual aborts matter (generic `total` can abort before returning), why the corollary
+needs `Handshake_ok`, `K.total = some A`, `NoResidualAbort`, and a feasible environment, and
+why the paper should use the word **progress** on its own line in the abstract and theorem,
+not tuck it inside "termination".
 
 **Wording to use.**
 
 - old guarantee: *partial correctness of returns + halting (abort-tolerant)*;
-- new guarantee: *stack-bounded total correctness: safety on returns, no stack abort on any
-  fair non-killed run, and, for total claims in the table-free fragment with a feasible
-  environment, a completed run exists.*
+- new guarantee: *stack-bounded total correctness: safety on returns/exits, no `stack_fault`
+  or `aborted stack_overflow` on any fair non-killed run, and, for a `total` claim in the
+  residual-abort-free fragment with a feasible environment and fair run, a completed run
+  exists (ends `exited` with `ensures`).*
