@@ -1,0 +1,514 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- RQ1 M1: the toy cases P0-P3. Each case has its own code table over the same
+-- weight table (0 main 64, 1 f 32, 2 loop 48, 3 rec 32, 4 g1 40, 5 g2 24).
+
+mod Toy {𝓁} where
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌*◌, ◌≤◌, ◌<◌, ◌-◌
+from RattleAssertions.Assertion {𝓁} use Resources
+from RattleAssertions.Ghost {𝓁} use Table
+from RattleDenotation.Operations use Call, Invocation, Op, Room, call, for_frame, reserve
+from RattleGuarantees.Guarantee use Claim, usual_assumptions
+from RattleIntegers.Integer use pos
+from RattleLanguage.Syntax use FunctionId, Ty, u8
+from RattleLanguage.Types use Concrete, scalar
+from RattleLanguage.Value use Callee, Value
+from RattleStack.Allow {𝓁} use Allow, allow_spend
+from RattleStack.ResJudge {𝓁} use
+    CodeTable, Res, ResProof, ResRow, d_call, d_choose, d_reserve, d_ret
+from RattleTrees.Node use Arity, Choice, Node, choose, fault, fin, op, ret, ω, ◌⊕◌
+from native.Nat use zero-lt-suc
+from RattleTrees.Proofs.Tree use root-node
+from RattleTrees.Tree use Tree, node, pure, root
+from std.Bool use Bool, false, true
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr
+from std.Option use none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev u8c : Concrete
+u8c = scalar (Ty.int u8)
+
+abbrev ret0v : Value
+ret0v = Value.int u8 (pos zero)
+
+abbrev ret0 : Tree (Op ⊕ Call) Value
+ret0 = pure ret0v
+
+abbrev callee_of : FunctionId → Callee
+callee_of g = record { id = g; generic_args = [] }
+
+abbrev call_tree : (g : FunctionId) (args : List Value)
+    → (next : Value → Tree (Op ⊕ Call) Value) → Tree (Op ⊕ Call) Value
+call_tree g args next = node (op (inr (call (callee_of g) args u8c)) next)
+
+abbrev frame : Tree (Op ⊕ Call) Value → Tree (Op ⊕ Call) Value
+frame t = node (op (inl (reserve for_frame)) λ _. t)
+
+-- The weight table of the toy.
+abbrev toy_w : FunctionId → ℕ
+toy_w zero = 64
+toy_w (suc zero) = 32
+toy_w (suc (suc zero)) = 48
+toy_w (suc (suc (suc zero))) = 32
+toy_w (suc (suc (suc (suc zero)))) = 40
+toy_w (suc (suc (suc (suc (suc zero))))) = 24
+toy_w _ = zero
+
+-- The claim of the toy: returns 0, total, no panic, no I/O.
+abbrev K_toy : Claim {0, 0}
+K_toy = record {
+  always = λ _. Unit {0};
+  ensures = λ status _. status ≡ zero;
+  may_panic = false;
+  total = some usual_assumptions;
+  detaches = false;
+  limit = none;
+}
+
+-- P1's finite unrolling of a three-trip silent loop.
+abbrev loop_step : Tree (Op ⊕ Call) Value → Tree (Op ⊕ Call) Value
+loop_step t = node (choose (fin 0) λ _. t)
+
+abbrev loop1 : Tree (Op ⊕ Call) Value
+loop1 = loop_step ret0
+
+abbrev loop2 : Tree (Op ⊕ Call) Value
+loop2 = loop_step loop1
+
+abbrev loop3 : Tree (Op ⊕ Call) Value
+loop3 = loop_step loop2
+
+-- P3's two-target indirect branch.
+abbrev p3_at : ℕ → Tree (Op ⊕ Call) Value
+p3_at zero = call_tree 4 [] λ _. ret0
+p3_at (suc _) = call_tree 5 [] λ _. ret0
+
+abbrev p3_next : Choice (fin 1) → Tree (Op ⊕ Call) Value
+p3_next c = p3_at c.0
+
+-- ---- the four code tables
+
+abbrev codeP0 : CodeTable
+codeP0 zero _ = frame (call_tree 1 [] λ _. ret0)
+codeP0 (suc zero) _ = frame ret0
+codeP0 _ _ = frame ret0
+
+abbrev codeP1 : CodeTable
+codeP1 zero _ = frame (call_tree 2 [] λ _. ret0)
+codeP1 (suc (suc zero)) _ = frame loop3
+codeP1 _ _ = frame ret0
+
+abbrev codeP2 : CodeTable
+codeP2 zero args = frame (call_tree 3 args λ _. ret0)
+codeP2 (suc (suc (suc zero))) [ Value.int u8 (pos zero) ] = frame ret0
+codeP2 (suc (suc (suc zero))) [ Value.int u8 (pos (suc k)) ] =
+    frame (call_tree 3 [ Value.int u8 (pos k) ] λ _. ret0)
+codeP2 _ _ = frame ret0
+
+abbrev codeP3 : CodeTable
+codeP3 zero _ = frame (node (choose (fin 1) p3_next))
+codeP3 (suc (suc (suc (suc zero)))) _ = frame ret0
+codeP3 (suc (suc (suc (suc (suc zero))))) _ = frame ret0
+codeP3 _ _ = frame ret0
+
+mod _ ⦃R : Resources⦄ (T : Table ℕ) where
+
+  abbrev ret0_res : (code : CodeTable) (g : FunctionId) (n : ℕ)
+      → Res T toy_w code g n ret0
+  ret0_res code g n = d_ret {g = g} n ret0v
+
+  abbrev frame_res : (code : CodeTable) (g : FunctionId) (n : ℕ)
+      (t : Tree (Op ⊕ Call) Value) → Res T toy_w code g n t
+      → Res T toy_w code g n (frame t)
+  frame_res code g n t ok = d_reserve {g = g} n for_frame (λ _. t) ok
+
+  abbrev leaf_res : (code : CodeTable) (g : FunctionId) (n : ℕ)
+      → Res T toy_w code g n (frame ret0)
+  leaf_res code g n = frame_res code g n ret0 (ret0_res code g n)
+
+  -- ---- P0: main calls f once
+
+  abbrev rowP0 : ResRow T toy_w codeP0 0 []
+  rowP0 = record {
+    need = 32;
+    body = λ n h. frame_res codeP0 0 n (call_tree 1 [] λ _. ret0)
+      (d_call {g = 0} n (callee_of 1) [] u8c (λ _. ret0) h
+        (allow_spend T {m = n} {w = 32} h)
+        (leaf_res codeP0 1 (n - 32))
+        (λ v. ret0_res codeP0 0 n));
+  }
+
+  abbrev P0 : (B : ℕ) → 96 ≤ B → ResProof T toy_w codeP0 K_toy B
+  P0 B hB = record {
+    args = [];
+    row0 = rowP0;
+    entry_le = omega;
+    entry_need = omega;
+  }
+
+  -- ---- P1: a three-trip loop
+
+  abbrev loop1_res : (n : ℕ) → Res T toy_w codeP1 2 n loop1
+  loop1_res n = d_choose {g = 2} n (fin 0) (λ _. ret0) (λ _. ret0_res codeP1 2 n)
+
+  abbrev loop2_res : (n : ℕ) → Res T toy_w codeP1 2 n loop2
+  loop2_res n = d_choose {g = 2} n (fin 0) (λ _. loop1) (λ _. loop1_res n)
+
+  abbrev loop3_res : (n : ℕ) → Res T toy_w codeP1 2 n loop3
+  loop3_res n = d_choose {g = 2} n (fin 0) (λ _. loop2) (λ _. loop2_res n)
+
+  abbrev rowP1 : ResRow T toy_w codeP1 0 []
+  rowP1 = record {
+    need = 48;
+    body = λ n h. frame_res codeP1 0 n (call_tree 2 [] λ _. ret0)
+      (d_call {g = 0} n (callee_of 2) [] u8c (λ _. ret0) h
+        (allow_spend T {m = n} {w = 48} h)
+        (frame_res codeP1 2 (n - 48) loop3 (loop3_res (n - 48)))
+        (λ v. ret0_res codeP1 0 n));
+  }
+
+  abbrev P1 : (B : ℕ) → 112 ≤ B → ResProof T toy_w codeP1 K_toy B
+  P1 B hB = record {
+    args = [];
+    row0 = rowP1;
+    entry_le = omega;
+    entry_need = omega;
+  }
+
+  -- ---- P2: recursion on a u8 argument
+
+  abbrev rec_need : ℕ → ℕ
+  rec_need zero = zero
+  rec_need (suc k) = 32 + rec_need k
+
+  abbrev rec_need_eq : (x : ℕ) → rec_need x ≡ 32 * x
+  rec_need_eq zero = refl
+  rec_need_eq (suc k) = omega (rec_need_eq k)
+
+  abbrev rec_body : (x : ℕ) → (n : ℕ) → rec_need x ≤ n
+      → Res T toy_w codeP2 3 n (codeP2 3 [ Value.int u8 (pos x) ])
+  rec_body zero n h = frame_res codeP2 3 n ret0 (ret0_res codeP2 3 n)
+  rec_body (suc k) n h = frame_res codeP2 3 n (call_tree 3 [ Value.int u8 (pos k) ] λ _. ret0)
+    (d_call {g = 3} n (callee_of 3) [ Value.int u8 (pos k) ] u8c (λ _. ret0)
+      (omega)
+      (allow_spend T {m = n} {w = 32} (omega))
+      (rec_body k (n - 32) (omega))
+      (λ v. ret0_res codeP2 3 n))
+
+  abbrev rec_row : (x : ℕ) → ResRow T toy_w codeP2 3 [ Value.int u8 (pos x) ]
+  rec_row x = record {
+    need = rec_need x;
+    body = rec_body x;
+  }
+
+  abbrev rowP2 : (x : ℕ) → ResRow T toy_w codeP2 0 [ Value.int u8 (pos x) ]
+  rowP2 x = record {
+    need = 32 + rec_need x;
+    body = λ n h. frame_res codeP2 0 n (call_tree 3 [ Value.int u8 (pos x) ] λ _. ret0)
+      (d_call {g = 0} n (callee_of 3) [ Value.int u8 (pos x) ] u8c (λ _. ret0)
+        (omega)
+        (allow_spend T {m = n} {w = 32} (omega))
+        (rec_body x (n - 32) (omega))
+        (λ v. ret0_res codeP2 0 n));
+  }
+
+  abbrev P2 : (x : ℕ) → x < 256 → (B : ℕ) → 64 + (x + 1) * 32 ≤ B
+      → ResProof T toy_w codeP2 K_toy B
+  P2 x hx B hB = record {
+    args = [ Value.int u8 (pos x) ];
+    row0 = rowP2 x;
+    entry_le = omega;
+    entry_need = subst (λ k. 32 + k ≤ B - 64) (sym (rec_need_eq x)) omega;
+  }
+
+  -- ---- P3: two-target indirect call
+
+  abbrev p3_call4 : (n : ℕ) → 40 ≤ n → Res T toy_w codeP3 0 n (call_tree 4 [] λ _. ret0)
+  p3_call4 n h = d_call {g = 0} n (callee_of 4) [] u8c (λ _. ret0) h
+    (allow_spend T {m = n} {w = 40} h)
+    (leaf_res codeP3 4 (n - 40))
+    (λ v. ret0_res codeP3 0 n)
+
+  abbrev p3_call5 : (n : ℕ) → 24 ≤ n → Res T toy_w codeP3 0 n (call_tree 5 [] λ _. ret0)
+  p3_call5 n h = d_call {g = 0} n (callee_of 5) [] u8c (λ _. ret0) h
+    (allow_spend T {m = n} {w = 24} h)
+    (leaf_res codeP3 5 (n - 24))
+    (λ v. ret0_res codeP3 0 n)
+
+  abbrev p3_branch_res : (n : ℕ) → 40 ≤ n → (c : Choice (fin 1))
+      → Res T toy_w codeP3 0 n (p3_next c)
+  p3_branch_res n h c = elim c.0 as (λ i. Res T toy_w codeP3 0 n (p3_at i)) [
+    | zero ↦ p3_call4 n h
+    | suc _ ↦ p3_call5 n (omega)
+  ]
+
+  abbrev rowP3 : ResRow T toy_w codeP3 0 []
+  rowP3 = record {
+    need = 40;
+    body = λ n h. frame_res codeP3 0 n (node (choose (fin 1) p3_next))
+      (d_choose {g = 0} n (fin 1) p3_next (p3_branch_res n h));
+  }
+
+  abbrev P3 : (B : ℕ) → 104 ≤ B → ResProof T toy_w codeP3 K_toy B
+  P3 B hB = record {
+    args = [];
+    row0 = rowP3;
+    entry_le = omega;
+    entry_need = omega;
+  }
+
+  -- ---- Necessity for P0 (attempt: root extraction).
+
+  abbrev res_root :
+      {w : FunctionId → ℕ} {code : CodeTable} {g : FunctionId} {n : ℕ}
+      {t : Tree (Op ⊕ Call) Value}
+      → Res T w code g n t → Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value)
+  res_root (d_ret m v) = ret v
+  res_root (d_reserve m room next ok) = op (inl (reserve room)) next
+  res_root (d_choose m arity next branches) = choose arity next
+  res_root (d_call m callee args result next le spend callee_ok then_ok) =
+    op (inr (call callee args result)) next
+
+  abbrev res_root_eq :
+      {w : FunctionId → ℕ} {code : CodeTable} {g : FunctionId} {n : ℕ}
+      {t : Tree (Op ⊕ Call) Value}
+      → (r : Res T w code g n t) → root t ≡ res_root r
+  res_root_eq (d_ret m v) = root-node (ret v)
+  res_root_eq (d_reserve m room next ok) = root-node (op (inl (reserve room)) next)
+  res_root_eq (d_choose m arity next branches) = root-node (choose arity next)
+  res_root_eq (d_call m callee args result next le spend callee_ok then_ok) =
+    root-node (op (inr (call callee args result)) next)
+
+  abbrev node_tag : {X : Type 0} → Node (Op ⊕ Call) Value X → ℕ
+  node_tag (ret _) = zero
+  node_tag fault = suc zero
+  node_tag (choose _ _) = suc (suc zero)
+  node_tag (op (inl _) _) = suc (suc (suc zero))
+  node_tag (op (inr _) _) = suc (suc (suc (suc zero)))
+
+  abbrev reserve_child :
+      Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value) → Tree (Op ⊕ Call) Value
+  reserve_child (op (inl (reserve _)) next) = next tt
+  reserve_child _ = pure ret0v
+
+  abbrev call_obs_id : Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value) → FunctionId
+  call_obs_id (op (inr (call callee args result)) next) = callee.id
+  call_obs_id _ = zero
+
+  abbrev Res_at_reserve :
+      {w : FunctionId → ℕ} {code : CodeTable}
+      {g : FunctionId} {n : ℕ} {t : Tree (Op ⊕ Call) Value}
+      {next : Unit {0} → Tree (Op ⊕ Call) Value}
+      → (r : Res T w code g n t)
+      → res_root r ≡ op (inl (reserve for_frame)) next
+      → Res T w code g n (next tt)
+  Res_at_reserve (d_ret m v) h = absurd (omega (ap node_tag h))
+  Res_at_reserve {w = w} {code = code} {g = g} (d_reserve m room next0 ok) h =
+    subst (λ x. Res T w code g m x) (ap reserve_child h) ok
+  Res_at_reserve (d_choose m arity next0 branches) h = absurd (omega (ap node_tag h))
+  Res_at_reserve (d_call m callee args result next0 le spend callee_ok then_ok) h =
+    absurd (omega (ap node_tag h))
+
+  abbrev Res_at_call :
+      {w : FunctionId → ℕ} {code : CodeTable}
+      {g : FunctionId} {n : ℕ} {t : Tree (Op ⊕ Call) Value} {h : FunctionId}
+      → (r : Res T w code g n t)
+      → res_root r
+          ≡ op (inr (call (callee_of h) [] u8c)) (λ _. ret0)
+      → w h ≤ n
+  Res_at_call (d_ret m v) h = absurd (omega (ap node_tag h))
+  Res_at_call (d_reserve m room next0 ok) h = absurd (omega (ap node_tag h))
+  Res_at_call (d_choose m arity next0 branches) h = absurd (omega (ap node_tag h))
+  Res_at_call {w = w} (d_call m callee args result next0 le spend callee_ok then_ok) h =
+    subst (λ k. w k ≤ m) (ap call_obs_id h) le
+
+  abbrev call_obs_callee :
+      Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value) → Callee
+  call_obs_callee (op (inr (call callee args result)) next) = callee
+  call_obs_callee _ = callee_of zero
+
+  abbrev call_obs_args :
+      Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value) → List Value
+  call_obs_args (op (inr (call callee args result)) next) = args
+  call_obs_args _ = []
+
+  abbrev Res_at_call_full :
+      {w : FunctionId → ℕ} {code : CodeTable}
+      {g : FunctionId} {n : ℕ} {t : Tree (Op ⊕ Call) Value}
+      {callee : Callee} {args : List Value} {result : Concrete}
+      {next : Value → Tree (Op ⊕ Call) Value}
+      → (r : Res T w code g n t)
+      → res_root r ≡ op (inr (call callee args result)) next
+      → (w callee.id ≤ n)
+        × Res T w code callee.id (n - w callee.id) (code callee.id args)
+  Res_at_call_full (d_ret m v) h = absurd (omega (ap node_tag h))
+  Res_at_call_full (d_reserve m room next0 ok) h = absurd (omega (ap node_tag h))
+  Res_at_call_full (d_choose m arity next0 branches) h = absurd (omega (ap node_tag h))
+  Res_at_call_full {w = w} {code = code} {callee = callee} {args = args}
+      (d_call m callee0 args0 result0 next0 le spend callee_ok then_ok) h =
+    let hc : callee0 ≡ callee = ap call_obs_callee h in
+    let ha : args0 ≡ args = ap call_obs_args h in
+    let le' : w callee.id ≤ m = subst (λ c. w c.id ≤ m) hc le in
+    let ok1 : Res T w code callee.id (m - w callee.id) (code callee.id args0) =
+      subst (λ c. Res T w code c.id (m - w c.id) (code c.id args0)) hc callee_ok in
+    let ok2 : Res T w code callee.id (m - w callee.id) (code callee.id args) =
+      subst (λ a. Res T w code callee.id (m - w callee.id) (code callee.id a)) ha ok1 in
+    (le', ok2)
+
+  abbrev P0_need :
+      (args : List Value) (n : ℕ)
+      → Res T toy_w codeP0 0 n (codeP0 0 args) → 32 ≤ n
+  P0_need args n r =
+    let h : res_root r ≡ op (inl (reserve for_frame))
+          (λ _. call_tree 1 [] (λ _. ret0)) =
+      sym (res_root_eq r) ∙
+        root-node (op (inl (reserve for_frame)) (λ _. call_tree 1 [] (λ _. ret0))) in
+    let child : Res T toy_w codeP0 0 n (call_tree 1 [] (λ _. ret0)) =
+      Res_at_reserve r h in
+    let hcall : res_root child ≡ op (inr (call (callee_of 1) [] u8c)) (λ _. ret0) =
+      sym (res_root_eq child) ∙
+        root-node (op (inr (call (callee_of 1) [] u8c)) (λ _. ret0)) in
+    Res_at_call child hcall
+
+  abbrev P0_threshold :
+      (B : ℕ) → ResProof T toy_w codeP0 K_toy B → 96 ≤ B
+  P0_threshold B p =
+    let body : Res T toy_w codeP0 0 (B - 64) (codeP0 0 p.args) =
+      p.row0.body (B - 64) p.entry_need in
+    let h32 : 32 ≤ B - 64 = P0_need p.args (B - 64) body in
+    omega
+
+  abbrev P1_need :
+      (args : List Value) (n : ℕ)
+      → Res T toy_w codeP1 0 n (codeP1 0 args) → 48 ≤ n
+  P1_need args n r =
+    let h : res_root r ≡ op (inl (reserve for_frame))
+          (λ _. call_tree 2 [] (λ _. ret0)) =
+      sym (res_root_eq r) ∙
+        root-node (op (inl (reserve for_frame)) (λ _. call_tree 2 [] (λ _. ret0))) in
+    let child : Res T toy_w codeP1 0 n (call_tree 2 [] (λ _. ret0)) =
+      Res_at_reserve r h in
+    let hcall : res_root child ≡ op (inr (call (callee_of 2) [] u8c)) (λ _. ret0) =
+      sym (res_root_eq child) ∙
+        root-node (op (inr (call (callee_of 2) [] u8c)) (λ _. ret0)) in
+    Res_at_call child hcall
+
+  abbrev P1_threshold :
+      (B : ℕ) → ResProof T toy_w codeP1 K_toy B → 112 ≤ B
+  P1_threshold B p =
+    let body : Res T toy_w codeP1 0 (B - 64) (codeP1 0 p.args) =
+      p.row0.body (B - 64) p.entry_need in
+    let h48 : 48 ≤ B - 64 = P1_need p.args (B - 64) body in
+    omega
+
+  abbrev arity_tag : Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value) → ℕ
+  arity_tag (choose (fin _) _) = zero
+  arity_tag (choose ω _) = suc zero
+  arity_tag _ = suc (suc zero)
+
+  abbrev choose_zero_child :
+      Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value) → Tree (Op ⊕ Call) Value
+  choose_zero_child (choose (fin n) next) = next (zero, zero-lt-suc n)
+  choose_zero_child _ = pure ret0v
+
+  abbrev p3_c0 : Choice (fin 1)
+  p3_c0 = (zero, zero-lt-suc (suc zero))
+
+  abbrev Res_at_choose_zero :
+      {w : FunctionId → ℕ} {code : CodeTable}
+      {g : FunctionId} {n : ℕ} {t : Tree (Op ⊕ Call) Value}
+      {next : Choice (fin 1) → Tree (Op ⊕ Call) Value}
+      → (r : Res T w code g n t)
+      → res_root r ≡ choose (fin 1) next
+      → Res T w code g n (next p3_c0)
+  Res_at_choose_zero (d_ret m v) h = absurd (omega (ap node_tag h))
+  Res_at_choose_zero (d_reserve m room next0 ok) h = absurd (omega (ap node_tag h))
+  Res_at_choose_zero {w = w} {code = code} {g = g}
+      (d_choose m (fin n) next0 branches) h =
+    subst (λ x. Res T w code g m x) (ap choose_zero_child h)
+      (branches (zero, zero-lt-suc n))
+  Res_at_choose_zero (d_choose m ω next0 branches) h =
+    absurd (omega (ap arity_tag h))
+  Res_at_choose_zero (d_call m callee args result next0 le spend callee_ok then_ok) h =
+    absurd (omega (ap node_tag h))
+
+  abbrev P3_need :
+      (args : List Value) (n : ℕ)
+      → Res T toy_w codeP3 0 n (codeP3 0 args) → 40 ≤ n
+  P3_need args n r =
+    let h : res_root r ≡ op (inl (reserve for_frame))
+          (λ _. node (choose (fin 1) p3_next)) =
+      sym (res_root_eq r) ∙
+        root-node (op (inl (reserve for_frame)) (λ _. node (choose (fin 1) p3_next))) in
+    let child : Res T toy_w codeP3 0 n (node (choose (fin 1) p3_next)) =
+      Res_at_reserve r h in
+    let hchoose : res_root child ≡ choose (fin 1) p3_next =
+      sym (res_root_eq child) ∙
+        root-node (choose (fin 1) p3_next) in
+    let branch : Res T toy_w codeP3 0 n (p3_next p3_c0) =
+      Res_at_choose_zero child hchoose in
+    let hcall : res_root branch ≡ op (inr (call (callee_of 4) [] u8c)) (λ _. ret0) =
+      sym (res_root_eq branch) ∙
+        root-node (op (inr (call (callee_of 4) [] u8c)) (λ _. ret0)) in
+    Res_at_call branch hcall
+
+  abbrev P3_threshold :
+      (B : ℕ) → ResProof T toy_w codeP3 K_toy B → 104 ≤ B
+  P3_threshold B p =
+    let body : Res T toy_w codeP3 0 (B - 64) (codeP3 0 p.args) =
+      p.row0.body (B - 64) p.entry_need in
+    let h40 : 40 ≤ B - 64 = P3_need p.args (B - 64) body in
+    omega
+
+  -- ---- Necessity for P2: the recursive per-call bound and the root threshold.
+
+  abbrev P2_need :
+      (x : ℕ) (n : ℕ)
+      → Res T toy_w codeP2 3 n (codeP2 3 [ Value.int u8 (pos x) ]) → 32 * x ≤ n
+  P2_need zero n r = omega
+  P2_need (suc k) n r =
+    let h : res_root r ≡ op (inl (reserve for_frame))
+          (λ _. call_tree 3 [ Value.int u8 (pos k) ] (λ _. ret0)) =
+      sym (res_root_eq r) ∙
+        root-node (op (inl (reserve for_frame))
+          (λ _. call_tree 3 [ Value.int u8 (pos k) ] (λ _. ret0))) in
+    let child : Res T toy_w codeP2 3 n
+          (call_tree 3 [ Value.int u8 (pos k) ] (λ _. ret0)) =
+      Res_at_reserve r h in
+    let hcall : res_root child ≡
+        op (inr (call (callee_of 3) [ Value.int u8 (pos k) ] u8c)) (λ _. ret0) =
+      sym (res_root_eq child) ∙
+        root-node (op (inr (call (callee_of 3) [ Value.int u8 (pos k) ] u8c))
+          (λ _. ret0)) in
+    let got = Res_at_call_full child hcall in
+    let h32 : 32 ≤ n = got.0 in
+    omega (h32, P2_need k (n - 32) got.1)
+
+  abbrev P2_threshold_args :
+      (B : ℕ) (x : ℕ) (p : ResProof T toy_w codeP2 K_toy B)
+      → (p.args ≡ [ Value.int u8 (pos x) ])
+      → 64 + (x + 1) * 32 ≤ B
+  P2_threshold_args B x p args_eq =
+    let body : Res T toy_w codeP2 0 (B - 64) (codeP2 0 p.args) =
+      p.row0.body (B - 64) p.entry_need in
+    let h : res_root body ≡ op (inl (reserve for_frame))
+          (λ _. call_tree 3 p.args (λ _. ret0)) =
+      sym (res_root_eq body) ∙
+        root-node (op (inl (reserve for_frame))
+          (λ _. call_tree 3 p.args (λ _. ret0))) in
+    let child : Res T toy_w codeP2 0 (B - 64)
+          (call_tree 3 p.args (λ _. ret0)) =
+      Res_at_reserve body h in
+    let hcall : res_root child ≡
+        op (inr (call (callee_of 3) p.args u8c)) (λ _. ret0) =
+      sym (res_root_eq child) ∙
+        root-node (op (inr (call (callee_of 3) p.args u8c)) (λ _. ret0)) in
+    let got = Res_at_call_full child hcall in
+    let ok : Res T toy_w codeP2 3 ((B - 64) - 32)
+          (codeP2 3 [ Value.int u8 (pos x) ]) =
+      subst (λ a. Res T toy_w codeP2 3 ((B - 64) - 32) (codeP2 3 a)) args_eq got.1 in
+    let hx : 32 * x ≤ (B - 64) - 32 = P2_need x ((B - 64) - 32) ok in
+    let h32 : 32 ≤ B - 64 = got.0 in
+    omega (h32, hx)

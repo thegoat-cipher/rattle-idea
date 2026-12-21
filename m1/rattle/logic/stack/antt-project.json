@@ -1,0 +1,26 @@
+{
+  "name": "RattleStack",
+  "mounts": {
+    "RattleAssertions": "../assertions",
+    "RattleDenotation": "../semantics/denotation",
+    "RattleGuarantees": "../guarantees",
+    "RattleIntegers": "../semantics/integers",
+    "RattleLanguage": "../semantics/language",
+    "RattleMachine": "../semantics/machine",
+    "RattleMemory": "../semantics/memory",
+    "RattleOwnership": "../ownership",
+    "RattleSep": "../sep",
+    "RattleSpecs": "../specs",
+    "RattleTriples": "../triples",
+    "RattleTrees": "../semantics/trees",
+    "collections": "../../antt/port/collections",
+    "native": "../../antt/lib/native",
+    "seplogic": "../../antt/port/seplogic",
+    "std": "../../antt/lib"
+  },
+  "native-extensions": [
+    "nat",
+    "char",
+    "string"
+  ]
+}

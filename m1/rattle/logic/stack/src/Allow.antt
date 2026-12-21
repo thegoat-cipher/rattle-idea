@@ -1,0 +1,27 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- RQ1 M1: the single-owner allowance ghost cell, and the guarded spend law.
+-- The cell is one Rattle `variable`: a whole share of one name, holding a ℕ.
+-- No other module gets a restore law: the caller's allowance is restored only as the
+-- conclusion of `res_call` (ResJudge), never by an entailment.
+
+mod Allow {𝓁} where
+from Prim.Native.Nat use ℕ, ◌≤◌, ◌-◌
+from RattleAssertions.Assertion {𝓁} use Assertion, Resources, upd, ◌⊢◌
+from RattleAssertions.Ghost {𝓁} use Table, variable
+from RattleAssertions.Shares use whole
+from RattleSep.Ghost {𝓁} use change
+
+mod _ ⦃R : Resources⦄ where
+  -- The allowance of one thread, with its ghost table `T` and name `0`.
+  abbrev pub Allow : Table ℕ → ℕ → Assertion
+  Allow T n = variable T 0 whole n
+
+  -- Spend `w` of an allowance `m`, guarded by `w ≤ m`. This is the only way the
+  -- rules derive a spend; it is an entailment into `upd`, never a restoration.
+  pub allow_spend :
+      (T : Table ℕ) {m w : ℕ}
+      → w ≤ m
+      → Allow T m ⊢ upd (Allow T (m - w))
+  allow_spend T {m} {w} le = change T 0 m (m - w)
