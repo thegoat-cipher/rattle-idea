@@ -1,0 +1,63 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- RQ1 M1: the allowance-indexed stack logic for the toy subset.
+-- `Res w code g n t` is a derivation that the body tree `t` of function `g` runs without
+-- a stack fault with allowance `n`. A call spends `w g'` and restores the caller's `n`
+-- only in the conclusion of the call rule; there is no restore entailment.
+
+mod ResJudge {𝓁} where
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌<◌, ◌-◌
+from RattleAssertions.Assertion {𝓁} use Assertion, Resources, upd, ◌⊢◌
+from RattleAssertions.Ghost {𝓁} use Table
+from RattleDenotation.Operations use Call, Invocation, Op, Room, call, reserve
+from RattleDenotation.Program use Program
+from RattleGuarantees.Guarantee use Claim
+from RattleLanguage.Syntax use FunctionId
+from RattleLanguage.Types use Concrete
+from RattleLanguage.Value use Callee, Value
+from RattleStack.Allow {𝓁} use Allow
+from RattleTrees.Node use Arity, Choice, choose, op, ret, ◌⊕◌
+from RattleTrees.Tree use Tree, node, pure
+from std.Bool use Bool, false, true
+from std.List use List, []
+from std.Logic use inl, inr
+from std.Path use ◌≡◌
+
+-- A function's code table: the body tree for each function and argument list.
+abbrev pub CodeTable : Type 0
+CodeTable = (g : FunctionId) → List Value → Tree (Op ⊕ Call) Value
+
+mod _ ⦃R : Resources⦄ (T : Table ℕ) where
+  -- A derivation of stack safety for `t` at allowance `n`, in function `g`.
+  pub data Res (w : FunctionId → ℕ) (code : CodeTable)
+      : (g : FunctionId) → (n : ℕ) → Tree (Op ⊕ Call) Value → Type (𝓁 + 2) where
+    d_ret : {g : FunctionId} (n : ℕ) (v : Value) → Res w code g n (pure v)
+    d_reserve : {g : FunctionId} (n : ℕ) (room : Room) (next : Unit {0} → Tree (Op ⊕ Call) Value)
+        → Res w code g n (next tt)
+        → Res w code g n (node (op (inl (reserve room)) next))
+    d_choose : {g : FunctionId} (n : ℕ) (arity : Arity) (next : Choice arity → Tree (Op ⊕ Call) Value)
+        → ((c : Choice arity) → Res w code g n (next c))
+        → Res w code g n (node (choose arity next))
+    d_call : {g : FunctionId} (n : ℕ) (callee : Callee) (args : List Value) (result : Concrete)
+        (next : Value → Tree (Op ⊕ Call) Value)
+        (le : w callee.id ≤ n)
+        (spend : Allow T n ⊢ upd (Allow T (n - w callee.id)))
+        (callee_ok : Res w code callee.id (n - w callee.id) (code callee.id args))
+        (then_ok : (v : Value) → Res w code g n (next v))
+        → Res w code g n (node (op (inr (call callee args result)) next))
+
+  -- A row for one function at one argument list: what it needs beyond its own frame,
+  -- and a body derivation for every allowance that is enough.
+  pub record ResRow (w : FunctionId → ℕ) (code : CodeTable) (g : FunctionId) (args : List Value)
+      : Type (𝓁 + 2) where
+    pub need : ℕ
+    pub body : (n : ℕ) → need ≤ n → Res w code g n (code g args)
+
+  -- A proof for the whole toy program: one root invocation's row and entry conditions.
+  pub record ResProof (w : FunctionId → ℕ) (code : CodeTable) (K : Claim {0, 0}) (B : ℕ)
+      : Type (𝓁 + 2) where
+    pub args : List Value
+    pub row0 : ResRow w code 0 args
+    pub entry_le : w 0 ≤ B
+    pub entry_need : row0.need ≤ B - w 0

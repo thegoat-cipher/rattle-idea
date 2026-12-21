@@ -1,0 +1,724 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- RQ1 M1: the toy L2 certificate and its checker relation.
+
+mod Check where
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌<◌, ◌-◌
+from native.Nat use suc_inj, suc-ne-zero
+from RattleLanguage.Syntax use FunctionId
+from native.List use get_elem?, length
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- RQ1 M1: the toy L2 machine and its soundness invariant.
+
+pub data Instr : Type 0 where
+  nop : Instr
+  push : Instr
+  pop : Instr
+  sub : (imm : ℕ) → Instr
+  add : (imm : ℕ) → Instr
+  touch : (k : ℕ) → Instr
+  call_direct : (g : FunctionId) → Instr
+  call_indirect : (site : ℕ) → Instr
+  jmp : (pc : ℕ) → Instr
+  jcc : (pc : ℕ) → Instr
+  ret : Instr
+
+pub record Cert : Type 0 where
+  pub φ : FunctionId → ℕ
+  pub δ : FunctionId → ℕ → Option ℕ
+  pub probes : FunctionId → ℕ → Option (List ℕ)
+  pub targets : FunctionId → ℕ → List FunctionId
+
+-- List membership, with a proof of which element matched.
+pub data In {A : Type 0} (x : A) : List A → Type 0 where
+  here : {y : A} {ys : List A} → x ≡ y → In x (y ∷ ys)
+  there : {y : A} {ys : List A} → In x ys → In x (y ∷ ys)
+
+not_in_nil : {A : Type 0} {x : A} → ¬ In x []
+not_in_nil h = elim h [ ]
+
+-- A touch sequence at consecutive addresses, with the same depth d throughout.
+abbrev TouchSeq : (cert : Cert) (f : FunctionId) (d : ℕ) → List Instr → ℕ → List ℕ → Type 0
+TouchSeq cert f d code start [] = Unit {0}
+TouchSeq cert f d code start (k ∷ rest) =
+    (get_elem? code start ≡ some (touch k))
+  × (cert.δ f start ≡ some d)
+  × TouchSeq cert f d code (suc start) rest
+
+-- Successive touch depths stay within a page, and the big subtraction reaches
+-- the next page in no fewer than a page of touches.
+abbrev GapsOK : (imm prev : ℕ) → List ℕ → Type 0
+GapsOK imm prev [] = imm ≤ prev + 4096
+GapsOK imm prev (k ∷ rest) = (k ≤ prev + 4096) × GapsOK imm k rest
+
+-- No jump or branch targets a probe sequence (from its first touch through its sub).
+abbrev AvoidsOne : Instr → (q pc : ℕ) → Type 0
+AvoidsOne (jmp p) q pc = (q ≤ p) → (p ≤ pc) → ⊥
+AvoidsOne (jcc p) q pc = (q ≤ p) → (p ≤ pc) → ⊥
+AvoidsOne _ q pc = Unit {0}
+
+abbrev Avoids : List Instr → (q pc : ℕ) → Type 0
+Avoids [] q pc = Unit {0}
+Avoids (i ∷ rest) q pc = AvoidsOne i q pc × Avoids rest q pc
+
+pub record ProbeWitness (cert : Cert) (f : FunctionId) (pc imm d : ℕ) (code : List Instr)
+    : Type 0 where
+  pub ks : List ℕ
+  pub same : cert.probes f pc ≡ some ks
+  pub nonempty : zero < length ks
+  pub fits : length ks ≤ pc
+  pub touches : TouchSeq cert f d code (pc - length ks) ks
+  pub gaps : GapsOK imm zero ks
+  pub avoids : Avoids code (pc - length ks) pc
+
+-- The flow-sensitive probe rule: a large subtraction needs a certified touch
+-- sequence before it, and no branch or jump enters that sequence or the sub.
+abbrev ProbeOK : List Instr → Cert → FunctionId → ℕ → ℕ → Instr → Type 0
+ProbeOK code cert f pc d (sub imm) =
+    (4096 ≤ imm) → ProbeWitness cert f pc imm d code
+ProbeOK code cert f pc d _ = Unit {0}
+
+-- Local consistency: the entry-relative depth after one instruction.
+abbrev StepOK : Cert → FunctionId → ℕ → ℕ → Instr → Type 0
+StepOK cert f pc d nop = cert.δ f (suc pc) ≡ some d
+StepOK cert f pc d push = cert.δ f (suc pc) ≡ some (d + 8)
+StepOK cert f pc d pop = (8 ≤ d) × (cert.δ f (suc pc) ≡ some (d - 8))
+StepOK cert f pc d (sub imm) = cert.δ f (suc pc) ≡ some (d + imm)
+StepOK cert f pc d (add imm) = (imm ≤ d) × (cert.δ f (suc pc) ≡ some (d - imm))
+StepOK cert f pc d (touch k) = cert.δ f (suc pc) ≡ some d
+StepOK cert f pc d (call_direct g) = cert.δ f (suc pc) ≡ some d
+StepOK cert f pc d (call_indirect site) = cert.δ f (suc pc) ≡ some d
+StepOK cert f pc d (jmp pc') = cert.δ f pc' ≡ some d
+StepOK cert f pc d (jcc pc') = (cert.δ f (suc pc) ≡ some d) × (cert.δ f pc' ≡ some d)
+StepOK cert f pc d ret = d ≡ zero
+
+-- Every touched byte lies in the function's own frame.
+abbrev FrameOK : Cert → FunctionId → ℕ → ℕ → Instr → Type 0
+FrameOK cert f pc d (touch k) = d + k + 8 ≤ cert.φ f
+FrameOK cert f pc d _ = Unit {0}
+
+-- The certificate's accepted predicate.
+pub record Valid (code : FunctionId → List Instr) (table : List FunctionId) (cert : Cert)
+    : Type 0 where
+  pub first : (f : FunctionId) → cert.δ f zero ≡ some zero
+  pub offsets :
+      (f : FunctionId) (pc : ℕ) (i : Instr)
+      → get_elem? (code f) pc ≡ some i
+      → (d : ℕ) × (cert.δ f pc ≡ some d) × (d ≤ cert.φ f)
+  pub local :
+      (f : FunctionId) (pc : ℕ) (i : Instr) (d : ℕ)
+      → get_elem? (code f) pc ≡ some i
+      → cert.δ f pc ≡ some d
+      → StepOK cert f pc d i
+  pub frame :
+      (f : FunctionId) (pc : ℕ) (i : Instr) (d : ℕ)
+      → get_elem? (code f) pc ≡ some i
+      → cert.δ f pc ≡ some d
+      → FrameOK cert f pc d i
+  pub probe :
+      (f : FunctionId) (pc : ℕ) (i : Instr) (d : ℕ)
+      → get_elem? (code f) pc ≡ some i
+      → cert.δ f pc ≡ some d
+      → ProbeOK (code f) cert f pc d i
+  pub targets :
+      (f : FunctionId) (pc : ℕ) (site : ℕ)
+      → get_elem? (code f) pc ≡ some (call_indirect site)
+      → (g : FunctionId) → In g table → In g (cert.targets f pc)
+
+-- ---- N1: a large subtraction without a probe is rejected.
+
+abbrev codeN1 : FunctionId → List Instr
+codeN1 (suc (suc (suc (suc (suc (suc zero)))))) = [ sub 8192, add 8192, ret ]
+codeN1 _ = []
+
+abbrev certN1 : Cert
+certN1 = record {
+  φ = λ _. 8192;
+  δ = λ _ _. some zero;
+  probes = λ _ _. none;
+  targets = λ _ _. [];
+}
+
+-- Option constructors do not collide.
+some_is : {A : Type 0} → A → Option A → Type 0
+some_is x (some y) = x ≡ y
+some_is x none = ⊥
+
+some_inj : {A : Type 0} {x y : A} → some x ≡ some y → x ≡ y
+unfolding some_is
+some_inj {x = x} p = subst (some_is x) p refl
+
+none_is : {A : Type 0} → Option A → Type 0
+none_is none = Unit {0}
+none_is (some _) = ⊥
+
+no_none_some : {A : Type 0} {x : A} → none ≡ some x → ⊥
+unfolding none_is
+no_none_some {x = x} p = subst none_is p tt
+
+abbrev N1_at : get_elem? (codeN1 6) zero ≡ some (sub 8192)
+N1_at = refl
+
+-- The field `probe` applied to the first instruction of function 6 demands a
+-- witness, whose `same` would say `none ≡ some ks`.
+abbrev N1_rejected : ¬ Valid codeN1 [] certN1
+N1_rejected v =
+  let got : ProbeWitness certN1 6 zero 8192 zero (codeN1 6) =
+    v.probe 6 zero (sub 8192) zero N1_at refl (omega) in
+  no_none_some {x = got.ks} got.same
+
+-- ---- P3: target closure, and a certificate that drops a reachable target.
+
+abbrev codeInd : FunctionId → List Instr
+codeInd zero = [ call_indirect zero, ret ]
+codeInd _ = []
+
+abbrev in5 : In (suc (suc (suc (suc (suc zero))))) [ 4, 5 ]
+in5 = there (here refl)
+
+abbrev target_closure :
+    {code : FunctionId → List Instr} {table : List FunctionId} {cert : Cert}
+    → Valid code table cert
+    → (pc site : ℕ) → get_elem? (code 0) pc ≡ some (call_indirect site)
+    → (g : FunctionId) → In g table → In g (cert.targets 0 pc)
+target_closure v pc site at g ig = v.targets 0 pc site at g ig
+
+abbrev not_5_4 : ¬ (suc (suc (suc (suc (suc zero)))) ≡ suc (suc (suc (suc zero))))
+not_5_4 p = suc-ne-zero zero (suc_inj (suc_inj (suc_inj (suc_inj p))))
+
+abbrev not_in_5_4 : ¬ In (suc (suc (suc (suc (suc zero))))) [ 4 ]
+not_in_5_4 h = elim h [
+  | here p ↦ not_5_4 p
+  | there rest ↦ not_in_nil rest
+]
+
+abbrev certDrop : Cert
+certDrop = record {
+  φ = λ _. zero;
+  δ = λ _ _. some zero;
+  probes = λ _ _. none;
+  targets = λ _ _. [ 4 ];
+}
+
+abbrev codeIndAt : get_elem? (codeInd zero) zero ≡ some (call_indirect zero)
+codeIndAt = refl
+
+abbrev drop_rejected : ¬ Valid codeInd [ 4, 5 ] certDrop
+drop_rejected v = not_in_5_4 (v.targets zero zero zero codeIndAt 5 in5)
+
+-- ---- A branch entering a probe sequence is rejected by the probe witness.
+
+abbrev codeJump : FunctionId → List Instr
+codeJump (suc (suc (suc (suc (suc (suc zero)))))) = [ jmp 1, touch 4096, sub 8192 ]
+codeJump _ = []
+
+abbrev jump_probe_rejected_d :
+    (d : ℕ) (cert : Cert) → ProbeWitness cert 6 2 8192 d (codeJump 6) → ⊥
+jump_probe_rejected_d d cert w =
+  let h1 : zero < length w.ks = w.nonempty in
+  let h2 : length w.ks ≤ 2 = w.fits in
+  w.avoids.0 (omega) (omega)
+
+abbrev jump_probe_rejected :
+    (cert : Cert) → ProbeWitness cert 6 2 8192 zero (codeJump 6) → ⊥
+jump_probe_rejected cert w = jump_probe_rejected_d zero cert w
+
+abbrev jump_valid_rejected :
+    (cert : Cert) (d : ℕ) → Valid codeJump [] cert
+    → cert.δ 6 2 ≡ some d → ⊥
+jump_valid_rejected cert d v hδ =
+  let at2 : get_elem? (codeJump 6) 2 ≡ some (sub 8192) = refl in
+  let w : ProbeWitness cert 6 2 8192 d (codeJump 6) =
+    v.probe 6 2 (sub 8192) d at2 hδ (omega) in
+  jump_probe_rejected_d d cert w
+
+abbrev jump_valid_rejected_all :
+    (cert : Cert) → Valid codeJump [] cert → ⊥
+jump_valid_rejected_all cert v =
+  let at2 : get_elem? (codeJump 6) 2 ≡ some (sub 8192) = refl in
+  let off = v.offsets 6 2 (sub 8192) at2 in
+  jump_valid_rejected cert off.0 v off.1
+
+-- ---- Toy L2 operational machine: return stack, frame depth, used budget.
+
+pub record ToyCaller : Type 0 where
+  pub fn : FunctionId
+  pub pc : ℕ
+  pub depth : ℕ
+  pub used : ℕ
+
+pub data ToyState : Type 0 where
+  toy_live : (fn : FunctionId) → (pc : ℕ) → (depth : ℕ) → (used : ℕ)
+      → (callers : List ToyCaller) → ToyState
+  toy_fault : (fn : FunctionId) → (pc : ℕ) → (depth : ℕ) → (used : ℕ)
+      → (callers : List ToyCaller) → ToyState
+
+abbrev ToyLive : ToyState → Type 0
+ToyLive (toy_live _ _ _ _ _) = Unit {0}
+ToyLive (toy_fault _ _ _ _ _) = ⊥
+
+abbrev ToyFaulted : ToyState → Type 0
+ToyFaulted (toy_fault _ _ _ _ _) = Unit {0}
+ToyFaulted (toy_live _ _ _ _ _) = ⊥
+
+abbrev toy_fn : ToyState → FunctionId
+toy_fn (toy_live f _ _ _ _) = f
+toy_fn (toy_fault f _ _ _ _) = f
+
+abbrev toy_pc : ToyState → ℕ
+toy_pc (toy_live _ p _ _ _) = p
+toy_pc (toy_fault _ p _ _ _) = p
+
+abbrev toy_depth : ToyState → ℕ
+toy_depth (toy_live _ _ d _ _) = d
+toy_depth (toy_fault _ _ d _ _) = d
+
+abbrev toy_used : ToyState → ℕ
+toy_used (toy_live _ _ _ u _) = u
+toy_used (toy_fault _ _ _ u _) = u
+
+abbrev caller_of : (fn : FunctionId) → (pc : ℕ) → (depth : ℕ) → (used : ℕ) → ToyCaller
+caller_of f p d u = record { fn = f; pc = p; depth = d; used = u }
+
+pub data ToyStep (code : FunctionId → List Instr) (table : List FunctionId)
+    (cert : Cert) (B : ℕ) : Option FunctionId → ToyState → ToyState → Type 0 where
+  t_nop :
+      {f : FunctionId} {pc d used : ℕ} {cs : List ToyCaller}
+      (at : get_elem? (code f) pc ≡ some nop)
+      → ToyStep code table cert B none
+          (toy_live f pc d used cs) (toy_live f (suc pc) d used cs)
+  t_push :
+      {f : FunctionId} {pc d used : ℕ} {cs : List ToyCaller}
+      (at : get_elem? (code f) pc ≡ some push)
+      → ToyStep code table cert B none
+          (toy_live f pc d used cs) (toy_live f (suc pc) (d + 8) used cs)
+  t_pop :
+      {f : FunctionId} {pc d used : ℕ} {cs : List ToyCaller}
+      (at : get_elem? (code f) pc ≡ some pop) (le : 8 ≤ d)
+      → ToyStep code table cert B none
+          (toy_live f pc d used cs) (toy_live f (suc pc) (d - 8) used cs)
+  t_sub :
+      {f : FunctionId} {pc d used : ℕ} {cs : List ToyCaller} {imm : ℕ}
+      (at : get_elem? (code f) pc ≡ some (sub imm))
+      → ToyStep code table cert B none
+          (toy_live f pc d used cs) (toy_live f (suc pc) (d + imm) used cs)
+  t_add :
+      {f : FunctionId} {pc d used : ℕ} {cs : List ToyCaller} {imm : ℕ}
+      (at : get_elem? (code f) pc ≡ some (add imm)) (le : imm ≤ d)
+      → ToyStep code table cert B none
+          (toy_live f pc d used cs) (toy_live f (suc pc) (d - imm) used cs)
+  t_touch :
+      {f : FunctionId} {pc d used : ℕ} {cs : List ToyCaller} {k : ℕ}
+      (at : get_elem? (code f) pc ≡ some (touch k))
+      → ToyStep code table cert B none
+          (toy_live f pc d used cs) (toy_live f (suc pc) d used cs)
+  t_call_direct_ok :
+      {f : FunctionId} {pc d used : ℕ} {cs : List ToyCaller} {g : FunctionId}
+      (at : get_elem? (code f) pc ≡ some (call_direct g))
+      (le : used + cert.φ g ≤ B)
+      → ToyStep code table cert B none
+          (toy_live f pc d used cs)
+          (toy_live g zero zero (used + cert.φ g)
+            (caller_of f (suc pc) d used ∷ cs))
+  t_call_direct_fault :
+      {f : FunctionId} {pc d used : ℕ} {cs : List ToyCaller} {g : FunctionId}
+      (at : get_elem? (code f) pc ≡ some (call_direct g))
+      (over : B < used + cert.φ g)
+      → ToyStep code table cert B none
+          (toy_live f pc d used cs)
+          (toy_fault g zero zero (used + cert.φ g)
+            (caller_of f (suc pc) d used ∷ cs))
+  t_call_indirect_ok :
+      {f : FunctionId} {pc d used : ℕ} {cs : List ToyCaller} {site : ℕ} {g : FunctionId}
+      (at : get_elem? (code f) pc ≡ some (call_indirect site))
+      (ig : In g table)
+      (le : used + cert.φ g ≤ B)
+      → ToyStep code table cert B (some g)
+          (toy_live f pc d used cs)
+          (toy_live g zero zero (used + cert.φ g)
+            (caller_of f (suc pc) d used ∷ cs))
+  t_call_indirect_fault :
+      {f : FunctionId} {pc d used : ℕ} {cs : List ToyCaller} {site : ℕ} {g : FunctionId}
+      (at : get_elem? (code f) pc ≡ some (call_indirect site))
+      (ig : In g table)
+      (over : B < used + cert.φ g)
+      → ToyStep code table cert B (some g)
+          (toy_live f pc d used cs)
+          (toy_fault g zero zero (used + cert.φ g)
+            (caller_of f (suc pc) d used ∷ cs))
+  t_jmp :
+      {f : FunctionId} {pc d used : ℕ} {cs : List ToyCaller} {target : ℕ}
+      (at : get_elem? (code f) pc ≡ some (jmp target))
+      → ToyStep code table cert B none
+          (toy_live f pc d used cs) (toy_live f target d used cs)
+  t_jcc_fall :
+      {f : FunctionId} {pc d used : ℕ} {cs : List ToyCaller} {target : ℕ}
+      (at : get_elem? (code f) pc ≡ some (jcc target))
+      → ToyStep code table cert B none
+          (toy_live f pc d used cs) (toy_live f (suc pc) d used cs)
+  t_jcc_take :
+      {f : FunctionId} {pc d used : ℕ} {cs : List ToyCaller} {target : ℕ}
+      (at : get_elem? (code f) pc ≡ some (jcc target))
+      → ToyStep code table cert B none
+          (toy_live f pc d used cs) (toy_live f target d used cs)
+  t_ret :
+      {f : FunctionId} {pc d used : ℕ} {caller : ToyCaller} {cs : List ToyCaller}
+      (at : get_elem? (code f) pc ≡ some ret)
+      → ToyStep code table cert B none
+          (toy_live f pc d used (caller ∷ cs))
+          (toy_live caller.fn caller.pc caller.depth caller.used cs)
+
+pub data ToyMove (code : FunctionId → List Instr) (table : List FunctionId)
+    (cert : Cert) (B : ℕ) : Option FunctionId → ToyState → ToyState → Type 0 where
+  toy_move :
+      {res : Option FunctionId} {s s' : ToyState}
+      → ToyStep code table cert B res s s'
+      → ToyMove code table cert B res s s'
+  toy_stop :
+      {s : ToyState}
+      → ToyFaulted s
+      → ToyMove code table cert B none s s
+
+-- Main entry at function 0, pc 0, depth 0, used 0, empty callers.
+abbrev toy_start : ToyState
+toy_start = toy_live zero zero zero zero []
+
+pub record ToyRun (code : FunctionId → List Instr) (table : List FunctionId)
+    (cert : Cert) (B : ℕ) : Type 0 where
+  pub state : ℕ → ToyState
+  pub resolved : ℕ → Option FunctionId
+  pub step : (t : ℕ) → ToyMove code table cert B (resolved t) (state t) (state (suc t))
+  pub starts : state zero ≡ toy_start
+
+abbrev resolves_at :
+    {code : FunctionId → List Instr} {table : List FunctionId}
+    {cert : Cert} {B : ℕ} → (r : ToyRun code table cert B) → (t : ℕ)
+    → (g : FunctionId) → Type 0
+resolves_at r t g = r.resolved t ≡ some g
+
+abbrev NoCallFault :
+    {code : FunctionId → List Instr} {table : List FunctionId}
+    {cert : Cert} {B : ℕ} → (r : ToyRun code table cert B) → Type 0
+NoCallFault r = (t : ℕ) → ToyFaulted (r.state t) → ⊥
+
+-- Callers were live when pushed, so their saved offsets and budgets stay good.
+abbrev CallerGood : (cert : Cert) → (B : ℕ) → (c : ToyCaller) → Type 0
+CallerGood cert B c =
+    (cert.δ c.fn c.pc ≡ some c.depth)
+  × (c.used ≤ B)
+
+abbrev CallersGood : (cert : Cert) → (B : ℕ) → List ToyCaller → Type 0
+CallersGood cert B [] = Unit {0}
+CallersGood cert B (c ∷ cs) = CallerGood cert B c × CallersGood cert B cs
+
+abbrev StateGood : (cert : Cert) → (B : ℕ) → ToyState → Type 0
+StateGood cert B (toy_live f pc d u cs) =
+    (cert.δ f pc ≡ some d)
+  × (u ≤ B)
+  × CallersGood cert B cs
+StateGood cert B (toy_fault _ _ _ _ _) = Unit {0}
+
+good_init :
+    {code : FunctionId → List Instr} {table : List FunctionId}
+    {cert : Cert} {B : ℕ} → Valid code table cert
+    → StateGood cert B toy_start
+good_init v = (v.first zero, omega, tt)
+
+step_good :
+    {code : FunctionId → List Instr} {table : List FunctionId}
+    {cert : Cert} {B : ℕ} → Valid code table cert
+    → {res : Option FunctionId} {s s' : ToyState}
+    → ToyStep code table cert B res s s'
+    → StateGood cert B s → StateGood cert B s'
+step_good v (t_nop {f = f} {pc = pc} {d = d} {used = used} {cs = cs} at)
+    (hδ , hu , hcs) = (v.local f pc nop d at hδ, hu, hcs)
+step_good v (t_push {f = f} {pc = pc} {d = d} {used = used} {cs = cs} at)
+    (hδ , hu , hcs) = (v.local f pc push d at hδ, hu, hcs)
+step_good v (t_pop {f = f} {pc = pc} {d = d} {used = used} {cs = cs} at le)
+    (hδ , hu , hcs) = ((v.local f pc pop d at hδ).1, hu, hcs)
+step_good v (t_sub {f = f} {pc = pc} {d = d} {used = used} {cs = cs} {imm = imm} at)
+    (hδ , hu , hcs) = (v.local f pc (sub imm) d at hδ, hu, hcs)
+step_good v (t_add {f = f} {pc = pc} {d = d} {used = used} {cs = cs} {imm = imm} at le)
+    (hδ , hu , hcs) = ((v.local f pc (add imm) d at hδ).1, hu, hcs)
+step_good v (t_touch {f = f} {pc = pc} {d = d} {used = used} {cs = cs} {k = k} at)
+    (hδ , hu , hcs) = (v.local f pc (touch k) d at hδ, hu, hcs)
+step_good v
+    (t_call_direct_ok {f = f} {pc = pc} {d = d} {used = used} {cs = cs} {g = g} at le)
+    (hδ , hu , hcs) =
+  (v.first g, le, ((v.local f pc (call_direct g) d at hδ, hu), hcs))
+step_good v
+    (t_call_direct_fault {f = f} {pc = pc} {d = d} {used = used} {cs = cs} {g = g} at over)
+    (hδ , hu , hcs) = tt
+step_good v
+    (t_call_indirect_ok {f = f} {pc = pc} {d = d} {used = used} {cs = cs}
+      {site = site} {g = g} at ig le)
+    (hδ , hu , hcs) =
+  (v.first g, le, ((v.local f pc (call_indirect site) d at hδ, hu), hcs))
+step_good v
+    (t_call_indirect_fault {f = f} {pc = pc} {d = d} {used = used} {cs = cs}
+      {site = site} {g = g} at ig over)
+    (hδ , hu , hcs) = tt
+step_good v (t_jmp {f = f} {pc = pc} {d = d} {used = used} {cs = cs}
+      {target = target} at)
+    (hδ , hu , hcs) = (v.local f pc (jmp target) d at hδ, hu, hcs)
+step_good v (t_jcc_fall {f = f} {pc = pc} {d = d} {used = used} {cs = cs}
+      {target = target} at)
+    (hδ , hu , hcs) = ((v.local f pc (jcc target) d at hδ).0, hu, hcs)
+step_good v (t_jcc_take {f = f} {pc = pc} {d = d} {used = used} {cs = cs}
+      {target = target} at)
+    (hδ , hu , hcs) = ((v.local f pc (jcc target) d at hδ).1, hu, hcs)
+step_good v (t_ret {f = f} {pc = pc} {d = d} {used = used}
+      {caller = caller} {cs = cs} at)
+    (hδ , hu , ((hcδ , hcu) , htail)) = (hcδ, hcu, htail)
+
+good_step :
+    {code : FunctionId → List Instr} {table : List FunctionId}
+    {cert : Cert} {B : ℕ} → Valid code table cert
+    → {res : Option FunctionId} {s s' : ToyState}
+    → ToyMove code table cert B res s s'
+    → StateGood cert B s → StateGood cert B s'
+good_step v (toy_move st) h = step_good v st h
+good_step v (toy_stop {s = toy_fault f pc d used cs} hf) h = tt
+good_step v (toy_stop {s = toy_live f pc d used cs} hf) h = absurd hf
+
+good_at :
+    {code : FunctionId → List Instr} {table : List FunctionId}
+    {cert : Cert} {B : ℕ} → Valid code table cert
+    → (r : ToyRun code table cert B) → (t : ℕ) → StateGood cert B (r.state t)
+good_at {cert = cert} {B = B} v r zero =
+  subst (StateGood cert B) (sym r.starts) (good_init v)
+good_at v r (suc t) =
+  good_step v (r.step t) (good_at v r t)
+
+-- Every constructor exhibits the instruction at the source pc.
+step_at :
+    {code : FunctionId → List Instr} {table : List FunctionId}
+    {cert : Cert} {B : ℕ} {res : Option FunctionId} {s s' : ToyState}
+    → ToyStep code table cert B res s s'
+    → (i : Instr) × (get_elem? (code (toy_fn s)) (toy_pc s) ≡ some i)
+step_at (t_nop at) = (nop, at)
+step_at (t_push at) = (push, at)
+step_at (t_pop at le) = (pop, at)
+step_at (t_sub {imm = imm} at) = (sub imm, at)
+step_at (t_add {imm = imm} at le) = (add imm, at)
+step_at (t_touch {k = k} at) = (touch k, at)
+step_at (t_call_direct_ok {g = g} at le) = (call_direct g, at)
+step_at (t_call_direct_fault {g = g} at over) = (call_direct g, at)
+step_at (t_call_indirect_ok {site = site} at ig le) = (call_indirect site, at)
+step_at (t_call_indirect_fault {site = site} at ig over) = (call_indirect site, at)
+step_at (t_jmp {target = target} at) = (jmp target, at)
+step_at (t_jcc_fall {target = target} at) = (jcc target, at)
+step_at (t_jcc_take {target = target} at) = (jcc target, at)
+step_at (t_ret at) = (ret, at)
+
+offset_le :
+    {code : FunctionId → List Instr} {table : List FunctionId}
+    {cert : Cert} {B : ℕ}
+    → (v : Valid code table cert)
+    → {f : FunctionId} {pc d : ℕ} {i : Instr}
+    → get_elem? (code f) pc ≡ some i
+    → cert.δ f pc ≡ some d
+    → d ≤ cert.φ f
+offset_le {cert = cert} v {f = f} {pc = pc} {d = d} {i = i} at hδ =
+  let off = v.offsets f pc i at in
+  subst (λ k. k ≤ cert.φ f) (some_inj (sym off.1 ∙ hδ)) off.2
+
+live_not_fault : {s : ToyState} → ToyLive s → ToyFaulted s → ⊥
+live_not_fault {s = toy_live f pc d u cs} live hf = hf
+live_not_fault {s = toy_fault f pc d u cs} live hf = absurd live
+
+state_delta :
+    {cert : Cert} {B : ℕ} {s : ToyState}
+    → StateGood cert B s → ToyLive s
+    → cert.δ (toy_fn s) (toy_pc s) ≡ some (toy_depth s)
+state_delta {s = toy_live f pc d u cs} (hδ , hu , hcs) live = hδ
+state_delta {s = toy_fault f pc d u cs} h live = absurd live
+
+state_used :
+    {cert : Cert} {B : ℕ} {s : ToyState}
+    → StateGood cert B s → ToyLive s → toy_used s ≤ B
+state_used {s = toy_live f pc d u cs} (hδ , hu , hcs) live = hu
+state_used {s = toy_fault f pc d u cs} h live = absurd live
+
+move_depth :
+    {code : FunctionId → List Instr} {table : List FunctionId}
+    {cert : Cert} {B : ℕ} {res : Option FunctionId} {s s' : ToyState}
+    → Valid code table cert
+    → ToyMove code table cert B res s s'
+    → StateGood cert B s → ToyLive s
+    → (cert.δ (toy_fn s) (toy_pc s) ≡ some (toy_depth s))
+      × (toy_depth s ≤ cert.φ (toy_fn s))
+move_depth {cert = cert} {B = B} v (toy_move st) h live =
+  let hδ = state_delta {cert = cert} {B = B} h live in
+  let ia = step_at st in
+  (hδ, offset_le {B = B} v ia.1 hδ)
+move_depth v (toy_stop hf) h live = absurd (live_not_fault live hf)
+
+valid_depth :
+    {code : FunctionId → List Instr} {table : List FunctionId}
+    {cert : Cert} {B : ℕ}
+    → Valid code table cert → (r : ToyRun code table cert B)
+    → (t : ℕ) → ToyLive (r.state t)
+    → (cert.δ (toy_fn (r.state t)) (toy_pc (r.state t)) ≡ some (toy_depth (r.state t)))
+      × (toy_depth (r.state t) ≤ cert.φ (toy_fn (r.state t)))
+valid_depth {cert = cert} {B = B} v r t live =
+  move_depth {cert = cert} {B = B} v (r.step t) (good_at v r t) live
+
+valid_used :
+    {code : FunctionId → List Instr} {table : List FunctionId}
+    {cert : Cert} {B : ℕ}
+    → Valid code table cert → (r : ToyRun code table cert B)
+    → (t : ℕ) → ToyLive (r.state t) → toy_used (r.state t) ≤ B
+valid_used {cert = cert} {B = B} v r t live =
+  state_used {cert = cert} {B = B} (good_at v r t) live
+
+step_targets :
+    {code : FunctionId → List Instr} {table : List FunctionId}
+    {cert : Cert} {B : ℕ} {s s' : ToyState} {g : FunctionId}
+    → Valid code table cert
+    → (st : ToyStep code table cert B (some g) s s')
+    → In g table
+    → In g (cert.targets (toy_fn s) (toy_pc s))
+step_targets {g = g} v
+    (t_call_indirect_ok {f = f} {pc = pc} {site = site} at ig le) igt =
+  v.targets f pc site at g igt
+step_targets {g = g} v
+    (t_call_indirect_fault {f = f} {pc = pc} {site = site} at ig over) igt =
+  v.targets f pc site at g igt
+
+move_targets :
+    {code : FunctionId → List Instr} {table : List FunctionId}
+    {cert : Cert} {B : ℕ} {res : Option FunctionId} {s s' : ToyState} {g : FunctionId}
+    → Valid code table cert
+    → ToyMove code table cert B res s s'
+    → res ≡ some g → In g table
+    → In g (cert.targets (toy_fn s) (toy_pc s))
+move_targets {code = code} {table = table} {cert = cert} {B = B}
+    {s = s} {s' = s'} v (toy_move st) hres igt =
+  step_targets v (subst (λ x. ToyStep code table cert B x s s') hres st) igt
+move_targets v (toy_stop hf) hres igt = absurd (no_none_some hres)
+
+valid_targets :
+    {code : FunctionId → List Instr} {table : List FunctionId}
+    {cert : Cert} {B : ℕ}
+    → Valid code table cert → (r : ToyRun code table cert B)
+    → (t : ℕ) (g : FunctionId) → resolves_at r t g → In g table
+    → In g (cert.targets (toy_fn (r.state t)) (toy_pc (r.state t)))
+valid_targets v r t g hres igt = move_targets v (r.step t) hres igt
+
+-- Soundness of the toy L2 certificate for every run from `toy_start`.
+valid_sound :
+    {code : FunctionId → List Instr} {table : List FunctionId}
+    {cert : Cert} {B : ℕ}
+    → Valid code table cert → (r : ToyRun code table cert B)
+    → ((t : ℕ) → ToyLive (r.state t)
+        → (cert.δ (toy_fn (r.state t)) (toy_pc (r.state t))
+              ≡ some (toy_depth (r.state t)))
+          × (toy_depth (r.state t) ≤ cert.φ (toy_fn (r.state t))))
+      × ((t : ℕ) → ToyLive (r.state t) → toy_used (r.state t) ≤ B)
+      × ((t : ℕ) (g : FunctionId) → resolves_at r t g → In g table
+          → In g (cert.targets (toy_fn (r.state t)) (toy_pc (r.state t))))
+valid_sound v r = (valid_depth v r, valid_used v r, valid_targets v r)
+
+-- ---- A positive Valid fixture: a probed `sub 8192` (every function shares the table).
+
+abbrev fixtDelta : FunctionId → ℕ → Option ℕ
+fixtDelta _ zero = some zero
+fixtDelta _ (suc zero) = some zero
+fixtDelta _ (suc (suc zero)) = some 8192
+fixtDelta _ (suc (suc (suc zero))) = some zero
+fixtDelta _ _ = none
+
+abbrev fixtProbes : FunctionId → ℕ → Option (List ℕ)
+fixtProbes _ _ = some [ 4096 ]
+
+abbrev fixtCert : Cert
+fixtCert = record {
+  φ = λ _. 8192;
+  δ = fixtDelta;
+  probes = fixtProbes;
+  targets = λ _ _. [];
+}
+
+abbrev codePosFixt : FunctionId → List Instr
+codePosFixt _ = [ touch 4096, sub 8192, add 8192, ret ]
+
+abbrev FixtCheck : (f : FunctionId) (pc : ℕ) (i : Instr) → Type 0
+FixtCheck f pc i =
+    (d : ℕ) × (fixtDelta f pc ≡ some d) × (d ≤ 8192)
+  × StepOK fixtCert f pc d i
+  × FrameOK fixtCert f pc d i
+  × ProbeOK (codePosFixt f) fixtCert f pc d i
+
+abbrev fixt_probe_witness :
+    (f : FunctionId) → ProbeWitness fixtCert f 1 8192 zero (codePosFixt f)
+fixt_probe_witness f = record {
+  ks = [ 4096 ];
+  same = refl;
+  nonempty = omega;
+  fits = omega;
+  touches = (refl, refl, tt);
+  gaps = (omega, omega);
+  avoids = (tt, (tt, (tt, (tt, tt))));
+}
+
+abbrev fixtCheck4 : (f : FunctionId) (p : ℕ) (i : Instr)
+    → get_elem? [] p ≡ some i
+    → FixtCheck f (suc (suc (suc (suc p)))) i
+fixtCheck4 f p i at = absurd (no_none_some at)
+
+abbrev fixtCheck3 : (f : FunctionId) (p : ℕ) (i : Instr)
+    → get_elem? [ ret ] p ≡ some i
+    → FixtCheck f (suc (suc (suc p))) i
+fixtCheck3 f zero i at =
+  subst (λ j. FixtCheck f (suc (suc (suc zero))) j) (some_inj at)
+    (zero, refl, omega, refl, tt, tt)
+fixtCheck3 f (suc p) i at = fixtCheck4 f p i at
+
+abbrev fixtCheck2 : (f : FunctionId) (p : ℕ) (i : Instr)
+    → get_elem? [ add 8192, ret ] p ≡ some i
+    → FixtCheck f (suc (suc p)) i
+fixtCheck2 f zero i at =
+  subst (λ j. FixtCheck f (suc (suc zero)) j) (some_inj at)
+    (8192, refl, omega, (omega, refl), tt, tt)
+fixtCheck2 f (suc p) i at = fixtCheck3 f p i at
+
+abbrev fixtCheck1 : (f : FunctionId) (p : ℕ) (i : Instr)
+    → get_elem? [ sub 8192, add 8192, ret ] p ≡ some i
+    → FixtCheck f (suc p) i
+fixtCheck1 f zero i at =
+  subst (λ j. FixtCheck f (suc zero) j) (some_inj at)
+    (zero, refl, omega, refl, tt, λ _. fixt_probe_witness f)
+fixtCheck1 f (suc p) i at = fixtCheck2 f p i at
+
+abbrev fixtCheck : (f : FunctionId) (pc : ℕ) (i : Instr)
+    → get_elem? (codePosFixt f) pc ≡ some i → FixtCheck f pc i
+fixtCheck f zero i at =
+  subst (λ j. FixtCheck f zero j) (some_inj at)
+    (zero, refl, omega, refl, omega, tt)
+fixtCheck f (suc p) i at = fixtCheck1 f p i at
+
+abbrev fixtValid : Valid codePosFixt [] fixtCert
+fixtValid = record {
+  first = λ f. refl;
+  offsets = λ f pc i at.
+    let ck = fixtCheck f pc i at in
+    (ck.0, ck.1, ck.2);
+  local = λ f pc i d at hδ.
+    let ck = fixtCheck f pc i at in
+    let eqd : d ≡ ck.0 = some_inj (sym hδ ∙ ck.1) in
+    subst (λ k. StepOK fixtCert f pc k i) (sym eqd) ck.3;
+  frame = λ f pc i d at hδ.
+    let ck = fixtCheck f pc i at in
+    let eqd : d ≡ ck.0 = some_inj (sym hδ ∙ ck.1) in
+    subst (λ k. FrameOK fixtCert f pc k i) (sym eqd) ck.4;
+  probe = λ f pc i d at hδ.
+    let ck = fixtCheck f pc i at in
+    let eqd : d ≡ ck.0 = some_inj (sym hδ ∙ ck.1) in
+    subst (λ k. ProbeOK (codePosFixt f) fixtCert f pc k i) (sym eqd) ck.5;
+  targets = λ f pc site at g ig. absurd (not_in_nil ig);
+}
