@@ -18,7 +18,7 @@ reuse them; `null` means "not produced at M1".
 
 ```yaml
 manifest_version: 0                 # design-stage partial; not the §11 version-1 build output
-stage: M1-toy-partial
+stage: M1-toy-partial-round1
 generated: false
 rattle_commit: "3237c14"
 antt_library: m1/rattle/logic/stack  # copied unchanged from rattle/logic/stack at 3237c14
@@ -33,9 +33,9 @@ build:
   runtime_config: null              # proposed fields only; see runtime_config_obligations
   antt_check:
     command: "antt.exe check --arena-nodes 33554432 --memory-limit 32GiB --no-cache -j 1 logic\\stack\\src"
-    result: "RattleStack: 6 modules, 180 declarations admitted, 0 rejected, 0 holes; 137 dependency modules elaborated"
+    result: "RattleStack: 6 modules, 220 declarations admitted, 0 rejected, 0 holes; 137 dependency modules elaborated (round 1; round 0 was 180)"
     exit_code: 0
-    per_module_admitted: {Allow: 2, Check: 80, Lib: 0, ResJudge: 4, StackMachine: 33, Toy: 61}
+    per_module_admitted: {Allow: 2, Check: 81, Lib: 0, ResJudge: 4, StackMachine: 56, Toy: 77}
 
 binary: null                        # no executable, no ELF, no hashes
 
@@ -57,13 +57,13 @@ budget:
   toy_B:
     P0: "B ≥ 96"
     P1: "B ≥ 112"
-    P2: "x < 256 → B ≥ 64 + (x + 1) * 32"
+    P2: "x < 256 → B ≥ 64 + (x + 1) * 32 (per x); universal over ToyArgs: B ≥ 8256"
     P3: "B ≥ 104"
   toy_B_threshold_necessity:
-    P0: "P0_need : Res ... n (codeP0 0 args) → 32 ≤ n; P0_threshold : ResProof ... B → 96 ≤ B"
-    P1: "P1_need : ... → 48 ≤ n; P1_threshold : ResProof ... B → 112 ≤ B"
-    P2: "P2_need : Res codeP2 3 n (codeP2 3 [ int u8 (pos x) ]) → 32 * x ≤ n; P2_threshold_args : p.args ≡ [ int u8 (pos x) ] → 64 + (x + 1) * 32 ≤ B; NO unconditional P2_threshold over arbitrary ResProof.args (ResProof.args arbitrary — design limitation [check])"
-    P3: "P3_need : ... → 40 ≤ n; P3_threshold : ResProof ... B → 104 ≤ B"
+    P0: "P0_need : Res ... n (codeP0 0 args) → 32 ≤ n; P0_threshold : ResProof ... ToyArgs B → 96 ≤ B"
+    P1: "P1_need : ... → 48 ≤ n; P1_threshold : ResProof ... ToyArgs B → 112 ≤ B"
+    P2: "P2_need : Res codeP2 3 n (codeP2 3 [ int u8 (pos x) ]) → 32 * x ≤ n; P2_threshold : ResProof ... ToyArgs B → 8256 ≤ B (universal; round 1); P2_threshold_args remains the per-x form; no_P2_at_96 and no_P2_x1_at_96 are stored negatives"
+    P3: "P3_need : ... → 40 ≤ n; P3_threshold : ResProof ... ToyArgs B → 104 ≤ B"
 
 table:
   phi_hash: null                    # no φ decoded from bytes, no canonical serializer yet
@@ -81,8 +81,8 @@ certificate:
   checker_verdict: null             # Valid is a proof-obligation record, not a decidable checker
   certificate_hash: null
   per_function_entries: null        # no real certificate entries at M1
-  proved_rejections: ["N1_rejected", "drop_rejected", "jump_probe_rejected_d", "jump_probe_rejected", "jump_valid_rejected", "jump_valid_rejected_all"]  # jump_probe_rejected(_d) at ProbeWitness level; jump_valid_rejected(_all) at Valid level
-  proved_properties: ["target_closure", "not_in_5_4", "valid_sound", "fixtValid"]  # fixtValid is the positive probed-sub Valid fixture; no unconditional P2 threshold over arbitrary ResProof.args
+  proved_rejections: ["N1_rejected", "drop_rejected", "jump_probe_rejected_d", "jump_probe_rejected", "jump_valid_rejected", "jump_valid_rejected_all", "no_gaps_desc", "no_P0_at_64", "no_P2_at_96", "no_P0_at_95", "no_P1_at_111", "no_P3_at_103", "no_P2_x1_at_96"]  # jump_probe_rejected(_d) at ProbeWitness level; jump_valid_rejected(_all) at Valid level; no_gaps_desc is the descending-probe negative; no_* are stored N2/below-threshold negatives
+  proved_properties: ["target_closure", "not_in_5_4", "valid_sound", "fixtValid", "root_step_calls", "entry_le_is_root_guard", "used_eq_step"]  # fixtValid is the positive probed-sub Valid fixture; root/used_eq are the round-1 credit layer; HasRes is a type, not a proof
   indirect_sites: null
   probe_sites: null
   tls_sites: null
@@ -98,7 +98,7 @@ proof:
   side_condition_hash: null         # no serialized Side record or hash
   side_conditions_ok: null
   side_condition_scope: "toy: explicit ℕ ≤ premises on P0–P3, discharged by omega; threshold necessity proved for P0/P1/P3 and P2 per-call P2_need + conditional P2_threshold_args (unconditional P2 threshold is a ResProof.args design limitation); no ∀ x ⊨ requires. Side(φ,B,params(x)) yet"
-  status: "project_step, project_run (local ErasedRun shape, no fairness/goal transfer yet), P0–P3 positives, P0/P1/P3 threshold necessity, P2_need/P2_threshold_args, jump_valid_rejected(_all), fixtValid and valid_sound proved; has_res, InToy/toy Program, stored negative fixtures, unconditional P2 threshold (design limitation), Theorem 1 missing"
+  status: "project_step, project_run (local ErasedRun shape, no fairness/goal transfer yet), P0–P3 positives (universal over ToyArgs), P0/P1/P3 threshold necessity, universal P2_threshold (8256), stored N2/below-threshold negatives, no_gaps_desc, root-credit lemmas, used_eq invariant, jump_valid_rejected(_all), fixtValid and valid_sound proved; HasRes is a checked type with O1–O7; has_res, InToy/toy Program, ResMatch/step_match/run_match, termination/fuel, ending/MayEndAs, the RunB first-move wrapper and Theorem 1 remain"
 
 calls:
   syscall_table_sha256: null
@@ -111,9 +111,9 @@ calls:
 
 residual_channels:
   - kind: stack_overflow
-    status: CLOSED_FOR_TOY_SUBSET_ONLY
-    blocks_progress: false
-    note: "Keep_B forbids StackFault and halted (aborted stack_overflow) for the toy; valid_sound proved for toy L2 but does not connect to Keep_B; has_res not yet proved; project_run produces a local ErasedRun (no fairness/goal transfer); real system obligation"
+    status: OPEN_PENDING_HAS_RES
+    blocks_progress: pending_has_res
+    note: "Keep_B forbids StackFault and halted (aborted stack_overflow) for the toy, but nothing yet derives Keep_B from ResProof; valid_sound proved for toy L2 but does not connect to Keep_B; HasRes is a checked type with O1-O7, has_res not proved; root credit and used_eq checked in round 1; project_run produces a local ErasedRun (no fairness/goal transfer); real system obligation"
   - kind: heap_overflow
     status: OPEN
     blocks_progress: true
@@ -176,25 +176,36 @@ present without a soundness theorem; "proved" means a total AnTT proof exists.
   projection layer `erased_some`, `erased_same`, `ErasedAt`, `stepB_erased` (actual clause
   via `project_step`, stutter clause uses `Step.pauses` transported across `erased_same`),
   `ErasedRun {state : ℕ → State; step : (t) → Step p (state t) (state (suc t))}`.
+- Round 1 additions: `ToyArgs`, `invocation_arguments`, invocation-constrained
+  `RequiresToy` (`callee.id ≡ 0`, `generic_args ≡ []`, `ToyArgs arguments`, `result ≡
+  scalar (Ty.int u8)`), `requiresToy_args`; root-credit lemmas `node_shape`, `thread_shape`,
+  `step_kind`, `step_head`, `head_frame`, `root_step_kind`, `root_step_calls`,
+  `root_step_head`, `root_fault_guard`, `root_calls_guard`, `entry_le_is_root_guard`; and the
+  `used_eq` credit invariant `used_eq_start`, `used_eq_push`, `used_eq_restore`,
+  `used_eq_push_at`, `used_eq_restore_at`, `stack_used_eq`, `used_eq_step`.
 - Proved: `some_inj`, `no_none_some`, `transport`, **`project_step`**, **`project_run`**,
-  **`project_run_of_runs`** (from `RunB`/`Runs_B` + `NoStackFault` to `ErasedRun p`). Honest
-  limit: local state/step shape only — no fairness or goal transfer into `Keep_B` or
-  `RattleMachine.Fairness.Run`/`Terminates` yet.
+  **`project_run_of_runs`** (from `RunB`/`Runs_B` + `NoStackFault` to `ErasedRun p`), and the
+  round-1 root/credit lemmas. Honest limit: local state/step shape only — no fairness or goal
+  transfer into `Keep_B` or `RattleMachine.Fairness.Run`/`Terminates` yet.
 
 ### `Allow.antt`
 
 - Defined: `Allow` (`Allow T n = variable T 0 whole n`), section over `{R : Resources}` and
   `(T : Table ℕ)`.
 - Proved: `allow_spend : (T) {m w} → w ≤ m → Allow T m ⊢ upd (Allow T (m - w))`.
-- Absent by construction: any restore entailment (`Allow T (m - w) ⊢ Allow T m` or variant);
-  no concrete `Resources`/`Table` instance is built.
+- Caveat (audit H1): `allow_spend` is built from the unconditional `Ghost.change`, so the
+  `w ≤ m` premise is a wrapper, not a constraint enforced by the ghost algebra; no *named*
+  restore entailment exists, but a client can derive one. Recorded open.
+- No concrete `Resources`/`Table` instance is built.
 
 ### `ResJudge.antt`
 
 - Defined: `CodeTable`; section `{R} (T : Table ℕ)`; indexed data `Res` with constructors
-  `d_ret`, `d_reserve`, `d_choose`, `d_call`; records `ResRow` (`need`, `body`) and
-  `ResProof` (`args`, `row0`, `entry_le`, `entry_need`).
-- No theorem yet derives `Keep_B` or any soundness statement from `Res`/`ResProof`.
+  `d_ret`, `d_reserve`, `d_choose`, `d_call`; `ResRow` (`need`, `body`); round-1
+  `ResProof w code K (Admitted : List Value → Type 0) B` with `entry_le : w 0 ≤ B`,
+  `row : (args) → Admitted args → ResRow w code 0 args`, and pointwise `entry_need`.
+- No theorem yet derives `Keep_B` or any soundness statement from `Res`/`ResProof`; the
+  arbitrary single `args`/`row0` fields that made the universal P2 statement false are gone.
 
 ### `Toy.antt`
 
@@ -206,21 +217,20 @@ present without a soundness theorem; "proved" means a total AnTT proof exists.
   `node_tag`, `reserve_child`, `call_obs_id`; inversion helpers `Res_at_reserve`,
   `Res_at_call`, `Res_at_call_full`, `arity_tag`, `choose_zero_child`, `p3_c0`,
   `Res_at_choose_zero`; call-observation helpers `call_obs_callee`, `call_obs_args`.
-- Proved: `P0`, `P1`, `P2`, `P3` (thresholds 96 / 112 / `64+(x+1)*32` / 104), `rec_need_eq :
-  rec_need x ≡ 32 * x`; threshold necessity `P0_need` (`32 ≤ n`), `P0_threshold`
-  (`ResProof ... B → 96 ≤ B`), `P1_need`/`P1_threshold` (48 / 112), `P3_need`/`P3_threshold`
-  (40 / 104), and for P2 `P2_need : (x : ℕ) (n : ℕ) → Res T toy_w codeP2 3 n (codeP2 3
-  [ Value.int u8 (pos x) ]) → 32 * x ≤ n` plus conditional `P2_threshold_args : (B : ℕ)
-  (x : ℕ) (p : ResProof T toy_w codeP2 K_toy B) → p.args ≡ [ Value.int u8 (pos x) ] →
-  64 + (x + 1) * 32 ≤ B`. **Unconditional P2 threshold over arbitrary `ResProof.args` is not
-  provable from the current `ResProof`/Row design** (`ResProof.args` arbitrary; `codeP2 0
-  args` always starts with `call_tree 3 args`) — recorded `[check]`/design limitation. No
-  stored below-threshold negative corollary theorems (P0/P1/P3 necessity implies
-  non-inhabitance; P2 only conditionally given `p.args ≡ [ int u8 (pos x) ]`).
+- Proved (round 1): `P0`, `P1`, `P3` universal over `ToyArgs` (thresholds 96 / 112 / 104);
+  `P2` per `x` at `64+(x+1)*32` and `P2_universal : 8256 ≤ B`; `rec_need_eq : rec_need x ≡
+  32 * x`. Threshold necessity: `P0_need` (`32 ≤ n`), `P0_threshold : ResProof ... ToyArgs B
+  → 96 ≤ B`, `P1_need`/`P1_threshold` (48 / 112), `P3_need`/`P3_threshold` (40 / 104),
+  `P2_need : ... → 32 * x ≤ n`, universal `P2_threshold : ResProof ... ToyArgs B → 8256 ≤ B`,
+  and `P2_threshold_args` per `x`.
+- Stored negatives: `no_P0_at_64` (N2a), `no_P2_at_96` (N2b and the round-0 counterexample),
+  `no_P0_at_95`, `no_P1_at_111`, `no_P3_at_103`, `no_P2_x1_at_96`. `HasRes` is a checked
+  *type* with remaining obligations O1–O7; no `has_res` proof term exists.
 
 ### `Check.antt`
 
-- Defined: `Instr`, `Cert`, `In`, `not_in_nil`, `TouchSeq`, `GapsOK`, `AvoidsOne`, `Avoids`,
+- Defined: `Instr`, `Cert`, `In`, `not_in_nil`, `TouchSeq`, `GapsOK` (round 1: strict
+  `prev < k`), `AvoidsOne`, `Avoids`,
   `ProbeWitness`, `ProbeOK`, `StepOK`, `FrameOK`, `Valid`; fixtures `codeN1`, `certN1`,
   `N1_at`, `codeInd`, `in5`, `not_5_4`, `certDrop`, `codeIndAt`, `codeJump`; positive probed-`sub`
   fixture `fixtDelta`, `fixtProbes`, `fixtCert`, `codePosFixt` (`[ touch 4096, sub 8192,
@@ -238,7 +248,8 @@ present without a soundness theorem; "proved" means a total AnTT proof exists.
   branch-jump rejection **`jump_valid_rejected`** (`Valid codeJump [] cert → cert.δ 6 2 ≡ some
   d → ⊥`) and **`jump_valid_rejected_all`** (`Valid codeJump [] cert → ⊥`), the positive
   probed-`sub` `Valid` fixture **`fixtValid : Valid codePosFixt [] fixtCert`** (built from
-  `fixt_probe_witness`, `fixtCheck`, `fixtCheck1`–`fixtCheck4`), and the soundness chain
+  `fixt_probe_witness`, `fixtCheck`, `fixtCheck1`–`fixtCheck4`), the descending-probe negative
+  **`no_gaps_desc : ¬ GapsOK 8191 zero [4096, 4095]`**, and the soundness chain
   `good_init`, `step_good`, `good_step`, `good_at`, `step_at`, `offset_le`, `live_not_fault`,
   `state_delta`, `state_used`, `move_depth`, `valid_depth`, `valid_used`, `step_targets`,
   `move_targets`, `valid_targets`, **`valid_sound`**. `valid_sound` proves for every `ToyRun`
@@ -250,18 +261,20 @@ present without a soundness theorem; "proved" means a total AnTT proof exists.
 
 ### Not checked / not present in the toy
 
-- Soundness: `has_res`, the `InToy`/concrete toy `Program` and `CodeTable`↔Rattle
-  `Program`/`Function`/denotation link, the `first-actions.md §2` witness item, the
-  `valid_sound` → `Keep_B` link, `used_eq` credit theorem, fairness/goal transfer from
-  `project_run`'s local `ErasedRun` into `Keep_B`/`RattleMachine.Fairness.Run`/`Terminates`,
-  generic `Res` rules over `Rule.Logic`/`Leading`/`Measure`.
-- Negatives/fixtures: an unconditional `P2_threshold` over arbitrary `ResProof.args` (design
-  limitation; `P2_need` + conditional `P2_threshold_args` are proved); stored N2a/N2b or named
-  below-threshold fixtures (the N2 arithmetic probe was ad hoc: `bad : 32 ≤ zero; bad = omega`
-  rejected with `TacticRefused`, exit 1, then deleted; P0/P1/P3 threshold necessity and
-  conditional P2 necessity exist but no named negative corollaries are stored); other N1
-  mutations (wrong per-PC offset, missing return offset). (Valid-level branch-jump rejection
-  and the positive probed-`sub` `Valid` fixture are now proved — see `Check.antt` above.)
+- Soundness: `has_res` itself (the `HasRes` type and O1–O7 are checked), the
+  `InToy`/concrete toy `Program` and `CodeTable`↔Rattle `Program`/`Function`/denotation link,
+  `ResMatch`/`step_match`/`run_match`, `no_calls_fault`/`no_stack_fault`/`no_stack_abort`,
+  termination/`ResFuel`, ending/`MayEndAs`, the `RunB` first-actual-move wrapper, the
+  `first-actions.md §2` witness item, the `valid_sound` → `Keep_B` link, fairness/goal
+  transfer from `project_run`'s local `ErasedRun` into
+  `Keep_B`/`RattleMachine.Fairness.Run`/`Terminates`, generic `Res` rules over
+  `Rule.Logic`/`Leading`/`Measure`.
+- Other open items: the `Allow`/H1 guard; page-coverage theorem and strict `TouchSeq` at the
+  instruction level; `valid_sound` consumption of `Valid.frame`/`Valid.probe`; the
+  step-repertoire/projection-direction issue for `Keep_B`; other N1 mutations (wrong per-PC
+  offset, missing return offset). Valid-level branch-jump rejection, the positive
+  probed-`sub` `Valid` fixture, stored negatives, universal P2 threshold, root credit and
+  `used_eq` are now proved — see `Check.antt`/`Toy.antt` above.
 - Statement/artifacts: restricted Theorem 1 statement, `IsBuiltFrom_φ`, `TableAgree`,
   `Side`, `Handshake_code`, `Handshake_ok`, `NoResidualAbort`, real checker/analyzer, runtime
   code, `RuntimeConfig` fields, manifest generator, evaluation harness.
@@ -270,14 +283,15 @@ present without a soundness theorem; "proved" means a total AnTT proof exists.
 
 ## Residual channels
 
-The toy closes only the stack channel, and only for its toy subset; every other channel
-remains as in [`evaluation-plan.md`](evaluation-plan.md) §11. `blocks_progress: true` /
-`depends_on_claim` means the channel can still satisfy `ensures` and blocks a total
-non-vacuity claim for a program that can reach it.
+The toy formulates the stack channel and checks its specification layer, but it does not yet
+prove closure: `Keep_B` forbids the stack outcomes, and nothing derives `Keep_B` from
+`ResProof`. Every other channel remains as in [`evaluation-plan.md`](evaluation-plan.md) §11.
+`blocks_progress: true` / `depends_on_claim` means the channel can still satisfy `ensures`
+and blocks a total non-vacuity claim for a program that can reach it.
 
 | Channel | Manifest status | blocks_progress | Where it stands at M1 |
 |---|---|---|---|
-| `stack_overflow` | `CLOSED_FOR_TOY_SUBSET_ONLY` | `false` | `Keep_B` forbids `StackFault` and `halted (aborted stack_overflow)`; `project_run` gives a local `ErasedRun` (no fairness/goal transfer yet); fine-grained root-frame link and `has_res` not yet proved; real system closure is an obligation (L1.sound, L2/L3). |
+| `stack_overflow` | `OPEN_PENDING_HAS_RES` | `pending_has_res` | `Keep_B` forbids `StackFault` and `halted (aborted stack_overflow)`; `project_run` gives a local `ErasedRun` (no fairness/goal transfer yet); root-credit and `used_eq` layer checked; `HasRes` type with O1–O7 checked; `has_res` not proved; real system closure is an obligation (L1.sound, L2/L3). |
 | `heap_overflow` | `OPEN` | `true` | P3.2. Toy code tables have no heap operations; no mechanized `InToy` excludes it for real programs. |
 | `table_overflow` | `OPEN` | `true` | `StackStep.table_exhausts` is retained; toy trees have no `for_tables`; generic entries, `with_witness`, generic `dyn` still emit `reserve for_tables`. |
 | `type_overflow` | `OPEN` | `true` | `halts` from `ending` can carry `aborted type_overflow`; excluded only by toy code tables; real layout/type-depth obligation. |
@@ -302,16 +316,16 @@ not built).
 
 | ID | status | Statement / role | Notes |
 |---|---|---|---|
-| `has_res` | OBLIGATION | `ResProof w code K_toy B → Keep_B p w K_toy B` for a defined `InToy p` | L1.sound's toy form; M1 item 3; needs `InToy`/toy `Program`/denotation link and root-frame reconciliation with `Starts_B`; `used_eq` credit not yet used in a theorem |
+| `has_res` | OBLIGATION (`HasRes` type PROVED) | `ResProof w code K_toy B → Keep_B p w K_toy B` for a defined `InToy p` | L1.sound's toy form; M1 item 3. `HasRes` is a checked *type* naming O1–O7; root credit (`root_step_calls`, `entry_le_is_root_guard`) and `used_eq` are checked. Still needs `InToy`/toy `Program`/denotation, `ResMatch`/`step_match`/`run_match`, termination/fuel, ending/`MayEndAs`, and the `RunB` first-move wrapper |
 | `project_run` | PROVED (toy) | fair `RunB`/`Runs_B` + `NoStackFault` projects to an `ErasedRun p {state, step}` via `erased_some`/`erased_same`/`stepB_erased` | proved in `StackMachine.antt` (`project_run`, `project_run_of_runs`); local state/step shape only — no fairness or goal transfer into `Keep_B`/`RattleMachine.Fairness.Run`/`Terminates` yet |
 | `valid_sound` | PROVED (toy) | `Valid code table cert → (r : ToyRun code table cert B) →` live-state `δ`/`d ≤ φ`, `used ≤ B`, and target containment | proved in `Check.antt`; no separate `NoCallFault` premise (live states only; `toy_stop` terminal); no connection to `Keep_B` yet |
 | `valid_sound → Keep_B` | OBLIGATION | link the toy L2 run semantics/`valid_sound` to `Keep_B` and stack projection | M1 item 3; not started |
 | `positive-probed-Valid` | PROVED (toy) | a `Valid` fixture for a probed `sub 8192` (with `TouchSeq`/`ProbeWitness`) | proved in `Check.antt`: `fixtValid : Valid codePosFixt [] fixtCert` (`fixt_probe_witness`, `fixtCheck`/`fixtCheck1`–`4`); certificate-acceptance obligation only (not consumed by `valid_sound`'s live-state clauses) |
 | `jump_probe_valid_level` | PROVED (toy) | package the branch-into-probe rejection at `Valid` level | proved in `Check.antt`: `jump_valid_rejected : Valid codeJump [] cert → cert.δ 6 2 ≡ some d → ⊥`, `jump_valid_rejected_all : Valid codeJump [] cert → ⊥` (uses `jump_probe_rejected_d`) |
-| `P2_threshold_necessity` | OBLIGATION / design limitation | `ResProof T toy_w codeP2 K_toy B → 64 + (x+1)·32 ≤ B` unconditionally over arbitrary `ResProof.args` | `P2_need : Res codeP2 3 n (codeP2 3 [ int u8 (pos x) ]) → 32 * x ≤ n` and conditional `P2_threshold_args : p.args ≡ [ int u8 (pos x) ] → 64 + (x+1)*32 ≤ B` proved; unconditional form is NOT provable from the current `ResProof`/Row design (`ResProof.args` arbitrary) — `[check]`/design limitation |
-| `negative-fixtures` | OBLIGATION | stored N2a/N2b and named below-threshold reject fixtures for P0–P3 | only ad hoc `Neg.antt` `TacticRefused` evidence; P0/P1/P3 threshold necessity and conditional P2 `P2_threshold_args` give non-inhabitance but no stored named negatives |
+| `P2_threshold_necessity` | PROVED (toy) | `ResProof T toy_w codeP2 K_toy ToyArgs B → 8256 ≤ B` unconditionally | round 1: `P2_need`, per-`x` `P2_threshold_args`, and universal `P2_threshold` proved; the old arbitrary-`ResProof.args` obstruction is gone |
+| `negative-fixtures` | PROVED (toy) | stored N2a/N2b and named below-threshold reject fixtures for P0–P3 | `no_P0_at_64` (N2a), `no_P2_at_96` (N2b), `no_P0_at_95`, `no_P1_at_111`, `no_P3_at_103`, `no_P2_x1_at_96`, plus `no_gaps_desc`; replaces the ad hoc `Neg.antt` evidence |
 | `Theorem-1-statement` | OBLIGATION | restricted Theorem 1 statement in AnTT with `IsBuiltFrom_φ`, handshake, ledger, L2/L3 lemmas as parameters | M1 item 5; not written |
-| `L1.credit` | OBLIGATION | along a decorated run, `used = Σ_{(f,w)∈frames} w` (with `used_eq`) and `used ≤ B` | `used_eq` defined, no theorem yet |
+| `L1.credit` | PARTIAL (toy) | along a decorated run, `used = Σ_{(f,w)∈frames} w` (with `used_eq`) and `used ≤ B` | round 1: `used_eq_start/push/restore/_at`, `stack_used_eq`, `used_eq_step` checked; the `used ≤ B` run invariant and its use in `has_res` remain open |
 | `L1.sound` | OBLIGATION | `⊢_res^w p : K@B → Keep^B_K(p)` over the sequential subset | toy instance is `has_res` |
 | `L1.toLogic` | ASSUMED | old component `⊢ p : K` yields `IsCorrect` fields via `Guarantees.Proofs` | existing soundness unchanged; no new link in AnTT |
 | `L1.instantiate` | OBLIGATION | `TableAgree(φ,w,p)` + `∀ x ⊨ requires. Side(φ,B,params(x))` ⇒ concrete `⊢_res^φ p : K@B` | symbolic-to-concrete; `[check]` encoding |
@@ -341,6 +355,7 @@ not built).
 | `RuntimeConfig` wiring | OBLIGATION | update `Budget.antt:26–31`, `runtime/src/config.rt`, `Model`, builders/getters, `codegen/src/program.rt:47–51`, `cli/src/arguments.rt:534–538`, `proofs.rt:645–655`, tests | full literal/test list in [`runtime-notes.md`](runtime-notes.md) §4.3 |
 | model/runtime effective-room lemma | OBLIGATION / `[check]` | from `Launch-valid`/`stack_size_at` to `room_after_claim launch host world`; effective room after `claim_stack` (not raw `RLIMIT_STACK`) | `pick_most`/`pick_sizes` memory caps and `claim_stack` halving can shrink room; `[check]` `B`-relative combination with `entry_rsp`/`r15` |
 | `T_allow`/`Resources` instance | OBLIGATION / `[check]` | concrete `Resources`/`Table ℕ` instance for the full system | toy `Allow`/`Res` are section-parameterized; full system has `RattleSep.Proofs.Model.build_model`; stop trigger (b) not fired |
+| `Allow`/H1 guard | OPEN | `allow_spend`'s `w ≤ m` premise is load-bearing, not a wrapper over unconditional `Ghost.change` | audit H1: `change` is unconditional, so a restore-like update is derivable; `d_call.spend` is not consumed by any soundness lemma |
 | `Leading.Leads` / `ResLeads` / `Measure` | OBLIGATION / `[check]` | generic loop/least-fold integration and `α : ℕ → Measure` for symbolic recursion | toy uses finite P1 unrolling and P2 structural recursion instead |
 | `H_dynstack` | OBLIGATION (M2) | `for_scope`/`allocate_stack`/TLS cumulative room in an active frame ≤ that frame's weight | toy excludes these operators; remains an explicit L1/L3 hypothesis |
 | return-slot/interval refinement | OBLIGATION (M2) | toy `used : ℕ`/`Valid` refines to real bytes-plus-return-slot and interval `[lo,hi]` | M1 proves shape only; `[check]` |
@@ -405,14 +420,15 @@ Handshake notes:
   defined/proved beyond the toy items listed above.
 - No ELF binary, x86 checker, analyzer, runtime preamble, `RuntimeConfig` change, or
   evaluation harness exists.
-- No residual channel other than the toy `stack_overflow` is closed; `stack_overflow` is
-  closed for the toy subset only, and even that awaits `has_res` and the `valid_sound` →
-  `Keep_B` link, with `project_run` giving only a local `ErasedRun` (no fairness/goal
-  transfer yet). Stored negative fixtures, an unconditional P2 threshold (blocked by the
-  arbitrary-`ResProof.args` design; only `P2_need`/`P2_threshold_args` are proved) and the
-  restricted Theorem 1 statement remain open. Valid-level branch-jump rejection
-  (`jump_valid_rejected_all`) and the positive probed-`sub` `Valid` fixture (`fixtValid`) are
-  proved at the toy level.
+- No residual channel is closed. `stack_overflow` is *formulated* for the toy subset
+  (`Keep_B` forbids `StackFault`/`aborted stack_overflow`) but closure is not established:
+  `has_res`, `InToy`, `ResMatch`/`step_match`/`run_match`, termination/fuel, ending/
+  `MayEndAs`, the `valid_sound` → `Keep_B` link and the `RunB` first-move wrapper remain
+  open, and `project_run` gives only a local `ErasedRun` (no fairness/goal transfer yet).
+  Stored negative fixtures, the universal P2 threshold, root credit and `used_eq` are now
+  proved at the toy level. Valid-level branch-jump rejection (`jump_valid_rejected_all`) and
+  the positive probed-`sub` `Valid` fixture (`fixtValid`) are proved. The restricted
+  Theorem 1 statement remains open.
 - This document is hand-authored design-stage text, not the P3.5 generated manifest. The
   `phi_hash`, `side_condition_hash`, `certificate_hash`, `proof_manifest_sha256` and other
   `null` fields will be populated only by the real build/checker/proof pipeline.

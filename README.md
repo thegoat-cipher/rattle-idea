@@ -6,16 +6,19 @@ Research working set for **Phase 3 / RQ1** in [Rattle](https://github.com/anthro
 a Rust-like dependently-typed verified systems language.
 
 This repository is a design, proof-planning and M1-spike repository, not a full implementation.
-Everything here is checked against the Rattle tree at commit `3237c14` (2026-12-20); proposed
-definitions and lemmas are marked **[proposed]** and unresolved points **[check]**. A partial
-M1 toy AnTT library now exists and has been checked under AnTT
-([`m1/rattle/logic/stack/`](m1/rattle/logic/stack/)); **M1 is not green** — `has_res`/`InToy`,
-stored negative fixtures, the arbitrary-`ResProof.args` limitation on an unconditional `P2`
-threshold, and the restricted Theorem 1 statement remain. Kill-gate items **1 and 4 are now
+Everything here is checked against the Rattle tree at commit `3237c14` (commit dated
+2026-12-17; notes checked 2026-12-20); proposed definitions and lemmas are marked
+**[proposed]** and unresolved points **[check]**. A partial M1 toy AnTT library now exists
+and has been checked under AnTT ([`m1/rattle/logic/stack/`](m1/rattle/logic/stack/)) at
+**220 declarations** after round 1; **M1 is not green** — `has_res`/`InToy`, the
+`ResMatch`/termination layer, the `Allow`/H1 guard, the `Keep_B` step repertoire/projection
+direction, and the restricted Theorem 1 statement remain. Round 1 fixed the false
+`has_res` shape (`ResProof` now covers all admitted arguments), stored the N2/below-threshold
+negatives, and proved the universal `P2` threshold at 8256. Kill-gate items **1 and 4 are
 green** (`project_step`/`project_run` as a local `ErasedRun`; `Valid`-level branch-jump
-rejection and positive probed-`sub` `Valid` fixture); criteria 2/3/5/6 are partial or pending
-(see [`m1-status.md`](m1-status.md)). No analyzer, real x86 checker or runtime preamble is
-built.
+rejection and positive probed-`sub` `Valid` fixture); item 2 is largely green, item 3 is
+partial, items 5/6 are pending (see [`m1-status.md`](m1-status.md)). No analyzer, real x86
+checker or runtime preamble is built.
 
 ---
 
@@ -103,7 +106,7 @@ allocating, panicking, multithreaded, or FFI code.
 | [design-decisions.md](design-decisions.md) | D1–D6: residual-abort treatment, handshake refusal semantics (H1), root-budget config, allowance-indexed contracts, symbolic weight table `w` and checked side conditions, P0 interface. |
 | [proof-obligations.md](proof-obligations.md) | L1/L2/L3 proof obligations (`L1.sim`, `L1.credit`, `L1.sound`, `L1.instantiate`, `L2.rsp`, `L2.abi`, `L2.probe`, `L2.dyn`, `L3.cert`, `L3.handshake`, …), the E1–E25 precondition ledger, trusted/proved/assumed inventory, falsification risks. |
 | [m1-killgate.md](m1-killgate.md) | The M1 kill-gate: toy subset, `StackMachine`, `Allow`/`ResRow`/`ResProof` rules, P0–P3 positives and N1–N2 negatives, toy certificate checker, hard exit criteria and stop triggers. |
-| [m1-status.md](m1-status.md) | Current M1 kill-gate status: items 1–6 against §6, what typechecks/proved, what remains, toy deviations and `[check]`s, stop-trigger assessment (a–f), ad hoc N2 evidence, verified check command/result. **M1 is not green.** |
+| [m1-status.md](m1-status.md) | Current M1 kill-gate status: items 1–6 against §6, what typechecks/proved, what remains, toy deviations and `[check]`s, stop-trigger assessment (a–f), stored N2 evidence, verified check command/result. **M1 is not green.** |
 | [STACK-BOUNDED.md](STACK-BOUNDED.md) | M1 partial design-stage `STACK-BOUNDED` manifest (adapts evaluation-plan §11): exact toy checked/defined declarations, residual channels, assumptions/obligations, proposed handshake fields. Not a generated build output. |
 | [p0-budget-interface.md](p0-budget-interface.md) | Proposed P0 canonical budget grammar, weight symbols `w(f)`, table/side-condition hashing, `need_f(params)` vs allowance-indexed clause, reconciled with D6 and the AnTT toy (`[check]` against actual P0). |
 | [m1/](m1/README.md) | Verified partial M1 AnTT toy library at `m1/rattle/logic/stack/` (LF, byte-identical to the checked copy): drop-in instructions, exact check commands/result, environment note. |
@@ -112,6 +115,8 @@ allocating, panicking, multithreaded, or FFI code.
 | [related-work-notes.md](related-work-notes.md) | Primary-source capability table (CompCert, Quantitative CompCert, Stack-Aware CompCert, CompCertELF, CakeML space cost, CerCo, Atmosphere, verifier/resource systems, stack analyzers), novelty framing, BibTeX. |
 | [runtime-notes.md](runtime-notes.md) | Grounded Rattle runtime startup trace (`run_program`, `claim_stack`, `r15`, `main_thunk`), handshake placement, exit statuses, `RuntimeConfig` field/test wiring. |
 | [witness-notes.md](witness-notes.md) | Exact surface syntax, 16 MiB local-array and recursion candidate witnesses, `tests/programs` scan and anchors. |
+| [research/](research/README.md) | 2026-12-22 expansion: related-work audit, hostile review, evaluation design, Rattle source verification, and the index of all six passes. |
+| [audit/](audit/) | 2026-12-22 audits: cross-document consistency, deep M1 library audit, implementation round 1 report. |
 
 **Reading order:** `first-actions.md` → `design-decisions.md` → `proof-obligations.md` →
 `m1-killgate.md` → `m1-status.md` / `m1/README.md` → `STACK-BOUNDED.md` /
@@ -142,6 +147,17 @@ allocating, panicking, multithreaded, or FFI code.
 
 ## Status
 
+**2026-12-22 expansion (read first):** six independent audits/research passes are indexed in
+[`research/README.md`](research/README.md), and implementation round 1 is reported in
+[`audit/implementation-round-1-2026-12-22.md`](audit/implementation-round-1-2026-12-22.md).
+The audits found that `has_res` was **false as stated** (one `ResProof.args` could not cover a
+universal `Keep_B`; P2 at `B = 96` admitted a failing `x = 1` run). Round 1 fixed that design:
+`ResProof` is now a family over an admitted-arguments predicate, `no_P2_at_96` is checked, and
+the tree is green at **220 declarations**. Still open and outranking the notes below:
+`project_step` runs decorated→MIR where L3 needs the converse, and `Keep_B`'s step repertoire
+omits MIR steps. The root notes have been updated for round 1 where they state counts/status;
+the reports hold the full corrections and repair order.
+
 - **Complete (design):** grounded source reading, formal counterexample, instrumented
   semantics definitions, theorem statement + precondition ledger, L1/L2/L3 proof-obligation
   split, M1 kill-gate design, evaluation plan, related-work capability audit, runtime/witness
@@ -149,41 +165,47 @@ allocating, panicking, multithreaded, or FFI code.
 - **M1 partial (verified under AnTT, M1 NOT green):** the toy library at
   [`m1/rattle/logic/stack/`](m1/rattle/logic/stack/) (`antt-project.json`; `Lib`,
   `StackMachine`, `Allow`, `ResJudge`, `Toy`, `Check`) typechecks under Rattle @ `3237c14`
-  with no new `axiom`/trusted primitive: `RattleStack`: 6 modules, 180 declarations admitted,
-  0 rejected, 0 holes; 137 dependency modules elaborated (per module: `Allow` 2, `Check` 80,
-  `Lib` 0, `ResJudge` 4, `StackMachine` 33, `Toy` 61). Proved: `project_step`,
-  `project_run`/`project_run_of_runs` (local `ErasedRun` `state`/`step` shape; no fairness or
-  goal transfer into `Keep_B`/`RattleMachine.Fairness.Run` yet), the P0–P3 derivations
-  (thresholds 96 / 112 / `64+(x+1)·32` / 104), threshold necessity for P0/P1/P3
-  (`P0_threshold` 96, `P1_threshold` 112, `P3_threshold` 104), P2 `P2_need` (`32·x ≤ n`) and
-  conditional `P2_threshold_args` (`p.args ≡ [ int u8 (pos x) ] → 64+(x+1)·32 ≤ B`),
-  `rec_need_eq`, toy L2 `valid_sound : Valid code table cert → (r : ToyRun code table cert B) →`
-  over `ToyState`/`ToyRun` (live states only: `δ`/depth bound, `used ≤ B`, indirect-target
+  with no new `axiom`/trusted primitive: `RattleStack`: 6 modules, **220 declarations
+  admitted**, 0 rejected, 0 holes; 137 dependency modules elaborated (per module: `Allow` 2,
+  `Check` 81, `Lib` 0, `ResJudge` 4, `StackMachine` 56, `Toy` 77; round 0 was 180 with
+  2/80/0/4/33/61). Proved: `project_step`, `project_run`/`project_run_of_runs` (local
+  `ErasedRun` `state`/`step` shape; no fairness or goal transfer into
+  `Keep_B`/`RattleMachine.Fairness.Run` yet), the P0–P3 derivations (P0/P1/P3 universal over
+  `ToyArgs` at 96 / 112 / 104; P2 per `x` at `64+(x+1)·32` plus `P2_universal` at 8256),
+  threshold necessity for P0/P1/P3, `P2_need`, per-`x` `P2_threshold_args` and universal
+  `P2_threshold : ResProof ... ToyArgs B → 8256 ≤ B`, stored negatives `no_P0_at_64` (N2a),
+  `no_P2_at_96` (N2b), `no_P0_at_95`, `no_P1_at_111`, `no_P3_at_103`, `no_P2_x1_at_96`,
+  `rec_need_eq`, root-credit lemmas (`root_step_calls`, `entry_le_is_root_guard`, …), the
+  `used_eq` credit invariant (`used_eq_step`, …), strict `GapsOK` plus `no_gaps_desc`, toy L2
+  `valid_sound : Valid code table cert → (r : ToyRun code table cert B) →` over
+  `ToyState`/`ToyRun` (live states only: `δ`/depth bound, `used ≤ B`, indirect-target
   containment; no `NoCallFault` premise — faulted states are vacuous and `toy_stop` is
-  terminal), `N1_rejected`, `target_closure`,
-  `not_in_5_4`, `drop_rejected`, `jump_probe_rejected_d`/`jump_probe_rejected` (ProbeWitness
-  level), Valid-level branch-jump rejection `jump_valid_rejected`/`jump_valid_rejected_all`,
-  and the positive probed-`sub` `Valid` fixture `fixtValid : Valid codePosFixt [] fixtCert`
-  (`fixt_probe_witness`, `fixtCheck`); `Keep_B` and `ErasedRun` are defined. Still missing:
-  `has_res : ResProof → Keep_B`, `InToy`/concrete toy `Program`/`CodeTable`↔`Program` link,
-  stored N2/below-threshold negative fixtures, an unconditional `P2_threshold` (blocked by
-  the arbitrary `ResProof.args` design — recorded `[check]`/design limitation), the
-  restricted Theorem 1 statement in AnTT, the `first-actions §2` witness mechanization, and
-  the `valid_sound` → `Keep_B` link; `project_run` is a local `ErasedRun` only.
+  terminal), `N1_rejected`, `target_closure`, `not_in_5_4`, `drop_rejected`,
+  `jump_probe_rejected_d`/`jump_probe_rejected` (ProbeWitness level), Valid-level branch-jump
+  rejection `jump_valid_rejected`/`jump_valid_rejected_all`, and the positive probed-`sub`
+  `Valid` fixture `fixtValid : Valid codePosFixt [] fixtCert` (`fixt_probe_witness`,
+  `fixtCheck`); `Keep_B`/`ErasedRun` are defined and `HasRes` is a checked *type* with
+  obligations O1–O7. Still missing: `has_res` itself, `InToy`/concrete toy
+  `Program`/`CodeTable`↔`Program` link, `ResMatch`/`step_match`/`run_match`, termination/fuel,
+  ending/`MayEndAs`, the `RunB` first-move wrapper, the restricted Theorem 1 statement in
+  AnTT, the `first-actions §2` witness mechanization, the `valid_sound` → `Keep_B` link, full
+  page coverage, and the `Allow`/H1 guard; `project_run` is a local `ErasedRun` only.
   See [`m1-status.md`](m1-status.md), [`m1/README.md`](m1/README.md),
   [`STACK-BOUNDED.md`](STACK-BOUNDED.md).
-- **Not built yet:** `has_res`/`InToy`, stored negative fixtures, unconditional `P2` threshold
-  (design limitation) and its `ResProof.args` issue, Theorem 1 statement (M1 item 2/3/5
+- **Not built yet:** `has_res`/`InToy` and the `ResMatch`/`step_match`/`run_match` layer,
+  termination/fuel and the ending/`MayEndAs` analysis, Theorem 1 statement (M1 item 3/5
   remaining pieces); the real x86 checker/analyzer; runtime preamble and `RuntimeConfig`
   fields `main_stack_budget`/`main_runtime_reserve`; evaluation harness; the generated
   `STACK-BOUNDED` manifest (the current [`STACK-BOUNDED.md`](STACK-BOUNDED.md) is a
   design-stage partial manifest); a P0 implementation of
   [`p0-budget-interface.md`](p0-budget-interface.md).
 - **Open `[check]` research obligations:** model-vs-runtime effective-room lemma; concrete
-  `T_allow`/`Resources` instance and `Leading.Leads`/`Measure` instantiation in AnTT;
-  exact `Run`/`Starts_B` packaging (custom toy `FairB`, root-frame charging); toy-to-real
-  refinement (return-slot bytes, interval rsp); M2 cumulative dynamic stack obligation
-  `H_dynstack`; reconciliation of P0's actual format with the proposed
+  `T_allow`/`Resources` instance and `Leading.Leads`/`Measure` instantiation in AnTT; the
+  `Allow`/H1 guard and an `Allow` rule whose spend premise is load-bearing; the
+  `Keep_B` step repertoire and the MIR→decorated projection direction; toy-to-real
+  refinement (return-slot bytes, interval rsp); page coverage and `valid_sound` consumption
+  of `Valid.frame`/`Valid.probe`; M2 cumulative dynamic stack obligation `H_dynstack`;
+  reconciliation of P0's actual format with the proposed
   [`p0-budget-interface.md`](p0-budget-interface.md).
 
 ### M1 kill-gate (status)
@@ -195,35 +217,36 @@ allocating, panicking, multithreaded, or FFI code.
    typechecks — **GREEN: all listed types including `project_run` typecheck; `project_step`
    and `project_run`/`project_run_of_runs` proved; no trusted edits/axioms. `project_run`
    yields a local `ErasedRun` (`state`/`step` shape); no fairness or goal transfer into
-   `Keep_B`/`RattleMachine.Fairness.Run` yet; root-frame link to `ResProof.entry_le` remains
-   for `has_res`.**
+   `Keep_B`/`RattleMachine.Fairness.Run` yet; the root-frame link to `ResProof.entry_le` is
+   checked (`root_step_calls`, `entry_le_is_root_guard`); the `RunB` first-move wrapper
+   remains for `has_res`.**
 2. `Allow` + `⊢_res^w` rules check P0–P3 with thresholds 96 / 112 / `64+(x+1)·32` / 104;
-   negatives N2 fail; no free restore entailment — **`Allow`/`ResJudge` and all four
-   positives proved; threshold necessity proved for P0/P1/P3 (96 / 112 / 104); P2 `P2_need`
-   and conditional `P2_threshold_args` proved; no restore entailment; an unconditional
-   `P2` threshold over arbitrary `ResProof.args` is not provable from the current
-   `ResProof`/Row design (`[check]`/design limitation); generic `Rule.Logic`/`Leads`/`Measure`
-   rules and stored below-threshold/N2 negatives remain (N2 evidence ad hoc); subtraction
-   guards are separate explicit `≤` premises (strict wording caveat).**
+   negatives N2 fail; no free restore entailment — **largely green after round 1:
+   `ResProof` is a family over `Admitted` arguments; P0/P1/P3 positives are universal over
+   `ToyArgs`; P2 is per-`x` plus universal at `B ≥ 8256`, with unconditional `P2_threshold`;
+   stored negatives N2a/N2b and below-threshold fixtures are checked; `GapsOK` is strict.
+   Open: the `allow_spend` guard is a wrapper over unconditional `Ghost.change` (`Allow`/H1);
+   generic `Rule.Logic`/`Leads`/`Measure` rules; subtraction guards are separate explicit
+   `≤` premises (strict wording caveat).**
 3. `Keep^B` defined and `has_res : ResProof → Keep^B` proved for the toy subset —
-   **`Keep_B` defined; `has_res` not proved; no `InToy`/concrete toy `Program`; witness not
-   mechanized.**
+   **`Keep_B` defined; `HasRes` is a checked type with O1–O7; `has_res` not proved;
+   `InToy`/concrete toy `Program`, `ResMatch`/`step_match`/`run_match`, termination/fuel,
+   ending/`MayEndAs` and the witness remain open.**
 4. Toy L2 `Valid`/`valid_sound` check, N1 fixtures and probe-predecessor/negative-target
    rejections pass — **GREEN: `Valid`, `N1_rejected`, `target_closure`, `drop_rejected`,
    `jump_probe_rejected_d`/`jump_probe_rejected`, Valid-level branch-jump rejection
    (`jump_valid_rejected`, `jump_valid_rejected_all`), positive probed-`sub` `Valid` fixture
-   (`fixtValid`), `ToyState`/`ToyRun`/`NoCallFault` and `valid_sound` proved. Note:
-   `valid_sound` does not yet connect to `Keep_B`; N2/below-threshold fixtures remain under
-   item 2.**
+   (`fixtValid`), `ToyState`/`ToyRun`/`NoCallFault`, `valid_sound` and `no_gaps_desc` proved.
+   Note: `valid_sound` does not yet connect to `Keep_B`; full page coverage remains open.**
 5. Restricted Theorem 1 statement with `IsBuiltFrom_φ`, handshake and ledger as named
    parameters typechecks — **not written.**
 6. `STACK-BOUNDED.md` checked-versus-assumed manifest — **delivered as design-stage partial
-   manifest, not generated build output; refreshed with the 180-declaration check.**
+   manifest, not generated build output; refreshed with the 220-declaration round-1 check.**
 
 If those fail inside the time box, stop and rescope before building the analyzer. Per the
 stop rule, do not build the analyzer, real x86 checker, runtime preamble or E1–E10 harness
-until item 3 (`has_res`), the remaining item-2 pieces and Theorem 1 are discharged and
-criteria 1–4 are green. Details and the 32-week (~7.5-month) breakdown are in
+until item 3 (`has_res`), the `Allow`/H1 caveat, the step-repertoire/projection-direction fix
+and Theorem 1 are discharged and criteria 1–4 are green. Details and the 32-week (~7.5-month) breakdown are in
 [`m1-killgate.md`](m1-killgate.md) §6.
 
 ## Provenance
@@ -233,4 +256,4 @@ criteria 1–4 are green. Details and the 32-week (~7.5-month) breakdown are in
 - M1 AnTT library verified on Windows with a locally built `antt` from the `antt/` directory
   at `3237c14`; environment notes and check commands are in [`m1/README.md`](m1/README.md).
 - This repository is a standalone research working set; it does not modify the Rattle tree.
-- Commit identity for this repository: `cipher <silver wolf>`.
+- Commit identity for this repository: `cipher`.

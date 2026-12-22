@@ -9,6 +9,7 @@ from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌*◌, ◌≤◌, ◌<◌, �
 from RattleAssertions.Assertion {𝓁} use Resources
 from RattleAssertions.Ghost {𝓁} use Table
 from RattleDenotation.Operations use Call, Invocation, Op, Room, call, for_frame, reserve
+from RattleDenotation.Program use Program
 from RattleGuarantees.Guarantee use Claim, usual_assumptions
 from RattleIntegers.Integer use pos
 from RattleLanguage.Syntax use FunctionId, Ty, u8
@@ -17,6 +18,7 @@ from RattleLanguage.Value use Callee, Value
 from RattleStack.Allow {𝓁} use Allow, allow_spend
 from RattleStack.ResJudge {𝓁} use
     CodeTable, Res, ResProof, ResRow, d_call, d_choose, d_reserve, d_ret
+from RattleStack.StackMachine use Keep_B, ToyArgs, root_calls_guard
 from RattleTrees.Node use Arity, Choice, Node, choose, fault, fin, op, ret, ω, ◌⊕◌
 from native.Nat use zero-lt-suc
 from RattleTrees.Proofs.Tree use root-node
@@ -130,8 +132,9 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
 
   -- ---- P0: main calls f once
 
-  abbrev rowP0 : ResRow T toy_w codeP0 0 []
-  rowP0 = record {
+  -- P0's code ignores its arguments, so one row serves every admitted list.
+  abbrev rowP0 : (args : List Value) → ResRow T toy_w codeP0 0 args
+  rowP0 args = record {
     need = 32;
     body = λ n h. frame_res codeP0 0 n (call_tree 1 [] λ _. ret0)
       (d_call {g = 0} n (callee_of 1) [] u8c (λ _. ret0) h
@@ -140,12 +143,11 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
         (λ v. ret0_res codeP0 0 n));
   }
 
-  abbrev P0 : (B : ℕ) → 96 ≤ B → ResProof T toy_w codeP0 K_toy B
+  abbrev P0 : (B : ℕ) → 96 ≤ B → ResProof T toy_w codeP0 K_toy ToyArgs B
   P0 B hB = record {
-    args = [];
-    row0 = rowP0;
     entry_le = omega;
-    entry_need = omega;
+    row = λ args h. rowP0 args;
+    entry_need = λ args h. omega;
   }
 
   -- ---- P1: a three-trip loop
@@ -159,8 +161,8 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
   abbrev loop3_res : (n : ℕ) → Res T toy_w codeP1 2 n loop3
   loop3_res n = d_choose {g = 2} n (fin 0) (λ _. loop2) (λ _. loop2_res n)
 
-  abbrev rowP1 : ResRow T toy_w codeP1 0 []
-  rowP1 = record {
+  abbrev rowP1 : (args : List Value) → ResRow T toy_w codeP1 0 args
+  rowP1 args = record {
     need = 48;
     body = λ n h. frame_res codeP1 0 n (call_tree 2 [] λ _. ret0)
       (d_call {g = 0} n (callee_of 2) [] u8c (λ _. ret0) h
@@ -169,12 +171,11 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
         (λ v. ret0_res codeP1 0 n));
   }
 
-  abbrev P1 : (B : ℕ) → 112 ≤ B → ResProof T toy_w codeP1 K_toy B
+  abbrev P1 : (B : ℕ) → 112 ≤ B → ResProof T toy_w codeP1 K_toy ToyArgs B
   P1 B hB = record {
-    args = [];
-    row0 = rowP1;
     entry_le = omega;
-    entry_need = omega;
+    row = λ args h. rowP1 args;
+    entry_need = λ args h. omega;
   }
 
   -- ---- P2: recursion on a u8 argument
@@ -214,13 +215,78 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
         (λ v. ret0_res codeP2 0 n));
   }
 
+  -- The per-`x` argument contract: exactly the one list P2's recursion was proved for.
+  abbrev P2Args : (x : ℕ) → List Value → Type 0
+  P2Args x args = args ≡ [ Value.int u8 (pos x) ]
+
   abbrev P2 : (x : ℕ) → x < 256 → (B : ℕ) → 64 + (x + 1) * 32 ≤ B
-      → ResProof T toy_w codeP2 K_toy B
+      → ResProof T toy_w codeP2 K_toy (P2Args x) B
   P2 x hx B hB = record {
-    args = [ Value.int u8 (pos x) ];
-    row0 = rowP2 x;
     entry_le = omega;
-    entry_need = subst (λ k. 32 + k ≤ B - 64) (sym (rec_need_eq x)) omega;
+    row = λ args h. record {
+      need = (rowP2 x).need;
+      body = λ n hn.
+        subst (λ a. Res T toy_w codeP2 0 n (codeP2 0 a)) (sym h)
+          ((rowP2 x).body n hn);
+    };
+    entry_need = λ args h.
+      subst (λ k. 32 + k ≤ B - 64) (sym (rec_need_eq x)) omega;
+  }
+
+  -- ---- P2 at a universal budget: every admitted argument, worst case x = 255.
+
+  abbrev rowP2_nil : ResRow T toy_w codeP2 0 []
+  rowP2_nil = record {
+    need = 32;
+    body = λ n h. frame_res codeP2 0 n (call_tree 3 [] λ _. ret0)
+      (d_call {g = 0} n (callee_of 3) [] u8c (λ _. ret0) h
+        (allow_spend T {m = n} {w = 32} h)
+        (leaf_res codeP2 3 (n - 32))
+        (λ v. ret0_res codeP2 0 n));
+  }
+
+  abbrev rowP2_single : (v : Value)
+      → ((x : ℕ) × (x < 256) × (v ≡ Value.int u8 (pos x)))
+      → ResRow T toy_w codeP2 0 (v ∷ [])
+  rowP2_single v h = record {
+    need = (rowP2 h.0).need;
+    body = λ n hn.
+      subst (λ a. Res T toy_w codeP2 0 n (codeP2 0 a))
+        (sym (ap (λ z. z ∷ []) h.2))
+        ((rowP2 h.0).body n hn);
+  }
+
+  abbrev rowP2_any : (args : List Value) → ToyArgs args
+      → ResRow T toy_w codeP2 0 args
+  rowP2_any args =
+    elim args as (λ a. ToyArgs a → ResRow T toy_w codeP2 0 a) [
+    | [] ↦ λ h. rowP2_nil
+    | v ∷ rest ↦
+      elim rest as (λ r. ToyArgs (v ∷ r) → ResRow T toy_w codeP2 0 (v ∷ r)) [
+      | [] ↦ λ h. rowP2_single v h
+      | w ∷ tl ↦ λ h. absurd h
+      ]
+    ]
+
+  abbrev rowP2_any_need : (args : List Value) (h : ToyArgs args)
+      → (rowP2_any args h).need ≤ 8192
+  rowP2_any_need args =
+    elim args as (λ a. (h : ToyArgs a) → (rowP2_any a h).need ≤ 8192) [
+    | [] ↦ λ h. omega
+    | v ∷ rest ↦
+      elim rest as (λ r. (h : ToyArgs (v ∷ r)) → (rowP2_any (v ∷ r) h).need ≤ 8192) [
+      | [] ↦ λ h.
+        subst (λ k. 32 + k ≤ 8192) (sym (rec_need_eq h.0)) (omega (h.1))
+      | w ∷ tl ↦ λ h. absurd h
+      ]
+    ]
+
+  abbrev P2_universal : (B : ℕ) → 8256 ≤ B
+      → ResProof T toy_w codeP2 K_toy ToyArgs B
+  P2_universal B hB = record {
+    entry_le = omega;
+    row = rowP2_any;
+    entry_need = λ args h. omega (rowP2_any_need args h, hB);
   }
 
   -- ---- P3: two-target indirect call
@@ -244,19 +310,18 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
     | suc _ ↦ p3_call5 n (omega)
   ]
 
-  abbrev rowP3 : ResRow T toy_w codeP3 0 []
-  rowP3 = record {
+  abbrev rowP3 : (args : List Value) → ResRow T toy_w codeP3 0 args
+  rowP3 args = record {
     need = 40;
     body = λ n h. frame_res codeP3 0 n (node (choose (fin 1) p3_next))
       (d_choose {g = 0} n (fin 1) p3_next (p3_branch_res n h));
   }
 
-  abbrev P3 : (B : ℕ) → 104 ≤ B → ResProof T toy_w codeP3 K_toy B
+  abbrev P3 : (B : ℕ) → 104 ≤ B → ResProof T toy_w codeP3 K_toy ToyArgs B
   P3 B hB = record {
-    args = [];
-    row0 = rowP3;
     entry_le = omega;
-    entry_need = omega;
+    row = λ args h. rowP3 args;
+    entry_need = λ args h. omega;
   }
 
   -- ---- Necessity for P0 (attempt: root extraction).
@@ -372,13 +437,14 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
         root-node (op (inr (call (callee_of 1) [] u8c)) (λ _. ret0)) in
     Res_at_call child hcall
 
+  -- The entry threshold is forced by the empty argument list alone.
   abbrev P0_threshold :
-      (B : ℕ) → ResProof T toy_w codeP0 K_toy B → 96 ≤ B
+      (B : ℕ) → ResProof T toy_w codeP0 K_toy ToyArgs B → 96 ≤ B
   P0_threshold B p =
-    let body : Res T toy_w codeP0 0 (B - 64) (codeP0 0 p.args) =
-      p.row0.body (B - 64) p.entry_need in
-    let h32 : 32 ≤ B - 64 = P0_need p.args (B - 64) body in
-    omega
+    let r : ResRow T toy_w codeP0 0 [] = p.row [] tt in
+    let body : Res T toy_w codeP0 0 r.need (codeP0 0 []) = r.body r.need omega in
+    let h32 : 32 ≤ r.need = P0_need [] r.need body in
+    omega (h32, p.entry_need [] tt)
 
   abbrev P1_need :
       (args : List Value) (n : ℕ)
@@ -396,12 +462,12 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
     Res_at_call child hcall
 
   abbrev P1_threshold :
-      (B : ℕ) → ResProof T toy_w codeP1 K_toy B → 112 ≤ B
+      (B : ℕ) → ResProof T toy_w codeP1 K_toy ToyArgs B → 112 ≤ B
   P1_threshold B p =
-    let body : Res T toy_w codeP1 0 (B - 64) (codeP1 0 p.args) =
-      p.row0.body (B - 64) p.entry_need in
-    let h48 : 48 ≤ B - 64 = P1_need p.args (B - 64) body in
-    omega
+    let r : ResRow T toy_w codeP1 0 [] = p.row [] tt in
+    let body : Res T toy_w codeP1 0 r.need (codeP1 0 []) = r.body r.need omega in
+    let h48 : 48 ≤ r.need = P1_need [] r.need body in
+    omega (h48, p.entry_need [] tt)
 
   abbrev arity_tag : Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value) → ℕ
   arity_tag (choose (fin _) _) = zero
@@ -455,12 +521,12 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
     Res_at_call branch hcall
 
   abbrev P3_threshold :
-      (B : ℕ) → ResProof T toy_w codeP3 K_toy B → 104 ≤ B
+      (B : ℕ) → ResProof T toy_w codeP3 K_toy ToyArgs B → 104 ≤ B
   P3_threshold B p =
-    let body : Res T toy_w codeP3 0 (B - 64) (codeP3 0 p.args) =
-      p.row0.body (B - 64) p.entry_need in
-    let h40 : 40 ≤ B - 64 = P3_need p.args (B - 64) body in
-    omega
+    let r : ResRow T toy_w codeP3 0 [] = p.row [] tt in
+    let body : Res T toy_w codeP3 0 r.need (codeP3 0 []) = r.body r.need omega in
+    let h40 : 40 ≤ r.need = P3_need [] r.need body in
+    omega (h40, p.entry_need [] tt)
 
   -- ---- Necessity for P2: the recursive per-call bound and the root threshold.
 
@@ -486,29 +552,118 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
     let h32 : 32 ≤ n = got.0 in
     omega (h32, P2_need k (n - 32) got.1)
 
-  abbrev P2_threshold_args :
-      (B : ℕ) (x : ℕ) (p : ResProof T toy_w codeP2 K_toy B)
-      → (p.args ≡ [ Value.int u8 (pos x) ])
-      → 64 + (x + 1) * 32 ≤ B
-  P2_threshold_args B x p args_eq =
-    let body : Res T toy_w codeP2 0 (B - 64) (codeP2 0 p.args) =
-      p.row0.body (B - 64) p.entry_need in
-    let h : res_root body ≡ op (inl (reserve for_frame))
-          (λ _. call_tree 3 p.args (λ _. ret0)) =
-      sym (res_root_eq body) ∙
+  -- The root bound: main's frame plus the recursive call's need.
+  abbrev P2_root_need :
+      (x : ℕ) (n : ℕ)
+      → Res T toy_w codeP2 0 n (codeP2 0 [ Value.int u8 (pos x) ])
+      → 32 + 32 * x ≤ n
+  P2_root_need x n r =
+    let h : res_root r ≡ op (inl (reserve for_frame))
+          (λ _. call_tree 3 [ Value.int u8 (pos x) ] (λ _. ret0)) =
+      sym (res_root_eq r) ∙
         root-node (op (inl (reserve for_frame))
-          (λ _. call_tree 3 p.args (λ _. ret0))) in
-    let child : Res T toy_w codeP2 0 (B - 64)
-          (call_tree 3 p.args (λ _. ret0)) =
-      Res_at_reserve body h in
+          (λ _. call_tree 3 [ Value.int u8 (pos x) ] (λ _. ret0))) in
+    let child : Res T toy_w codeP2 0 n
+          (call_tree 3 [ Value.int u8 (pos x) ] (λ _. ret0)) =
+      Res_at_reserve r h in
     let hcall : res_root child ≡
-        op (inr (call (callee_of 3) p.args u8c)) (λ _. ret0) =
+        op (inr (call (callee_of 3) [ Value.int u8 (pos x) ] u8c)) (λ _. ret0) =
       sym (res_root_eq child) ∙
-        root-node (op (inr (call (callee_of 3) p.args u8c)) (λ _. ret0)) in
+        root-node (op (inr (call (callee_of 3) [ Value.int u8 (pos x) ] u8c))
+          (λ _. ret0)) in
     let got = Res_at_call_full child hcall in
-    let ok : Res T toy_w codeP2 3 ((B - 64) - 32)
-          (codeP2 3 [ Value.int u8 (pos x) ]) =
-      subst (λ a. Res T toy_w codeP2 3 ((B - 64) - 32) (codeP2 3 a)) args_eq got.1 in
-    let hx : 32 * x ≤ (B - 64) - 32 = P2_need x ((B - 64) - 32) ok in
-    let h32 : 32 ≤ B - 64 = got.0 in
-    omega (h32, hx)
+    let hrec : 32 * x ≤ n - 32 = P2_need x (n - 32) got.1 in
+    omega (got.0, hrec)
+
+  abbrev P2_threshold_args :
+      (B : ℕ) (x : ℕ)
+      → ResProof T toy_w codeP2 K_toy (P2Args x) B
+      → 64 + (x + 1) * 32 ≤ B
+  P2_threshold_args B x p =
+    let r : ResRow T toy_w codeP2 0 [ Value.int u8 (pos x) ] =
+      p.row [ Value.int u8 (pos x) ] refl in
+    let body : Res T toy_w codeP2 0 r.need
+          (codeP2 0 [ Value.int u8 (pos x) ]) = r.body r.need omega in
+    let hx : 32 + 32 * x ≤ r.need = P2_root_need x r.need body in
+    omega (hx, p.entry_need [ Value.int u8 (pos x) ] refl)
+
+  -- The universal threshold over every admitted argument: the worst case is x = 255.
+  abbrev P2_threshold :
+      (B : ℕ) → ResProof T toy_w codeP2 K_toy ToyArgs B → 8256 ≤ B
+  P2_threshold B p =
+    let arg : List Value = [ Value.int u8 (pos 255) ] in
+    let harg : ToyArgs arg = (255, omega, refl) in
+    let r : ResRow T toy_w codeP2 0 arg = p.row arg harg in
+    let body : Res T toy_w codeP2 0 r.need (codeP2 0 arg) = r.body r.need omega in
+    let hx : 32 + 32 * 255 ≤ r.need = P2_root_need 255 r.need body in
+    omega (hx, p.entry_need arg harg)
+
+  -- N2a: no proof at main's own frame alone (P0 at B = 64).
+  abbrev no_P0_at_64 :
+      (B : ℕ) → ResProof T toy_w codeP0 K_toy ToyArgs B → B ≡ 64 → ⊥
+  no_P0_at_64 B p eq = omega (subst (λ k. 96 ≤ k) eq (P0_threshold B p))
+
+  -- N2b: the audit's counterexample is not constructible under the universal predicate.
+  abbrev no_P2_at_96 :
+      (B : ℕ) → ResProof T toy_w codeP2 K_toy ToyArgs B → B ≡ 96 → ⊥
+  no_P2_at_96 B p eq =
+    let arg : List Value = [ Value.int u8 (pos 1) ] in
+    let harg : ToyArgs arg = (1, omega, refl) in
+    let r : ResRow T toy_w codeP2 0 arg = p.row arg harg in
+    let body : Res T toy_w codeP2 0 r.need (codeP2 0 arg) = r.body r.need omega in
+    let hx : 32 + 32 * 1 ≤ r.need = P2_root_need 1 r.need body in
+    omega (hx, p.entry_need arg harg, eq)
+
+  -- Stored below-threshold non-inhabitance for P0/P1/P3 and the per-`x` P2 form.
+  abbrev no_P0_at_95 :
+      (B : ℕ) → ResProof T toy_w codeP0 K_toy ToyArgs B → B ≡ 95 → ⊥
+  no_P0_at_95 B p eq = omega (subst (λ k. 96 ≤ k) eq (P0_threshold B p))
+
+  abbrev no_P1_at_111 :
+      (B : ℕ) → ResProof T toy_w codeP1 K_toy ToyArgs B → B ≡ 111 → ⊥
+  no_P1_at_111 B p eq = omega (subst (λ k. 112 ≤ k) eq (P1_threshold B p))
+
+  abbrev no_P3_at_103 :
+      (B : ℕ) → ResProof T toy_w codeP3 K_toy ToyArgs B → B ≡ 103 → ⊥
+  no_P3_at_103 B p eq = omega (subst (λ k. 104 ≤ k) eq (P3_threshold B p))
+
+  abbrev no_P2_x1_at_96 :
+      (B : ℕ) → ResProof T toy_w codeP2 K_toy (P2Args 1) B → B ≡ 96 → ⊥
+  no_P2_x1_at_96 B p eq =
+    omega (subst (λ k. 64 + (1 + 1) * 32 ≤ k) eq (P2_threshold_args B 1 p))
+
+  -- Root credit: `entry_le` is exactly the guard of the first `calls` to main once the
+  -- root has accumulated zero use and main's id is zero. `root_step_calls` in
+  -- StackMachine shows the root step is that `calls`, not `calls_fault`; `root_step_head`
+  -- shows its pushed frame is `(0, w 0)`.
+  abbrev entry_le_is_root_guard :
+      {w : FunctionId → ℕ} {code : CodeTable} {K : Claim {0, 0}}
+      {Admitted : List Value → Type 0} {B : ℕ} {used : ℕ} {g : FunctionId}
+      (p : ResProof T w code K Admitted B)
+      (hused : used ≡ zero) (hg : g ≡ zero)
+      → used + w g ≤ B
+  entry_le_is_root_guard {w = w} p hused hg =
+    root_calls_guard {w = w} hused hg p.entry_le
+
+  -- The `has_res` obligation, as a checked type. It is not proved here; the named
+  -- remaining obligations are:
+  --   O1  `InToy p code`: a disciplined `Program` → `CodeTable` relation with
+  --        `enter_agree`, `ToyCode` (no fault/abort/table/scope), and `main = 0`.
+  --   O2  `K` content: `Res`/`ResProof` carry no `ensures`/`total` data, so the
+  --        `ret0`/status-0 fact must come from `InToy`/`ToyCode` (audit C1).
+  --   O3  `ResMatch`: a relation between the current `Res` derivation (plus a context
+  --        of saved `then_ok` continuations) and the decorated `Thread`.
+  --   O4  `step_match`: preservation of O3 plus `stack_used_eq`/`used_eq_step` under
+  --        each of the seven `StackStep` constructors; `calls_fault` is excluded by the
+  --        credit invariant (`st.used + n = B` vs the `over` premise).
+  --   O5  Termination/fuel: `FairB` is progress, not termination; a finite `ResFuel`
+  --        (or a supplied measure) must bound the derivation and its saved contexts.
+  --   O6  Ending analysis: `ToyCode` excludes `faulted`/`user_abort`/`stack_overflow`;
+  --        `MayEndAs K_toy` for `returned ret0v` and the allowed table overflow.
+  --   O7  Assemble O1–O6 into the four conjuncts of `Keep_B` (audit f.4 Stages 4–10).
+  abbrev HasRes :
+      (InToy : Program → CodeTable → Type 0)
+      (p : Program) (w : FunctionId → ℕ) (code : CodeTable)
+      (K : Claim {0, 0}) (B : ℕ) → Type (𝓁 + 2)
+  HasRes InToy p w code K B =
+      InToy p code → ResProof T w code K ToyArgs B → Keep_B p w K B

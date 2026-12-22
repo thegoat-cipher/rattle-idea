@@ -49,11 +49,17 @@ TouchSeq cert f d code start (k ∷ rest) =
   × (cert.δ f start ≡ some d)
   × TouchSeq cert f d code (suc start) rest
 
--- Successive touch depths stay within a page, and the big subtraction reaches
--- the next page in no fewer than a page of touches.
+-- Successive touch depths strictly increase, stay within a page of the previous touch,
+-- and the big subtraction is reached from the last touch. The strict step is what makes
+-- a descending sequence such as `[4096, 4095]` fail: it can never return to page 0.
 abbrev GapsOK : (imm prev : ℕ) → List ℕ → Type 0
 GapsOK imm prev [] = imm ≤ prev + 4096
-GapsOK imm prev (k ∷ rest) = (k ≤ prev + 4096) × GapsOK imm k rest
+GapsOK imm prev (k ∷ rest) = (prev < k) × (k ≤ prev + 4096) × GapsOK imm k rest
+
+-- The descending pair from the audit is rejected by the strict step: the second touch
+-- would have to satisfy `4096 < 4095`.
+abbrev no_gaps_desc : ¬ GapsOK 8191 zero [ 4096, 4095 ]
+no_gaps_desc h = omega (h.2.0)
 
 -- No jump or branch targets a probe sequence (from its first touch through its sub).
 abbrev AvoidsOne : Instr → (q pc : ℕ) → Type 0
@@ -662,7 +668,7 @@ fixt_probe_witness f = record {
   nonempty = omega;
   fits = omega;
   touches = (refl, refl, tt);
-  gaps = (omega, omega);
+  gaps = (omega, omega, omega);
   avoids = (tt, (tt, (tt, (tt, tt))));
 }
 

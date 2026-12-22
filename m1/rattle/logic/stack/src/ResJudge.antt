@@ -54,10 +54,14 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
     pub need : ℕ
     pub body : (n : ℕ) → need ≤ n → Res w code g n (code g args)
 
-  -- A proof for the whole toy program: one root invocation's row and entry conditions.
-  pub record ResProof (w : FunctionId → ℕ) (code : CodeTable) (K : Claim {0, 0}) (B : ℕ)
-      : Type (𝓁 + 2) where
-    pub args : List Value
-    pub row0 : ResRow w code 0 args
+  -- A proof for the whole toy program: a row for every root argument list admitted by
+  -- `Admitted`, plus the entry conditions. `Admitted` is the argument contract (in the toy,
+  -- `ToyArgs` from StackMachine); keeping it a parameter leaves this module below the
+  -- decorated machine. The single-argument-list `args` field is gone: a `ResProof` no longer
+  -- proves one arbitrary list, it proves every admitted list.
+  pub record ResProof (w : FunctionId → ℕ) (code : CodeTable) (K : Claim {0, 0})
+      (Admitted : List Value → Type 0) (B : ℕ) : Type (𝓁 + 2) where
     pub entry_le : w 0 ≤ B
-    pub entry_need : row0.need ≤ B - w 0
+    pub row : (args : List Value) → Admitted args → ResRow w code 0 args
+    pub entry_need : (args : List Value) → (h : Admitted args)
+        → (row args h).need ≤ B - w 0

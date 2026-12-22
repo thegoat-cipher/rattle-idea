@@ -648,7 +648,7 @@ versus a `tests`-only development library) so trusted definitions stay untouched
 
 ---
 
-*Commit identity for this project: `cipher` / `silver wolf` (set globally on this machine).*
+*Commit identity for this project: `cipher`.*
 
 ---
 
