@@ -1,0 +1,20 @@
+// Candidate RQ1 witness W-rec: non-tail recursion, terminating in MIR, deep at run time.
+// [check] Not compiled or run: no prebuilt rattle binary was found (2026-12-23).
+// A termination size for `depth` is needed in proofs/Invariants.antt; see witnesses/README.md.
+#[total]
+fn depth(n: u32) -> u8
+    ensures { result ≡ 0 }
+{
+    if n == 0 {
+        0
+    } else {
+        0u8.wrapping_add(depth(n - 1))
+    }
+}
+
+#[total]
+fn main() -> u8
+    ensures { result ≡ 0 }
+{
+    depth(10_000_000)
+}

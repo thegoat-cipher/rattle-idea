@@ -1,0 +1,10 @@
+// Candidate RQ1 witness W-frame: 5 MiB local array (5,242,880 bytes).
+// [check] Not compiled or run: no prebuilt rattle binary was found (2026-12-23).
+#[total]
+fn main() -> u8
+    ensures { result ≡ 0 }
+{
+    let big = [0u8; 5_242_880];
+    let _kept = core::hint::black_box(&big);
+    0
+}

@@ -526,6 +526,126 @@ used_eq_step (returns {fr = fr} {rest = rest} le awake) h =
 used_eq_step (halts h awake) hu = tt
 used_eq_step (table_exhausts h awake) hu = tt
 
+-- ---- The live-use bound: every live state reached from a state with `used ≤ B`
+-- stays within `B`. The two credit invariants (`stack_used_eq` and `used_le_B`) are
+-- preserved together by every `StackStep`, including the fault step (where the bound
+-- is vacuous).
+
+abbrev pub used_le_B : (B : ℕ) → StackState → Type 0
+used_le_B B (live st world) = st.used ≤ B
+used_le_B B (halted outcome trace) = Unit {0}
+used_le_B B (stack_fault st) = Unit {0}
+
+abbrev pub used_le_B_step :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {s s' : StackState}
+    → StackStep p w B s s' → used_le_B B s → used_le_B B s'
+used_le_B_step (chooses next callers choice awake) h = h
+used_le_B_step (reserves room next callers awake) h = h
+used_le_B_step (calls callee arguments result next callers le awake) h = omega (le)
+used_le_B_step (calls_fault callee arguments result next callers over awake) h = tt
+used_le_B_step (returns {fr = fr} le awake) h = omega (h)
+used_le_B_step (halts h awake) hu = tt
+used_le_B_step (table_exhausts h awake) hu = tt
+
+abbrev pub stack_good : (w : FunctionId → ℕ) → (B : ℕ) → StackState → Type 0
+stack_good w B s = stack_used_eq s × used_le_B B s
+
+abbrev pub stack_good_step :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {s s' : StackState}
+    → StackStep p w B s s' → stack_good w B s → stack_good w B s'
+stack_good_step {w = w} {B = B} step (heq , hle) =
+  (used_eq_step {w = w} step heq, used_le_B_step step hle)
+
+abbrev pub used_le_B_stepB :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {s s' : StackState}
+    → StepB p w B s s' → used_le_B B s → used_le_B B s'
+used_le_B_stepB (actual step) h = used_le_B_step step h
+used_le_B_stepB stutter h = h
+
+abbrev pub stack_good_stepB :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {s s' : StackState}
+    → StepB p w B s s' → stack_good w B s → stack_good w B s'
+stack_good_stepB (actual step) h = stack_good_step step h
+stack_good_stepB stutter h = h
+
+abbrev pub starts_used_le :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    → (r : RunB p w B inv) → Starts_B p inv (r.state zero)
+    → used_le_B B (r.state zero)
+starts_used_le {p = p} {B = B} {inv = inv} r hs =
+  elim (r.state zero) as (λ s. Starts_B p inv s → used_le_B B s) [
+  | live st world ↦ λ h. omega (h.2)
+  | halted outcome trace ↦ λ h. absurd h
+  | stack_fault st ↦ λ h. absurd h
+  ] hs
+
+abbrev pub starts_stack_good_live :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    {st : StackThread} {world : World}
+    → Starts_B p inv (live st world) → stack_good w B (live st world)
+starts_stack_good_live {w = w} {st = st} h =
+  let hue : st.used ≡ frame_sum st.frames =
+    subst (λ k. st.used ≡ k) (sym (ap frame_sum h.1)) h.2 in
+  (hue, omega (h.2))
+
+abbrev pub run_good :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    → (r : RunB p w B inv) → (t : ℕ)
+    → stack_good w B (r.state zero) → stack_good w B (r.state t)
+run_good r zero h = h
+run_good r (suc t) h = stack_good_stepB (r.step t) (run_good r t h)
+
+abbrev pub run_used_le :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    → (r : RunB p w B inv) → (t : ℕ)
+    → used_le_B B (r.state zero) → used_le_B B (r.state t)
+run_used_le r zero h = h
+run_used_le r (suc t) h = used_le_B_stepB (r.step t) (run_used_le r t h)
+
+abbrev pub starts_good :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    → (r : RunB p w B inv) → Starts_B p inv (r.state zero)
+    → stack_good w B (r.state zero)
+starts_good {p = p} {w = w} {B = B} {inv = inv} r hs =
+  elim (r.state zero) as (λ s. Starts_B p inv s → stack_good w B s) [
+  | live st world ↦ λ h. starts_stack_good_live {p = p} {w = w} {B = B} {inv = inv} h
+  | halted outcome trace ↦ λ h. absurd h
+  | stack_fault st ↦ λ h. absurd h
+  ] hs
+
+abbrev pub run_good_of_starts :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    → (r : RunB p w B inv) → Runs_B p w B inv r → (t : ℕ)
+    → stack_good w B (r.state t)
+run_good_of_starts r runs t = run_good r t (starts_good r runs.0)
+
+abbrev pub run_used_eq_of_starts :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    → (r : RunB p w B inv) → Runs_B p w B inv r → (t : ℕ)
+    → stack_used_eq (r.state t)
+run_used_eq_of_starts r runs t = (run_good_of_starts r runs t).0
+
+abbrev pub run_used_le_of_starts :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    → (r : RunB p w B inv) → Runs_B p w B inv r → (t : ℕ)
+    → used_le_B B (r.state t)
+run_used_le_of_starts r runs t = (run_good_of_starts r runs t).1
+
+abbrev pub run_live_used_le :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    → (r : RunB p w B inv) → Runs_B p w B inv r → (t : ℕ) (st : StackThread) (world : World)
+    → r.state t ≡ live st world → st.used ≤ B
+run_live_used_le {B = B} r runs t st world e =
+  subst (λ s. used_le_B B s) e (run_used_le_of_starts r runs t)
+
+abbrev pub run_live_used_eq :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    → (r : RunB p w B inv) → Runs_B p w B inv r → (t : ℕ) (st : StackThread) (world : World)
+    → r.state t ≡ live st world → used_eq st
+run_live_used_eq r runs t st world e =
+  subst (λ s. stack_used_eq s) e (run_used_eq_of_starts r runs t)
+
+
 -- ---- Projection of a stack-fault-free decorated run to a trusted MIR run.
 
 abbrev erased_some :

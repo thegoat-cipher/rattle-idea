@@ -78,3 +78,38 @@ It changes the toy status: the old `has_res` counterexample is excluded by const
 obligation. The remaining critical path is unchanged: `InToy`, `ResMatch`/`step_match`/
 `run_match`, termination/fuel, ending/`MayEndAs`, then `has_res`; separately, the
 `Allow`/H1 guard and the `Keep_B` step repertoire/projection direction.
+
+## 2026-12-23 batch
+
+Landed:
+
+| File | Scope |
+|---|---|
+| [`../audit/doc-corrections-2026-12-23.md`](../audit/doc-corrections-2026-12-23.md) | Audit corrections applied to the eight theory docs (citation lines, `E_rt` algebra, `find_thread_local`, probe rule, gate wording) |
+| [`../audit/paper-eval-revision-2026-12-23.md`](../audit/paper-eval-revision-2026-12-23.md) | `paper-outline.md` and `evaluation-plan.md` rewritten against the reviews (E1'–E12', 38-row claims table, softened conjunction framing) |
+| [`allow-h1-design-2026-12-23.md`](allow-h1-design-2026-12-23.md) + [`drafts/Allow.antt`](drafts/Allow.antt) | Guarded `Allow` via a monotone pile of whole ghost cells; free restore underivable; checked at 221 declarations in isolation |
+| [`certificate-checker-design-2026-12-23.md`](certificate-checker-design-2026-12-23.md) | `rq1-stack-cert/1` schema, linear-time checker, corrected P1/P2/P3 probe model, 32-case attack table, analyzer blueprint |
+| [`no-residual-abort-design-2026-12-23.md`](no-residual-abort-design-2026-12-23.md) | Formal `NoResidualAbort(K,p)`, per-channel source map, residual ledger schema, extension costs |
+| [`bibtex-verification-2026-12-23.md`](bibtex-verification-2026-12-23.md) + [`references-2026-12-23.bib`](references-2026-12-23.bib) | 81 deduplicated entries, 7 material metadata corrections |
+| [`p0-budget-prototype-2026-12-23.md`](p0-budget-prototype-2026-12-23.md) + [`../prototype/budget/`](../prototype/budget/README.md) | Python 3 stdlib prototype: parser, normalizer, hashing, evaluator, CLI, 27 passing tests |
+| [`../audit/implementation-round-2-2026-12-23.md`](../audit/implementation-round-2-2026-12-23.md) | Round-2 library: `InToy`, `ResMatch`/`MatchState`, `step_match`, `run_match`, `no_calls_fault`, `no_stack_fault`, `no_stack_abort`, `has_res_no_faults`; **279 declarations** |
+| [`termination-endings-draft-2026-12-23.md`](termination-endings-draft-2026-12-23.md) + [`drafts/Term.antt`](drafts/Term.antt) | Fuel mirror, `fair_no_infinite_stutter`, `run_terminates`, `ends_exists`, ending clauses, first-actual wrapper; checked at 349 in a copy |
+| [`theorem1-witness-draft-2026-12-23.md`](theorem1-witness-draft-2026-12-23.md) + [`drafts/Witness.antt`](drafts/Witness.antt), [`drafts/Theorem1.antt`](drafts/Theorem1.antt) | Counterexample witness (`witness_fails_keep_B`, `witness_no_resproof`, abort witness) and restricted Theorem 1 statement with named parameters; checked at 349 in a copy |
+| [`l2-probe-valid-sound-2026-12-23.md`](l2-probe-valid-sound-2026-12-23.md) | Page coverage, `valid_sound_strong`, `valid_sound` fault counterexample, `keep_no_faults_with_valid`; checked at 313 in a copy |
+| [`esig-probing-memo-2026-12-23.md`](esig-probing-memo-2026-12-23.md) | `E_sig` kernel-frame accounting (legacy/AVX2/AVX-512), probe-model correction (claim_stack maps the VMA; move-first window), handshake inequality |
+| [`runtime-handshake-impl-2026-12-23.md`](runtime-handshake-impl-2026-12-23.md) | Source-level runtime/config edits in `D:\rq1-work\runtime-handshake`: `main_stack_budget`/`main_runtime_reserve`, effective-room check, `H_fail`, CLI flag, runtime-spec lemma |
+| [`witness-reproduction-2026-12-23.md`](witness-reproduction-2026-12-23.md) + [`../witnesses/`](../witnesses/README.md) | Surface-syntax verification and candidate `w_frame_16m`/`w_frame_5m`/`w_rec`/`w_heap` sources; no prebuilt Rattle binary, so nothing compiled/run |
+
+Round-2 status:
+
+- **Library is green at 279 declarations** (Allow 2, Check 81, Lib 0, ResJudge 4,
+  StackMachine 72, Toy 120), 0 rejected, 0 holes; repo and checker tree byte-identical.
+  `has_res_no_faults` proves the two no-fault conjuncts of `Keep_B`; `HasRes` itself is
+  still unproved (O2 `K`/return value, O5 fuel, O6 ending/`MayEndAs`, O7 assembly).
+- Drafts (`Term.antt`, `Witness.antt`, `Theorem1.antt`, `Allow.antt`) are checked in private
+  copies, not merged into the main library. `Allow.antt` was checked against the round-1
+  221-declaration tree; the others against the 279-declaration tree.
+- `python -m unittest discover -s tests` in `prototype/budget` passes 27/27; no `antt`
+  process should be left running after a check.
+- `m1-status.md`, `STACK-BOUNDED.md`, `m1/README.md`, and the root `README.md` still state
+  220/239-era status and need a single reconciliation pass before the next commit.

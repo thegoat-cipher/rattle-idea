@@ -10,7 +10,7 @@ rejected alternatives, and what it forces in the paper/M1. No repo code was chan
 
 **Facts.** `AbortKind` has five constructors (`semantics/language/src/Syntax.antt`):
 `user_abort`, `stack_overflow`, `heap_overflow`, `type_overflow`, `table_overflow`. In
-`Guarantee.antt:69–71`, `MayEndAs _ (aborted _) _ = Unit` for every non-panic constructor.
+`Guarantee.antt:71` (comments `:69–70`), `MayEndAs _ (aborted _) _ = Unit` for every non-panic constructor.
 `Machine.antt:61` maps `reserve for_tables` to `table_overflow`, and
 `semantics/README.md:77` says `reserve for_tables` is emitted as a function starts if it has
 a generic parameter or term, at every `with_witness`, and at `dyn` generic methods.
@@ -94,7 +94,11 @@ inherently distinct without a contract convention (§3 of `runtime-notes.md`).
 `Handshake_code(E, B)` = the code relation (preamble performs the effective claimed-room
 check after `claim_stack`); `Handshake_ok launch host world B` = the run/world premise that
 at that point the **actual effective claimed room** (not raw `RLIMIT_STACK` alone) is
-`≥ B + E_rt + E_sig`. On failure, exit with `exit_group(H_fail)` before `main`,
+`≥ B + E_rt + E_sig` (2026-12-23 corrected algebra, source verification D1: with `S0` =
+`rsp` at the handshake point, `C` = claimed bottom page (`r13`), `r15 = C + reserve`, the
+inequality is `S0 − r15 ≥ B_root + ENTRY_BYTES + E_sig`, equivalently
+`S0 − C ≥ B_root + reserve + ENTRY_BYTES + E_sig`; `ENTRY_BYTES = 16` already includes the
+thunk's `Sub rsp,8`, and `reserve` sits below `r15` and is counted once). On failure, exit with `exit_group(H_fail)` before `main`,
 print a one-line diagnostic naming the required and actual room, and make no claim. The
 theorem's non-vacuity corollary quantifies over inputs *and* feasible environments, not
 inputs alone. The paper's `IsBuiltFrom_φ` composition (L3) must account for this pre-main
@@ -119,10 +123,10 @@ statuses. **[check]** exact `H_fail` value: none exists today and every `u8` is 
 `thread_size` = `bytes_for(asked or stack_size) + thread_overhead`. `DETAILS.md:11`:
 `ulimit -s` sets `stack_size`, the compiler default applies only above ~21 TiB, `main`
 runs on Linux's own stack, the compiler "claims the limit", and other threads get the
-default. `DETAILS.md:98` notes nothing bounds stack yet; line 99 says an overflow at first
-use of a thread local or table request is allowed; line 105 notes `ulimit -v`/strict
+default. `DETAILS.md:98` says nothing bounds the stack or the space for tables — the executable may overflow at any call, storage, first use of a thread local, or request for tables; line 99 says hitting a guard page is a crash, so a backend has to check the stack; line 105 notes `ulimit -v`/strict
 overcommit can take claimed memory from the heap. `CLAIM.md` L13: stack within limit at
-start; L18: growth and `pagingError`.
+start (sentence at line 264; header at 262); L18: growth and `pagingError`. (2026-12-23
+correction, F-11: the `DETAILS.md:98`/`:99` attribution was swapped.)
 
 **Recommendation.**
 
@@ -144,32 +148,40 @@ pub record RuntimeConfig where
   `claim_stack(reserve, failed)` (probes `rt_sigprocmask(3, rbx, 0, 8)`, halves r12 on
   refusal) → `run_main` (sets `r15 = claimed_bottom + reserve`, rbx = r13, `make_tables`,
   ignores SIGPIPE, `Call main` thunk) → post-return `exit_group(rax)`. `reserve = 4112`
-  (`tables/src/reserve.rt:9–13`, `Reserve.antt:21–22`); `ENTRY_BYTES = 16`; thunk is
+  (`tables/src/reserve.rt:9–13`, literal `:12`, `Reserve.antt:21–22`; verified `Starter::Linux` build — `hosted_reserve` can be larger with `--foreign-stack`, `program.rt:30–43`); `ENTRY_BYTES = 16`;
+  thunk is
   `Sub rsp,8; Cmp rsp,r15; JumpIf Less -> Runtime::Overflow; ...; Add rsp,8; Jump main`;
   initial slack `BYTES_ABOVE_PATH = 9216`; runtime routines below `r15` use ≤16 bytes, or a
   page for a clock (`lib.rt:7–8`).
 - **Preamble placement and check.** Do **not** rely on a raw `[rsi]`/`RLIMIT_STACK` compare
   alone: `pick_sizes` caps by memory/swap and `claim_stack` halves `r12` on refusal, so the
   effective claimed room can be smaller than `RLIMIT_STACK`. Check the effective room
-  **after `claim_stack` succeeds and before `run_main`/`call main`** — e.g. compare the
-  distance from the entry `rsp` to `r15` (or `rbx`/claimed span minus top slack) against
-  `B_root + E_rt + E_sig` (`E_sig = 0` when no handlers are subscribed) using checked
-  `ℕ`/unsigned arithmetic — and on failure
+  **after `claim_stack` succeeds and before `run_main`/`call main`** (before `run_main`
+  overwrites `r13`/`r15` and consumes the entry bytes) using checked `ℕ`/unsigned
+  arithmetic — with `S0` = `rsp` at the handshake point, `C` = claimed bottom page (`r13`),
+  `r15 = C + reserve`: compare `S0 − r15` against `B_root + ENTRY_BYTES + E_sig`
+  (equivalently `S0 − C` against `B_root + reserve + ENTRY_BYTES + E_sig`; `E_sig = 0` when
+  no handlers are subscribed) — and on failure
   `Mov rdi, Imm(H_fail); exit_group`. Redirect `claim_stack`'s `failed` path
   (`Runtime::Overflow` breakpoint today) to `H_fail` exit, not SIGTRAP. Both `getrlimit` and
   `exit_group` are already emitted and in `IsAlwaysNeeded` (`Executable.antt:118–121`,
   `DETAILS.md:66`); the handshake adds no syscall permission and no stack use. No `mmap`
   stack switch for main.
-- **`E_rt` components known today:** thunk 8 bytes, `reserve` 4112 (which already covers
-  `stack_bytes`+return address, or two words + the vDSO clock page per `Reserve.antt:18–22`,
-  so do **not** add vDSO 4088 on top of `reserve`), `ENTRY_BYTES` 16, initial-stack slack
-  `BYTES_ABOVE_PATH` 9216 (above the verified `main` entry `rsp`), runtime helper frames
-  below `r15` (≤16 bytes; clock page). The model's `Settings.usual.vdsoStack` is 256 while
-  the compiler assumes 4088 for the real vDSO (`DETAILS.md:46`); it is covered by the existing
-  `reserve`. Which of these combine below `entry_rsp` with `r15` is a [check] algebra for
-  L3/runtime-proof wiring (`runtime-notes.md` §4.4); `B_root` must be defined against the
-  `rsp` at verified `main` entry. `E_sig` (handler frames) remains new and is added once as
-  `B_root + E_rt + E_sig`.
+- **`E_rt` components known today (2026-12-23 corrected, source verification D1):**
+  `ENTRY_BYTES = 16` is the whole entry overhead — `Call main` pushes 8 and the thunk's
+  `Sub rsp,8` subtracts 8 — so do **not** list "thunk 8 bytes" separately alongside
+  `ENTRY_BYTES = 16` (the earlier wording summed to 24). `reserve = 4112` (verified
+  `Starter::Linux`; hosted may be larger) already covers `stack_bytes`+return address, or
+  two words + the vDSO clock page per `Reserve.antt:18–22`, so do **not** add vDSO 4088 on
+  top of `reserve`; it sits below `r15`. Count it once: in form (A), room = `S0 − r15`,
+  `E_rt = ENTRY_BYTES`; in form (B), room = `S0 − C`, `E_rt = reserve + ENTRY_BYTES`.
+  Initial-stack slack `BYTES_ABOVE_PATH` 9216 sits above the verified `main` entry `rsp`;
+  runtime helpers below `r15` use ≤16 bytes (`report.rt:27–31`, `futex.rt:71–73`; or a
+  clock page) and fit `reserve`. The model's `Settings.usual.vdsoStack` is 256 while the
+  compiler assumes 4088 for the real vDSO (`DETAILS.md:46`), covered by `reserve`. `B_root`
+  is defined against the `rsp` at verified `main` entry; `E_sig` (handler frames) remains
+  new and is added once as `B_root + E_rt + E_sig`. The exact `rsp`-combination is still a
+  runtime-spec lemma (`runtime-notes.md` §2, §4.4 `[check]`).
 - **Config wiring:** add `main_stack_budget` and `main_runtime_reserve` to
   `Budget.antt:26–31` and mirror as `u64` in `runtime/src/config.rt` (`Model`, builders,
   getters) — `runtime-notes.md` §4 lists all `RuntimeConfig` literals/tests that break if
@@ -178,10 +190,13 @@ pub record RuntimeConfig where
   arity so callers compile; proposed CLI flag `--main-stack-budget` (default 8 MiB, `0` =
   no check/legacy; **policy proposal**, implement alongside the field `[check]`), recorded
   in the config hash/manifest; E1/E8 rebuild with explicit `RuntimeConfig.main_stack_budget`
-  values rather than assuming an existing flag. `stack_size` is the thread default and also
-  the fallback/floor in `pick_most` /
-  `pick_sizes` for the main claim path, so it is not spawn-only; only `thread_overhead` is
-  spawn/model-only in runtime. `CountsReserve` stays on `thread_overhead`.
+  values rather than assuming an existing flag. **2026-12-23 wording (D13/D17):** `stack_size`
+  is the thread default and the main path's requested/default size: after `config_at` it is
+  `stack_size_at launch defaults.stack_size`; `pick_most` puts it in `r13`; `pick_sizes`
+  uses it as the `getrlimit`-failure fallback and as the floor for the memory cap
+  (`launch.rt:136–149`), so it is not spawn-only and not the root budget `B`. Only
+  `thread_overhead` is read only by spawn/model accounting in runtime (`CountsReserve`;
+  model `Budget.thread_size`/`asks`). `CountsReserve` stays on `thread_overhead`.
 
 **Forces in E6:** available optimization levels in the CLI are dev (default), `-O3`,
 `--baseline` (`arguments.rt:175–179,781–785`; plus `--whole-program` where relevant), not
@@ -221,7 +236,11 @@ call g at node:  from Allow(m), require w(g) ≤ m; continuation gets Allow(m)
                  callee's body gets Allow(m − w(g))
 return:          pop the callee frame; the call rule's conclusion restores the caller's
                  saved Allow(m) (no standalone entailment Allow(k) ⊩ Allow(l) for l > k)
-reserve for_scope / allocate_stack / find_thread_local: no ghost change (covered by w)
+reserve for_scope / allocate_stack: no ghost change (covered by w)
+find_thread_local: no per-call ghost change in this backend — `main` reads the static
+                 copy with `r14 = 0` (`thread.rt:155–156`); a spawned thread's TLS copy is
+                 charged through `locals_size`/`thread_overhead` at thread start, not `w`
+                 (2026-12-23 correction, source verification D2)
 entry main:      Allow(B_root − w(main)) at verified main body (caller pays w(main))
 ```
 
@@ -341,7 +360,7 @@ parameter to the stack logic) and let P0 handle only user-side numerals. Record 
 |---|---|---|
 | D1 | Stack-only escape closure; heap/table/type/permitted-panic are `OPEN` residual; monomorphic, allocation-free, panic-free M1 fragment for progress (`NoResidualAbort`) | [proposed] |
 | D2 | Handshake refusal is an explicit pre-main launch-failure outcome; theorem/`MeetsClaim_φ` conditioned on `Handshake_ok launch host world B`; no vacuous success; only claimed-room refusal promises `H_fail` | [proposed] |
-| D3 | Separate `main_stack_budget` (`B_root`) + `main_runtime_reserve` (`E_rt`) in `RuntimeConfig`; `stack_size` is thread default and claim-path fallback, not spawn-only; preamble checks effective claimed room after `claim_stack` (not just `getrlimit`); `reserve` already covers vDSO page | [proposed] |
+| D3 | Separate `main_stack_budget` (`B_root`) + `main_runtime_reserve` (`E_rt`) in `RuntimeConfig`; `stack_size` is thread default and main path's requested/default size (fallback/floor in `pick_sizes`), not spawn-only and not the root budget; preamble checks effective claimed room after `claim_stack` (not just `getrlimit`) with corrected algebra `S0 − r15 ≥ B + 16 + E_sig` or `S0 − C ≥ B + reserve + 16 + E_sig`; `reserve` already covers vDSO page and is counted once; `ENTRY_BYTES = 16` includes the thunk `Sub rsp,8` | [proposed] |
 | D4 | Allowance-indexed contract via single-owner per-thread ghost cell `Allow(n)`; call rule spends `m → m − w(g)` and restores caller's `m` by rule conclusion (no free restore entailment); recursion closed by `Measure` | [proposed] |
 | D5 | `⊢_res^w` symbolic in `w`; `Side(w,B,params)` instantiated at `φ` with a checked `∀ x ⊨ requires` obligation; `TableAgree(φ,w,p)` | [proposed] |
 | D6 | Closed budget syntax + weight symbols interface to P0 | [check] |

@@ -1,6 +1,6 @@
 # RQ1 witness notes — surface syntax and stack-overflow seeds in `rattle/tests/programs`
 
-Source: `C:\Users\Avi\AppData\Local\Temp\opencode\rattle-git` at `HEAD`. Paths are repo-relative; line numbers from `git show | numbered` / `git grep -n`. No backend/runtime inspected. Witness compile claims are **[check]**.
+Source: `anthropics/rattle` at commit `3237c1496bb7566637d2bacf51c67d8c984d4e56` (`3237c14`; committed 2026-12-17, read/checked 2026-12-20). Line numbers were read from the git store at `C:\Users\Avi\AppData\Local\Temp\opencode\rattle-git` (`git show | numbered` / `git grep -n`); that store path is environment-only. The working checkout is the `rattle/` subtree of the commit with the prefix stripped; paths below are repo-relative (`rattle/...`). No backend/runtime inspected. Witness compile claims are **[check]**. (2026-12-23 provenance correction, F-14: pinned commit replaces mutable `HEAD`.)
 
 ## 1. Exact surface syntax in `rattle/tests/programs`
 

@@ -1,0 +1,883 @@
+% references-2026-12-23.bib
+% Consolidated, independently verified bibliography for Rattle / "Closing the Escape Hatch".
+% Compiled 2026-12-23 from:
+%   - research/related-work-expansion-2026-12-22.md  (44 entries)
+%   - related-work-notes.md                          (36 entries)
+% Deduplicated by DOI/title: 80 distinct entries, no duplicates.
+% Every entry below was checked against a primary record (Crossref/OpenAlex record derived
+% from the publisher DOI, Springer chapter page, arXiv/DataCite, Zenodo API, ACM/POPL
+% programme page, or official project documentation). Corrections relative to the source
+% files are listed in research/bibtex-verification-2026-12-23.md.
+% Entries are marked in the comment line immediately above each entry:
+%   verified  = metadata confirmed as given (optional missing fields may have been completed)
+%   corrected = metadata in the source file was wrong and has been fixed here
+% No entry from either source had to be dropped as unverifiable.
+% One additional entry (paturel2023sel4cp) is supplied for a work cited in prose in
+% related-work-notes.md but missing from both BibTeX blocks.
+
+% =====================================================================
+% PART 1 — ENTRIES FROM research/related-work-expansion-2026-12-22.md (44)
+% =====================================================================
+
+% verified | expansion | arXiv/DataCite confirmed; POPL 2023, PACMPL 7(POPL), pp. 1957--1986
+@article{batz2023aert,
+  author  = {Kevin Batz and Benjamin Lucien Kaminski and Joost-Pieter Katoen and Christoph Matheja and Lena Verscht},
+  title   = {A Calculus for Amortized Expected Runtimes},
+  journal = {Proceedings of the ACM on Programming Languages},
+  volume  = {7},
+  number  = {POPL},
+  pages   = {1957--1986},
+  year    = {2023},
+  doi     = {10.1145/3571260}
+}
+
+% verified | expansion | CASES 2004, pp. 280--291
+@inproceedings{biswas2004memory,
+  author    = {Surupa Biswas and Matthew S. Simpson and Rajeev K. Barua},
+  title     = {Memory overflow protection for embedded systems using run-time checks, reuse and compression},
+  booktitle = {Proceedings of the 2004 International Conference on Compilers, Architecture, and Synthesis for Embedded Systems (CASES)},
+  pages     = {280--291},
+  year      = {2004},
+  doi       = {10.1145/1023833.1023872}
+}
+
+% corrected | expansion | was [unverified]; author "Zhao Tian" -> "Tian Zhao"; pages 109--126 added; SAS 2003, LNCS 2694
+@inproceedings{chatterjee2003stack,
+  author    = {Krishnendu Chatterjee and Di Ma and Rupak Majumdar and Tian Zhao and Thomas A. Henzinger and Jens Palsberg},
+  title     = {Stack Size Analysis for Interrupt-Driven Programs},
+  booktitle = {Static Analysis (SAS 2003)},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {2694},
+  pages     = {109--126},
+  year      = {2003},
+  doi       = {10.1007/3-540-44898-5_7}
+}
+
+% verified | expansion | volume 10, OOPSLA1, pp. 201--230 added
+@article{chu2026exceptions,
+  author  = {Ethan D. Chu and Yiyang Guo and Jan Hoffmann},
+  title   = {Handling Exceptions and Effects with Automatic Resource Analysis},
+  journal = {Proceedings of the ACM on Programming Languages},
+  volume  = {10},
+  number  = {OOPSLA1},
+  pages   = {201--230},
+  year    = {2026},
+  doi     = {10.1145/3798207}
+}
+
+% verified | expansion | Zenodo preprint, not peer reviewed; creator/date/type confirmed via Zenodo API
+@misc{clouthier2026vacuity,
+  author       = {Kyle Clouthier},
+  title        = {Passing Proofs That Prove Nothing: Deciding Postcondition Vacuity, Precondition Satisfiability, and Contract Completeness for Rust and Kani, Machine-Checked in Lean 4},
+  year         = {2026},
+  howpublished = {Zenodo preprint},
+  doi          = {10.5281/zenodo.21866834},
+  note         = {Preprint, not peer reviewed; accessed 2026-12-22}
+}
+
+% verified | expansion | POPL 2000, pp. 184--198 added
+@inproceedings{crary2000resource,
+  author    = {Karl Crary and Stephanie Weirich},
+  title     = {Resource bound certification},
+  booktitle = {Proceedings of the 27th ACM SIGPLAN-SIGACT Symposium on Principles of Programming Languages (POPL)},
+  pages     = {184--198},
+  year      = {2000},
+  doi       = {10.1145/325694.325716}
+}
+
+% verified | expansion | official changelog; 0.6.0 released 2025-09-29
+@misc{creusot_changelog,
+  author       = {{Creusot contributors}},
+  title        = {Creusot 0.6.0 changelog},
+  howpublished = {\url{https://github.com/creusot-rs/creusot/blob/master/CHANGELOG.md}},
+  note         = {Accessed 2026-12-22}
+}
+
+% verified | expansion | official Dafny manual
+@misc{dafnyref,
+  author       = {{Dafny Project}},
+  title        = {Dafny Reference Manual},
+  howpublished = {\url{https://dafny.org/latest/DafnyRef/DafnyRef}},
+  note         = {Accessed 2026-12-22}
+}
+
+% verified | expansion | ASE 2026, pp. 4091--4103 added
+@inproceedings{delmas2026kani,
+  author    = {R{\'e}mi Delmas and Zyad Hassan and Qinheping Hu and Rahul Kumar and Felipe R. Monteiro and Thanh Nguyen and Adri{\'a}n Palacios and Celina Val and Michael Tautschnig and Justus Adam and Daniel Schwartz-Narbonne and Carolyn Zech},
+  title     = {Kani: A Model Checker for Rust},
+  booktitle = {Proceedings of the 41st IEEE/ACM International Conference on Automated Software Engineering (ASE)},
+  pages     = {4091--4103},
+  year      = {2026},
+  doi       = {10.1145/3832783.3834499}
+}
+
+% corrected | expansion | was VSTTE 2022; actual venue ICFEM 2022, LNCS 13478, pp. 90--105
+@inproceedings{denis2022creusot,
+  author    = {Xavier Denis and Jacques-Henri Jourdan and Claude March{\'e}},
+  title     = {Creusot: A Foundry for the Deductive Verification of Rust Programs},
+  booktitle = {Formal Methods and Software Engineering (ICFEM 2022)},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {13478},
+  pages     = {90--105},
+  year      = {2022},
+  doi       = {10.1007/978-3-031-17244-1_6}
+}
+
+% verified | expansion | official F* tutorial
+@misc{fstar_termination,
+  author       = {{F* Team}},
+  title        = {Proofs of termination},
+  howpublished = {\url{https://fstar-lang.org/tutorial/book/part1/part1_termination.html}},
+  note         = {Proof-Oriented Programming in F* tutorial, accessed 2026-12-22}
+}
+
+% verified | expansion | volume 10, OOPSLA2, pp. 1046--1072 added
+@article{gaher2026realworld,
+  author  = {Lennard G{\"a}her and Vincent Lafeychine and Sascha Kehrli and Avraham Shinnar and Wojciech Ozga and Guerney D. H. Hunt and Derek Dreyer},
+  title   = {Bringing Foundational Verification to Real-World Rust Code},
+  journal = {Proceedings of the ACM on Programming Languages},
+  volume  = {10},
+  number  = {OOPSLA2},
+  pages   = {1046--1072},
+  year    = {2026},
+  doi     = {10.1145/3839484}
+}
+
+% verified | expansion | official GCC documentation (quotes confirmed)
+@misc{gcc_instrumentation,
+  author       = {{GCC Team}},
+  title        = {Program Instrumentation Options},
+  howpublished = {\url{https://gcc.gnu.org/onlinedocs/gcc/Instrumentation-Options.html}},
+  note         = {GCC documentation, accessed 2026-12-22}
+}
+
+% verified | expansion | official Go release notes
+@misc{go13,
+  author       = {{The Go Project}},
+  title        = {Go 1.3 Release Notes},
+  howpublished = {\url{https://go.dev/doc/go1.3}},
+  note         = {Accessed 2026-12-22}
+}
+
+% verified | expansion | official Go design document
+@misc{gocontigstacks,
+  author       = {{The Go Project}},
+  title        = {Contiguous stacks},
+  howpublished = {\url{https://go.dev/s/contigstacks}},
+  note         = {Design document, accessed 2026-12-22}
+}
+
+% verified | expansion | IFL 2021, pp. 1--9 added
+@inproceedings{gomez2021flat,
+  author    = {Alejandro G{\'o}mez-Londo{\~n}o and Magnus O. Myreen},
+  title     = {A flat reachability-based measure for {CakeML}'s cost semantics},
+  booktitle = {Proceedings of the 33rd Symposium on Implementation and Application of Functional Languages (IFL)},
+  pages     = {1--9},
+  year      = {2021},
+  doi       = {10.1145/3544885.3544887}
+}
+
+% verified | expansion | OOPSLA 2019, pp. 1--30 added
+@article{hamza2019systemfr,
+  author  = {Jad Hamza and Nicolas Voirol and Viktor Kun{\v{c}}ak},
+  title   = {System {FR}: formalized foundations for the Stainless verifier},
+  journal = {Proceedings of the ACM on Programming Languages},
+  volume  = {3},
+  number  = {OOPSLA},
+  pages   = {1--30},
+  year    = {2019},
+  doi     = {10.1145/3360592}
+}
+
+% verified | expansion | OOPSLA2 2024, pp. 1189--1218
+@article{haselwarter2024tachis,
+  author  = {Philipp G. Haselwarter and Kwing Hei Li and Markus de Medeiros and Simon Oddershede Gregersen and Alejandro Aguirre and Joseph Tassarotti and Lars Birkedal},
+  title   = {Tachis: Higher-Order Separation Logic with Credits for Expected Costs},
+  journal = {Proceedings of the ACM on Programming Languages},
+  volume  = {8},
+  number  = {OOPSLA2},
+  pages   = {1189--1218},
+  year    = {2024},
+  doi     = {10.1145/3689753}
+}
+
+% corrected | expansion | number 1 -> 3; TOPLAS 44(3), Art. 14, pp. 1--36
+@article{haslbeck2022dollars,
+  author  = {Maximilian P. L. Haslbeck and Peter Lammich},
+  title   = {For a Few Dollars More: Verified Fine-Grained Algorithm Analysis Down to {LLVM}},
+  journal = {ACM Transactions on Programming Languages and Systems},
+  volume  = {44},
+  number  = {3},
+  pages   = {1--36},
+  year    = {2022},
+  doi     = {10.1145/3486169}
+}
+
+% verified | expansion | PPDP 2005, pp. 1--11 added
+@inproceedings{hermenegildo2005acc,
+  author    = {Manuel V. Hermenegildo and Elvira Albert and Pedro L{\'o}pez-Garc{\'i}a and Germ{\'a}n Puebla},
+  title     = {Abstraction carrying code and resource-awareness},
+  booktitle = {Proceedings of the 7th ACM SIGPLAN International Conference on Principles and Practice of Declarative Programming (PPDP)},
+  pages     = {1--11},
+  year      = {2005},
+  doi       = {10.1145/1069774.1069775}
+}
+
+% corrected | expansion | was OOPSLA2; actual ICFP 2022, PACMPL 6(ICFP), Art. 116, pp. 711--741
+@article{ho2022aeneas,
+  author  = {Son Ho and Jonathan Protzenko},
+  title   = {Aeneas: Rust verification by functional translation},
+  journal = {Proceedings of the ACM on Programming Languages},
+  volume  = {6},
+  number  = {ICFP},
+  pages   = {711--741},
+  year    = {2022},
+  doi     = {10.1145/3547647}
+}
+
+% verified | expansion | MSCS 32(6), pp. 729--759 added
+@article{hoffmann2022two,
+  author  = {Jan Hoffmann and Steffen Jost},
+  title   = {Two decades of automatic amortized resource analysis},
+  journal = {Mathematical Structures in Computer Science},
+  volume  = {32},
+  number  = {6},
+  pages   = {729--759},
+  year    = {2022},
+  doi     = {10.1017/S0960129521000487}
+}
+
+% verified | expansion | SAFECOMP 2014, LNCS 8666, pp. 202--213
+@inproceedings{kastner2014stack,
+  author    = {Daniel K{\"a}stner and Christian Ferdinand},
+  title     = {Proving the Absence of Stack Overflows},
+  booktitle = {Computer Safety, Reliability, and Security (SAFECOMP 2014)},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {8666},
+  pages     = {202--213},
+  year      = {2014},
+  doi       = {10.1007/978-3-319-10506-2_14}
+}
+
+% corrected | expansion | was OOPSLA 2025; actual POPL 2025, PACMPL 9(POPL), Art. 45, pp. 1326--1354
+@article{kim2025archmage,
+  author  = {Yonghyun Kim and Minki Cho and Jaehyung Lee and Jinwoo Kim and Taeyoung Yoon and Youngju Song and Chung-Kil Hur},
+  title   = {Archmage and {CompCertCast}: End-to-End Verification Supporting Integer-Pointer Casting},
+  journal = {Proceedings of the ACM on Programming Languages},
+  volume  = {9},
+  number  = {POPL},
+  pages   = {1326--1354},
+  year    = {2025},
+  doi     = {10.1145/3704881}
+}
+
+% verified | expansion | SOSP 2024, pp. 438--454 added
+@inproceedings{lattuada2024verus,
+  author    = {Andrea Lattuada and Travis Hance and Jay Bosamiya and Matthias Brun and Chanhee Cho and Hayley LeBlanc and Pranav Srinivasan and Reto Achermann and Tej Chajed and Chris Hawblitzel and Jon Howell and Jacob R. Lorch and Oded Padon and Bryan Parno},
+  title     = {Verus: A Practical Foundation for Systems Verification},
+  booktitle = {Proceedings of the ACM SIGOPS 30th Symposium on Operating Systems Principles (SOSP)},
+  pages     = {438--454},
+  year      = {2024},
+  doi       = {10.1145/3694715.3695952}
+}
+
+% verified | expansion | arXiv:2406.00884, DataCite confirmed
+@article{lohse2024expiris,
+  author  = {Janine Lohse and Deepak Garg},
+  title   = {An Iris for Expected Cost Analysis},
+  journal = {arXiv preprint arXiv:2406.00884},
+  year    = {2024},
+  doi     = {10.48550/arXiv.2406.00884}
+}
+
+% verified | expansion | LADC 2009, pp. 127--134 added
+@inproceedings{loidl2009pcc,
+  author    = {Hans-Wolfgang Loidl and Kenneth MacKenzie and Steffen Jost and Lennart Beringer},
+  title     = {A Proof-Carrying-Code Infrastructure for Resources},
+  booktitle = {2009 Latin-American Symposium on Dependable Computing (LADC)},
+  pages     = {127--134},
+  year      = {2009},
+  doi       = {10.1109/LADC.2009.13}
+}
+
+% verified | expansion | HotMobile 2023, pp. 117--123
+@inproceedings{ma2023segmented,
+  author    = {Zhiyao Ma and Lin Zhong},
+  title     = {Bringing Segmented Stacks to Embedded Systems},
+  booktitle = {Proceedings of the 24th International Workshop on Mobile Computing Systems and Applications (HotMobile)},
+  pages     = {117--123},
+  year      = {2023},
+  doi       = {10.1145/3572864.3580344}
+}
+
+% verified | expansion | Linux man-pages 6.20 (page dated 2026-02-08)
+@misc{man7getrlimit,
+  author       = {Michael Kerrisk},
+  title        = {getrlimit(2) --- Linux manual page},
+  howpublished = {\url{https://man7.org/linux/man-pages/man2/getrlimit.2.html}},
+  note         = {Linux man-pages 6.20, accessed 2026-12-22}
+}
+
+% verified | expansion | PLDI 2025, PACMPL 9(PLDI), pp. 98--124
+@article{matsushita2025nola,
+  author  = {Yusuke Matsushita and Takeshi Tsukada},
+  title   = {Nola: Later-Free Ghost State for Verifying Termination in Iris},
+  journal = {Proceedings of the ACM on Programming Languages},
+  volume  = {9},
+  number  = {PLDI},
+  pages   = {98--124},
+  year    = {2025},
+  doi     = {10.1145/3729250}
+}
+
+% verified | expansion | TOPLAS 47(1), pp. 1--71 added
+@article{moine2025irisfit,
+  author  = {Alexandre Moine and Arthur Chargu{\'e}raud and Fran{\c{c}}ois Pottier},
+  title   = {Will It Fit? Verifying Heap Space Bounds of Concurrent Programs under Garbage Collection},
+  journal = {ACM Transactions on Programming Languages and Systems},
+  volume  = {47},
+  number  = {1},
+  pages   = {1--71},
+  year    = {2025},
+  doi     = {10.1145/3716312}
+}
+
+% verified | expansion | ICFP 2026, PACMPL 10(ICFP), pp. 174--203
+@article{moine2026parcas,
+  author  = {Alexandre Moine and Sam Westrick and Joseph Tassarotti},
+  title   = {A Separation Logic for Parallel Time Complexity with Work and Span Credits},
+  journal = {Proceedings of the ACM on Programming Languages},
+  volume  = {10},
+  number  = {ICFP},
+  pages   = {174--203},
+  year    = {2026},
+  doi     = {10.1145/3828679}
+}
+
+% verified | expansion | OOPSLA1 2026, PACMPL 10(OOPSLA1), pp. 1099--1125
+@article{namakonov2026lawyer,
+  author  = {Egor Namakonov and Justus Fasse and Bart Jacobs and Lars Birkedal and Amin Timany},
+  title   = {Lawyer: Modular Obligations-Based Liveness Reasoning in Higher-Order Impredicative Concurrent Separation Logic},
+  journal = {Proceedings of the ACM on Programming Languages},
+  volume  = {10},
+  number  = {OOPSLA1},
+  pages   = {1099--1125},
+  year    = {2026},
+  doi     = {10.1145/3798240}
+}
+
+% verified | expansion | VMCAI 2021, LNCS 12597, pp. 127--148
+@inproceedings{namjoshi2021self,
+  author    = {Kedar S. Namjoshi and Anton Xue},
+  title     = {A Self-certifying Compilation Framework for {WebAssembly}},
+  booktitle = {Verification, Model Checking, and Abstract Interpretation (VMCAI 2021)},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {12597},
+  pages     = {127--148},
+  year      = {2021},
+  doi       = {10.1007/978-3-030-67067-2_7}
+}
+
+% verified | expansion | POPL 2023, PACMPL 7(POPL), pp. 1--32 (the source marker comment said OOPSLA 2023; entry fields were already POPL 2023)
+@article{pulte2023cn,
+  author  = {Christopher Pulte and Dhruv C. Makwana and Thomas Sewell and Kayvan Memarian and Peter Sewell and Neelakantan R. Krishnaswami},
+  title   = {{CN}: Verifying Systems C Code with Separation-Logic Refinement Types},
+  journal = {Proceedings of the ACM on Programming Languages},
+  volume  = {7},
+  number  = {POPL},
+  pages   = {1--32},
+  year    = {2023},
+  doi     = {10.1145/3571194}
+}
+
+% verified | expansion | TECS 4(4), pp. 751--778
+@article{regehr2005stack,
+  author  = {John David Regehr and Alastair Reid and Kirk Webb},
+  title   = {Eliminating stack overflow by abstract interpretation},
+  journal = {ACM Transactions on Embedded Computing Systems},
+  volume  = {4},
+  number  = {4},
+  pages   = {751--778},
+  year    = {2005},
+  doi     = {10.1145/1113830.1113833}
+}
+
+% verified | expansion | PLDI 2021, pp. 158--174 added
+@inproceedings{sammler2021refinedc,
+  author    = {Michael Sammler and Rodolphe Lepigre and Robbert Krebbers and Kayvan Memarian and Derek Dreyer and Deepak Garg},
+  title     = {{RefinedC}: automating the foundational verification of C code with refined ownership types},
+  booktitle = {Proceedings of the 42nd ACM SIGPLAN International Conference on Programming Language Design and Implementation (PLDI)},
+  pages     = {158--174},
+  year      = {2021},
+  doi       = {10.1145/3453483.3454036}
+}
+
+% verified | expansion | ICFP 2022, PACMPL 6(ICFP), pp. 283--311
+@article{spies2022later,
+  author  = {Simon Spies and Lennard G{\"a}her and Joseph Tassarotti and Ralf Jung and Robbert Krebbers and Lars Birkedal and Derek Dreyer},
+  title   = {Later credits: resourceful reasoning for the later modality},
+  journal = {Proceedings of the ACM on Programming Languages},
+  volume  = {6},
+  number  = {ICFP},
+  pages   = {283--311},
+  year    = {2022},
+  doi     = {10.1145/3547631}
+}
+
+% verified | expansion | docs.rs latest = 0.1.25, accessed 2026-12-22
+@misc{stacker,
+  author       = {{stacker contributors}},
+  title        = {stacker: a stack growth library},
+  howpublished = {\url{https://docs.rs/stacker/latest/stacker/}},
+  note         = {Version 0.1.25 documentation, accessed 2026-12-22}
+}
+
+% verified | expansion | PLDI 2022, pp. 934--949 added
+@inproceedings{verbeek2022lifting,
+  author    = {Freek Verbeek and Joshua A. Bockenek and Zhoulai Fu and Binoy Ravindran},
+  title     = {Formally verified lifting of C-compiled x86-64 binaries},
+  booktitle = {Proceedings of the 43rd ACM SIGPLAN International Conference on Programming Language Design and Implementation (PLDI)},
+  pages     = {934--949},
+  year      = {2022},
+  doi       = {10.1145/3519939.3523702}
+}
+
+% corrected | expansion | author "D. W. Engel" -> "Daniel Engel"; pages 42--53 added; ICSE-Companion 2025
+@inproceedings{verbeek2025binptr,
+  author    = {Freek Verbeek and Ali Shokri and Daniel Engel and Binoy Ravindran},
+  title     = {Formally Verified Binary-Level Pointer Analysis},
+  booktitle = {Proceedings of the 47th International Conference on Software Engineering: Companion Proceedings (ICSE-Companion)},
+  pages     = {42--53},
+  year      = {2025},
+  doi       = {10.1109/ICSE55347.2025.00231}
+}
+
+% verified | expansion | POPL 2022, PACMPL 6(POPL), pp. 1--31
+@article{wang2022nominal,
+  author  = {Yuting Wang and Ling Zhang and Zhong Shao and J{\'e}r{\'e}mie Koenig},
+  title   = {Verified compilation of C programs with a nominal memory model},
+  journal = {Proceedings of the ACM on Programming Languages},
+  volume  = {6},
+  number  = {POPL},
+  pages   = {1--31},
+  year    = {2022},
+  doi     = {10.1145/3498686}
+}
+
+% verified | expansion | APLAS 2023, LNCS 14405, pp. 205--224
+@inproceedings{wu2023assemblers,
+  author    = {Jinhua Wu and Yuting Wang and Meng Sun and Xiangzhe Xu and Yichen Song},
+  title     = {Towards a Framework for Developing Verified Assemblers for the {ELF} Format},
+  booktitle = {Programming Languages and Systems (APLAS 2023)},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {14405},
+  pages     = {205--224},
+  year      = {2023},
+  doi       = {10.1007/978-981-99-8311-7_10}
+}
+
+% verified | expansion | PLDI 2025, PACMPL 9(PLDI), pp. 651--674 added
+@article{zhang2025compcertoc,
+  author  = {Ling Zhang and Yuting Wang and Yalun Liang and Zhong Shao},
+  title   = {{CompCertOC}: Verified Compositional Compilation of Multi-threaded Programs with Shared Stacks},
+  journal = {Proceedings of the ACM on Programming Languages},
+  volume  = {9},
+  number  = {PLDI},
+  pages   = {651--674},
+  year    = {2025},
+  doi     = {10.1145/3729276}
+}
+
+% =====================================================================
+% PART 2 — ENTRIES FROM related-work-notes.md (36)
+% =====================================================================
+
+% verified | notes | URL reachable 2026-12-23
+@misc{absint_compcert_structure,
+  author       = {{AbsInt}},
+  title        = {The structure of CompCert (Valex)},
+  howpublished = {\url{https://www.absint.com/compcert/structure.htm}}
+}
+
+% verified | notes | URL reachable 2026-12-23
+@misc{absint_stackanalyzer,
+  author       = {{AbsInt}},
+  title        = {StackAnalyzer: stack usage analysis},
+  howpublished = {\url{https://www.absint.com/stackanalyzer/index.htm}}
+}
+
+% verified | notes | URL reachable 2026-12-23
+@misc{agda_termination,
+  author       = {{Agda documentation}},
+  title        = {Termination checking},
+  howpublished = {\url{https://agda.readthedocs.io/en/latest/language/termination-checking.html}}
+}
+
+% verified | notes | author list completed from Springer chapter page; FOPARA 2013 proceedings published 2014, LNCS 8552, pp. 1--18
+@inproceedings{amadio2013cerco,
+  author    = {Roberto M. Amadio and Nicolas Ayache and Fran{\c{c}}ois Bobot and Jaap P. Boender and Brian Campbell and Ilias Garnier and Antoine Madet and James McKinna and Dominic P. Mulligan and Mauro Piccolo and Randy Pollack and Yann R{\'e}gis-Gianas and Claudio Sacerdoti Coen and Ian Stark and Paolo Tranquilli},
+  title     = {Certified Complexity (CerCo)},
+  booktitle = {Foundational and Practical Aspects of Resource Analysis (FOPARA)},
+  volume    = {8552},
+  pages     = {1--18},
+  year      = {2014},
+  doi       = {10.1007/978-3-319-12466-7_1}
+}
+
+% verified | notes | KISV 2023, pp. 9--17
+@inproceedings{atmosphere2023,
+  author    = {Xiangdong Chen and Zhaofeng Li and Lukas Mesicek and Vikram Narayanan and Anton Burtsev},
+  title     = {Atmosphere: towards practical verified kernels in Rust},
+  booktitle = {KISV},
+  pages     = {9--17},
+  year      = {2023},
+  doi       = {10.1145/3625275.3625401}
+}
+
+% verified | notes | SOSP 2025, pp. 752--767 added
+@inproceedings{atmosphere2025,
+  author    = {Xiangdong Chen and Zhaofeng Li and Jerry Zhang and Vikram Narayanan and Anton Burtsev},
+  title     = {Atmosphere: practical verified kernels with Rust and Verus},
+  booktitle = {SOSP},
+  pages     = {752--767},
+  year      = {2025},
+  doi       = {10.1145/3731569.3764821}
+}
+
+% verified | notes | CAV 1997, pp. 279--290 added
+@inproceedings{beer1997vacuity,
+  author    = {Ilan Beer and Shoham Ben-David and Cindy Eisner and Yoav Rodeh},
+  title     = {Efficient detection of vacuity in ACTL formulas},
+  booktitle = {CAV},
+  pages     = {279--290},
+  year      = {1997},
+  doi       = {10.1007/3-540-63166-6_28}
+}
+
+% verified | notes | JAR 63(2), pp. 369--392 (issue year 2019; online first 2018)
+@article{besson2019compcerts,
+  author  = {Fr{\'e}d{\'e}ric Besson and Sandrine Blazy and Pierre Wilke},
+  title   = {CompCertS: a memory-aware verified C compiler using a pointer as integer semantics},
+  journal = {Journal of Automated Reasoning},
+  volume  = {63},
+  number  = {2},
+  pages   = {369--392},
+  year    = {2019},
+  doi     = {10.1007/s10817-018-9496-y}
+}
+
+% verified | notes | title page dated 2007; ERA repository record and author's own bibliography give 2008 (ambiguity retained in note)
+@phdthesis{campbell2007stack,
+  author = {Brian Campbell},
+  title  = {Type-based amortized stack memory prediction},
+  school = {University of Edinburgh},
+  year   = {2007},
+  note   = {Title page dated 2007; Edinburgh Research Archive record and author bibliography list 2008}
+}
+
+% verified | notes | PLDI 2014, pp. 270--281
+@inproceedings{carbonneaux2014stack,
+  author    = {Quentin Carbonneaux and Jan Hoffmann and Tahina Ramananandro and Zhong Shao},
+  title     = {End-to-end verification of stack-space bounds for C programs},
+  booktitle = {PLDI},
+  pages     = {270--281},
+  year      = {2014},
+  doi       = {10.1145/2594291.2594301}
+}
+
+% verified | notes | JAR 62(3), pp. 331--365 (issue year 2019; online first 2017)
+@article{chargueraud2019unionfind,
+  author  = {Arthur Chargu{\'e}raud and Fran{\c{c}}ois Pottier},
+  title   = {Verifying the correctness and amortized complexity of a Union-Find implementation in separation logic with time credits},
+  journal = {Journal of Automated Reasoning},
+  volume  = {62},
+  number  = {3},
+  pages   = {331--365},
+  year    = {2019},
+  doi     = {10.1007/s10817-017-9431-7}
+}
+
+% verified | notes | PLDI 2024, PACMPL 8(PLDI), pp. 1115--1139
+@article{gaher2024refinedrust,
+  author  = {Lennard G{\"a}her and Michael Sammler and Ralf Jung and Robbert Krebbers and Derek Dreyer},
+  title   = {RefinedRust: a type system for high-assurance verification of Rust programs},
+  journal = {Proceedings of the ACM on Programming Languages},
+  volume  = {8},
+  number  = {PLDI},
+  pages   = {1115--1139},
+  year    = {2024},
+  doi     = {10.1145/3656422}
+}
+
+% verified | notes | OOPSLA 2020, PACMPL 4(OOPSLA), Art. 204, pp. 204:1--204:29
+@article{gomez2020space,
+  author  = {Alejandro G{\'o}mez-Londo{\~n}o and Johannes {\AA}man Pohjola and Hira Taqdees Syeda and Magnus O. Myreen and Yong Kiam Tan},
+  title   = {Do you have space for dessert? A verified space cost semantics for {CakeML} programs},
+  journal = {Proceedings of the ACM on Programming Languages},
+  volume  = {4},
+  number  = {OOPSLA},
+  pages   = {204:1--204:29},
+  year    = {2020},
+  doi     = {10.1145/3428272}
+}
+
+% verified | notes | author list and pages 653--669 completed from USENIX OSDI '16 page
+@inproceedings{gu2016certikos,
+  author    = {Ronghui Gu and Zhong Shao and Hao Chen and Xiongnan (Newman) Wu and Jieung Kim and Vilhelm Sj{\"o}berg and David Costanzo},
+  title     = {{CertiKOS}: An Extensible Architecture for Building Certified Concurrent {OS} Kernels},
+  booktitle = {12th USENIX Symposium on Operating Systems Design and Implementation (OSDI '16)},
+  pages     = {653--669},
+  year      = {2016},
+  publisher = {USENIX Association},
+  url       = {https://www.usenix.org/conference/osdi16/technical-sessions/presentation/gu}
+}
+
+% corrected | notes | source had @inproceedings PLDI; actual PACMPL 10(PLDI), pp. 1962--1986, PLDI 2026
+@article{hance2026verusbelt,
+  author  = {Travis Hance and Laila Elbeheiry and Yusuke Matsushita and Derek Dreyer},
+  title   = {{VerusBelt}: a semantic foundation for {Verus}'s proof-oriented extensions to the {Rust} type system},
+  journal = {Proceedings of the ACM on Programming Languages},
+  volume  = {10},
+  number  = {PLDI},
+  pages   = {1962--1986},
+  year    = {2026},
+  doi     = {10.1145/3808325},
+  url     = {https://iris-project.org/pdfs/2026-pldi-verusbelt.pdf}
+}
+
+% verified | notes | DOI 10.1145/1926385.1926427 and pages 357--370 added; POPL 2011
+@inproceedings{hoffmann2011multivariate,
+  author    = {Jan Hoffmann and Klaus Aehlig and Martin Hofmann},
+  title     = {Multivariate amortized resource analysis},
+  booktitle = {Proceedings of the 38th ACM SIGPLAN-SIGACT Symposium on Principles of Programming Languages (POPL)},
+  pages     = {357--370},
+  year      = {2011},
+  doi       = {10.1145/1926385.1926427}
+}
+
+% verified | notes | POPL 2015, pp. 247--259
+@inproceedings{jourdan2015verasco,
+  author    = {Jacques-Henri Jourdan and Vincent Laporte and Sandrine Blazy and Xavier Leroy and David Pichardie},
+  title     = {A formally-verified C static analyzer},
+  booktitle = {POPL},
+  pages     = {247--259},
+  year      = {2015},
+  doi       = {10.1145/2676726.2676966}
+}
+
+% verified | notes | OOPSLA 2018 (issue date), PACMPL 2(POPL), Art. 66, pp. 66:1--66:34
+@article{jung2018rustbelt,
+  author  = {Ralf Jung and Jacques-Henri Jourdan and Robbert Krebbers and Derek Dreyer},
+  title   = {RustBelt: securing the foundations of the Rust programming language},
+  journal = {Proceedings of the ACM on Programming Languages},
+  volume  = {2},
+  number  = {POPL},
+  pages   = {66:1--66:34},
+  year    = {2018},
+  doi     = {10.1145/3158154}
+}
+
+% verified | notes | POPL 2014, pp. 179--191
+@inproceedings{kumar2014cakeml,
+  author    = {Ramana Kumar and Magnus O. Myreen and Michael Norrish and Scott Owens},
+  title     = {{CakeML}: a verified implementation of {ML}},
+  booktitle = {POPL},
+  pages     = {179--191},
+  year      = {2014},
+  doi       = {10.1145/2535838.2535841}
+}
+
+% verified | notes | STTT 4(2), pp. 224--233
+@article{kupferman2003vacuity,
+  author  = {Orna Kupferman and Moshe Y. Vardi},
+  title   = {Vacuity detection in temporal model checking},
+  journal = {STTT},
+  volume  = {4},
+  number  = {2},
+  pages   = {224--233},
+  year    = {2003},
+  doi     = {10.1007/s100090100062}
+}
+
+% verified | notes | CONCUR 2006, LNCS 4137, pp. 37--51
+@inproceedings{kupferman2006sanity,
+  author    = {Orna Kupferman},
+  title     = {Sanity checks in formal verification},
+  booktitle = {CONCUR},
+  volume    = {4137},
+  pages     = {37--51},
+  year      = {2006},
+  doi       = {10.1007/11817949_3}
+}
+
+% verified | notes | author list completed; OOPSLA1 2023, PACMPL 7(OOPSLA1), pp. 286--315
+@article{lattuada2023verus,
+  author  = {Andrea Lattuada and Travis Hance and Chanhee Cho and Matthias Brun and Isitha Subasinghe and Yi Zhou and Jon Howell and Bryan Parno and Chris Hawblitzel},
+  title   = {Verus: verifying {Rust} programs using linear ghost types},
+  journal = {Proceedings of the ACM on Programming Languages},
+  volume  = {7},
+  number  = {OOPSLA1},
+  pages   = {286--315},
+  year    = {2023},
+  doi     = {10.1145/3586037}
+}
+
+% verified | notes | CACM 52(7), pp. 107--115
+@article{leroy2009cacm,
+  author  = {Xavier Leroy},
+  title   = {Formal verification of a realistic compiler},
+  journal = {Communications of the ACM},
+  volume  = {52},
+  number  = {7},
+  pages   = {107--115},
+  year    = {2009},
+  doi     = {10.1145/1538788.1538814},
+  url     = {https://xavierleroy.org/publi/compcert-CACM.pdf}
+}
+
+% verified | notes | JAR 43(4), pp. 363--446
+@article{leroy2009jar,
+  author  = {Xavier Leroy},
+  title   = {A formally verified compiler back-end},
+  journal = {Journal of Automated Reasoning},
+  volume  = {43},
+  number  = {4},
+  pages   = {363--446},
+  year    = {2009},
+  doi     = {10.1007/s10817-009-9155-4}
+}
+
+% verified | notes | ESOP 2019, LNCS 11423, pp. 3--29
+@inproceedings{mevel2019credits,
+  author    = {Glen M{\'e}vel and Jacques-Henri Jourdan and Fran{\c{c}}ois Pottier},
+  title     = {Time credits and time receipts in Iris},
+  booktitle = {ESOP},
+  volume    = {11423},
+  pages     = {3--29},
+  year      = {2019},
+  doi       = {10.1007/978-3-030-17184-1_1}
+}
+
+% verified | notes | PLDI 2000, pp. 83--94
+@inproceedings{necula2000tv,
+  author    = {George C. Necula},
+  title     = {Translation validation for an optimizing compiler},
+  booktitle = {PLDI},
+  pages     = {83--94},
+  year      = {2000},
+  doi       = {10.1145/358438.349314}
+}
+
+% verified | notes | TACAS 1998, LNCS 1384, pp. 151--166
+@inproceedings{pnueli1998tv,
+  author    = {Amir Pnueli and Michael Siegel and Eli Singerman},
+  title     = {Translation validation},
+  booktitle = {TACAS},
+  volume    = {1384},
+  pages     = {151--166},
+  year      = {1998},
+  doi       = {10.1007/BFb0054170}
+}
+
+% verified | notes | URL reachable 2026-12-23
+@misc{qualys2017stackclash,
+  author       = {{Qualys}},
+  title        = {Stack Clash},
+  year         = {2017},
+  howpublished = {\url{https://www.qualys.com/2017/06/19/stack-clash/stack-clash.txt}}
+}
+
+% verified | notes | JFP 29, e2
+@article{tan2019cakeml,
+  author  = {Yong Kiam Tan and Magnus O. Myreen and Ramana Kumar and Anthony Fox and Scott Owens and Michael Norrish},
+  title   = {The verified {CakeML} compiler backend},
+  journal = {Journal of Functional Programming},
+  volume  = {29},
+  pages   = {e2},
+  year    = {2019},
+  doi     = {10.1017/S0956796818000229}
+}
+
+% verified | notes | POPL 2008, pp. 17--27
+@inproceedings{tristan2008validator,
+  author    = {Jean-Baptiste Tristan and Xavier Leroy},
+  title     = {Formal verification of translation validators: a case study on instruction scheduling optimizations},
+  booktitle = {POPL},
+  pages     = {17--27},
+  year      = {2008},
+  doi       = {10.1145/1328438.1328444}
+}
+
+% verified | notes | POPL 2010, pp. 83--92
+@inproceedings{tristan2010validator,
+  author    = {Jean-Baptiste Tristan and Xavier Leroy},
+  title     = {A simple, verified validator for software pipelining},
+  booktitle = {POPL},
+  pages     = {83--92},
+  year      = {2010},
+  doi       = {10.1145/1706299.1706311}
+}
+
+% verified | notes | PhD thesis, University of St Andrews, 2008 (repository record confirmed)
+@phdthesis{vasconcelos2008space,
+  author = {Pedro B. Vasconcelos},
+  title  = {Space cost analysis using sized types},
+  school = {University of St Andrews},
+  year   = {2008}
+}
+
+% verified | notes | page fetched 2026-12-23; all quoted wording confirmed
+@misc{verus_guarantees,
+  author       = {{Verus project}},
+  title        = {What Verus guarantees},
+  howpublished = {\url{https://verus-lang.github.io/verus/guide/verus-guarantees.html}}
+}
+
+% verified | notes | POPL 2019, PACMPL 3(POPL), Art. 62, pp. 62:1--62:30
+@article{wang2019stackaware,
+  author  = {Yuting Wang and Pierre Wilke and Zhong Shao},
+  title   = {An abstract stack based approach to verified compositional compilation to machine code},
+  journal = {Proceedings of the ACM on Programming Languages},
+  volume  = {3},
+  number  = {POPL},
+  pages   = {62:1--62:30},
+  year    = {2019},
+  doi     = {10.1145/3290375}
+}
+
+% verified | notes | OOPSLA 2020, PACMPL 4(OOPSLA), Art. 197, pp. 197:1--197:28
+@article{wang2020compcertelf,
+  author  = {Yuting Wang and Xiangzhe Xu and Pierre Wilke and Zhong Shao},
+  title   = {{CompCertELF}: verified separate compilation of C programs into {ELF} object files},
+  journal = {Proceedings of the ACM on Programming Languages},
+  volume  = {4},
+  number  = {OOPSLA},
+  pages   = {197:1--197:28},
+  year    = {2020},
+  doi     = {10.1145/3428265}
+}
+
+% verified | notes | arXiv:2602.07455, authors/title confirmed via arXiv API; DataCite DOI confirmed
+@misc{wu2026rustcompcert,
+  author       = {Jinhua Wu and Yuting Wang and Liukun Yu and Linglong Meng},
+  title        = {{RustCompCert}: a verified and verifying compiler for a sequential subset of {Rust}},
+  year         = {2026},
+  howpublished = {arXiv:2602.07455},
+  doi          = {10.48550/arXiv.2602.07455},
+  url          = {https://arxiv.org/abs/2602.07455}
+}
+
+% =====================================================================
+% PART 3 — ADDITIONAL ENTRY FOR A WORK CITED IN PROSE BUT MISSING FROM
+% BOTH BIBTEX BLOCKS (related-work-notes.md C8 / seL4 Core Platform)
+% =====================================================================
+
+% verified | additional | APSys 2023, pp. 9--15, DOI 10.1145/3609510.3609821
+@inproceedings{paturel2023sel4cp,
+  author    = {Mathieu Paturel and Isitha Subasinghe and Gernot Heiser},
+  title     = {First steps in verifying the {seL4} {Core} {Platform}},
+  booktitle = {Proceedings of the 14th ACM SIGOPS Asia-Pacific Workshop on Systems (APSys)},
+  pages     = {9--15},
+  year      = {2023},
+  doi       = {10.1145/3609510.3609821}
+}

@@ -1,0 +1,13 @@
+// Candidate residual heap-abort witness R-heap (W-heap): body from THREAT_MODEL_DETAILS.md:30-33,
+// also installed by variants.sh:198-231 for the quadratic/solve program.
+// [check] Not compiled or run: no prebuilt rattle binary was found (2026-12-23).
+// The tested variants.sh claim is #[never_panics]; THREAT_MODEL_DETAILS.md:27 also says a total claim works.
+#[never_panics]
+fn main() -> u8
+    ensures { result ≡ 0 }
+{
+    let mut all = std::vec::from_elem(0u8, !0);
+    all.push(0);
+    let _count = all.len();
+    0
+}

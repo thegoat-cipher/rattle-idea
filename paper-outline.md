@@ -1,272 +1,772 @@
 # RQ1 paper outline and claim wording
 
-Working outline for *Closing the Escape Hatch: Stack-Bounded Total Correctness from
-Contracts to Machine Code* (alternates: *Totality That Can't Be Cheated* / *No Free Abort*).
-This fixes the wording of claims so that the theorem, abstract, and artifact manifest agree.
+Working outline for *Closing the Escape Hatch: Specifying and Mechanizing Stack-Bounded
+Totality* (alternates: *Totality That Can't Be Cheated* / *No Free Abort*). The earlier
+subtitle "from contracts to machine code" is not supported yet: there is no checkable
+certificate over an ELF image, no executable checker, and no runtime preamble
+(reviewer audit D.4, §(e); `README.md:20–21`). This revision fixes claim wording so that the
+target statement, abstract, artifact status, and manifest schema agree. Sections are the
+planned paper sections; unverified points are marked `[check]`.
 
-## Abstract shape (draft, ~180 words)
+**Status date:** 2026-12-23. **M1 is not green** at round 1 (220 declarations, 0 rejected,
+0 holes; `has_res`/`InToy`, the `Allow` guard, the step repertoire/projection direction, and
+the restricted statement remain open — see [`m1-status.md`](m1-status.md)).
 
-> A Rust-like verified systems language can promise that a `#[total]` program terminates and
-> meets its contract, and still be satisfied by a program that runs out of stack at its first
-> call: Rattle's end-to-end theorem admits a stack overflow at any call and treats any
-> non-panic abort as satisfying `ensures`. We show the escape hatch exists in the current
-> guarantee and close it for sequential programs. The logic is parametric in a stack-weight
-> table; at build time a certificate on the final executable supplies the concrete table,
-> which a small checker validates (per-PC stack invariants, indirect target closure, page
-> probing) and the build's side conditions are checked in closed arithmetic. The logic
-> proves that the weighted sum along every active call chain stays within the budget; a
-> runtime handshake confirms the process's effective claimed stack room covers that budget
-> before verified code runs. The resulting theorem is, to our knowledge, the first to
-> combine a resource-extended judgment that makes a total-correctness contract non-vacuous
-> against stack exhaustion, certified final-machine-code stack accounting tied to the ELF
-> bytes, and a checked runtime capacity handshake end-to-end. Other abort channels
-> (`heap_overflow`, `table_overflow`, `type_overflow`, permitted `user_abort`) remain and
-> are listed; progress needs a residual-abort-free fragment.
+---
 
-Hedges: "for sequential programs"; "to our knowledge, first verified-compilation framework
-to make a total-correctness contract non-vacuous against stack exhaustion by this conjunction"
-(not merely "first with this combination"); "other abort channels remain". Do not say "first
-stack analysis", "first verified compiler", "first verified stack bounds", "first OS stack
-sizing", "no vacuous verdicts", "removes all aborts".
+## Abstract (draft, ~260 words)
+
+> A verified systems language can promise that a `#[total]` program terminates and meets its
+> contract, and still be satisfied by a program that runs out of stack at its first call:
+> Rattle's end-to-end theorem admits a stack overflow at any function entry (`runs_out` at
+> `for_frame`, `Machine.antt:59`) and treats every non-panic abort as satisfying `ensures`
+> (`MayEndAs _ (aborted _) _ = Unit`, `Guarantee.antt:71`), so a `#[total]` `main` whose
+> compiled frame exceeds the stack can be "correct" without making progress. We make this
+> escape hatch precise at the MIR/executable boundary and specify a closure for sequential
+> programs: a stack-allowance-indexed judgment whose machine semantics forbids
+> stack-exhaustion outcomes; a per-function weight table tied to a certificate relation over
+> the final image; and a launch-time stack-claim check that turns an infeasible environment
+> into an explicit refusal. We give the full target statement, a 25-item precondition ledger,
+> and a mechanized core in AnTT: an instrumented MIR machine with a one-directional
+> projection, an allowance-indexed toy calculus with threshold necessity, and a
+> certificate-soundness theorem for a toy ISA. The core checks at 220 declarations with
+> 0 rejected, 0 holes, and no new axioms (round 1), but M1 is not green: `has_res`, the
+> `Allow` guard, the step repertoire/projection direction, and the restricted statement
+> remain open. We do not yet have the end-to-end theorem: the executable checker and the
+> runtime preamble are future work. Heap, table, type, permitted panic, thread, and FFI
+> channels remain; progress requires a residual-abort-free fragment. The contribution is the
+> conjunction, not any ingredient: Nola/RustHalt, verified ELF assemblers,
+> PCC-for-resources, and Stack-Aware CompCert each anticipate one piece.
+
+Hedges and wording rules:
+
+- "for sequential programs"; "we specify a closure and mechanize a core", not "we close the
+  escape hatch" in the end-to-end, proved, present-tense sense.
+- Conjunction framing: "To our knowledge, no prior verified-compilation framework makes a
+  total-correctness contract non-vacuous against stack exhaustion by connecting a
+  resource-extended judgment that forbids stack-abort outcomes to a certificate over the
+  final linked image (intended to be decidable; the executable checker is future work) and
+  to a checked runtime capacity handshake whose refusal is outside every contract. We give,
+  to our knowledge, the first statement of this conjunction and a mechanized core of its
+  proof." Do not say "first to combine" as an established result.
+- Do not say: "first stack analysis", "first verified compiler", "first verified stack
+  bounds", "first OS stack sizing", "no vacuous verdicts", "removes all aborts", "all vacuity
+  removed", "first total correctness for a Rust-like language" (Nola/RustHalt, PACMPL 2025),
+  "first to reach ELF bytes" (APLAS 2023 verified ELF assemblers; CompCertELF OOPSLA 2020),
+  "first certificate for a resource bound" (Crary–Weirich POPL 2000; PCC-for-resources LADC
+  2009; ACC PPDP 2005), "first verified stack model" (nominal/multi-stack CompCert POPL 2022;
+  CompCertOC PLDI 2025), "first runtime stack check" (GCC `-fstack-limit-*`; Biswas et al.
+  CASES 2004; Go; stacker), "first object-code stack safety" (Regehr et al. TECS 2005; AbsInt
+  StackAnalyzer SAFECOMP 2014), "first vacuity work for Rust contracts" (Clouthier 2026
+  preprint, specification vacuity only), "decidable checker validates" (`V` is a relation;
+  no executable checker), "verified/checked handshake" (preamble is trusted and proposed),
+  "certificate on final ELF bytes" (toy ISA relation; ELF certificate future work), or
+  "Theorem 1 is proved" (target statement only).
+- Title: use *Closing the Escape Hatch: Specifying and Mechanizing Stack-Bounded Totality*
+  (or *...: A Specification and Mechanized Core*). Keep the old title only if the paper
+  becomes MVP-C (real x86/ELF checker, analyzer, runtime preamble, measured `E_rt`, corpus
+  evaluation).
+
+---
+
+## Target venue and framing (reviewer audit §(a), §(e))
+
+Reviewer estimates for the working set as it stands (1 = strong reject, 7 = strong accept);
+
+| Venue | Current (spec + toy core) | MVP-A: spec + core (~4 weeks) | MVP-B: core + `has_res` + `Dec` checker (~4 months) | MVP-C: full x86/ELF + runtime + eval (~18 months) |
+|---|---:|---:|---:|---:|
+| POPL | 1 | 2 | 4 | 6 |
+| PLDI | 2 | 3 | 4 | 7 |
+| OOPSLA | 2 | 3 | 5 | 7 |
+| CPP | 3 | 5 | 7 | 8 |
+| ITP | 3 | 5 | 6 | 8 |
+| CAV | 2 | 4 | 6 | 7 |
+| HATRA / Rust-verification workshop | 5 | 7 | 8 | 8 |
+
+Near-term target: **CPP/ITP "Specification + mechanized core" (MVP-A/B)** or a Rust-verification
+workshop, with every claim restricted to the specification, the 25-premise ledger, the toy
+core, and the planned evaluation. Full PLDI/OOPSLA (MVP-C) only after the machine/runtime
+items 9–14 and evaluation items 15–20 of reviewer audit §(e) exist. Ordered next work:
+(1) rewrite claims/title/status (this revision); (2) `ResProof`/`Admitted` fix and stored
+negatives (done in round 1); (3) prove `has_res` for a defined `InToy`/`P0` — if it does not
+close, stop and reframe as MVP-A; (4) `FairB → IsFair`, `Keep_B` missing conjuncts, a `P4`
+with a `system_call`, and the restricted S1 statement; (5) decide CPP/ITP vs MVP-C.
+
+---
+
+## Artifact status (2026-12-23; honest evidence line)
+
+- Toy AnTT library `m1/rattle/logic/stack/` (six modules: `Allow`, `Check`, `Lib`,
+  `ResJudge`, `StackMachine`, `Toy`): **220 declarations admitted, 0 rejected, 0 holes**
+  (`Allow` 2, `Check` 81, `Lib` 0, `ResJudge` 4, `StackMachine` 56, `Toy` 77; 137 dependency
+  modules; round 0 was 180 with 2/80/0/4/33/61). No new `axiom`/trusted primitive; no trusted
+  `.antt` file edited.
+- Checked: `project_step` and `project_run`/`project_run_of_runs` to a local `ErasedRun`
+  (`state`/`step` shape only; no fairness/goal transfer); `ResProof` indexed by `Admitted`
+  with a row for every admitted argument list; P0/P1/P3 universal over `ToyArgs` at 96 / 112 /
+  104; P2 per `x` at `64+(x+1)·32` plus `P2_universal` at 8256; unconditional `P2_threshold`
+  (8256) and per-`x` `P2_threshold_args`; stored negatives `no_P0_at_64`, `no_P2_at_96`,
+  `no_P0_at_95`, `no_P1_at_111`, `no_P3_at_103`, `no_P2_x1_at_96`; root-credit lemmas;
+  `used_eq` credit invariant; strict `GapsOK` plus `no_gaps_desc`; `N1_rejected`,
+  `drop_rejected`, `target_closure`, `jump_probe_rejected_d`/`jump_probe_rejected`,
+  Valid-level `jump_valid_rejected`/`jump_valid_rejected_all`, positive probed-`sub`
+  `fixtValid`, toy `ToyState`/`ToyRun`/`NoCallFault`, and `valid_sound` (live states only;
+  does not consume `Valid.frame`/`Valid.probe`, faulted runs satisfy it vacuously; no
+  `NoCallFault` connection; no `Keep_B` link).
+- Open/blocking: `has_res` itself; `InToy`/concrete toy `Program`/`CodeTable`↔`Program`;
+  `ResMatch`/`step_match`/`run_match`; termination/`ResFuel`; ending/`MayEndAs`; inert `K`
+  content; `Allow`/H1 guard (`allow_spend` is a wrapper over unconditional
+  `RattleSep.Ghost.change`; `d_call.spend` unread by soundness lemmas); step repertoire and
+  projection direction (`project_step` runs decorated→MIR; L3 needs MIR→decorated); restricted
+  Theorem 1 statement; `valid_sound`→`Keep_B`; full page coverage. `V` is a proof relation,
+  not a decidable boolean checker (`Valid` is a record of obligations over `get_elem?`; no
+  `Dec`/`decode`/`check`). No analyzer, real x86 checker, runtime preamble, `RuntimeConfig`
+  change, `STACK-BOUNDED.json` generator, or evaluation harness exists. No evaluation has
+  been run; all numbers in the evaluation plan are planning envelopes.
+
+---
 
 ## §1 Introduction
 
-- The attractive claim: verified executable with `total`/`never_panics`; read "no panics"
-  without caveats.
-- The hole, quoted: `THREAT_MODEL.md:15` and `THREAT_MODEL_DETAILS.md:21–27`.
-- The formal witness (preview): `main` returns `0` in MIR, its compiled frame exceeds
-  the stack; at the MIR layer `MayEndAs _ (aborted _) _ = Unit` makes `ensures status = 0`
-  hold; at the executable layer `KeepsClaim` sees only an overflow (`overflowed`), which is
-  not `exited`, so `ensures` is not demanded (first-actions §2; do not mix the two layers).
-- Why this is not fixed by safety: the guarantee is about safety of returns; termination
-  includes aborting halts; no statement forces one completed run. Formal distinction:
-  partial correctness of returns, halting, and progress.
-- Why other verifier statements don't already close it (short pointer to §8; don't overclaim
-  there). Closest prior work is already strong on pieces: Quantitative CompCert (PLDI'14)
-  proves source-inferred stack bounds through to x86 assembly with finite-stack semantics;
-  Stack-Aware CompCert (POPL'19) preserves stack finiteness to a machine-like model;
-  CakeML's space-cost semantics (OOPSLA'20) rules out OOM/stack exits from per-program
-  bounds at machine code; CerCo predicts stack cost for 8051 object code; Atmosphere
-  (KISV'23/SOSP'25) computes per-entry stack bounds and sizes CPU stacks at boot, with
-  trusted analysis and boot. The delta is the *conjunction*: a contract logic that forbids
-  stack aborts as outcomes, a shared weight table bound to a decidable certificate over the
-  **final ELF bytes**, and a checked runtime handshake whose refusal is outside `main`'s
-  contract. `related-work-notes.md` holds the capability table and exact wording.
-- Contribution bullets: (1) diagnosis + witness; (2) resource-bounded claim semantics +
-  proof obligations; (3) certified final-image stack accounting with untrusted analyzer /
-  trusted small checker; (4) end-to-end Stack-Bounded Totality with explicit ledger and
-  handshake; (5) prototype and evaluation E1–E10 including how many formerly vacuous programs
-  are rejected and what remains residual.
-- Preview of the answer: for sequential, statically laid-out programs with no reachable
-  heap/table/type abort and with `may_panic = false`/no permitted `user_abort`
-  (`NoResidualAbort(K,p)`), `K.total = some A`, and a feasible environment (effective claimed
-  room `≥ B + E_rt + E_sig`, fair non-killed run, handshake ok), every fair non-killed run
-  cannot stack-abort and ends `exited` with `ensures`; a completed run exists. Without the
-  residual-abort guard the theorem still gives stack safety only.
+- The attractive claim: a verified executable with `total`/`never_panics`; read "no panics"
+  without caveats. State the purity/`Assumptions` restriction here (R1-12): `K.total = some A`
+  with `usual_assumptions` excludes I/O; the total fragment is pure-only, `never_panics`
+  covers I/O programs.
+- The hole, quoted: `THREAT_MODEL.md:15` and `THREAT_MODEL_DETAILS.md:21–27`;
+  `Guarantee.antt:59–72` (`MayEndAs _ (aborted _) _ = Unit {μ}` at `:71`),
+  `Machine.antt:57–64` (`runs_out` has four stack sites: `for_frame`, `for_scope`,
+  `allocate_stack`, `find_thread_local`, plus `for_tables → table_overflow`),
+  `Limit.antt:44–54` (cannot ban stack), `Fold.antt:68,83–87` (catch-all allows stack/table/
+  type). Note `total` quantifies `Terminates` over fair `Meets` runs and has no existence
+  claim (`Guarantee.antt:127–128`; `Fairness.antt:95–100`).
+- The formal witness (preview): `main` returns `0` in MIR, its compiled frame exceeds the
+  stack; at the MIR layer `MayEndAs _ (aborted _) _ = Unit` makes `ensures status = 0` hold;
+  at the executable layer `KeepsClaim` sees only an overflow (`overflowed`; `trap_for` maps
+  every non-user MIR abort to `Runtime::Overflow`, `statement.rt:654–662`), which is not
+  `exited`, so `ensures` is not demanded (first-actions §2; do not mix the two layers).
+- Why this is not fixed by safety: the guarantee concerns safety of returns; termination
+  includes aborting halts; nothing forces one completed run. Formal distinction: partial
+  correctness of returns, halting, and progress. A `StackFault` is terminal in the
+  instrumented machine; an explicit `abort stack_overflow` is a halted outcome.
+- Why other verifier statements do not already close it (short pointer to §8; do not
+  overclaim). Closest prior work is already strong on individual pieces: Quantitative CompCert
+  (PLDI 2014) proves source-inferred stack bounds through to x86 assembly with finite-stack
+  semantics; Stack-Aware CompCert (POPL 2019), nominal/multi-stack CompCert (POPL 2022), and
+  CompCertOC (PLDI 2025) give mature finite/multi-stack machine models; verified ELF
+  assemblers (Wu et al., APLAS 2023) reach relocatable ELF objects for x86-32/64 and RISC-V,
+  and CompCertELF (OOPSLA 2020) reaches a subset of ELF; CakeML's space-cost semantics
+  (OOPSLA 2020; flat reachability measure IFL 2021) rules out OOM/stack exits from
+  per-program bounds at machine code; CerCo predicts stack cost for 8051 object code;
+  Atmosphere (KISV 2023/SOSP 2025) computes per-entry stack bounds and sizes CPU stacks at
+  boot, with trusted analysis and boot. Total correctness for Rust exists as a semantic result:
+  Nola/RustHalt (Matsushita and Tsukada, PACMPL 2025) is "the first semantic and mechanized
+  foundation for total correctness verification of Rust programs" — with no resource bound.
+  Certificates for resource bounds are prior art: Crary–Weirich (POPL 2000), Loidl et al.
+  (LADC 2009, consumer-checked JVM heap certificate), Hermenegildo et al. (PPDP 2005);
+  Regehr et al. (TECS 2005) and Kästner–Ferdinand/AbsInt StackAnalyzer (SAFECOMP 2014) give
+  trusted absolute object-code stack bounds; GCC `-fstack-limit-*`, Biswas et al. (CASES
+  2004), Go, and `stacker`/`psm` already check or grow stacks at runtime. The delta is the
+  *conjunction*: a contract logic that forbids stack aborts as outcomes, a weight table bound
+  to a certificate over the **final linked image** (binding, not ELF reach), and a checked
+  runtime handshake whose refusal is outside `main`'s contract. `related-work-notes.md` and
+  `research/related-work-expansion-2026-12-22.md` hold the capability tables and exact
+  wording.
+- Contribution bullets (reviewer audit D.4; no "we prove", no "prototype", no "end-to-end"):
+  1. Diagnosis and formal witness of the escape hatch at the MIR/executable boundary
+     (two-layer witness; current guarantee is a safety statement about returns).
+  2. The specification: `Keep^B_K` and `⊢_res^w p : K@B`, the `Allow` index discipline, and
+     the 25-item precondition ledger E1–E25, with every premise named.
+  3. The certificate architecture: untrusted analyzer, small checker relation `V(φ, E, π, ρ)`,
+     `IsBuiltFrom_φ`, `TableAgree(φ, w, p)`, `Cover(ρ, crates)` — definitions and proof plan;
+     mountain of toy ISA only, executable checker future work.
+  4. The runtime-handshake design: effective claimed room after `claim_stack` compared
+     against `B_root + E_rt + E_sig` before `main`, refusal `exit_group(H_fail)` outside every
+     contract; `E_rt` algebra and defaults are `[check]`/proposed.
+  5. The mechanized core in AnTT (220 declarations, 0 rejected, 0 holes, no new axioms;
+     M1 not green: `has_res`, `Allow`/H1, step repertoire/projection direction, S1 statement
+     open) and the planned evaluation E1'–E12' (no results).
+- Preview of the target answer (not a proved theorem): for sequential, statically laid-out
+  programs in the declared fragment (no reachable `spawn`; see §6 for the step-repertoire
+  restriction or added inert constructors) with `NoResidualAbort(K,p)`, `K.total = some A`,
+  and a feasible environment (effective claimed room after `claim_stack` `≥ B + E_rt + E_sig`,
+  memory premise E7, fair non-killed run, handshake ok), every fair non-killed run cannot
+  stack-abort and ends `exited` with `ensures`; a completed run exists (E16). Without the
+  residual-abort guard the target gives stack safety only. This is Specification S1, not a
+  proved result.
+
+---
 
 ## §2 Vacuity today
 
 - Rattle architecture in one paragraph: contracts on MIR, `IsVerified`
-  (`logic/guarantees/src/Verified.antt:50`) / `IsCorrect` (`Guarantee.antt:116`),
+  (`logic/guarantees/src/Verified.antt:50`) / `IsCorrect` (`Guarantee.antt:116–133`),
   `IsBuiltFrom` (`compiler/backend/codegen/specs/Program.antt:78–88`), `MeetsClaim`
-  (`DETAILS.md §From a contract to the process`).
-- Define `MayEndAs` outcomes; show `Unit` for `aborted _`; show `total` quantifies
-  `Terminates` (every fair run halts). `Limit.DoesOnly` (no stack), `Fold.MayAbort/Allows`
-  (no stack ban), `Machine.runs_out` sites.
+  (`DETAILS.md §From a contract to the process`; exact ranges `Claim.antt:52–57` for
+  `KeepsClaim`, `:59–97` `RunsWell`, `:102–116` `MeetsClaim`).
+- Define `MayEndAs` outcomes; show `Unit` for `aborted _` (`Guarantee.antt:71`); show
+  `total` quantifies `Terminates` (every fair run halts). `Limit.DoesOnly` (no stack),
+  `Fold.MayAbort/Allows` (no stack ban), `Machine.runs_out` sites. Note `Find_thread_local`
+  is a `Machine.runs_out` stack site, but this backend does not allocate on first use: `main`
+  reads the static copy with `r14 = 0` (`thread.rt:155–156`), and a spawned thread's copy is
+  in its region's `locals_size` at thread start (`thread.rt:349–369,405–418`) — charge TLS
+  to `locals_size`/thread startup, not `φ(f)` (source verification D2).
 - State Proposition (current guarantee is satisfiable by immediate overflow): formal object,
   assumptions, proof 5 lines. Include the MIR-level abstract version and the surface witness
-  (large local array, surface syntax `[check]` until compiled; exact syntax in
-  `witness-notes.md`).
+  (large local array/recursive variant, source syntax `[check]` until compiled; exact syntax
+  in `witness-notes.md`). Note 5 MB local from `THREAT_MODEL_DETAILS.md:23`, `variants.sh`
+  heap witness `from_elem(0u8, !0)` and `out_of_memory` (`alloc.rt:51–57`), largest committed
+  local literal is 8 KiB (`witness-notes.md`).
 - Safety vs progress corollary: the old verdict is still a safety verdict (no UB before
-  abort if MIR faults excluded); what's missing is progress. Example consequences: wrong
+  abort if MIR faults excluded); what is missing is progress. Example consequences: wrong
   algorithm, a solver that never outputs, a library whose proof is "vacuous on overflow".
-- Table of all five abort kinds and which are admitted by `ensures`/limits:
-  user_abort (panic allowed only if may_panic), stack_overflow (always), heap_overflow
-  (limit can ban), table_overflow (always, generic code), type_overflow (always, layout).
-  This table is the "residual" map; it explains D1.
+- Table of all five abort kinds and which are admitted by `ensures`/limits: `user_abort`
+  (panic allowed only if `may_panic`), `stack_overflow` (always), `heap_overflow` (limit can
+  ban), `table_overflow` (always, generic code), `type_overflow` (always, layout). All
+  non-user aborts compile to the same `Runtime::Overflow` trap (`statement.rt:654–662`), so
+  the abort kind can only be read from the MIR `Explanation`/`has_cause`, never from wait
+  status/`SIGTRAP`. This table is the residual map and explains D1.
+
+---
 
 ## §3 Resource-bounded claims and logic
 
-- Instrumented machine `Runs_B` (frames + weight `w(f)`), StackFault, relation to trusted
-  `Machine`; all four stack-exhaust sites treated as covered by weight; `for_tables` left as
-  residual (decision D1).
-- `Keep^B_K` definition (first-actions §3.2 / design-decisions); handling of killed runs and
-  fair-run existence; partial vs total.
-- `⊢_res^w p : K@B` judgment: symbolic in weight table `w`, closed arithmetic side
-  conditions `Side(w, B, params)`, instantiation at `φ` (decision D5). This is the key to
-  optimization independence.
-- Ghost allowance `Allow(n)` (decision D4): definition, call rule `n ≥ w(g)`, callee gets
-  `n − w(g)`, return restores, recursion closed by `Measure`; why not a constant numeral and
-  why not linear credit/Cost.
+- Instrumented machine `Runs_B` (frames + weight `w(f)`), `StackFault`, relation to trusted
+  `Machine`; the four stack-exhaust sites are treated as covered by weight; `for_tables`
+  left as residual (decision D1). **Open step-repertoire gap (R1-03):** `StackStep` has seven
+  constructors (`chooses`, `reserves`, `calls`, `calls_fault`, `returns`, `halts`,
+  `table_exhausts`) and omits MIR `StepBy.performs`, `calls_platform`, `violates`,
+  `cleans_up`, `allocate_stack`, `find_thread_local`; `reserves`/`d_reserve` accept any
+  `Room` including `for_scope`/`for_tables`; a program with a `system_call` has no decorated
+  step, making `Keep_B` vacuous, and clause 1 ("same system calls") is unstatable. Either add
+  inert constructors plus a `lift_step` lemma and a P4 with a `system_call`, or restrict the
+  paper's `p` grammar explicitly (no `on_world`/`system_call`/`allocate_stack`/
+  `find_thread_local`/`cleans_up`) and remove clause 1.
+- `Keep^B_K` definition (first-actions §3.2 / design-decisions): includes `NoStackFault`,
+  `NoStackAbort`, `Effects(r) ⊆ Allowed(K)`, `MayEndAs`, `NonKilledFairHalts` for
+  `K.total = some A`, and partial-claim `ensures`; handling of killed runs and fair-run
+  existence. **Artifact gap (R2-04):** toy `Keep_B` omits `Effects`/`Allowed` and the
+  partial-claim `ensures` clause, and `FairB` is a custom token, not `IsFair` (no
+  `to_writes`/`Settles`); add the missing conjuncts and prove `FairB → IsFair` (R2-08).
+- `⊢_res^w p : K@B` judgment: symbolic in weight table `w`, closed arithmetic side conditions
+  `Side(w, B, params)`, instantiation at `φ` (decision D5) — the key to optimization
+  independence. **Corrections:** `Side(w,B,params)` is a ∀-input formula and a constraint on
+  `w`, not closed arithmetic until instantiated at concrete `φ` under `requires`; there is
+  no `Side` record and no symbolic theorem yet (`P0_sym`/`P2_sym` missing; R1-07, R2-15).
+  `ResProof` carries no old `Logic` derivation, no `Rule.Logic` instance; `L1.toLogic` is
+  assumed; make `ResProof` carry the old `⊢` derivation (or a `Claim`/`Fold` component) and
+  prove `L1.toLogic` (R1-14). The round-1 `ResProof` is indexed by
+  `Admitted : List Value → Type 0` and stores `row : (args) → Admitted args → ResRow`, with
+  pointwise `entry_need` (the old arbitrary-`args` defect is gone); `ResRow.need` is only an
+  upper bound, callee derivations are inline in `d_call`, and the design's
+  `ResRow.need : List Value → ℕ` shape is `[check]` (H5).
+- Ghost allowance `Allow(n)` (decision D4): definition `Allow T n = variable T 0 whole n`;
+  call rule `n ≥ w(g)`, callee gets `n − w(g)`, return restores, recursion closed by
+  `Measure` (future). **Honest status (R2-02 / H1):** `allow_spend`'s type carries `w ≤ m`
+  but its body is `change T 0 m (m − w)` with `le` unused; `RattleSep.Ghost.change` is
+  unconditional and importable, and `d_call.spend` is never consumed by any soundness lemma.
+  Do not claim "no free restore" as a property of the logic. Either seal `Allow` (abstract
+  resource; `change` not exported; only the call rule eliminates it) or drop it and prove a
+  no-increase metatheorem over the `n` index. Why not a constant numeral and why not linear
+  credit/`Cost` (`Cost = Measure → Measure`, futex `credit : ℕ → Assertion`).
 - Function contracts: closed parameter-dependent budget where expressible, otherwise
-  allowance-indexed clause; generic/trait propagation (E10 preview).
+  allowance-indexed clause; generic/trait propagation (E10' preview).
 - Canonical budget syntax (P0 dependency): closed arithmetic, named parameters, weight
-  symbols; no tactics; checked `ℕ` arithmetic (AnTT 32-bit wrap history).
+  symbols; no tactics; checked `ℕ` arithmetic (AnTT 32-bit wrap history). P0 is an external
+  dependency; the concrete format is `[check]` against `p0-budget-interface.md`.
+- Loops (R2-03): `Res` is inductive over finite trees; P1 is three syntactic unrollings; P2
+  is structural recursion on `x`; there is no `Leading.Leads`, `ResLeads`, or `α : ℕ →
+  Measure`, and `d_choose` at arity `ω` would need a choice for every `ℕ`. Scope the paper to
+  bounded loops/structural recursion unless `Leads` is added; do not claim loops are handled.
+- Abort rules (R2-07): `Res` has no `d_abort`; `⊢_res` cannot type `may_panic = true`;
+  `NoResidualAbort` is unformalized. Add `d_abort` guarded by `K.may_panic` and define
+  `NoResidualAbort(K,p)` as a judgment.
 - What `⊢_res` does and doesn't say: stack only; no heap, tables, types, threads; partial
-  claims don't gain existence.
+  claims do not gain existence; `NoResidualAbort` is needed for progress.
+
+---
 
 ## §4 Split accounting
 
-- Certificate format (first-actions §4.1): per-PC `rsp` offset invariants and ranges,
-  function cost `φ(f) = max hi(pc)`, dynamic adjustments only path-bounded, call-site
-  target sets (dyn/fn-ptr closure), stack-clash probe flags; optional fields for TLS/scope
-  allocations.
-- Analyzer untrusted; runs on final ELF; works across the repo's optimization levels
-  (`Dev`, `-O3`, `--baseline`, `--whole-program`) by construction.
-- Small checker: inputs (image bytes, cert, `φ` table); decidable; source proved in L2;
-  rejects malformed/absent/probe-less certs; never sees analyzer logs.
-- `IsBuiltFrom_φ` definition; `TableAgree`; existing `IsBuiltFrom` record unchanged,
-  new relation composes.
-- Trust story: checker source proved in Rattle/AnTT, but the checker binary used at build
-  time is in the same trusted-bootstrap category as the compiler binary (`THREAT_MODEL.md`
-  trusted base); say so in §8. Not a proof-free oracle.
-- Why per-PC invariants rather than `S(f)=F(f)+max S(g)` (tail calls, red zone, outgoing
-  arg areas, dynamic adjustments, indirect targets; the formula is intuition only).
+- Certificate format (first-actions §4.1; proof-obligations §3): per-PC entry-relative
+  stack-offset **interval** `[lo(pc), hi(pc)]` (bytes below entry `rsp`; interval hull at
+  joins, singleton where exact `rsp` is required at return/call entry), dynamic adjustments
+  only path-bounded, call-site target sets `ρ` (dyn/fn-ptr/generic-witness closure),
+  probe obligations, optional fields for TLS/scope allocations. The toy `Cert` uses
+  `φ : FunctionId → ℕ`, `δ : FunctionId → ℕ → Option ℕ` (single displacement), `probes`,
+  `targets` and does not model `[rsp±disp]` accesses or interval joins.
+- **`φ(f)` definition (fixes the contradiction; R1-10).** `φ(f)` is the local maximum
+  excursion of `f`'s own frame including all accessed/touched offsets (from `lo` and the
+  access bounds), including the 8-byte return-address slot at call sites — **not**
+  `max hi(pc)` of an interval alone without access bounds (`proof-obligations.md:94`;
+  `first-actions.md:394–396`). Formally, `φ(f) = max { hi(pc) over reachable pc,
+  access_end(pc) over `[rsp±disp]`/red-zone accesses and `touch k` offsets, return-slot
+  contribution }` under the canonical entry/alignment convention `[check]`. The toy
+  `Valid.frame` checks `touch k ⇒ d + k + 8 ≤ φ(f)`; real `L2.abi` must add alignment to
+  `δ`/`Valid` (R1-11) and model `[rsp+disp]` accesses. At an indirect site, `φ(g)` is
+  `max_{g∈ρ(site)} φ(g)`.
+- Analyzer untrusted; runs on final ELF; works across the repo's optimization levels (`Dev`,
+  `-O3`, `--baseline`, `--whole-program`) by construction `[check]` once it exists.
+- Small checker relation `V(φ, E, π, ρ)` (R1-04): **currently a proof relation/proof-obligation
+  record over a toy ISA, not an executable checker.** `Cert` is function-valued (`φ`, `δ`,
+  `probes`, `targets` as total functions), `Valid` is a record of propositions over
+  `get_elem?`; there is no finite `Cert` list, no `decode : Bytes → Option Cert`, no
+  `check : Cert → Bool`, no `Dec (Valid …)`. `N1_rejected` is `¬ Valid`, not a checker
+  returning false; `fixtValid` is a proof fixture, not a checker run. Future work: define a
+  finite certificate, decoder, boolean check, and prove `check c = true ↔ Valid c`.
+  Design inputs: image bytes, certificate, `φ` table; never analyzer logs or source; source
+  proof in L2 (new `rattle/compiler/backend/refinement/stack/` `[proposed]`). Rejects
+  malformed/absent/probe-less certificates (toy `N1`).
+- `IsBuiltFrom_φ` definition; `TableAgree(φ, w, p)`; `Cover(ρ, crates)`; existing
+  `IsBuiltFrom` record unchanged (`meets`/`is_compiled` trusted; no edit to `Program.antt`);
+  new relation composes. **Artifact gap (R1-05):** `TableAgree`, `Cover`, and `IsBuiltFrom_φ`
+  are undefined, premise (ii) of Theorem 1 is a placeholder, and there is no `L2.agree`.
+  Define all three, prove `L2.agree` and the reachability/domain cover; canonical
+  serialization (P0) covers domains.
+- ELF endpoint note (T2): verified ELF assemblers (APLAS 2023) reach relocatable ELF objects
+  for x86-32/64 and RISC-V, though the pretty-printer connection to Stack-Aware CompCert is
+  not fully verified; CompCertELF (OOPSLA 2020) covers a subset of x86-32 ELF. "Final ELF
+  bytes" is not a differentiator; the delta is the certificate and the bound over the final
+  linked image. Cite them in §4 and §8.
+- Trust story (R3-07): checker source planned proved in Rattle/AnTT, but the checker binary
+  used at build time is in the same trusted-bootstrap category as the compiler binary
+  (`THREAT_MODEL.md` trusted base); the runtime preamble is trusted code; say so in §8. The
+  certificate is over file bytes while the executed image includes kernel relocations/IFUNC;
+  add a relocation classification, a base-invariance lemma, and `NoCodeRelocs(E)` to `V`
+  `[check]`.
+- Why per-PC invariants rather than `S(f) = F(f) + max S(g)` (tail calls, red zone, outgoing
+  argument areas, dynamic adjustments, indirect targets; the formula is intuition only).
+
+---
 
 ## §5 Machine-model deltas
 
 - The target: x86-64-v3 + Linux 6.18 model `CLAIM.md`; what is already assumed vs new.
-- Already-known relevant assumptions (with anchors): L11 vDSO (`Settings.usual.vdsoStack`
-  is 256 in the model; compiler assumes 4088 for the real vDSO, `DETAILS.md:46`;
-  `CLAIM.md:258`), L13 stack within limit at start (line 264), L18 growth/pagingError
-  (line 280), L20 program duties (282–290), U7 outside process can change stack limit
-  (line 200), fairness (299–314), launch resources (THREAT_MODEL.md:38; DETAILS.md:58–59).
+- Already-known relevant assumptions (with anchors): L11 vDSO (`Settings.usual.vdsoStack` is
+  256 in the model; compiler assumes 4088 for the real vDSO, `DETAILS.md:46`; `CLAIM.md:258`),
+  L12 handler stacks not strictly checked (`CLAIM.md:261`), L13 stack within limit at start
+  (`CLAIM.md:264`; `:262` is the L13 header — source verification D6), L18 growth/pagingError
+  (`CLAIM.md:280`), L20 program duties (`282–290`), U7 outside process can change stack limit
+  (`CLAIM.md:200`), fairness (`299–314`), launch resources (`THREAT_MODEL.md:38`;
+  `DETAILS.md:58–59`).
 - **The runtime already implements a stack claim** (`runtime-notes.md`): `run_program` reads
   `getrlimit(RLIMIT_STACK)`, caps by memory/swap, probes the stack via `rt_sigprocmask(3,
   rbx, 0, 8)` in `claim_stack` (halving on refusal), sets `r15 = claimed_bottom + reserve`
   (`reserve = 4112`), and calls `main` through a thunk that checks `rsp` against `r15`;
   codegen prologues/routine calls also check `r15`. The paper's handshake therefore extends
-  an existing protocol: add `main_stack_budget`/`main_runtime_reserve` to `RuntimeConfig`,
-  compare the **effective claimed room after `claim_stack`** (raw `RLIMIT_STACK` alone is
-  capped/halved) against `B + E_rt + E_sig` (`E_sig = 0` when no handlers are
-  subscribed), and redirect the failure path from the
-  current `Runtime::Overflow` breakpoint to `exit_group(H_fail)` before `main`. Both
-  syscalls are already emitted/permitted (`IsAlwaysNeeded` includes `getrlimit`, `sysinfo`,
-  `exit_group`, `rt_sigprocmask` arg0=3; `DETAILS.md:66`). No `mmap` switch for `main`.
-  `E_rt` pulls from known constants: thunk 8, `reserve` 4112 (which already includes the
-  runtime helper room below `r15` and the vDSO page; do not add 4088 separately),
-  `ENTRY_BYTES` 16, `BYTES_ABOVE_PATH` 9216 (above verified `main` entry `rsp`); the exact
-  accounting vs `r15` and verified `main` entry `rsp` is a new runtime-spec lemma
-  ([check] `runtime-notes.md` §4.4).
-- **Pre-main failure contract:** no exit status is reserved today (`main` returns any `u8`,
-  `exit_group(rax)`), so `H_fail` is a new outcome convention, not a magic number; the
-  theorem is conditioned on the handshake succeeding (design-decisions D2).
-- New obligations:
-  1. probe semantics for large straight-line `rsp` drops (`sub rsp imm ≥ 4096`) — not in
-     CLAIM.md today; define and prove as a program duty analogous to L20;
-  2. `E_sig` bound for subscribed handler frames + kernel signal frame; L12 currently says
-     handler stack size is not checked strictly;
-  3. preamble handshake: add an **effective claimed-room check after `claim_stack`**
-     (not just `getrlimit`) comparing against `B + E_rt + E_sig`, and an `exit_group(H_fail)`
-     on failure before `main`; runtime calls already in `NeedsCall`/`IsAlwaysNeeded`
-     (`sysinfo`, `getrlimit`, `rt_sigprocmask` arg0=3, `rt_sigaction`, `exit_group`;
-     DETAILS.md:66; `runtime-notes.md` §1–§2);
-  4. root budget config fields `main_stack_budget`/`main_runtime_reserve` (D3), separate from
-     `RuntimeConfig.stack_size` (Budget.antt:26–31).
-- Environment ledger table (summary; full table in proof-obligations notes): effective
-  claimed room after `claim_stack` ≥ `B + E_rt + E_sig`, RLIMIT_AS/commit/RAM+swap covering
-  `B` bytes (not "B pages"), other process limit unchanged, no debugger/special files, no
-  foreign code, signals regime, vDSO covered once through `reserve`, probe obligation,
-  handshake ok, a fair non-killed run exists, external fatal kills handled per MeetsClaim.
-- No mmap switch for `main` (keeps Linux-stack growth premise, avoids ABI/trusted startup
+  an existing protocol: add `main_stack_budget`/`main_runtime_reserve` to `RuntimeConfig`
+  (proposed fields), compare the **effective claimed room after `claim_stack`** against
+  `B + E_rt + E_sig` (`E_sig = 0` when no handlers are subscribed), and redirect the failure
+  path from the current `Runtime::Overflow` breakpoint to `exit_group(H_fail)` before
+  `main`. Both syscalls are already emitted/permitted (`IsAlwaysNeeded` includes `sysinfo`,
+  `getrlimit`, `exit_group`, `rt_sigprocmask` arg0=3, `rt_sigaction`; `DETAILS.md:66`). No
+  `mmap` switch for `main`.
+- **`E_rt` algebra (fixes double count/entry bytes; source verification D1, R3-03).** Let
+  `S0` = `rsp` at the handshake point (before `Call main`, unchanged through `claim_stack`);
+  `C` = `rbx` after `claim_stack` (claimed bottom page + 4096); `r15 = C + reserve`;
+  `S_main = S0 − 16` at verified `main` entry (`Call main` pushes 8; the thunk's
+  `Sub rsp,8` subtracts 8). Probe: `C + reserve + 16 ≤ S0`; room above `r15`: `S0 − r15`;
+  room at `main` entry: `S_main − r15 = S0 − C − reserve − 16`. Two equivalent correct forms:
+  - **Option A** (`room := S0 − r15`, budget measured at verified `main` entry):
+    `S0 − r15 ≥ B_root + ENTRY_BYTES (16) + E_sig`.
+  - **Option B** (`room := S0 − C`, claimed span): `S0 − C ≥ B_root + reserve (4112) +
+    ENTRY_BYTES (16) + E_sig`.
+  These are equivalent because `S0 − r15 = S0 − C − reserve`. The current text uses
+  `S0 − r15` **and** `E_rt = reserve + 16`, double-counting `reserve`; `ENTRY_BYTES = 16`
+  already includes the thunk's 8 and the call return address (do not add 8 separately). The
+  handshake must run before `run_main` (which overwrites `r13`/`r15` and consumes the entry
+  bytes). `E_rt` is currently asserted from constants (thunk 8, `reserve` 4112,
+  `ENTRY_BYTES` 16, `BYTES_ABOVE_PATH` 9216); `BYTES_ABOVE_PATH` is initial-stack slack
+  **above** verified `main` entry and is a category error in a below-entry threshold — drop
+  it from `E_rt` and measure `entry_main_rsp − r15` with `StartAll`/`make_tables`/clock on/off
+  to define `E_rt` as measured max + margin `[check]`. `StartAll`/`make_tables`/
+  `fill_in_pointers`/`rt_sigaction` frames are unknown; constructors/`init_array`/TLS init
+  (`E_ctor`/`E_tls`) are not in `E_rt` (R3-14). Default budget must be
+  `B_root = rlimit − E_rt − E_sig` (or 8 MiB − 64 KiB), not `B = 8 MiB` plus `E_rt`, which
+  cannot fit a default 8 MiB `RLIMIT_STACK` (R3-03); `B_root` is not the rlimit. Record
+  whether checks use saturating/checked arithmetic and the build-time well-formedness
+  `B_root + E_rt + E_sig < 2^64` (R3-08).
+- **Limit vs memory (R3-01).** The handshake checks the stack limit/claimed span (via
+  `getrlimit` + `claim_stack` probe), not memory availability: `pick_most` uses total
+  memory+swap (`r14 = total memory + total swap`), `claim_stack` probes one page at the
+  lowest claimed page and halves on refusal. Under overcommit, cgroup memory limits, or
+  pressure, later touches can be OOM-killed or fail; E7 (RLIMIT_AS/commit/RAM+swap allow
+  memory covering `B` bytes) is an environment premise, not checked by the handshake. State
+  this in the abstract/§5; either add a free-memory/cgroup check (breaks `new_syscalls: []`)
+  or weaken the claim. `Handshake_ok` must not be presented as covering memory.
+- **vDSO (R3-02).** `reserve = 4112` covers the pre-main `record_clock` path and runtime helper
+  slots and the clock page below `r15` (vDSO path: 8+8+8+4088 = 4112). But user-code `try_clock` runs above
+  `r15`: a `clock_gettime` at depth consumes up to 4088 uncharged bytes below the caller's
+  `rsp`; charge a 4096-byte pseudo-frame at every user `clock_gettime` call site (a new
+  `Builtin`/`Room` weight and rule) or route it through the reserve `[check]`. Do not say
+  "covered by reserve" for the later path; acceptance test: `B = Σφ` at max depth must be
+  rejected unless 4096 is charged.
+- **Probe rule / move-first window (fixes L2.probe as stated; source verification D3,
+  R3-13).** `claim_stack`'s probe touches the lowest claimed page and Linux expands the stack
+  VMA to that page (`extendStack` gains the whole gap), so every page in `[r15, entry_rsp]`
+  is mapped once the handshake succeeds. `L2.probe` therefore has two parts: (i) in-span:
+  every compiled access lies in `[r15, entry_rsp]` (from `L2.rsp`/`L2.abi` and the frame
+  bound); (ii) pre-check window: any `rsp` decrease executed before its `r15` check is at
+  most `reserve`, or is test-first. The current backend has **no page-probe sequence**; the
+  real residual is the move-first sites `MakeRoom` (`call.rt:202–204`, window
+  `16*(count−3)` which can exceed a page/`reserve`) and thunk `OpenFrame`
+  (`thunks.rt:250–252`, `fixed_size = 80 + 32*nparams` can be large); they need either
+  test-first reordering or a bound/window argument in `L2.sig`/`E_sig`. The literal
+  page-touch decomposition rule would reject the current safe prologue
+  (`prologue.rt:87–90`) and dynamic allocations (`storage.rt:181–188`,
+  `prologue.rt:288–291`, `pools.rt:287–289`); if kept as defence-in-depth, say so and
+  require all frames > 4096 to emit probes (a backend change).
+- **Signal envelope `E_sig` (R3-05).** `E_sig` is one frame today, not a nesting depth;
+  `rt_sigaction` is allowed by a `none` limit; handler stack size is unchecked (`CLAIM.md`
+  L12); `sigaltstack` is excluded but not forbidden; a child thread unmaps its stack and
+  assumes no handlers (`thread.rt:314–338`). Define `E_sig = depth × frame` (including
+  kernel `rt_sigframe`/XSAVE/AVX-512 size) or add a syntactic no-handler side condition;
+  include handler-body frame depth; `E_sig = 0` only with no subscribed handlers.
+- **Probe contract (R3-04).** `rt_sigprocmask(3, …)` relies on `copy_from_user` happening
+  before `how` validation; this is not a documented ABI and `-EFAULT`/`-EINVAL` are
+  conflated. Add a `ProbeContract` premise and runtime test (`mmap` a page at the probe
+  address, check `-EINVAL`; `munmap`, check `-EFAULT`) or use `mincore`/`msync` `[check]`.
+- **Pre-main failure contract (R3-09).** No exit status is reserved today (`main` returns any
+  `u8`, `exit_group(rax)`), so `H_fail` is a new outcome convention, not a magic number; it
+  is indistinguishable from a legal `u8` return; use a stderr marker/`always` clause rather
+  than a status. The target statement is conditioned on handshake success (`Handshake_ok`;
+  design D2). `Handshake_code(E,B)` (code relation) and `Handshake_ok launch host world B`
+  (run/world premise) are distinct; `IsBuiltFrom_φ` carries `Handshake_code`.
+- New/changed obligations: probe/move-first semantics; `E_sig` depth bound; preamble
+  effective-room check after `claim_stack` + `exit_group(H_fail)`; root budget config fields
+  `main_stack_budget`/`main_runtime_reserve` separate from `RuntimeConfig.stack_size`
+  (source verification D13: `stack_size` is thread default and main path's requested/default
+  size after `config_at`, `stack_size_at launch defaults.stack_size`, fallback when
+  `getrlimit` fails and floor for memory cap `r14`, but still not root budget `B`;
+  `MeetsClaim.locals_size` is per-thread locals room, not spawn-only, D14).
+- No `mmap` switch for `main` (keeps Linux-stack growth premise, avoids ABI/trusted startup
   growth).
+- Environment ledger table (summary; full table in proof-obligations notes): effective
+  claimed room after `claim_stack` `≥ B + E_rt + E_sig` (corrected option A/B; not raw
+  `RLIMIT_STACK`; point-in-time — `RLIMIT_STACK` can be lowered by another process after
+  the check, so "throughout" is point-in-time; add `prlimit64` to excluded
+  calls/seccomp, R3-10), RLIMIT_AS/commit/RAM+swap covering `B` bytes (not "B pages"), other
+  process limit unchanged, no debugger/special files, no foreign code, signals regime, vDSO
+  covered once through `reserve` for pre-main and charged for user-code calls, probe/move-first
+  obligation, handshake ok, a fair non-killed run exists, external fatal kills handled per
+  `MeetsClaim`, `MAP_GROWSDOWN`/`mprotect` on own stack/`sigaltstack` excluded and stated
+  (R3-11), `claim_stack` pre-existing-mapping caveat relies on L13/`stack_guard_gap` or a
+  `mincore`/maps check (R3-12), process-creating syscalls (`clone`/`fork`/`execve` via
+  `system_call`) must be forbidden by `K.limit`/`NoSpawn(p,K)` (R3-06), dynamic
+  `for_scope`/`allocate_stack` cumulative obligation `H_dynstack` covering
+  `with_storage` (`storage.rt:169–192`), open-type locals (`prologue.rt:282–292`), witness
+  pools (`pools.rt:271–291`; product guard uses the same `Runtime::Overflow` trap).
+- Trusted bootstrap: preamble code is trusted, not proved; `L3.handshake` and the
+  model-vs-runtime effective-room lemma are `[check]`/new.
 
-## §6 Theorem 1 and proof
+---
 
-- Statement (first-actions §4.3 refined by proof-obligations): sequential subset (no reachable
-  `spawn`, E25), `K.total = some A`, `NoResidualAbort(K,p)` for progress, symbolic
-  `⊢_res^w` + `Side(φ,B,params)` build check, `TableAgree(φ,w,p)`, environment ledger with
-  effective claimed room, handshake, killed runs per MeetsClaim. Without
-  `NoResidualAbort` the theorem gives stack safety (`NoStackFault`/`NoStackAbort`) only.
+## §6 Specification S1 (target theorem) and proof plan
+
+**Naming (reviewer audit D.4):** the paper's "Theorem 1" is **Specification S1 (target
+theorem)** until `has_res` and the remaining lemmas exist. The theorem is stated, not
+proved. The following conditions are the target statement (first-actions §4.3 refined by
+proof-obligations §1 and reviewer audit):
+
+- `p` is a sequential MIR program with **no reachable `spawn`**; the fragment must either add
+  inert constructors for `performs`/`calls_platform`/`violates`/`cleans_up`/
+  `allocate_stack`/`find_thread_local` plus `lift_step`, or restrict `p`'s grammar to the
+  no-world/TLS fragment and remove clause 1 ("same system calls") — R1-03. `NoSpawn(p,K)`
+  must forbid process-creating calls via `K.limit`, not just syntactic `spawn` (R3-06).
+- `K.total = some A` (with `usual_assumptions`, pure-only total fragment; `never_panics`
+  covers I/O — R1-12); `NoResidualAbort(K,p)` for progress (no reachable `heap_overflow`,
+  `table_overflow`, `type_overflow`; `K.may_panic = false`/no reachable `user_abort`;
+  formalize as a judgment and add `d_abort` — R2-07).
+- Symbolic `⊢_res^w p : K@B` with side conditions `Side(w,B,params)`; build condition
+  `∀ x ⊨ requires(p). Side(φ,B,params(x))` (a ∀-input arithmetic obligation, not "closed
+  arithmetic" until instantiated — R1-07); `TableAgree(φ,w,p)` and `IsBuiltFrom_φ(p,E,w,B)`
+  (existing `IsBuiltFrom` + certificate relation `V(φ,E,π,ρ)` + `TableAgree` +
+  `Handshake_code(E,B)` + `Cover(ρ,crates)`); environment ledger (corrected effective
+  claimed room after `claim_stack`, memory premise E7, probe/move-first, signal regime,
+  fair non-killed run exists E16); handshake ok; killed runs per `MeetsClaim`.
+- Conclusion (target): for every `x ⊨ requires` and every fair run of `E` on `x` not killed
+  by an external fatal signal: (1) its calls/replies match a fair `r ∈ Runs_B(p,x)` in the
+  same order and end the same way (subject to the `Explanation`→instruction-stream gap
+  R1-06); (2) `r` takes no `StackFault` and no `halted (aborted stack_overflow)`, and `E`
+  never ends via a stack site; (3) if `K.total = some A`, the run ends `exited` with
+  `K.ensures` or in a permitted residual abort; if partial, returning/exiting runs satisfy
+  `K.ensures`. With `NoResidualAbort(K,p)` and a fair non-killed run, every such run ends
+  `exited` with `ensures`, so at least one completed run exists. Without
+  `NoResidualAbort`, the target gives stack safety only.
 - Corollaries: stack escape removed (stack-scoped, including explicit `abort stack_overflow`);
   non-vacuity of progress given satisfiable `requires`, feasible environment, fair run,
-  `K.total = some A`, `NoResidualAbort`; specification consistency out of scope.
-- Proof architecture diagram: MIR proof (`⊢_res^w` + Side) + instrumented machine (L1) + checker
-  soundness (L2) + `IsBuiltFrom`/`MeetsClaim_φ` composition (L3) ⇒ Theorem.
-- Proof sketch: L1 invariant (frames/Allow, no free restore entailment), induction; L2
-  per-cluster lemmas (interval rsp invariant, abi, flow-sensitive probe, targets, vdso/signal,
-  table agreement); L3 composition and handshake outcome.
-- Trusted vs proved table (which definitions trusted in `semantics`, which lemmas in new
-  libraries, which new model duties).
-- Limit of non-vacuity: `requires` unsatisfiable, resource infeasible environment,
-  `heap_overflow`/`table_overflow`/`type_overflow`/permitted `user_abort` residuals.
+  `K.total = some A`, `NoResidualAbort`; specification consistency out of scope;
+  monotonicity (`⊢_res^w p : K@B` ⇒ larger `B`) is `[check]` (direction and rules; an
+  explicit weakening rule is needed; no free `Allow(k) ⊩ Allow(l)` for `l > k`).
+- Proof plan architecture (not a proof): L1 (`⊢_res ⇒ Keep^B`) + L2 (`V` + `TableAgree` ⇒
+  any run of an invocation uses at most `φ(f)`; probes; indirect targets; vDSO/signal;
+  checker source proof) + L3 (`IsBuiltFrom_φ`/`MeetsClaim_φ` composition) ⇒ Specification S1.
+  Required obligations and known gaps:
+  - **L1:** `has_res` (`ResProof → Keep_B` for a defined `InToy`/`P0`); `InToy`/concrete toy
+    `Program`/`CodeTable`↔`Rattle Program`/denotation; `ResMatch`/`step_match`/`run_match`;
+    termination/`ResFuel`; ending/`MayEndAs`; inert `K` content (C1 — `Res` has no
+    `ensures`/`total`; a concrete `InToy` can supply `ret0` for toy, a generic `ResProof`
+    cannot); `Keep_B` missing conjuncts (R2-04); `FairB → IsFair` + `Settles` (R2-08);
+    `L1.toLogic` (R1-14); `L1.instantiate`; `L1.fair-exists` `[check]`; `L1.replay`
+    `: (MIR run with no stack-exhaust step) + (Σ w ≤ B at each call) → decorated run with
+    used = Σw` — `project_step` currently runs decorated→MIR (the easy direction) and L3
+    needs the converse, which is false for the static `exhausts` branch; prove `replay` or
+    state the gap (R1-02). `project_run` is only a local `ErasedRun` with no `Starts`/
+    `IsFair`/`Terminates`.
+  - **L2:** `L2.decode` (checker-decoded instructions agree with model/decoding and loaded
+    bytes); `L2.rsp` (per-PC interval, joins as hull, singleton at calls/returns);
+    `L2.abi` (entry/exit convention, alignment in `δ`/`Valid`, return slot; R1-11);
+    `L2.dyn` (every runtime indirect target in `ρ`; table bytes agree with MIR; region/
+    instance ↔ `FunctionId` `[check]`); `L2.probe` corrected (in-span + pre-check window;
+    D3); `L2.vdso` (pre-main 4088 through reserve; user-code charge R3-02); `L2.sig`/`E_sig`;
+    `L2.agree` (`TableAgree` + `IsBuiltFrom` ⇒ `∀ reachable f, φ(f) = w(f)`; R1-05);
+    `Cover(ρ, crates)`; `V` finite `Cert`/decode/check/`Dec` (R1-04); `NoCodeRelocs(E)`
+    (R3-07); `valid_sound` consumption of `Valid.frame`/`Valid.probe`, page coverage, and
+    link to `Keep_B` `[check]`.
+  - **L3:** `L3.cert` composition; `Explanation` → instruction-stream gap (R1-06): either
+    prove the model's case-1 correspondence via `is_defined`/`RunsAs`, or weaken clause 1
+    to "the same `Explanation` trace" and state the gap; `L3.handshake` (effective room
+    after `claim_stack`; `Handshake_code` vs `Handshake_ok`); `L3.strip` killed runs;
+    `MeetsClaim_φ` record (new, not an edit to `MeetsClaim`/`IsBuiltFrom`); existing
+    `IsBuiltFrom.meets`/`is_compiled` reused trusted/unchanged.
+- Proof plan sketch: L1 invariant (frames/Allow, `used = Σw`, no free restore entailment —
+  pending H1), induction; L2 per-cluster lemmas (interval `rsp` invariant, ABI, flow-sensitive
+  probe/move-first, targets, vDSO/signal, table agreement); L3 composition and handshake
+  outcome. (This is a plan, not a checked proof.)
+- Trusted vs proved table: trusted definitions in `semantics`/`guarantees`/`behavior`
+  (Machine/Thread/Fairness/Guarantee/Limit/Behavior/Claim/Executable/Settings); trusted
+  theorems `IsBuiltFrom.meets`/`is_compiled`, `IsLinked`, `linked_is_executable`; new proved
+  lemmas L1.*/L2.*/L3.*; new definitions/assumptions `IsBuiltFrom_φ`, `TableAgree`,
+  `Cover`, `Handshake_ok`, `Handshake_code(E,B)`, `E_rt`, `E_sig`, `NoResidualAbort`,
+  `MeetsClaim_φ`, `Side`; model/compiler assumptions; preamble/checker binaries trusted
+  bootstrap; every premise typed as hypothesis/proved/checked (R1-09).
+- Limit of non-vacuity: unsatisfiable `requires`, resource-infeasible environment (claimed
+  room too small → handshake refuses; no claim), partial claims (need `K.total = some A`),
+  and residual aborts (`heap_overflow`/`table_overflow`/`type_overflow`/permitted
+  `user_abort`); `K.limit`/effects allowed by `Allowed(K)`; `NoResidualAbort` required for
+  completed runs.
 
-## §7 Evaluation
+---
 
-Summarize E1–E10 from `evaluation-plan.md` with the headline numbers filled by M3. Lead
-with E2 (teeth) and E9 (precision) and E10 (interface) because they answer "does it work".
-Include E6 certificate robustness across the repo's levels (`Dev`, `-O3`, `--baseline`,
-`--whole-program`) and the symbolic-weight design (symbolic proof unchanged; `Side(φ,B,params)`
-rechecked per build; failures are budget rejections, not bugs). `STACK-BOUNDED` manifest shown
-as a figure.
+## §7 Evaluation (planned; no results)
+
+Summarize E1'–E12' from [`evaluation-plan.md`](evaluation-plan.md). **No evaluation has
+been run; no numbers exist.** Lead with E2' (teeth), E9' (precision), E10' (interface), and
+E11' (falsification-first), because they answer "does it work"; E12' is the artifact and
+conjunction arm. Include E6' certificate robustness across the repo's levels (`Dev`, `-O3`,
+`--baseline`, `-O3 --whole-program`) and the symbolic-weight design (symbolic proof
+unchanged after `w` substitution / hash equality; `Side(φ,B,params)` rechecked per build;
+failures are budget rejections, not bugs). Baselines are named in the evaluation plan
+(same-binary AbsInt aiT/StackAnalyzer, CompCert family, cargo-call-stack, rustc
+`-Z emit-stack-sizes`/LLVM `.stack_sizes`, GCC/Clang `-fstack-usage`, guard-page/ulimit,
+30-function hand audit). `STACK-BOUNDED` manifest schema is shown as a figure (evaluation
+plan §11; generated output is future work — the current `STACK-BOUNDED.md` is a
+design-stage partial manifest). At M1, only **dry-run** toy experiments are allowed: toy E4'
+(AnTT check time/declaration count), toy E3' mutation replay (6 functions, ~20 mutants), and
+E11' tabletop; do not run E1'/E2'/E8'/E9' on the toy as if they were results (the toy has no
+ELF, no codegen, 6 functions), and do not present planning envelopes as measurements.
+
+---
 
 ## §8 Limitations and related work
 
-Limitations (own up front):
-- Stack only. `heap_overflow` (allocator-limited; P3.2), `table_overflow` (OPEN residual;
-  generic code), `type_overflow`, permitted `user_abort` (`may_panic`), threads/spawn (P3.4),
-  foreign code (P3.3).
+Limitations (own up front; every item is a reviewer/audit finding that must be stated):
+
+- Stack only. `heap_overflow` (allocator-limited; P3.2), `table_overflow` (open residual;
+  generic/`with_witness`/`dyn`), `type_overflow`, permitted `user_abort` (`may_panic`),
+  threads/`spawn` (P3.4), foreign code/FFI (P3.3).
 - `heap_overflow`/`table_overflow`/`type_overflow`/permitted panic mean `total` can still be
   vacuous for generic/allocating/panicking code; progress requires `NoResidualAbort(K,p)`.
   Do not hide.
-- Frontend trusted: source-to-MIR lowering and contract reading remain trusted (Phase 2);
-  canonical budget syntax depends on P0; weight symbols check against P0 (D6).
-- Machine model reality gap inherited from CLAIM.md; probe obligation added by us; vDSO
-  code not proved; handler stacks not strictly checked; `CLAIM.md` assumes no debugger, no
-  `/proc/self/mem`, etc.; external kills handled per MeetsClaim only.
-- Checker binary/bootstrap trust same as compiler binary.
-- Untrusted analyzer correctness does not matter for soundness, but analyzer bugs show up
-  as rejected builds or missing coverage (E1/E9).
-- Non-vacuity of progress excludes inconsistent preconditions, infeasible environments
-  (claimed room too small -> handshake refuses; no claim), partial claims (needs
-  `K.total = some A`), and residual aborts (needs `NoResidualAbort`).
-- Empirical evaluation corpus limited (E9/E10); E8 observations only sampled inputs.
+- **No end-to-end theorem yet:** `has_res` unproved (`HasRes` is a checked type with
+  obligations O1–O7); `InToy`/`ResMatch`/`step_match`/`run_match`, termination/fuel,
+  ending/`MayEndAs` open; `project_step` direction is decorated→MIR while L3 needs
+  MIR→decorated (`L1.replay` missing); `Runs_B`/`Keep_B` step repertoire omits MIR steps and
+  clause 1 is unstatable; `Explanation`→instruction-stream gap; `ResProof` carries no
+  claim/`Logic` content; `Keep_B` omits `Effects`/partial `ensures`; `FairB` is not `IsFair`.
+- **`Allow` is not yet load-bearing (H1/R2-02):** `allow_spend` is a wrapper over
+  unconditional `RattleSep.Ghost.change`; `le` is unused; `d_call.spend` is never consumed;
+  do not claim "no free restore" as a logic property. `d_reserve` accepts any `Room` in the
+  toy; `InToy` must exclude all but `for_frame`.
+- **Checker relation vs executable checker (R1-04):** `V` is a proof relation; `Cert` is
+  function-valued; `Valid` is a record of propositions, no `Dec`/`decode`/`check`;
+  `N1_rejected` is `¬ Valid`; `fixtValid` is a proof fixture. `TableAgree`/`Cover`/
+  `IsBuiltFrom_φ`/`L2.agree` are undefined placeholders (R1-05). `valid_sound` constrains
+  live states only; it does not connect to `Keep_B`, does not prove `NoCallFault`, and
+  does not consume `Valid.frame`/`Valid.probe`; `GapsOK` strictness and page coverage are
+  toy-level only. The toy `Valid`/`ProbeWitness` still encodes page-spaced touches for
+  `sub ≥ 4096`; the real system's `L2.probe` is the corrected two-part obligation (in-span +
+  pre-check window).
+- **Symbolic `w` untested:** every toy theorem is instantiated at `toy_w`; no
+  `(w) → Side → ResProof w` symbolic theorem, no `Side` record; `P0_sym`/`P2_sym` missing.
+  The `Side` obligation is ∀-input arithmetic, not "closed"; `ℕ` arithmetic and AnTT 32-bit
+  wrap history require checked guards.
+- **Loops:** finite unrollings and structural recursion only; no `Leading.Leads`/`ResLeads`/
+  `Measure`/`α : ℕ → Measure`; scope to bounded loops/structural recursion (R2-03).
+- **Purity/`Assumptions`:** `K.total = some A` with `usual_assumptions` excludes I/O; the
+  total fragment is pure-only; `never_panics` covers I/O programs (R1-12).
+- **Machine-model/runtime gaps:** vDSO 4088 from user-code `clock_gettime` is not covered by
+  `reserve` (needs a 4096 pseudo-frame charge or routing through reserve, R3-02); `E_rt` is
+  asserted from constants, not measured, and the current algebra double-counts `reserve` and
+  treats `BYTES_ABOVE_PATH` as below-entry; default `B = 8 MiB` cannot fit a default 8 MiB
+  rlimit (`B_root = rlimit − E_rt − E_sig`); the handshake checks a limit, not memory, and
+  OOM/cgroup/overcommit can still kill (R3-01); `rt_sigprocmask(3)` probe relies on
+  undocumented kernel ordering (R3-04); `E_sig` is one frame, not nesting depth; handler
+  stacks are not strictly checked (`CLAIM.md` L12); `sigaltstack` is excluded but not
+  forbidden; constructors/`init_array`/TLS init are not in `E_rt` (R3-14); `clone`/`fork`/
+  `execve` via `system_call` bypass syntactic no-spawn unless `K.limit` forbids them (R3-06);
+  certificate is over file bytes while the loaded image has relocations/IFUNC, no
+  `NoCodeRelocs`/base-invariance yet (R3-07); `RLIMIT_STACK` can be lowered after the check
+  (point-in-time, add `prlimit64` exclusion; R3-10); `MAP_GROWSDOWN`/`mprotect` on own
+  stack/`sigaltstack` not forbidden (R3-11); `claim_stack` can be fooled by a pre-existing
+  mapping below the stack (relies on L13/`stack_guard_gap` or needs `mincore`/maps check,
+  R3-12); dynamic `for_scope`/`allocate_stack` may move `rsp` below `r15` without a check
+  (certificate is the only defense; R3-13); `H_fail` is indistinguishable from a legal `u8`
+  return (use a stderr marker/`always` clause; R3-09); `B + E_rt + E_sig` can wrap `u64`
+  (R3-08); move-first signal window in `MakeRoom`/`OpenFrame` (source verification D3).
+- **Trust:** frontend trusted: source-to-MIR lowering and contract reading remain trusted
+  (Phase 2); canonical budget syntax depends on P0; weight symbols check against P0 (D6).
+  Machine model reality gap inherited from `CLAIM.md`; vDSO code not proved; `CLAIM.md`
+  assumes no debugger, no `/proc/self/mem`, etc.; external kills handled per `MeetsClaim`
+  only. Checker binary/bootstrap trust same as compiler binary; runtime preamble trusted, not
+  proved; "checked handshake" is a design claim, not a proved runtime theorem.
+- **Untrusted analyzer:** correctness does not matter for soundness, but analyzer bugs show
+  up as rejected builds or missing coverage (E1'/E9'). **Empirical evaluation corpus is
+  limited:** three confirmed real programs (zlib, ray tracer, recursive crates), others must
+  be authored and labelled; E8' observations are sampled inputs; no ground-truth `φ` audit
+  yet; no evaluation has been run. Toy numbers/thresholds 96/112/`64+(x+1)·32`/8256/104 are
+  toy-only and under-count return slots/alignment (R1-08).
+- **Residual ledger wording:** `has_res` is unproved, so `stack_overflow` is *defined* as
+  forbidden by `Keep_B`/`Keep^B` but not established: use `DEFINED_NOT_LINKED` /
+  `OPEN_PENDING_HAS_RES`, not `CLOSED_FOR_TOY_SUBSET_ONLY` or `CLOSED_BY_THEOREM` (until
+  `has_res`/L1.sound/L3 exist).
 
-Related work: use `related-work-notes.md` (verified capability table). Frame the novelty as
-the *conjunction*, not any ingredient: stack annotations, verified compilers, resource
-analysis, translation validation, stack-usage analyzers all exist separately. Do not claim
-first stack annotations/analysis (GCC/Clang/rustc flags, AbsInt StackAnalyzer), first
-verified stack bounds source-to-machine-code (Quantitative CompCert reaches x86 asm;
-Stack-Aware CompCert reaches MC; CakeML space cost reaches machine code; CerCo reaches 8051
-object code), or first compile-time bound coupled to OS stack sizing (Atmosphere/CertiKOS;
-trusted build steps, not a checked runtime handshake). Missing directly relevant prior work:
-CompCertELF (OOPSLA'20) reaches verified ELF object files via a verified assembler but has
-no stack budget/resource contract logic/handshake — cite it and keep the delta as the
-conjunction. Defensible claim, hedged: "to our knowledge, the first verified-compilation
-framework to make a total-correctness contract non-vacuous against stack exhaustion by (i) a
-resource-extended judgment whose machine semantics treats stack exhaustion as a forbidden
-terminal outcome, (ii) a per-function weight table bound to a decidable certificate checked
-against the final executable's bytes (indirect-target closure, ABI entry offsets, probe
-obligations), and (iii) a checked runtime stack-claim handshake (room from `getrlimit` plus
-`claim_stack`, not raw `getrlimit`) whose failure sits outside every `main` contract."
-Verify all citations before submission; `related-work-notes.md` marks unverified items
-`[check]`.
+Related work (use `related-work-notes.md` and `research/related-work-expansion-2026-12-22.md`;
+all entries below are sourced there, unverified items marked `[check]`):
+
+- Frame novelty as the **conjunction and the binding**, not any ingredient: the same weight
+  table appears in the source judgment, in the certificate checked against the final linked
+  image, and in the runtime threshold. Defensible sentence (target/specification version):
+  "To our knowledge, no prior verified-compilation framework makes a total-correctness
+  contract non-vacuous against stack exhaustion by connecting a resource-extended judgment
+  that forbids stack-abort outcomes to a certificate over the final linked image (intended
+  to be decidable; executable checker future work) and to a checked runtime capacity
+  handshake whose refusal is outside every contract." Cite the three pieces' nearest
+  neighbors and non-claims:
+  - **(i) resource/stack judgment:** Quantitative CompCert (PLDI 2014) quantitative Hoare
+    logic/stack weights (safety assumed separately; no abort-outcome contract), Stack-Aware
+    CompCert (POPL 2019) finite-stack semantics parameterized by `MAX_STACK`/oracle; nominal/
+    multi-stack CompCert (POPL 2022) and CompCertOC (PLDI 2025) multi-stack/shared-stack
+    models; Haslbeck–Lammich (ESOP 2021/TOPLAS 2022) verified amortized operation counts to
+    LLVM IR; CakeML space cost (OOPSLA 2020; flat reachability measure IFL 2021, manual
+    `CML_STACK_SIZE`), CerCo (8051 stack cost); AARA/Campbell/Vasconcelos source-level only;
+    Iris credit lines (later credits ICFP 2022, ExpIris 2024, Tachis 2024, IrisFit TOPLAS
+    2025, Parcas 2026, Lawyer 2026) are step/heap/work credits, not stack bytes; **Nola/
+    RustHalt (PACMPL 2025)** is total correctness for Rust with no resource bound — never
+    claim first totality; Verus (OOPSLA 2023/SOSP 2024) disclaims resource exhaustion and
+    executable termination; quote its current wording ("panic free, modulo resource
+    exhaustion"; "decreases clauses ... lightweight termination checking, not a guarantee of
+    program termination"; "does not verify the absence of resource exhaustion ... memory or
+    stack space").
+  - **(ii) certificate over final bytes:** Crary–Weirich (POPL 2000) decidable resource-bound
+    type system and certified executables; Loidl et al. (LADC 2009) PCC-for-resources
+    consumer-checked JVM heap certificate; Hermenegildo et al. (PPDP 2005)
+    abstraction-carrying code; Namjoshi–Xue (VMCAI 2021) self-certifying compilation for
+    Wasm; CompCertELF (OOPSLA 2020) verified C→ELF object files (subset of x86-32; limited
+    ELF subset; GNU `ld` for libraries); verified ELF assemblers (Wu et al., APLAS 2023)
+    x86-32/64, RISC-V, unverified pretty-printer connection to Stack-Aware CompCert;
+    Regehr et al. (TECS 2005) object-code stack safety; Kästner–Ferdinand/AbsInt
+    StackAnalyzer (SAFECOMP 2014) whole-program binary stack bound (qualified tool,
+    soundness argument, not machine-checked proof object; no certificate); verified binary
+    lifting/pointer analysis (Verbeek et al. PLDI 2022/ICSE-Companion 2025); GCC
+    `-fstack-usage`/`-fstack-check`/`-fstack-clash-protection` (probes, not a bound);
+    translation validation/self-certifying compilation line. Borrow the analyzer/checker
+    pattern rather than presenting it as new; delta is stack bytes, final linked image,
+    `TableAgree` link to a contract logic quantifying over abort outcomes, plus the
+    handshake.
+  - **(iii) runtime handshake:** GCC `-fstack-limit-register`/`-fstack-limit-symbol`
+    (raises signal if limit exceeded), Biswas et al. (CASES 2004) compiler-inserted runtime
+    checks, Go contiguous stacks, `stacker`/`psm` manual segmented stacks, Ma–Zhong
+    (HotMobile 2023), Linux `RLIMIT_STACK`/`sigaltstack` man page; Atmosphere (KISV
+    2023/SOSP 2025) and CertiKOS (OSDI 2016) statically size stacks with trusted
+    analysis/boot, no runtime check. Runtime stack checks are old; what is missing is a check
+    whose threshold is a *proved* budget, compares effective room after `claim_stack`, runs
+    before verified code, and has a specified pre-main refusal outside every contract.
+  - **Vacuity:** Clouthier, *Passing Proofs That Prove Nothing* (2026 Zenodo preprint, not
+    peer reviewed) decides specification-level vacuity/postcondition/precondition
+    satisfiability/completeness for Rust/Kani in Lean 4; our notion is abort-path vacuity of
+    a total contract (postcondition satisfied because the run never returns); cite and
+    distinguish; do not claim first vacuity work for Rust contracts.
+  - Missing directly relevant prior work (from related-work expansion): `CompCertELF`,
+    APLAS 2023 assemblers, nominal/multi-stack CompCert, CompCertOC, Haslbeck–Lammich,
+    Regehr, AbsInt, GCC check flags, Biswas, Go, stacker, Ma–Zhong, Crary–Weirich, Loidl,
+    Hermenegildo, Namjoshi–Xue, Nola/RustHalt, Clouthier; include the three-piece matrix and
+    the `[check]` flags from `related-work-expansion`; verify all citations before
+    submission.
+  - Negative search results safe to state (from related-work expansion §h): no
+    machine-checked stack-clash/probe-rule proof found; no verified WCET analyzer; no
+    verified ELF-level resource checker; no formal Rust stack-bound analysis; no CerCo
+    successor with an end-to-end stack theorem; no verified semantics for `RLIMIT_STACK`
+    growth/guard-page enforcement found `[check]`.
 
 Future: P3.2 heap budget/reserved arena; P3.4 threads/per-thread budgets/spawn sizes,
 thread-local destructors, signal–thread interaction; P3.3 FFI boundary certificates;
-bounded tables; P3.5 artifact and residual ledger.
+bounded tables; P3.5 artifact and residual ledger; `Leading.Leads`/`Measure` loops;
+executable checker `Dec`; measured `E_rt`; vDSO user-code charge; `NoCodeRelocs`;
+free-memory/cgroup handshake check.
+
+---
 
 ## §9 Conclusion / artifact
 
-One paragraph; artifact includes `STACK-BOUNDED` manifest, corpus harnesses E1–E10, proofs,
-and residual-channel list. All claims trace to the theorem + manifest.
+One paragraph: the paper gives the diagnosis and formal witness, the specification
+(`Keep^B_K`, `⊢_res^w`, the 25-premise ledger), the certificate/handshake architecture, and
+a mechanized toy core (220 declarations, 0 rejected, 0 holes, no new axioms; M1 not green);
+the artifact is the toy library plus status and the `STACK-BOUNDED` manifest schema, not a
+full pipeline. Planned harnesses E1'–E12' and the manifest generator are future work; all
+claims trace to Specification S1 (target) and the residual ledger. No end-to-end theorem or
+evaluation result is claimed.
 
-## Claims checklist (must / must not)
+---
 
-Must:
-- "removes the stack-overflow escape hatch for the sequential stack-bounded fragment."
-- "non-vacuity of progress given satisfiable requires, feasible environment, a fair run,
-  `K.total = some A`, and `NoResidualAbort(K,p)`."
-- "residual abort channels listed in the manifest."
-- "to our knowledge, first verified-compilation framework to make a total-correctness
-  contract non-vacuous against stack exhaustion by the (i)+(ii)+(iii) conjunction."
+## Claims checklist (must / must-not; accounts for T1–T8 and reviewer objections)
 
-Must not:
-- "all vacuity removed" / "total now guarantees progress for every program" (generic
-  tables, type layout, heap, threads, FFI).
-- "first stack analysis", "first verified resource analysis", "first translation validator".
-- "the analyzer is verified" (it is untrusted; the small checker is proved).
-- "every fair run including SIGKILL satisfies ensures" (external kills per MeetsClaim).
-- "preamble failure satisfies the contract" (it does not; it is an observable refusal).
-- "the runtime handshake is proved on real Linux" (it rests on the model and on bootstrap
-  code, as stated in the ledger).
+| # | Claim | Status | Use this wording / why |
+|---|---|---|---|
+| 1 | Escape hatch is real and precisely located. | Must claim | "Rattle's guarantee admits a stack overflow at any function entry, and `MayEndAs _ (aborted _) _ = Unit` lets any non-panic abort satisfy `ensures`." Evidence: `Guarantee.antt:71`; `Machine.antt:57–64`; `first-actions.md` §2. |
+| 2 | Stack channel is the one closed; heap/table/type/panic remain. | Must claim (as specification) | "We specify a closure of the stack channel for the sequential fragment: `Keep^B_K` forbids `StackFault` and explicit `aborted stack_overflow`; heap, table, type, permitted panic, threads and FFI remain open and are listed." Do not say "we close the escape hatch" in present end-to-end tense. |
+| 3 | Specification and mechanized core are contributions. | Must claim | "We give the specification, the 25-item ledger, and a mechanized core of its proof." |
+| 4 | M1 core status. | Must claim (honest) | "AnTT core checks at 220 declarations, 0 rejected, 0 holes, no new axioms; M1 is not green: `has_res`, the `Allow` guard, the step repertoire/projection direction and the restricted statement remain open." No "M1 green". |
+| 5 | `V` is a relation; executable checker future work. | Must claim | "A checker relation `V(φ,E,π,ρ)` over a toy ISA; the finite certificate, decoder, boolean check and `Dec` instance are future work." Must not say "decidable checker validates" or "N1 fixtures return false". |
+| 6 | Analyzer untrusted; checker is trust boundary. | Must claim | "The analyzer is untrusted; the checker relation is the trust boundary (executable form future work)." Must not say "the analyzer is verified". |
+| 7 | Runtime handshake design. | Must claim (hedged) | "A trusted preamble checks the effective claimed room after `claim_stack` against `B + E_rt + E_sig` and exits `exit_group(H_fail)` before `main`; refusal is outside every contract." Must not say "verified/checked handshake" or "confirms memory covers the budget". |
+| 8 | `E_rt` algebra. | Must claim | Option A `S0 − r15 ≥ B_root + 16 + E_sig`; Option B `S0 − C ≥ B_root + 4112 + 16 + E_sig`; equivalent; `reserve` counted once; `ENTRY_BYTES = 16`; `BYTES_ABOVE_PATH` is above entry and not in below-entry `E_rt`; `E_rt` measured/`[check]`; default `B_root = rlimit − E_rt − E_sig`. Must not use `S0 − r15` with `E_rt = reserve + 16` (double count) or default `B = 8 MiB`. |
+| 9 | vDSO. | Must claim | "Pre-main vDSO path is covered by `reserve = 4112`; user-code `clock_gettime` at depth needs a 4096-byte pseudo-frame charge or routing through reserve; open." Must not say "vDSO covered by reserve for all calls". |
+| 10 | Probe/move-first rule. | Must claim | "`claim_stack`'s probe maps the claimed span; `L2.probe` must prove in-span access and bound the move-first window (`MakeRoom`/`OpenFrame`) ≤ `reserve` or test-first." Must not claim a page-touch rule is already proved or that it is needed for the claimed span. |
+| 11 | "from contracts to machine code" / old title. | Must not (current) | Use *Specifying and Mechanizing Stack-Bounded Totality*; no machine-code pipeline yet. |
+| 12 | "We prove Theorem 1." | Must not | "We state Specification S1 (target theorem) and mechanize a core." |
+| 13 | "The logic proves the weighted sum along every active chain." | Must not | "The judgment tracks an allowance index; the run link (`has_res`, `L1.replay`) is missing." |
+| 14 | "Loops and recursion are handled." | Must not | "Finite unrolling and structural recursion are mechanized; `Leads`/`Measure` are future work; loops are bounded." |
+| 15 | "The `Allow` cell enforces no free restore." | Must not (as theorem) | "We do not export a named restore rule; in the toy the guard is a wrapper over unconditional `Ghost.change` (H1) and `spend` is not consumed; seal it or drop it for an index-discipline metatheorem." |
+| 16 | "The handshake confirms memory covers the budget." | Must not | "The handshake checks the limit/claimed span; memory availability (E7) is an environment premise; overcommit/cgroup can still OOM." (R3-01) |
+| 17 | "The handshake is proved on real Linux." | Must not | "The preamble is trusted; the model/runtime effective-room lemma is `[check]`." |
+| 18 | "Simulation/step repertoire is complete." | Must not | "`project_step` runs decorated→MIR; `Runs_B`/`Keep_B` omit `performs`/`calls_platform`/`violates`/`cleans_up`/`allocate_stack`/`find_thread_local`; add inert constructors + `lift_step` or restrict the fragment and drop 'same system calls'." (R1-02, R1-03) |
+| 19 | "`⊢_res` extends the existing Logic triples / `L1.toLogic` holds." | Must not (yet) | "`ResProof` carries no old `⊢` derivation; make it carry one (or a `Claim`/`Fold` component) and prove `L1.toLogic`." (R1-14) |
+| 20 | "`Side` is closed arithmetic." | Must not | "`Side(w,B,params)` is a ∀-input arithmetic obligation; at `φ` it is checked under `requires`; no `Side` record or symbolic theorem yet." (R1-07) |
+| 21 | "`TableAgree`/`Cover`/`IsBuiltFrom_φ`/`L2.agree` hold." | Must not | "Definitions to be given and proved; premise (ii) is a placeholder today." (R1-05) |
+| 22 | "Final ELF certificate exists / first to reach ELF bytes." | Must not (present/exclusive) | "A certificate relation over a toy ISA; ELF certificate future work. APLAS 2023 verified ELF assemblers and CompCertELF already reach ELF; the delta is binding the stack-weight table to a certificate over the final linked image." (T2) |
+| 23 | "First total correctness for a Rust-like language." | Must not (T1) | "Nola/RustHalt (PACMPL 2025) is the first semantic and mechanized foundation for total correctness of Rust; our claim is the resource/abort extension and machine-code binding." |
+| 24 | "First certificate/decidable resource bound." | Must not (T3) | "Crary–Weirich (POPL 2000), PCC-for-resources (LADC 2009), ACC (PPDP 2005), translation validation/self-certifying compilation already do resource certificates; we borrow the analyzer/checker pattern; novelty is stack bytes, final image, `TableAgree`, handshake." |
+| 25 | "First verified stack model / Stack-Aware stops at single-stack asm." | Must not (T4) | "Nominal/multi-stack CompCert (POPL 2022) and CompCertOC (PLDI 2025) give mature multi-stack/shared-stack models; gap is absolute budgets, contracts, certificates, runtime checks." |
+| 26 | "First runtime stack check." | Must not (T5) | "GCC `-fstack-limit-*`, Biswas et al. (CASES 2004), Go, stacker/psm already check/grow at runtime; delta is a check against a proved budget with a specified pre-main refusal outside every contract." |
+| 27 | "First object-code/binary stack safety/analysis." | Must not (T6) | "Regehr et al. (TECS 2005) and AbsInt StackAnalyzer (SAFECOMP 2014) give absolute object-code stack bounds with trusted analyses; no certificate, contract logic, or handshake." |
+| 28 | "First vacuity work for Rust contracts." | Must not (T7) | "Clouthier (2026 preprint) decides specification-level vacuity/satisfiability/completeness for Rust/Kani; our notion is abort-path vacuity of a total contract; cite as preprint, distinct." |
+| 29 | "Verus has no termination/resource awareness." | Must not (T8) | Quote current Verus: "panic free, modulo resource exhaustion"; "decreases clauses ... lightweight termination checking, not a guarantee of program termination"; "does not verify the absence of resource exhaustion ... memory or stack space." |
+| 30 | "First stack analysis / first verified resource analysis / first translation validator / first verified stack bounds." | Must not | Every ingredient individually is prior art (see §8). |
+| 31 | "All vacuity removed / `total` now guarantees progress for every program." | Must not | "Progress requires satisfiable `requires`, `K.total = some A`, `NoResidualAbort(K,p)`, a feasible environment and a fair non-killed run; heap/table/type/panic/threads/FFI remain." |
+| 32 | "Every fair run including SIGKILL satisfies `ensures`." | Must not | "Externally killed runs get `always`/`limit`/`has_not_crashed` and an `Explanation` only, per `MeetsClaim`." |
+| 33 | "Preamble failure satisfies the contract / `H_fail` is a reserved status." | Must not | "Pre-main launch-failure outcome outside the claim; `H_fail` is not a reserved numeric status (any `u8` return is legal); use a stderr marker/`always` clause." (R3-09) |
+| 34 | "`find_thread_local` is a per-call frame charge in `φ(f)`." | Must not | "In this backend `main` reads the static copy with `r14 = 0`; a spawned thread's copy is `locals_size` at thread start; charge TLS to `locals_size`/thread startup, not `φ(f)`." (D2) |
+| 35 | "`stack_overflow` is `CLOSED_BY_THEOREM` / `CLOSED_FOR_TOY_SUBSET_ONLY`." | Must not | "`has_res` unproved; use `DEFINED_NOT_LINKED` / `OPEN_PENDING_HAS_RES`; `Keep_B` forbids it but does not derive it from `ResProof`." |
+| 36 | "`valid_sound` proves fault-freedom / connects to `Keep_B` / `fixtValid` is a checker run." | Must not | "`valid_sound` constrains live states only; faulted runs satisfy it vacuously; no `NoCallFault` premise, no `Keep_B` link; `Valid.frame`/`Valid.probe` unused; `fixtValid` is a `Valid` proof fixture, not a checker acceptance." |
+| 37 | "`Keep_B` is the paper's full `Keep^B_K`." | Must not | "Toy `Keep_B` omits `Effects`/`Allowed` and the partial-claim `ensures` clause; `FairB` is not `IsFair`." (R2-04, R2-08) |
+| 38 | "Toy thresholds 96/112/`64+(x+1)·32`/8256/104 are real bounds." | Must not | "Toy-only numbers; they under-count return slots and alignment; label every occurrence toy (R1-08)." |

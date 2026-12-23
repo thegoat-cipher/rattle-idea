@@ -6,7 +6,7 @@ This note reconciles the P0 interface required by [`design-decisions.md`](design
 D6 with what the M1 AnTT toy actually checks (`m1/rattle/logic/stack/src/ResJudge.antt`,
 `Toy.antt`) and with what [`STACK-BOUNDED.md`](STACK-BOUNDED.md) needs to hash (`phi_hash`,
 `side_condition_hash`). Everything below marked **[proposed]** is an interface request;
-**[check]** marks items that depend on P0's actual format or later M1/M2 work. Do not read
+**[check]** marks items that depend on P0's actual format or later M1/post-gate M2 work. Do not read
 this document as a claim that P0 accepts any of it.
 
 ## 1. What RQ1 needs from P0 (D6 recap)
@@ -173,7 +173,7 @@ Root/entry convention (D4): `main`'s caller pays `w(main)`; verified `main` body
 `Allow(B_root - w(main))`, with root conditions `w(0) ≤ B_root` and
 `need_main(args) ≤ B_root - w(main)` (equivalently `w(0) + need_main(args) ≤ B_root` under
 the guard). For the toy, `B = B_root`, `ResProof.entry_le` is `w 0 ≤ B` and
-`entry_need` is `row0.need ≤ B - w 0`.
+`entry_need` (round 1; see §5 note) is pointwise `(row args h).need ≤ B - w 0`.
 
 Weight symbols enter through `need_f`: e.g. P2's recursive need is `need_rec(x) = x * w(3)`
 and the call cost is `w(3) + need_rec(x) = x * w(3) + w(3)`. A generic function passes its own
@@ -184,7 +184,11 @@ allowance `n` and bound parameters through to callees unchanged (`E10`).
 ## 5. What the AnTT toy actually uses (exact)
 
 The toy is **not** a P0 implementation. It uses literal thresholds and a concrete weight
-table, while keeping `w` as a function parameter in the logic shapes:
+table, while keeping `w` as a function parameter in the logic shapes. **2026-12-23 update:**
+the round-1 library (2026-12-22, 220 declarations; `m1-status.md`) replaced round 0's
+single-`args` `ResProof` with the `Admitted`-indexed family below and added `ToyArgs`,
+`P2Args`, universal P0/P1/P3 positives, per-`x` P2 plus universal `P2_threshold` at
+`B ≥ 8256`, and stored negatives; the rest of the interface shape (below) is unchanged.
 
 - `ResJudge.Res` is indexed by `(w : FunctionId → ℕ) (code : CodeTable)`, function `g`,
   allowance `n : ℕ`, and tree `t`.
@@ -194,12 +198,14 @@ table, while keeping `w` as a function parameter in the logic shapes:
     on argument constructors (`codeP2` matches `Value.int u8 (pos x)`).
   - `body : (n : ℕ) → need ≤ n → Res w code g n (code g args)` — the allowance-indexed
     clause.
-- `ResJudge.ResProof (w) (code) (K) (B)` has fields:
-  - `args : List Value` (root invocation arguments);
-  - `row0 : ResRow w code 0 args` (root row only; callee rows are inlined at `d_call`);
+- `ResJudge.ResProof (w) (code) (K) (Admitted : List Value → Type 0) (B)` has fields
+  (round 1, 2026-12-22; the round-0 single `args` and `row0` fields are gone — 2026-12-23
+  update):
   - `entry_le : w 0 ≤ B`;
-  - `entry_need : row0.need ≤ B - w 0` (subtraction paired with the separate `entry_le`
-    guard premise).
+  - `row : (args : List Value) → Admitted args → ResRow w code 0 args` — a row family for
+    every admitted root argument list (`Admitted := ToyArgs` in `Toy.antt`);
+  - `entry_need : (args : List Value) → (h : Admitted args) → (row args h).need ≤ B - w 0`
+    (subtraction paired with the separate `entry_le` guard premise).
 - `ResJudge.Res.d_call` carries:
   - `le : w callee.id ≤ n` (the allowance guard);
   - `spend : Allow T n ⊢ upd (Allow T (n - w callee.id))` (built by `allow_spend T {m=n}
@@ -216,14 +222,17 @@ table, while keeping `w` as a function parameter in the logic shapes:
   toy_w _ = 0
   ```
 
-  and proves with concrete thresholds:
-  - `P0 B = ... : 96 ≤ B → ResProof T toy_w codeP0 K_toy B` (`rowP0.need = 32`);
-  - `P1 B = ... : 112 ≤ B → ResProof T toy_w codeP1 K_toy B` (`rowP1.need = 48`);
-  - `P2 x hx B = ... : 64 + (x + 1) * 32 ≤ B → ResProof T toy_w codeP2 K_toy B`
-    (`rowP2 x .need = 32 + rec_need x`; `rec_need zero = zero`, `rec_need (suc k) = 32 +
-    rec_need k`; `rec_need_eq : rec_need x ≡ 32 * x`; `entry_need` rewritten with `subst`
-    and closed by `omega`);
-  - `P3 B = ... : 104 ≤ B → ResProof T toy_w codeP3 K_toy B` (`rowP3.need = 40`;
+  and proves with concrete thresholds (round 1; see `m1-status.md` for the 220-declaration
+  status):
+  - `P0 B = ... : 96 ≤ B → ResProof T toy_w codeP0 K_toy ToyArgs B` (`rowP0.need = 32`);
+  - `P1 B = ... : 112 ≤ B → ResProof T toy_w codeP1 K_toy ToyArgs B` (`rowP1.need = 48`);
+  - `P2 x hx B = ... : x < 256 → 64 + (x + 1) * 32 ≤ B → ResProof T toy_w codeP2 K_toy (P2Args x) B`
+    (the per-`x` family under `Admitted := P2Args x`; `rowP2 x .need = 32 + rec_need x`;
+    `rec_need zero = zero`, `rec_need (suc k) = 32 + rec_need k`;
+    `rec_need_eq : rec_need x ≡ 32 * x`; `entry_need` rewritten with `subst`
+    and closed by `omega`). A universal `P2_universal`/`P2_threshold` at `B ≥ 8256` over
+    `ToyArgs` also exists (round 1);
+  - `P3 B = ... : 104 ≤ B → ResProof T toy_w codeP3 K_toy ToyArgs B` (`rowP3.need = 40`;
     `p3_branch_res` proves both branches at the same `n` from `40 ≤ n`; the 24 branch uses
     `omega`).
 - All numeric side conditions in `Toy.antt` are hypotheses/premises `≤` on `ℕ` and `omega`
@@ -262,4 +271,4 @@ table, while keeping `w` as a function parameter in the logic shapes:
   passes bound parameters (`E10`).
 - **Optimization/inlining.** `φ` is per final image (post-inlining, D5/E6); `Side(φ,B,params)`
   rechecks per build while the symbolic proof with `w` stays unchanged. The canonical `w`
-  table hash/instantiation pipeline is M2+/build-side work.
+  table hash/instantiation pipeline is post-gate M2/build-side work.

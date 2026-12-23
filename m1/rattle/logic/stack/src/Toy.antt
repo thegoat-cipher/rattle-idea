@@ -6,27 +6,42 @@
 
 mod Toy {𝓁} where
 from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌*◌, ◌≤◌, ◌<◌, ◌-◌
-from RattleAssertions.Assertion {𝓁} use Resources
+from Prim.Native.String use String
+from RattleAssertions.Assertion {𝓁} use Resources, upd, ◌⊢◌
 from RattleAssertions.Ghost {𝓁} use Table
 from RattleDenotation.Operations use Call, Invocation, Op, Room, call, for_frame, reserve
-from RattleDenotation.Program use Program
+from RattleDenotation.Platform use Event
+from RattleDenotation.Program use Program, enter
 from RattleGuarantees.Guarantee use Claim, usual_assumptions
 from RattleIntegers.Integer use pos
-from RattleLanguage.Syntax use FunctionId, Ty, u8
+from RattleLanguage.Syntax use
+    AbortKind, Function, FunctionId, Ty, heap_overflow, stack_overflow, table_overflow, type_overflow,
+    u8, user_abort
 from RattleLanguage.Types use Concrete, scalar
 from RattleLanguage.Value use Callee, Value
+from RattleMachine.Machine use
+    Outcome, State, aborted, ending, faulted, halted, is_asleep, returned, running, start, stopped
+from RattleMachine.Statics use initial_memory
+from RattleMachine.Thread use Caller, Computation, Thread, at_node, new_thread
+from RattleMachine.World use World
+from RattleMemory.Memory use Memory
+from RattleMemory.Result use Result, done, impossible, undefined
 from RattleStack.Allow {𝓁} use Allow, allow_spend
 from RattleStack.ResJudge {𝓁} use
     CodeTable, Res, ResProof, ResRow, d_call, d_choose, d_reserve, d_ret
-from RattleStack.StackMachine use Keep_B, ToyArgs, root_calls_guard
+from RattleStack.StackMachine use
+    ActiveFrame, Keep_B, Live, NoStackAbort, NoStackFault, RequiresToy, RunB, Runs_B, StackState,
+    StackStep, StackThread, Starts_B, StepB, ToyArgs, actual, calls, calls_fault, chooses, halts,
+    halted, live, no_none_some, reserves, returns, root_calls_guard, stack_fault, stutter,
+    table_exhausts
 from RattleTrees.Node use Arity, Choice, Node, choose, fault, fin, op, ret, ω, ◌⊕◌
 from native.Nat use zero-lt-suc
 from RattleTrees.Proofs.Tree use root-node
 from RattleTrees.Tree use Tree, node, pure, root
 from std.Bool use Bool, false, true
 from std.List use List, [], ◌∷◌
-from std.Logic use inl, inr
-from std.Option use none, some
+from std.Logic use Lift, inl, inr, ◌⊎◌
+from std.Option use Option, none, some
 from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 
 abbrev u8c : Concrete
@@ -114,6 +129,56 @@ codeP3 zero _ = frame (node (choose (fin 1) p3_next))
 codeP3 (suc (suc (suc (suc zero)))) _ = frame ret0
 codeP3 (suc (suc (suc (suc (suc zero))))) _ = frame ret0
 codeP3 _ _ = frame ret0
+
+-- ---- The toy program/code relation (audit C4, f.2).
+-- The toy ids are exactly 0..5; `InToy` is a predicate package relating a Rattle
+-- `Program` to the `CodeTable` the logic uses. It does not construct a concrete
+-- `Program`; it states the fields the stack-safety proof consumes.
+
+abbrev pub ToyId : FunctionId → Type 0
+ToyId g =
+    (g ≡ zero)
+  ⊎ (g ≡ suc zero)
+  ⊎ (g ≡ suc (suc zero))
+  ⊎ (g ≡ suc (suc (suc zero)))
+  ⊎ (g ≡ suc (suc (suc (suc zero))))
+  ⊎ (g ≡ suc (suc (suc (suc (suc zero)))))
+
+-- The toy code grammar: only `ret0`, the `for_frame` reserve wrapper, `choose (fin 0)`
+-- (finite loop steps), `choose (fin 1)` (the P3 two-branch choice), and calls to toy ids
+-- with continuation `ret0`. No `fault`, `abort`, `for_tables`, `for_scope`,
+-- `end_of_scope`, `with_witness`, `spawn`, `on_world`, or open `choose ω` occurs.
+pub data ToyCode : Tree (Op ⊕ Call) Value → Type 0 where
+  tc_ret : ToyCode ret0
+  tc_frame : {t : Tree (Op ⊕ Call) Value} → ToyCode t → ToyCode (frame t)
+  tc_choose0 : {t : Tree (Op ⊕ Call) Value} → ToyCode t → ToyCode (loop_step t)
+  tc_choose1 :
+      {next : Choice (fin 1) → Tree (Op ⊕ Call) Value}
+      → ((c : Choice (fin 1)) → ToyCode (next c))
+      → ToyCode (node (choose (fin 1) next))
+  tc_call :
+      {g : FunctionId} {args : List Value} {t : Tree (Op ⊕ Call) Value}
+      → ToyId g → ToyCode t → ToyCode (call_tree g args (λ _. t))
+
+pub record InToy (p : Program) (code : CodeTable) : Type 0 where
+  -- 0 is `main`; every toy id has a MIR function.
+  pub main_fn : (f : Function) × (p.functions zero ≡ some f)
+  pub functions : (g : FunctionId) → ToyId g → (f : Function) × (p.functions g ≡ some f)
+  -- Entering a toy call gives exactly the code table's tree (prologue included).
+  pub enter_agree :
+      (g : FunctionId) (args : List Value) → ToyId g
+      → enter p (call (callee_of g) args u8c) ≡ code g args
+  -- The match layer enters calls with an arbitrary callee record and result type; the
+  -- code table only reads `callee.id` and `args`, so the agreement is stated for all of them.
+  pub enter_all :
+      (callee : Callee) (args : List Value) (result : Concrete)
+      → enter p (call callee args result) ≡ code callee.id args
+  -- Every tree the logic can reach is in the toy grammar.
+  pub code_toy : (g : FunctionId) (args : List Value) → ToyId g → ToyCode (code g args)
+  -- No other entry points, foreign code, system calls, or statics.
+  pub no_foreign : (g : FunctionId) → ¬ ToyId g → p.functions g ≡ none
+  pub no_system_calls : (name : String) → p.system_calls name ≡ none
+  pub no_statics : p.statics ≡ []
 
 mod _ ⦃R : Resources⦄ (T : Table ℕ) where
 
@@ -645,25 +710,530 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
   entry_le_is_root_guard {w = w} p hused hg =
     root_calls_guard {w = w} hused hg p.entry_le
 
-  -- The `has_res` obligation, as a checked type. It is not proved here; the named
-  -- remaining obligations are:
-  --   O1  `InToy p code`: a disciplined `Program` → `CodeTable` relation with
-  --        `enter_agree`, `ToyCode` (no fault/abort/table/scope), and `main = 0`.
-  --   O2  `K` content: `Res`/`ResProof` carry no `ensures`/`total` data, so the
-  --        `ret0`/status-0 fact must come from `InToy`/`ToyCode` (audit C1).
-  --   O3  `ResMatch`: a relation between the current `Res` derivation (plus a context
-  --        of saved `then_ok` continuations) and the decorated `Thread`.
-  --   O4  `step_match`: preservation of O3 plus `stack_used_eq`/`used_eq_step` under
-  --        each of the seven `StackStep` constructors; `calls_fault` is excluded by the
-  --        credit invariant (`st.used + n = B` vs the `over` premise).
-  --   O5  Termination/fuel: `FairB` is progress, not termination; a finite `ResFuel`
-  --        (or a supplied measure) must bound the derivation and its saved contexts.
-  --   O6  Ending analysis: `ToyCode` excludes `faulted`/`user_abort`/`stack_overflow`;
-  --        `MayEndAs K_toy` for `returned ret0v` and the allowed table overflow.
-  --   O7  Assemble O1–O6 into the four conjuncts of `Keep_B` (audit f.4 Stages 4–10).
+  -- The `has_res` obligation, as a checked type. The named obligations after round 2:
+  --   O1  DONE: `InToy`/`ToyId`/`ToyCode` are defined above (`main_fn`, `functions`,
+  --       `enter_agree`, `enter_all`, `code_toy`, `no_foreign`, `no_system_calls`,
+  --       `no_statics`). A concrete toy `Program` is not constructed.
+  --   O2  OPEN (K content): `Res`/`ResProof` carry no `ensures`/`total` data. Exact
+  --       remaining lemma: a `ToyCode`-shaped `Res` derivation has `d_ret _ v` only with
+  --       `v ≡ ret0v` (all toy functions return 0). From that, `MayEndAs K_toy
+  --       (returned ret0v) trace` has the witness `status = zero` (`K_toy.ensures
+  --       zero _ = zero ≡ zero`). Not proved; needs `ToyRes`, a predicate on `Res`
+  --       mirroring `ToyCode`.
+  --   O3  DONE: `ResMatch`, `ResCtx`, `LiveMatch`, `MatchState`; `resmatch_of_res`,
+  --       `root_lm`, `init_match`, `starts_match` are checked.
+  --   O4  DONE: `step_match` for all seven `StackStep` constructors (`calls_fault` is
+  --       excluded by `credit : used + n ≡ B` and `le : w callee.id ≤ n` against
+  --       `over`), plus `stepB_match`, `run_match`, and `no_calls_fault`,
+  --       `no_stack_fault`, `no_stack_abort`, `keep_no_faults`, `has_res_no_faults`.
+  --       Only `live`/`stack_fault` credit is tracked; `MatchState` at `halted` is
+  --       `Unit`, at `stack_fault` is `Lift ⊥`.
+  --   O5  OPEN (termination/fuel): `FairB` is weak progress, not termination. Exact
+  --       remaining statements: `res_fuel : ResFuel` finite for constant `then_ok` and
+  --       `fin` arities; `run_terminates : InToy p code → ResProof ... → Runs_B ... →
+  --       (t : ℕ) × ¬ Live (r.state t)`; `ends_exists` then gives `(o) × (tr) ×
+  --       Ends r o tr` from `NoStackFault` and the step-case analysis.
+  --   O6  OPEN (ending/`MayEndAs`): exact remaining statement is the `Keep_B` clause
+  --       `(o : Outcome) (tr : List Event) → Ends r o tr → ¬ (o ≡ aborted
+  --       stack_overflow) × ∥ MayEndAs K_toy o tr ∥₁`. Round 2 supplies the first conjunct
+  --       (`no_stack_abort`) and the `returned` case shape (`halts_ne_stack`); the
+  --       `MayEndAs` proof needs O2 (`status = zero ≡ 0`).
+  --   O7  OPEN (assembly): the two no-fault conjuncts are proved as
+  --       `has_res_no_faults : HasResNoFaults p w code K B`. Remaining: O2, O5, O6 to
+  --       build the all-ending `MayEndAs` and total clauses of `Keep_B`.
   abbrev HasRes :
-      (InToy : Program → CodeTable → Type 0)
       (p : Program) (w : FunctionId → ℕ) (code : CodeTable)
       (K : Claim {0, 0}) (B : ℕ) → Type (𝓁 + 2)
-  HasRes InToy p w code K B =
+  HasRes p w code K B =
       InToy p code → ResProof T w code K ToyArgs B → Keep_B p w K B
+
+  -- ---- The match layer (audit C4/f.4 Stages 4-7).
+
+  data ResMatch (w : FunctionId → ℕ) (code : CodeTable) :
+      {g : FunctionId} {n : ℕ} {t : Tree (Op ⊕ Call) Value} →
+      (node : Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value)) →
+      Res T w code g n t → Type (𝓁 + 2) where
+    rm_ret : {g : FunctionId} {n : ℕ} {v : Value} →
+        ResMatch w code (ret v) (d_ret {g = g} n v)
+    rm_reserve : {g : FunctionId} {n : ℕ} {room : Room}
+        {next : Unit {0} → Tree (Op ⊕ Call) Value}
+        {ok : Res T w code g n (next tt)} →
+        ResMatch w code (op (inl (reserve room)) next) (d_reserve {g = g} n room next ok)
+    rm_choose : {g : FunctionId} {n : ℕ} {arity : Arity}
+        {next : Choice arity → Tree (Op ⊕ Call) Value}
+        {branches : (c : Choice arity) → Res T w code g n (next c)} →
+        ResMatch w code (choose arity next) (d_choose {g = g} n arity next branches)
+    rm_call : {g : FunctionId} {n : ℕ} {callee : Callee} {args : List Value}
+        {result : Concrete} {next : Value → Tree (Op ⊕ Call) Value}
+        {le : w callee.id ≤ n} {spend : Allow T n ⊢ upd (Allow T (n - w callee.id))}
+        {callee_ok : Res T w code callee.id (n - w callee.id) (code callee.id args)}
+        {then_ok : (v : Value) → Res T w code g n (next v)} →
+        ResMatch w code (op (inr (call callee args result)) next)
+          (d_call {g = g} n callee args result next le spend callee_ok then_ok)
+
+  abbrev resmatch_of_res :
+      (w : FunctionId → ℕ) (code : CodeTable)
+      {g : FunctionId} {n : ℕ} {t : Tree (Op ⊕ Call) Value}
+      (r : Res T w code g n t)
+      → ResMatch w code (root t) r
+  resmatch_of_res w code (d_ret {g = g} n v) =
+    let e : root (pure v) ≡ ret v = root-node (ret v) in
+    subst (λ x. ResMatch w code x (d_ret {g = g} n v)) (sym e) (rm_ret {g = g} {n = n} {v = v})
+  resmatch_of_res w code (d_reserve {g = g} n room next ok) =
+    let e : root (node (op (inl (reserve room)) next)) ≡ op (inl (reserve room)) next =
+      root-node (op (inl (reserve room)) next) in
+    subst (λ x. ResMatch w code x (d_reserve {g = g} n room next ok)) (sym e)
+      (rm_reserve {g = g} {n = n} {room = room} {next = next} {ok = ok})
+  resmatch_of_res w code (d_choose {g = g} n arity next branches) =
+    let e : root (node (choose arity next)) ≡ choose arity next =
+      root-node (choose arity next) in
+    subst (λ x. ResMatch w code x (d_choose {g = g} n arity next branches)) (sym e)
+      (rm_choose {g = g} {n = n} {arity = arity} {next = next} {branches = branches})
+  resmatch_of_res w code (d_call {g = g} n callee args result next le spend callee_ok then_ok) =
+    let e : root (node (op (inr (call callee args result)) next))
+          ≡ op (inr (call callee args result)) next =
+      root-node (op (inr (call callee args result)) next) in
+    subst (λ x. ResMatch w code x
+        (d_call {g = g} n callee args result next le spend callee_ok then_ok)) (sym e)
+      (rm_call {g = g} {n = n} {callee = callee} {args = args} {result = result}
+        {next = next} {le = le} {spend = spend} {callee_ok = callee_ok} {then_ok = then_ok})
+
+  data ResCtx (w : FunctionId → ℕ) (code : CodeTable) :
+      (n : ℕ) → (callers : List Caller) → (frames : List ActiveFrame) → Type (𝓁 + 2) where
+    rc_nil : {n : ℕ} → ResCtx w code n [] []
+    rc_cons :
+        {n n' : ℕ} {g : FunctionId} {callee : Callee}
+        {next : Value → Tree (Op ⊕ Call) Value}
+        (then_ok : (v : Value) → Res T w code g n (next v))
+        (hn : n' + w callee.id ≡ n)
+        {callers : List Caller} {frames : List ActiveFrame}
+        (rest : ResCtx w code n callers frames)
+        → ResCtx w code n' (next ∷ callers) ((callee.id, w callee.id) ∷ frames)
+
+  data LiveMatch (w : FunctionId → ℕ) (code : CodeTable) (B : ℕ) :
+      (th : Thread) → (frames : List ActiveFrame) → (used : ℕ) → Type (𝓁 + 2) where
+    lm :
+        {node : Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value)}
+        {callers : List Caller} {frames : List ActiveFrame} {used : ℕ}
+        {g : FunctionId} {n : ℕ} {t : Tree (Op ⊕ Call) Value}
+        (r : Res T w code g n t)
+        (rm : ResMatch w code node r)
+        (ctx : ResCtx w code n callers frames)
+        (credit : used + n ≡ B)
+        → LiveMatch w code B (at_node node callers) frames used
+
+  abbrev MatchState :
+      (w : FunctionId → ℕ) → (code : CodeTable) → (B : ℕ) → StackState → Type (𝓁 + 2)
+  MatchState w code B (live st world) = LiveMatch w code B st.thread st.frames st.used
+  MatchState w code B (halted o trace0) = Unit {𝓁 + 2}
+  MatchState w code B (stack_fault st) = Lift {0, 𝓁 + 2} ⊥
+
+  abbrev step_match_enter :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+      (henter : (callee : Callee) (args : List Value) (result : Concrete)
+          → enter p (call callee args result) ≡ code callee.id args)
+      {s s' : StackState}
+      → StackStep p w B s s' → MatchState w code B s → MatchState w code B s'
+  step_match_enter {w = w} {code = code} henter
+      (chooses {arity = arity} next callers choice awake)
+      (lm _ (rm_choose {branches = branches}) ctx credit) =
+    lm (branches choice) (resmatch_of_res w code (branches choice)) ctx credit
+  step_match_enter {w = w} {code = code} henter
+      (reserves room next callers awake)
+      (lm _ (rm_reserve {ok = ok}) ctx credit) =
+    lm ok (resmatch_of_res w code ok) ctx credit
+  step_match_enter {p = p} {w = w} {code = code} henter
+      (calls callee arguments result next callers le awake)
+      (lm _ (rm_call {le = le1} {callee_ok = callee_ok} {then_ok = then_ok}) ctx credit) =
+    let e : enter p (call callee arguments result) ≡ code callee.id arguments =
+      henter callee arguments result in
+    let rm0 : ResMatch w code (root (code callee.id arguments)) callee_ok =
+      resmatch_of_res w code callee_ok in
+    let rm1 : ResMatch w code (root (enter p (call callee arguments result))) callee_ok =
+      subst (λ x. ResMatch w code x callee_ok) (sym (ap root e)) rm0 in
+    lm callee_ok rm1
+      (rc_cons {callee = callee} then_ok (omega (le1)) ctx)
+      (omega (credit, le1))
+  step_match_enter {w = w} {code = code} {B = B} henter
+      (calls_fault callee arguments result next callers over awake)
+      (lm _ (rm_call {le = le1} {callee_ok = callee_ok} {then_ok = then_ok}) ctx credit) =
+    record { lower = omega (credit, le1, over) }
+  step_match_enter {w = w} {code = code} henter
+      (returns {value = value} {caller = caller} {callers = callers} {fr = fr} {rest = rest} le awake)
+      (lm _ rm_ret
+        (rc_cons {n = n_parent} {g = g_parent} {callee = callee0} {next = next0}
+          then_ok hn restctx) credit) =
+    lm (then_ok value) (resmatch_of_res w code (then_ok value)) restctx
+      (omega (credit, hn, le))
+  step_match_enter henter (halts h awake) ms = tt
+  step_match_enter henter (table_exhausts h awake) ms = tt
+
+  abbrev root_lm :
+      {w : FunctionId → ℕ} {code : CodeTable} {K : Claim {0, 0}} {B : ℕ}
+      {st : StackThread}
+      → (rp : ResProof T w code K ToyArgs B)
+      → (it : Invocation)
+      → RequiresToy it
+      → st.thread ≡ new_thread it
+      → st.frames ≡ []
+      → st.used ≡ zero
+      → LiveMatch w code B st.thread st.frames st.used
+  root_lm {w = w} {code = code} {B = B} {st = st} rp (call callee arguments result) hinv hthread hframes hused =
+    let hid : callee.id ≡ zero = hinv.0 in
+    let hargs : ToyArgs arguments = hinv.2 in
+    let le : w callee.id ≤ B = subst (λ x. w x ≤ B) (sym hid) rp.entry_le in
+    let spend = allow_spend T {m = B} {w = w callee.id} le in
+    let row : ResRow T w code zero arguments = rp.row arguments hargs in
+    let hn : row.need ≤ B - w callee.id =
+      subst (λ x. row.need ≤ B - w x) (sym hid) (rp.entry_need arguments hargs) in
+    let body0 : Res T w code zero (B - w callee.id) (code zero arguments) =
+      row.body (B - w callee.id) hn in
+    let body1 : Res T w code callee.id (B - w callee.id) (code callee.id arguments) =
+      subst (λ x. Res T w code x (B - w callee.id) (code x arguments)) (sym hid) body0 in
+    let then_ok : (v : Value) → Res T w code zero B (pure v) =
+      λ v. d_ret {g = zero} B v in
+    let rroot : Res T w code zero B (node (op (inr (call callee arguments result)) pure)) =
+      d_call {g = zero} B callee arguments result pure le spend body1 then_ok in
+    let rm : ResMatch w code (op (inr (call callee arguments result)) pure) rroot =
+      rm_call {callee = callee} {args = arguments} {result = result} {next = pure}
+        {le = le} {spend = spend} {callee_ok = body1} {then_ok = then_ok} in
+    let ctx : ResCtx w code B [] [] = rc_nil {n = B} in
+    let credit : zero + B ≡ B = omega in
+    let lm0 : LiveMatch w code B
+        (at_node (op (inr (call callee arguments result)) pure) []) [] zero =
+      lm rroot rm ctx credit in
+    let lm1 : LiveMatch w code B st.thread [] zero =
+      subst (λ th. LiveMatch w code B th [] zero) (sym hthread) lm0 in
+    let lm2 : LiveMatch w code B st.thread st.frames zero =
+      subst (λ fs. LiveMatch w code B st.thread fs zero) (sym hframes) lm1 in
+    subst (λ u. LiveMatch w code B st.thread st.frames u) (sym hused) lm2
+
+  abbrev first_thread : State → Option Thread
+  first_thread (running (t ∷ rest) world) = some t
+  first_thread (running [] world) = none
+  first_thread (halted o tr) = none
+
+  abbrev state_tag : State → ℕ
+  state_tag (running t w) = zero
+  state_tag (halted o tr) = suc zero
+
+  abbrev some_is : {A : Type 0} → A → Option A → Type 0
+  some_is x (some y) = x ≡ y
+  some_is x none = ⊥
+
+  abbrev some_inj : {A : Type 0} {x y : A} → some x ≡ some y → x ≡ y
+  some_inj {x = x} p = subst (some_is x) p refl
+
+  abbrev start_thread_eq :
+      (inv : Invocation) (r : Result Memory) {th : Thread} {world : World}
+      → start inv r ≡ some (running (th ∷ []) world)
+      → th ≡ new_thread inv
+  start_thread_eq inv (done memory) {th = th} {world = world} eq =
+    let hs = some_inj eq in
+    let ht = ap (λ s. first_thread s) hs in
+    sym (some_inj ht)
+  start_thread_eq inv undefined {th = th} {world = world} eq =
+    let hs : halted faulted [] ≡ running (th ∷ []) world = some_inj eq in
+    absurd (omega (ap state_tag hs))
+  start_thread_eq inv impossible {th = th} {world = world} eq =
+    absurd (no_none_some eq)
+
+  abbrev init_match :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {K : Claim {0, 0}}
+      {B : ℕ} {st : StackThread} {world : World}
+      → (rp : ResProof T w code K ToyArgs B)
+      → (it : Invocation) → RequiresToy it
+      → Starts_B p it (live st world)
+      → MatchState w code B (live st world)
+  init_match {p = p} {w = w} {code = code} {K = K} {B = B} {st = st} {world = world}
+      rp it hinv hs =
+    let hthread : st.thread ≡ new_thread it =
+      start_thread_eq it (initial_memory p hs.0) {th = st.thread} {world = world} hs.3 in
+    root_lm rp it hinv hthread hs.1 hs.2
+
+  abbrev starts_match :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {K : Claim {0, 0}} {B : ℕ}
+      → (rp : ResProof T w code K ToyArgs B)
+      → (it : Invocation) → RequiresToy it
+      → (s : StackState) → Starts_B p it s → MatchState w code B s
+  starts_match {p = p} rp it hinv (live st world) hs = init_match {p = p} rp it hinv hs
+  starts_match rp it hinv (halted o trace0) hs = absurd hs
+  starts_match rp it hinv (stack_fault st) hs = absurd hs
+
+  abbrev stepB_match_enter :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+      (henter : (callee : Callee) (args : List Value) (result : Concrete)
+          → enter p (call callee args result) ≡ code callee.id args)
+      {s s' : StackState}
+      → StepB p w B s s' → MatchState w code B s → MatchState w code B s'
+  stepB_match_enter henter (actual step) ms = step_match_enter henter step ms
+  stepB_match_enter henter stutter ms = ms
+
+  abbrev run_match_enter :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {K : Claim {0, 0}}
+      {B : ℕ} {inv : Invocation}
+      → (henter : (callee : Callee) (args : List Value) (result : Concrete)
+          → enter p (call callee args result) ≡ code callee.id args)
+      → (rp : ResProof T w code K ToyArgs B)
+      → (hinv : RequiresToy inv)
+      → (r : RunB p w B inv)
+      → Starts_B p inv (r.state zero)
+      → (t : ℕ) → MatchState w code B (r.state t)
+  run_match_enter {p = p} {inv = inv} henter rp hinv r hstarts zero =
+    starts_match {p = p} rp inv hinv (r.state zero) hstarts
+  run_match_enter {p = p} henter rp hinv r hstarts (suc t) =
+    stepB_match_enter henter (r.step t) (run_match_enter {p = p} henter rp hinv r hstarts t)
+
+  abbrev outcome_tag : Outcome → ℕ
+  outcome_tag (returned v) = zero
+  outcome_tag stopped = suc zero
+  outcome_tag (aborted k) = suc (suc zero)
+  outcome_tag faulted = suc (suc (suc zero))
+
+  abbrev ending_ret_cases :
+      (v : Value) (callers : List Caller) (outcome : Outcome)
+      → ending zero (at_node (ret v) callers) ≡ some outcome
+      → ¬ (outcome ≡ aborted stack_overflow)
+  ending_ret_cases v [] outcome h eq =
+    let ho : outcome ≡ returned v = sym (some_inj h) in
+    omega (ap outcome_tag ho, ap outcome_tag eq)
+  ending_ret_cases v (c ∷ cs) outcome h eq =
+    no_none_some h
+
+  abbrev ending_reserve_none :
+      (room : Room) (next : Unit {0} → Computation) (callers : List Caller)
+      (outcome : Outcome)
+      → ending zero (at_node (op (inl (reserve room)) next) callers) ≡ some outcome
+      → ⊥
+  ending_reserve_none room next callers outcome h = no_none_some h
+
+  abbrev ending_choose_none :
+      (arity : Arity) (next : Choice arity → Computation) (callers : List Caller)
+      (outcome : Outcome)
+      → ending zero (at_node (choose arity next) callers) ≡ some outcome
+      → ⊥
+  ending_choose_none arity next callers outcome h = no_none_some h
+
+  abbrev ending_call_none :
+      (callee : Callee) (args : List Value) (result : Concrete)
+      (next : Caller) (callers : List Caller) (outcome : Outcome)
+      → ending zero (at_node (op (inr (call callee args result)) next) callers) ≡ some outcome
+      → ⊥
+  ending_call_none callee args result next callers outcome h = no_none_some h
+
+  abbrev halts_ne_stack :
+      {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+      {st : StackThread} {outcome : Outcome}
+      → LiveMatch w code B st.thread st.frames st.used
+      → ending zero st.thread ≡ some outcome
+      → ¬ (outcome ≡ aborted stack_overflow)
+  halts_ne_stack {outcome = outcome}
+      (lm {callers = callers} _ rm_ret ctx credit) h eq =
+    ending_ret_cases _ callers outcome h eq
+  halts_ne_stack {outcome = outcome}
+      (lm {callers = callers} _ (rm_reserve {room = room} {next = next}) ctx credit) h eq =
+    absurd (ending_reserve_none room next callers outcome h)
+  halts_ne_stack {outcome = outcome}
+      (lm {callers = callers} _ (rm_choose {arity = arity} {next = next}) ctx credit) h eq =
+    absurd (ending_choose_none arity next callers outcome h)
+  halts_ne_stack {outcome = outcome}
+      (lm {callers = callers} _
+        (rm_call {callee = callee} {args = args} {result = result} {next = next}) ctx credit) h eq =
+    absurd (ending_call_none callee args result next callers outcome h)
+
+  abbrev state_tag2 : StackState → ℕ
+  state_tag2 (live st world) = zero
+  state_tag2 (halted o tr) = suc zero
+  state_tag2 (stack_fault st) = suc (suc zero)
+
+  abbrev halt_outcome : StackState → Outcome
+  halt_outcome (live st world) = aborted stack_overflow
+  halt_outcome (halted o tr) = o
+  halt_outcome (stack_fault st) = aborted stack_overflow
+
+  abbrev abort_of_outcome : Outcome → AbortKind
+  abort_of_outcome (aborted k) = k
+  abort_of_outcome (returned v) = user_abort
+  abort_of_outcome stopped = user_abort
+  abort_of_outcome faulted = user_abort
+
+  abbrev abort_tag : AbortKind → ℕ
+  abort_tag user_abort = zero
+  abort_tag stack_overflow = suc zero
+  abort_tag heap_overflow = suc (suc zero)
+  abort_tag type_overflow = suc (suc (suc zero))
+  abort_tag table_overflow = suc (suc (suc (suc zero)))
+
+  abbrev stepB_abort_imp :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+      (henter : (callee : Callee) (args : List Value) (result : Concrete)
+          → enter p (call callee args result) ≡ code callee.id args)
+      {s s' : StackState} (sb : StepB p w B s s')
+      (ms : MatchState w code B s)
+      {trace : List Event}
+      (ih : ¬ (s ≡ halted (aborted stack_overflow) trace))
+      (hs' : s' ≡ halted (aborted stack_overflow) trace)
+      → ⊥
+  stepB_abort_imp henter stutter ms ih hs' = ih hs'
+  stepB_abort_imp henter (actual (chooses next callers choice awake)) ms ih hs' =
+    omega (ap state_tag2 hs')
+  stepB_abort_imp henter (actual (reserves room next callers awake)) ms ih hs' =
+    omega (ap state_tag2 hs')
+  stepB_abort_imp henter (actual (calls callee args result next callers le awake)) ms ih hs' =
+    omega (ap state_tag2 hs')
+  stepB_abort_imp henter (actual (calls_fault callee args result next callers over awake)) ms ih hs' =
+    omega (ap state_tag2 hs')
+  stepB_abort_imp henter (actual (returns le awake)) ms ih hs' =
+    omega (ap state_tag2 hs')
+  stepB_abort_imp henter (actual (halts h awake)) ms ih hs' =
+    halts_ne_stack ms h (ap halt_outcome hs')
+  stepB_abort_imp henter (actual (table_exhausts h awake)) ms ih hs' =
+    omega (ap abort_tag (ap abort_of_outcome (ap halt_outcome hs')))
+
+  abbrev no_stack_abort_enter :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {K : Claim {0, 0}}
+      {B : ℕ} {inv : Invocation}
+      (henter : (callee : Callee) (args : List Value) (result : Concrete)
+          → enter p (call callee args result) ≡ code callee.id args)
+      (rp : ResProof T w code K ToyArgs B)
+      (hinv : RequiresToy inv)
+      (r : RunB p w B inv)
+      → Starts_B p inv (r.state zero)
+      → (t : ℕ) (trace : List Event)
+      → ¬ (r.state t ≡ halted (aborted stack_overflow) trace)
+  no_stack_abort_enter {p = p} {w = w} {code = code} {K = K} {B = B} {inv = inv}
+      henter rp hinv r hstarts zero trace hstate =
+    subst (λ s. Starts_B p inv s) hstate hstarts
+  no_stack_abort_enter {p = p} {w = w} {code = code} {K = K} {B = B} {inv = inv}
+      henter rp hinv r hstarts (suc t) trace hstate =
+    stepB_abort_imp {p = p} {w = w} {code = code} {B = B} henter (r.step t)
+      (run_match_enter {p = p} henter rp hinv r hstarts t)
+      (no_stack_abort_enter {p = p} {w = w} {code = code} {K = K} {B = B} {inv = inv}
+        henter rp hinv r hstarts t trace)
+      hstate
+
+  abbrev no_calls_fault_enter :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {K : Claim {0, 0}}
+      {B : ℕ} {inv : Invocation}
+      (henter : (callee : Callee) (args : List Value) (result : Concrete)
+          → enter p (call callee args result) ≡ code callee.id args)
+      (rp : ResProof T w code K ToyArgs B)
+      (hinv : RequiresToy inv)
+      (r : RunB p w B inv)
+      → Starts_B p inv (r.state zero)
+      → (t : ℕ) (st : StackThread) → ¬ (r.state t ≡ stack_fault st)
+  no_calls_fault_enter {p = p} {w = w} {code = code} {B = B}
+      henter rp hinv r hstarts t st hstate =
+    (subst (λ s. MatchState w code B s) hstate
+      (run_match_enter {p = p} {w = w} {code = code} henter rp hinv r hstarts t)).lower
+
+  abbrev no_stack_fault_enter :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {K : Claim {0, 0}}
+      {B : ℕ} {inv : Invocation}
+      (henter : (callee : Callee) (args : List Value) (result : Concrete)
+          → enter p (call callee args result) ≡ code callee.id args)
+      (rp : ResProof T w code K ToyArgs B)
+      (hinv : RequiresToy inv)
+      (r : RunB p w B inv)
+      → Starts_B p inv (r.state zero) → NoStackFault r
+  no_stack_fault_enter {p = p} henter rp hinv r hstarts t st hstate =
+    no_calls_fault_enter {p = p} henter rp hinv r hstarts t st hstate
+
+  -- ---- Public wrappers using InToy.
+
+  abbrev toy_enter :
+      {p : Program} {code : CodeTable} → InToy p code
+      → (callee : Callee) (args : List Value) (result : Concrete)
+      → enter p (call callee args result) ≡ code callee.id args
+  toy_enter hin callee args result = hin.enter_all callee args result
+
+  abbrev step_match :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+      (hin : InToy p code) {s s' : StackState}
+      → StackStep p w B s s' → MatchState w code B s → MatchState w code B s'
+  step_match {p = p} hin step ms = step_match_enter (toy_enter {p = p} hin) step ms
+
+  abbrev stepB_match :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+      (hin : InToy p code) {s s' : StackState}
+      → StepB p w B s s' → MatchState w code B s → MatchState w code B s'
+  stepB_match {p = p} hin sb ms = stepB_match_enter (toy_enter {p = p} hin) sb ms
+
+  abbrev run_match :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {K : Claim {0, 0}}
+      {B : ℕ} {inv : Invocation}
+      → (hin : InToy p code)
+      → (rp : ResProof T w code K ToyArgs B)
+      → (hinv : RequiresToy inv)
+      → (r : RunB p w B inv)
+      → Starts_B p inv (r.state zero)
+      → (t : ℕ) → MatchState w code B (r.state t)
+  run_match {p = p} hin rp hinv r hstarts t =
+    run_match_enter {p = p} (toy_enter {p = p} hin) rp hinv r hstarts t
+
+  abbrev no_calls_fault :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {K : Claim {0, 0}}
+      {B : ℕ} {inv : Invocation}
+      → (hin : InToy p code)
+      → (rp : ResProof T w code K ToyArgs B)
+      → (hinv : RequiresToy inv)
+      → (r : RunB p w B inv)
+      → Starts_B p inv (r.state zero)
+      → (t : ℕ) (st : StackThread) → ¬ (r.state t ≡ stack_fault st)
+  no_calls_fault {p = p} hin rp hinv r hstarts t st =
+    no_calls_fault_enter {p = p} (toy_enter {p = p} hin) rp hinv r hstarts t st
+
+  abbrev no_stack_fault :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {K : Claim {0, 0}}
+      {B : ℕ} {inv : Invocation}
+      → (hin : InToy p code)
+      → (rp : ResProof T w code K ToyArgs B)
+      → (hinv : RequiresToy inv)
+      → (r : RunB p w B inv)
+      → Starts_B p inv (r.state zero) → NoStackFault r
+  no_stack_fault {p = p} hin rp hinv r hstarts t st hstate =
+    no_stack_fault_enter {p = p} (toy_enter {p = p} hin) rp hinv r hstarts t st hstate
+
+  abbrev no_stack_abort :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {K : Claim {0, 0}}
+      {B : ℕ} {inv : Invocation}
+      → (hin : InToy p code)
+      → (rp : ResProof T w code K ToyArgs B)
+      → (hinv : RequiresToy inv)
+      → (r : RunB p w B inv)
+      → Starts_B p inv (r.state zero)
+      → (t : ℕ) (trace : List Event)
+      → ¬ (r.state t ≡ halted (aborted stack_overflow) trace)
+  no_stack_abort {p = p} hin rp hinv r hstarts =
+    no_stack_abort_enter {p = p} (toy_enter {p = p} hin) rp hinv r hstarts
+
+  -- The two no-fault conjuncts of `Keep_B`, assembled.
+  abbrev keep_no_faults :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {K : Claim {0, 0}} {B : ℕ}
+      → (hin : InToy p code)
+      → (rp : ResProof T w code K ToyArgs B)
+      → (inv : Invocation) → RequiresToy inv
+      → (r : RunB p w B inv) → Runs_B p w B inv r
+      → NoStackFault r × NoStackAbort r
+  keep_no_faults {p = p} hin rp inv hinv r runs =
+    (no_stack_fault {p = p} hin rp hinv r runs.0,
+     no_stack_abort {p = p} hin rp hinv r runs.0)
+
+  abbrev HasResNoFaults :
+      (p : Program) (w : FunctionId → ℕ) (code : CodeTable)
+      (K : Claim {0, 0}) (B : ℕ) → Type (𝓁 + 2)
+  HasResNoFaults p w code K B =
+      InToy p code → ResProof T w code K ToyArgs B →
+      (inv : Invocation) → RequiresToy inv
+      → (r : RunB p w B inv) → Runs_B p w B inv r
+      → NoStackFault r × NoStackAbort r
+
+  abbrev has_res_no_faults :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {K : Claim {0, 0}} {B : ℕ}
+      → (hin : InToy p code)
+      → (rp : ResProof T w code K ToyArgs B)
+      → (inv : Invocation) → RequiresToy inv
+      → (r : RunB p w B inv) → Runs_B p w B inv r
+      → NoStackFault r × NoStackAbort r
+  has_res_no_faults {p = p} hin rp inv hinv r runs =
+    keep_no_faults {p = p} hin rp inv hinv r runs

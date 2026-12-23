@@ -1,7 +1,10 @@
 # M1 kill-gate design — toy stack-bounded totality for RQ1
 
-Status: design for RQ1 Stage M1, grounded in `anthropics/rattle` at commit `3237c14`.
-Paths are relative to `rattle/`. Everything marked **[proposed]** is a design sketch in
+Status: design for RQ1 Stage M1, grounded in `anthropics/rattle` at commit
+`3237c1496bb7566637d2bacf51c67d8c984d4e56` (`3237c14`; committed 2026-12-17, read/checked
+2026-12-20). Paths are relative to `rattle/`; the working checkout is the `rattle/` subtree
+of that commit with the prefix stripped, and `x86-model/` is a sibling in the commit read
+from the git store. Everything marked **[proposed]** is a design sketch in
 AnTT surface conventions and is **not claimed to compile**; **[check]** marks points not
 settled from the extracted sources. No repository files are edited by this memo.
 
@@ -127,15 +130,15 @@ theorem project_run : (r : Runs_B p w B inv args) → NoStackFault r
 ```
 `UsesStackExhaust a b` means the `StepBy` constructor is `exhausts` at one of the four stack sites below; `for_tables`' exhaust is not excluded. The projection is one-way: it discards decorated steps' `StackFault` and the original machine's stack-exhaust options. It is a simulation, not an isomorphism, so `Keep_B` must be proved for `Runs_B` directly.
 
-**The five `Machine.runs_out` sites (`Machine.antt:57–64`).**
+**The five `Machine.runs_out` sites (`Machine.antt:58–64`; comment `:57`).**
 
 | site (source) | decorated handling | logic obligation |
 |---|---|---|
 | `reserve for_frame` | **exhaust disabled**; `reserves_frame` is ordinary; capacity is charged at the `calls` step that pushes the frame (`prologue` always starts a function tree with `for_frame`, `Denotation.antt:289–291`; foreign `Program.antt:37`) | caller's `Allow m` spends `w(g)`; `reserve` itself is already `Φ tt` in `Rule.antt:256` |
-| `reserve (for_scope size)` | **exhaust disabled**, no `used` change; toy trees never contain it (`with_witness` is excluded, `Denotation.antt:218–222`) | cumulative obligation: the sum of all `for_scope`/`allocate_stack`/TLS room in the active frame is ≤ its weight; not checked in M1 (M2) |
-| `allocate_stack size align` | **exhaust disabled**, no `used` change; excluded from toy (`with_storage`) | M2: cumulative size charged against the current frame weight |
-| `find_thread_local _ _ _` | **exhaust disabled**, no `used` change; excluded (no thread locals) | M2: first-use TLS amount within frame weight |
-| `reserve for_tables` | **represented (kept)**: `table_exhausts` remains an `exhausts`/`aborted table_overflow` step | no M1 obligation; excluded by `InToy` (no generics/`with_witness`), not by the semantics |
+| `reserve (for_scope size)` | **exhaust disabled**, no `used` change; toy trees never contain it (`with_witness` is excluded, `Denotation.antt:218–222`) | post-gate M2: cumulative obligation — the sum of all `for_scope`/`allocate_stack` room in the active frame is ≤ its weight; not checked in M1 |
+| `allocate_stack size align` | **exhaust disabled**, no `used` change; excluded from toy (`with_storage`) | post-gate M2: cumulative size charged against the current frame weight |
+| `find_thread_local _ _ _` | **exhaust disabled**, no `used` change; excluded (no thread locals) | **2026-12-23 correction (D2):** not a per-call frame charge in this backend. `main` reads the static copy with `r14 = 0` (`thread.rt:155–156`); a spawned thread's TLS copy is part of its region's `locals_size` at thread start (`thread.rt:349–369, 405–418`). Charge TLS to `locals_size`/thread start, not to `φ(f)` |
+| `reserve for_tables` | **represented (kept)**: `table_exhausts` remains an `exhausts`/`aborted table_overflow` step. **2026-12-23 code-doc note (F-07):** the delivered `StackStep.reserves` constructor also accepts any `Room`, including `for_tables`, so `table_exhausts` is one representation, not the only one; toy trees contain no `for_tables` node | no M1 obligation; excluded by `InToy` (no generics/`with_witness`), not by the semantics |
 
 `type_overflow` reaches `halted (aborted type_overflow)` through `ending` (`Machine.antt:53`) from `op (inl (abort type_overflow))`; unchanged. `StackStep.calls` and `StackStep.calls_fault` are selected by `≤` on `ℕ`; `[check]` decidability instance. `used_eq` plus `NoStackFault` yields `used ≤ B` at every live state.
 
@@ -166,7 +169,7 @@ L.fold inv (n, h)     = total_fold (α (x-of inv))  -- recursion; leaf: total_fo
 ```
 `no_calls` is only valid for leaf functions: `CanCall`/`FallsTo` require the callee measure `n ≺ m` and nothing is below `no_calls` (`Measure.antt:38–44`). A caller of `f` (e.g. P0/P1/P3 `main`, or P2 `main`) uses a measure above its callees' measures, e.g. `total_fold (above no_calls)` for P0/P1/P3 and `total_fold (above (α x))` for P2 `main`, while recursive `rec` at `x` uses `total_fold (α x)`.
 `Rule.calls` (`Rule.antt:217–220`) provides `given (CanCall fold (L.fold inv z)) (entering runner … (meets_row …))` and
-`meets_row` gives `L.pre ∗ for_any (λ v. L.post v -∗ Φ v)` — but **no numeric premise**. So the call case of `⊢_res` is a new composite rule; `CanCall`/`Includes`/`Falls` (`Fold.antt:104–112`) still carry termination, while `Fold` cannot carry bytes (it has no numeric resource field, `Fold.antt:19–27`).
+`meets_row` gives `L.pre ∗ for_any (λ v. L.post v -∗ Φ v)` — but **no numeric premise**. So the call case of `⊢_res` is a new composite rule; `CanCall`/`Includes`/`Falls` (`Fold.antt:77–81` `Includes`, `:100–101` `Falls`, `:111–112` `CanCall`; 2026-12-23 F-10) still carry termination, while `Fold` cannot carry bytes (it has no numeric resource field, `Fold.antt:19–27`).
 
 **`Allow` ghost algebra [proposed].**
 ```antt
@@ -194,7 +197,7 @@ res_call : (inv : Invocation) {m : ℕ}
 ```
   Operationally: only inside this rule does `Allow m` update to `Allow (m - w(g))` (guarded by `le`); instantiate the callee row at `n = m - w(g)` with `enough`; the callee returns `Allow (m - w(g))`; the rule's conclusion `{ Allow m }` is the caller's saved allowance after the machine return step, and `Φ v` follows. There is **no** free `restore` entailment to re-obtain `Allow m` from `Allow (m - w(g))`; `Rule.calls`'s `CanCall` side is carried along for termination; the numeric premises are explicit arguments, so no derivation exists without `le`.
 - `res_step`: all ordinary nodes/operations (in toy, only `choose`/`reserve`/`ret`/`call` exist) keep `Allow n` unchanged.
-- **Loops / least fold:** use `Leading.Leads` (`Leading.antt:46–70`) as the derivation object if `System.State` can be instantiated at a decorated state (code index × allowance `n`, `I = Allow n ∗ at_tree t …`); `by_step` applies the node rule, `by_way_of` composes, `by_cases` splits, and the least fixed point supplies termination (no infinite chain of `by_step`). Do **not** use `Leading.by_ghost`: its `ghostly` step requires futex `mint` (`Leading.antt:33–34`). Put `upd (Allow (n - w(g)))` inside the call step's rule instead. `[check]` whether `Leads` instantiates as-is or a small copy `ResLeads` (with `by_step`/`by_way_of`/`by_cases`) is needed. P1's 3-trip concrete loop is a finite `by_step`/`by_cases` chain; symbolic loops use the P2 measure story.
+- **Loops / least fold:** use `Leading.Leads` (`Leading.antt:46–71`) as the derivation object if `System.State` can be instantiated at a decorated state (code index × allowance `n`, `I = Allow n ∗ at_tree t …`); `by_step` applies the node rule, `by_way_of` composes, `by_cases` splits, and the least fixed point supplies termination (no infinite chain of `by_step`). Do **not** use `Leading.by_ghost`: its `ghostly` step requires futex `mint` (`Leading.antt:33–34`). Put `upd (Allow (n - w(g)))` inside the call step's rule instead. `[check]` whether `Leads` instantiates as-is or a small copy `ResLeads` (with `by_step`/`by_way_of`/`by_cases`) is needed. P1's 3-trip concrete loop is a finite `by_step`/`by_cases` chain; symbolic loops use the P2 measure story.
 
 **Recursion with `Measure`.** `Fold.measure : Option Measure` (`Fold.antt:24`); `Measure` is the ordinal tree `no_calls | above_both | above_all | at_depth` (`triples/src/Measure.antt:28–33`), `m ≺ n` (`:56–58`), and `FallsTo` requires `n ≺ m` (`Fold.antt:93–101`). Encode the `u8` counter as `α : ℕ → Measure`: `α 0 = no_calls`, `α (k+1) = above_both (α k) no_calls`; `α k ≺ α (k+1)` by `first_below` (`Measure.antt:39`). `x` is extracted from `int u8 (pos x)`, `x < 256`.
 - `rec`'s row is proved by induction on `x`
@@ -241,10 +244,19 @@ pub record Cert : Type 0 where
 `code : FunctionId → List Instr` and `static_table` are program inputs, not certificate data; PCs are list indices. `Valid (cert : Cert) : Type 0` is the conjunction of:
 1. **Total offsets.** For every listed `pc` of every `f`, `δ f pc = some d` with `d ≤ φ f`; first PC has `d = 0`; every `ret` PC has `d = 0`.
 2. **Local consistency.** For every successor `pc'` of `pc` (straight-line, branch, jump) with `δ f pc = some d`, `δ f pc' = some d'` where: `nop → d' = d`; `push → d' = d + 8`; `pop → 8 ≤ d ∧ d' = d - 8`; `sub imm → d' = d + imm`; `add imm → imm ≤ d ∧ d' = d - imm`; `touch k → d' = d`; `call_direct g`/`call_indirect site → d' = d` (callee entry is separately `δ g 0 = some 0`); `jmp pc' → δ f pc' = some d`; `jcc pc' → δ f pc' = some d ∧ d' = d`.
-3. **Flow-sensitive probe rule.** If `pc` is `sub imm` with `4096 ≤ imm`, then `probes f pc = some ks` and there is a consecutive straight-line sequence of `touch` instructions `q₁, …, q_m` ending immediately before `pc` (same function, `δ` depth `d` throughout), with `ks = [k₁, …, k_m]`, `k₁ ≤ 4096`, `k_{i+1} - k_i ≤ 4096`, `imm - k_m ≤ 4096`, and `d + imm ≤ φ f` (from clause 2). **Every predecessor edge in `f` (fall-through, `jmp`, or `jcc`) entering any `q_j` must be from `q_{j-1}` (or the instruction just before `q₁`); no branch or jump may target `q₂…q_m`, `pc`, or enter inside the probe sequence.** In particular `pc = 0` cannot be a large `sub` without touches before it. (Toy convention: touches precede the big `sub`; the real x86 sequence differs and is M2 work — `[check]` U3.)
+3. **Flow-sensitive probe rule.** If `pc` is `sub imm` with `4096 ≤ imm`, then `probes f pc = some ks` and there is a consecutive straight-line sequence of `touch` instructions `q₁, …, q_m` ending immediately before `pc` (same function, `δ` depth `d` throughout), with `ks = [k₁, …, k_m]`, `k₁ ≤ 4096`, `k_{i+1} - k_i ≤ 4096`, `imm - k_m ≤ 4096`, and `d + imm ≤ φ f` (from clause 2). **Every predecessor edge in `f` (fall-through, `jmp`, or `jcc`) entering any `q_j` must be from `q_{j-1}` (or the instruction just before `q₁`); no branch or jump may target `q₂…q_m`, `pc`, or enter inside the probe sequence.** In particular `pc = 0` cannot be a large `sub` without touches before it. (Toy convention: touches precede the big `sub`; the real x86 sequence differs and is post-gate M2 work — `[check]` U3.)
 4. **Frame bounds.** For every `pc`, `d ≤ φ f`; for `touch k`, `d + k + 8 ≤ φ f` (every touched byte is inside the function's own frame).
 5. **Indirect targets.** At every `call_indirect site` at `pc`: for all `g ∈ static_table`, `g ∈ cert.targets f pc` (membership `In` over lists; `[check]` decidability/`Dec` shape). The certificate cannot shrink the table; `static_table` is fixed by the program. Direct calls carry a literal id and need no target list. `φ` is total on ids used.
 6. **Return offsets.** A `ret` pc with missing `δ` or nonzero `d` is rejected; every executed path leaving a function must end in `ret`.
+
+**2026-12-23 clarification (D3, source verification).** Clause 3's page-touch rule is the toy's
+proof-shape convention only. In the real backend `claim_stack`'s probe grows the stack VMA to
+the lowest claimed page (`Mapping/Claim.antt:4`; `X86User/Linux/Mm/Stack.antt:108–113`), so
+every access in `[r15, entry_rsp]` is mapped once the handshake succeeds; there `L2.probe` is
+in-span access + the pre-check signal window (`MakeRoom` `call.rt:198–206`/`Call.antt:42–48`,
+`OpenFrame` `thunks.rt:226–253`/`Prologue.antt:149–155`), not a page-touch rule on every
+`sub ≥ 4096`. M1's toy `Valid`/`Instr` stays as delivered; do not read clause 3 as the post-gate M2
+requirement.
 
 **Soundness statement [proposed].** Define a toy machine state with a **return stack**:
 `ToyState = (frame, callers)` where `frame = (f, pc, d, used)` and
@@ -270,7 +282,7 @@ positive `Valid` case for a probed `sub 8192` uses e.g. `touch 4096` before it
 (`4096 ≤ 4096`, `8192 - 4096 = 4096`) with the probe sequence not a branch target.
 `[check]` inductive formulation of `Valid` over `Goes` edges rather than `List` indexing.
 
-**Toy-to-real refinement (explicit M2 obligation).** M1's toy machine uses `used : ℕ` and
+**Toy-to-real refinement (explicit post-gate M2 obligation).** M1's toy machine uses `used : ℕ` and
 its `call` rule does not push the 8-byte return-address slot; real L2 uses bytes and charges
 caller+callee return slots in `L2.abi`. M1 does not claim the toy soundness is the x86
 soundness: L2.abi/L2.rsp must define a refinement relation from toy `used`/`Valid` to real
@@ -284,7 +296,7 @@ A certificate with `targets = []` cannot pass either, because clause 5 quantifie
 fixed program table. On the MIR side, P3's `choose (fin 1)` has `Choice (fin 1) = Fin 2` and
 `Rule.node_rule`'s `choose` is `for_any λ choice. child (next choice)` (`Rule.antt:326`), so
 both branches are proved at the same allowance `m`, equivalent to `max(φ(4), φ(5)) ≤ m`.
-M2's target map `ρ` and its justification through `IsBuiltFrom`
+Post-gate M2's target map `ρ` and its justification through `IsBuiltFrom`
 (`compiler/backend/codegen/specs/Program.antt:78–88`) are not proved in M1.
 
 ---
@@ -319,7 +331,7 @@ fn 3 rec(x: u8)  -> u8 {                             -- w(3)=32
   return 0
 }
 ```
-`need_rec(x) = 32x`; call from main body costs `w(3) + need_rec(x) = (x+1)·32`; root requires `B - 64 ≥ (x+1)·32`. **Verdict:** for concrete `x`, derived iff `B ≥ 64 + (x+1)·32` (x=0: B ≥ 96; x=3: B ≥ 192); symbolic: `(x : ℕ) → x < 256 → 64 + (x+1)·32 ≤ B → ResProof w p K_toy B`; any smaller `B` rejected. Recursive calls use `α(x-1) ≺ α(x)` and allowance side conditions `32 ≤ m`, `need_rec(x-1) ≤ m - 32`; the call rule's conclusion returns `Allow n`; no constant per-function numeral is claimed.
+`need_rec(x) = 32x`; call from main body costs `w(3) + need_rec(x) = (x+1)·32`; root requires `B - 64 ≥ (x+1)·32`. **Verdict:** for concrete `x`, derived iff `B ≥ 64 + (x+1)·32` (x=0: B ≥ 96; x=3: B ≥ 192); symbolic: `(x : ℕ) → x < 256 → 64 + (x+1)·32 ≤ B → ResProof w p K_toy B` for stored `p.args = [int u8 (pos x)]`; any smaller `B` rejected for that stored `p.args`. **2026-12-23 correction (F-05):** in the pre-round-1 library the implemented theorem was only `P2_threshold_args`, conditional on `p.args`; no unconditional threshold over arbitrary `ResProof.args` existed. Round 1 (2026-12-22, 220 declarations) indexed `ResProof` by `Admitted` and proves per-`x` `P2_threshold_args` plus universal `P2_threshold` at `B ≥ 8256` (see `m1-status.md`; status counts not changed here). Recursive calls use `α(x-1) ≺ α(x)` and allowance side conditions `32 ≤ m`, `need_rec(x-1) ≤ m - 32`; the call rule's conclusion returns `Allow n`; no constant per-function numeral is claimed.
 **P3 two-target indirect.**
 ```
 -- P3 [proposed]; static T = [4, 5]
@@ -349,17 +361,22 @@ Cert: `δ(6,0)=some 0`, `δ(6,1)=some 8192`, `δ(6,ret)=some 0`, `φ(6)=8192`, `
 
 ## 6. M1 deliverables, exit criteria, stop rule, layout, timeline
 
-**Hard green criteria (all required).**
+**Gate criteria (2026-12-23 clarification: green = items 1–4; items 5–6 are reviewed artifacts, not part of green).**
 1. `StackMachine`: `ActiveFrame`, `StackThread`, `StackState`, `StackStep`, `Runs_B`, `NoStackFault`, `NoStackAbort`, `erase`, `project_step`, `project_run` typecheck in AnTT; `Machine.antt`/`Thread.antt` unchanged; **no new `axiom`/trusted primitive** in the new library.
 2. `Allow` + `⊢_res`: `ResProof`/rules (ret, reserve, choose0/choose1, call with `le` and `enough`, ordinary, loop) typecheck; P0–P3 derivations check with thresholds 96/112/`64+(x+1)·32`/104 and the below-threshold negatives fail; no free `allow_restore` entailment exists; no rule produces `m - w` without `w ≤ m`; no unguarded truncated subtraction in any statement.
 3. `Keep_B` defined and `has_res : ResProof w p K_toy B → Keep_B p w K_toy B` proved for `InToy p` (mechanized, not a paper lemma); the `first-actions.md §2` witness (MIR `ret 0` with frame `F > B`) has no `ResProof` at such `B` and reaches `stack_fault` if run there; an explicit `abort stack_overflow` is excluded by `NoStackAbort`.
-4. Toy L2: `Instr`, `Cert`, `δ`, `Valid` (with fixed `static_table` and flow-sensitive probe predecessor check), `valid_sound` typecheck; N1 fixtures return false; P3 target closure checked; P3 negative-target cert rejected; a branch jumping into the probe sequence is rejected.
-5. Restricted Theorem 1 statement typechecks with `IsBuiltFrom_φ`, handshake and ledger as named parameters; a proof **or** an explicit list of model lemmas L2/L3 still need (may remain a plan per first-actions §5.3).
-6. `docs/STACK-BOUNDED.md` (new) checked-versus-assumed manifest: residual `table_overflow`/`type_overflow`/heap aborts, no kills/signals/RLIMIT/vDSO (`DETAILS.md:11,46,98–99,105`), no `IsBuiltFrom` theorem.
+4. Toy L2: `Instr`, `Cert`, `δ`, `Valid` (with the program-supplied `table : List FunctionId` parameter — `static_table` in this design — and flow-sensitive probe predecessor check), `valid_sound` typecheck; N1 fixtures return false; P3 target closure checked; P3 negative-target cert rejected; a branch jumping into the probe sequence is rejected. (2026-12-23 wording, F-16: the delivered toy has no `static_table` identifier; `Valid`/`ToyStep` take `table`.)
+5. **Reviewed artifact (not part of green):** restricted Theorem 1 statement typechecks with `IsBuiltFrom_φ`, handshake and ledger as named parameters; a proof **or** an explicit list of model lemmas L2/L3 still need (may remain a plan per first-actions §5.3).
+6. **Reviewed artifact (not part of green):** `STACK-BOUNDED.md` (at the repository root; design target was `rattle/docs/STACK-BOUNDED.md`, 2026-12-23 F-22) checked-versus-assumed manifest: residual `table_overflow`/`type_overflow`/heap aborts, no kills/signals/RLIMIT/vDSO (`DETAILS.md:11,46,98–99,105`), no `IsBuiltFrom` theorem.
 
 **Stop criterion (mechanical).** If criteria 1–4 are not green in the time box, **stop; do not build the analyzer, real x86 checker, preamble or E1–E10 harness; rescope.** Immediate red triggers while attempting M1: (a) `Allow` or `⊢_res` needs edits to trusted `semantics`/`Machine`/`Thread`/`Fold` or a new `axiom`; (b) `Table ℕ` for `Allow` cannot live in a local `Resources` instance and requires touching trusted `triples`/`Machine` records (`[check]`); (c) `Leading.Leads` cannot be instantiated and a copied `ResLeads` cannot be finished in budget; (d) the `α : ℕ → Measure` encoding or P2 side-condition arithmetic (`omega`/`grind` on `ℕ` with multiplication) does not close; (e) N1 or N2 is accepted; (f) P0 alone consumes more than a month on universe/level plumbing. Green requires all 1–4; 5–6 are reviewed artifacts.
 
-**File layout [proposed]** — none of these files exist; no repo changes are made here:
+**File layout [2026-12-23 correction, F-09: historical pre-M1 sketch; the delivered library is described first].**
+Delivered layout: `m1/rattle/logic/stack/antt-project.json` plus `src/Allow.antt`, `src/Check.antt`,
+`src/Lib.antt`, `src/ResJudge.antt`, `src/StackMachine.antt`, `src/Toy.antt` (no `BUILD.bazel`,
+no `tests/src/*.antt`). `Keep_B` and the `has_res` hook live in `StackMachine.antt`/`Toy.antt`
+(with `ResProof`/`ResRow`/rules in `ResJudge.antt`), not in a standalone `ResJudge.antt` as the
+sketch below assumed. The original pre-M1 sketch was:
 ```
 rattle/logic/stack/               -- new library; no edits under logic/semantics or logic/triples
   antt-project.json, BUILD.bazel
@@ -369,16 +386,16 @@ rattle/logic/stack/               -- new library; no edits under logic/semantics
   src/Toy.antt                    -- ids 0..5, P0-P3 invocations/trees, witness check
   src/Check.antt                  -- Instr, Cert, δ, Probes, Valid, valid_sound, N1 fixtures
   tests/src/P0.antt .. P3.antt, N1.antt, N2.antt   -- [check] how expected failure is expressed
-docs/STACK-BOUNDED.md             -- checked vs assumed manifest (new)
+docs/STACK-BOUNDED.md             -- checked vs assumed manifest (new; delivered at repo root as STACK-BOUNDED.md)
 ```
 `[check]` bazel/`antt-project.json` registration; whether negative tests can assert non-inhabitance or only a checked boolean.
-**Ordered 32-week (~7.5-month) breakdown (owner-agnostic; artifact per milestone). To fit the brief's 4–6 month M1 box, compress with 2–3 people in parallel or drop P2 symbolic generality; do not silently call 32 weeks "4–6 months".**
-- **M0, weeks 1–3:** freeze §1; choose `InToy p` over abstract `p` versus a concrete toy `Program`; write `StackMachine` types and `project_step` statement; spike `Allow` as `Table ℕ`/`variable` against `Resources` (trigger (b) if hostile).
-- **M1, weeks 4–8:** `StackStep`, `Runs_B`, `Keep_B`, `NoStackFault`, `NoStackAbort`, `project_run`; P0 derivation; N2a fixture; decide `Leads` reuse versus `ResLeads` (trigger (c)).
-- **M2, weeks 9–14:** full `⊢_res` rules; P1 finite loop (including `choose fin0`); P2 recursion with `α : ℕ → Measure`, `need_rec`, guarded arithmetic; N2b; below-threshold negatives for P0/P2/P3.
-- **M3, weeks 15–20:** prove `has_res` (`ResProof → Keep_B`) for `InToy` by induction on decorated runs using `used_eq` and the `Allow` invariant; P3 `choose`/both-branch rule.
-- **M4, weeks 21–26:** L2 `Instr`/`Cert`/`Valid`/`valid_sound`; N1 negative fixtures; P3 cert target closure; positive probed-`sub` fixture; flow-sensitive probe rejection.
-- **M5, weeks 27–32:** restricted Theorem 1 statement and `STACK-BOUNDED.md`; kill-gate audit; hand-off note for M2 real work (real x86/Linux certificate and `IsBuiltFrom_φ`, effective claimed-room check after `claim_stack` using already-emitted `getrlimit`/`rt_sigprocmask`/`exit_group` and `runtime-notes.md` §4 `RuntimeConfig` fields, and the analyzer). Artifact: gate review; if red, recorded stop and rescope.
+**Ordered 32-week (~7.5-month) breakdown (owner-agnostic; artifact per milestone). The K0–K5 labels below are the plan's internal milestones (formerly M0–M5); they are distinct from post-gate M2 (the real x86/Linux phase) used elsewhere. To fit the brief's 4–6 month M1 box, compress with 2–3 people in parallel or drop P2 symbolic generality; do not silently call 32 weeks "4–6 months".**
+- **K0, weeks 1–3:** freeze §1; choose `InToy p` over abstract `p` versus a concrete toy `Program`; write `StackMachine` types and `project_step` statement; spike `Allow` as `Table ℕ`/`variable` against `Resources` (trigger (b) if hostile).
+- **K1, weeks 4–8:** `StackStep`, `Runs_B`, `Keep_B`, `NoStackFault`, `NoStackAbort`, `project_run`; P0 derivation; N2a fixture; decide `Leads` reuse versus `ResLeads` (trigger (c)).
+- **K2, weeks 9–14:** full `⊢_res` rules; P1 finite loop (including `choose fin0`); P2 recursion with `α : ℕ → Measure`, `need_rec`, guarded arithmetic; N2b; below-threshold negatives for P0/P2/P3.
+- **K3, weeks 15–20:** prove `has_res` (`ResProof → Keep_B`) for `InToy` by induction on decorated runs using `used_eq` and the `Allow` invariant; P3 `choose`/both-branch rule.
+- **K4, weeks 21–26:** L2 `Instr`/`Cert`/`Valid`/`valid_sound`; N1 negative fixtures; P3 cert target closure; positive probed-`sub` fixture; flow-sensitive probe rejection.
+- **K5, weeks 27–32:** restricted Theorem 1 statement and `STACK-BOUNDED.md`; kill-gate audit; hand-off note for post-gate M2 real work (real x86/Linux certificate and `IsBuiltFrom_φ`, effective claimed-room check after `claim_stack` using already-emitted `getrlimit`/`rt_sigprocmask`/`exit_group` and `runtime-notes.md` §4 `RuntimeConfig` fields, and the analyzer). Artifact: gate review; if red, recorded stop and rescope.
 
 ---
 
@@ -386,16 +403,16 @@ docs/STACK-BOUNDED.md             -- checked vs assumed manifest (new)
 
 | Risk | Evidence in tree | Why hard in AnTT / mitigation |
 |---|---|---|
-| Escape hatch is semantic, not a `limit` tweak | `Guarantee.antt:71` (`MayEndAs _ (aborted _) _ = Unit`); `Fold.antt:68,83–87` (`Allows`/`MayAbort` are `Unit` for stack/table/type); `Limit.antt:44–54` (checks requests/panics/heap only; comment `:44` says it may still run out of stack/tables); `Machine.antt:57–64` (`runs_out`) | Cannot be repaired by adding a row: needs new `StackMachine`, new `Keep_B`, new judgment. M1 must leave `Limit`/`Fold` untouched and prove the `StackFault` removal separately; table/type residual in the manifest. |
-| Stack exhaust is a static per-node possibility, no capacity | `Machine.antt:57–64` (constant `Option AbortKind`), `:125–127` (`exhausts` takes no amount); `Thread.antt:29–47` has no room argument | Trusted definitions lack any `used`/`B`; duplicating semantics risks drift from `Machine.Step`. Mitigation: one-way projection lemma and a test that every non-fault decorated step maps to a `Step` not using stack `exhausts`. |
+| Escape hatch is semantic, not a `limit` tweak | `Guarantee.antt:71` (`MayEndAs _ (aborted _) _ = Unit`); `Fold.antt:68,83–87` (`Allows`/`MayAbort` are `Unit` for stack/table/type); `Limit.antt:44–54` (checks requests/panics/heap only; comment `:44` says it may still run out of stack/tables); `Machine.antt:58–64` (`runs_out`) | Cannot be repaired by adding a row: needs new `StackMachine`, new `Keep_B`, new judgment. M1 must leave `Limit`/`Fold` untouched and prove the `StackFault` removal separately; table/type residual in the manifest. |
+| Stack exhaust is a static per-node possibility, no capacity | `Machine.antt:58–64` (constant `Option AbortKind`), `:125–127` (`exhausts` takes no amount); `Thread.antt:29–47` has no room argument | Trusted definitions lack any `used`/`B`; duplicating semantics risks drift from `Machine.Step`. Mitigation: one-way projection lemma and a test that every non-fault decorated step maps to a `Step` not using stack `exhausts`. |
 | `for_tables`/`type_overflow` still vacuous | `Machine.antt:61` (`for_tables → table_overflow`), `Syntax.antt:259–264` (five `AbortKind`), `Denotation.antt:218–222` (`with_witness` emits `for_tables`) | Corollary is stack-scoped only. Toy excludes generics/`with_witness` by `InToy`; the machine still keeps `table_exhausts`. If a generic slipped into P3, `total` could be vacuous again; negative/scope test needed. |
 | `Allow` has no existing numeric credit | `Fold.antt:19–27` (no byte field); `Measure.antt:28–33,61–62` (`Measure`, `Cost = Measure → Measure`); `Cost.antt:20–41`; `Milestones.antt:45` (`credit i = variable M.credits i whole none` is a futex permit) | New algebra mandatory; `Cost` only propagates termination measure, `credit` is not arithmetic. Guarded subtraction must be enforced by rule premises; AnTT had 32-bit wrap soundness bugs (first-actions §1.12). `omega`/`grind` are used elsewhere (`sep/src/Ghost.antt:58,146`), but multiplication in `need_rec` may need expansion. |
 | `Resources`/`Table ℕ` plumbing | `Assertion.antt:18–34` (`Resources`, `Assertion : Type (𝓁+2)`); `Ghost.antt:19–35,59–60` (`Table`, unconditional `change`, `variable`); `Rule.antt:65–74` (`Logic` has fixed `world`/`outer`/`objective`) | Adding a ghost table may force touching trusted `Resources`/`Machine` records; `Ghost.change` bypasses any guard if exposed. M1 spike in M0; if it cannot be a local instance, stop-criterion (b) fires. Keep `Ghost` small (`(n : ℕ) × (≤)`) to avoid universe inflation. |
-| `Rule.calls`/`Leading` lack numeric side conditions | `Rule.antt:217–220` (`calls` only `given (CanCall …)`); `Leading.antt:33–34` (`by_ghost` needs `mint`), `:46–70` (constructors); `Triple.antt:27–35` (`MayRepeat = ¬ IsTotal c.fold` for tree system) | A new call rule is needed, and `by_ghost` cannot carry the guarded allowance spend; reuse only `Leads` if `System.State` instantiates, otherwise copy `ResLeads`. `by_repeating` is disabled for total claims, so P1 must close by finite steps or a measure; `[check]` the existing total-loop discipline. |
-| `Measure` may not encode the `u8` counter cheaply | `Measure.antt:28–33` (`no_calls|above_both|above_all|at_depth`, no `ℕ` constructor); `:39,56–58`; `Fold.antt:93–101` (`FallsTo`) | `α` above uses `above_both`/`first_below`; if `x` extraction or the ordinal chain is awkward, P2 may need restricting to concrete `x` (weaker case) — decide in M2, not M5. Trigger (d). |
-| Toy L2 may not resemble x86 enough | `DETAILS.md:38–39` (subset/L20 argument not checked), `:46` (vDSO 4088), `:98–99` (no stack bound; guard page crash; backend must check), `semantics/README.md:109` (future stack bounds need sizes, per-thread free stack, unchecked mode, inlining) | The probe rule (`imm ≥ 4096` ⇒ touches with gaps ≤ 4096) and per-PC offsets are new; inlining moves callee frames into callers (`README.md:109`) so M2 `φ` must be post-inlining. M1's `touch`-before-`sub` convention is a toy abstraction `[check]`; `Valid` must stay close enough that M2 reuses its induction. |
+| `Rule.calls`/`Leading` lack numeric side conditions | `Rule.antt:217–220` (`calls` only `given (CanCall …)`); `Leading.antt:33–34` (`by_ghost` needs `mint`), `:46–71` (constructors); `Triple.antt:27–35` (`MayRepeat = ¬ IsTotal c.fold` for tree system) | A new call rule is needed, and `by_ghost` cannot carry the guarded allowance spend; reuse only `Leads` if `System.State` instantiates, otherwise copy `ResLeads`. `by_repeating` is disabled for total claims, so P1 must close by finite steps or a measure; `[check]` the existing total-loop discipline. |
+| `Measure` may not encode the `u8` counter cheaply | `Measure.antt:28–33` (`no_calls|above_both|above_all|at_depth`, no `ℕ` constructor); `:39,56–58`; `Fold.antt:93–101` (`FallsTo`) | `α` above uses `above_both`/`first_below`; if `x` extraction or the ordinal chain is awkward, P2 may need restricting to concrete `x` (weaker case) — decide in K2, not K5. Trigger (d). |
+| Toy L2 may not resemble x86 enough | `DETAILS.md:38–39` (subset/L20 argument not checked), `:46` (vDSO 4088), `:98–99` (no stack bound; guard page crash; backend must check), `semantics/README.md:109` (future stack bounds need sizes, per-thread free stack, unchecked mode, inlining) | The probe rule (`imm ≥ 4096` ⇒ touches with gaps ≤ 4096) and per-PC offsets are new; inlining moves callee frames into callers (`README.md:109`) so post-gate M2 `φ` must be post-inlining. M1's `touch`-before-`sub` convention is a toy abstraction `[check]`; `Valid` must stay close enough that post-gate M2 reuses its induction. **2026-12-23 D3:** the real residual is the move-first signal window (`MakeRoom` `call.rt:202–204`, `OpenFrame` `thunks.rt:250–252`), not a page-touch rule inside the claimed span; clause 3 is toy-only. |
 | Indirect call closure is assumed in M1 | `Syntax.antt` `FunctionRef.indirect (pointer : Operand)`; `Value.antt` `Provenance.to_function`; `Program.antt:78–88` (`IsBuiltFrom` is the trusted bridge); `DETAILS.md:38` (x86 subset) | P3's static table + `choose (fin 1)` only exercises the shape; the real certificate needs `ρ` covering address-taken functions/tables and an `IsBuiltFrom` correspondence. M1 must not claim target closure for the real binary; `TableAgree`/`IsBuiltFrom_φ` remain named parameters. |
-| Handshake/ledger/root budget are outside MIR | `DETAILS.md:11` (`ulimit -s` sets `stack_size`; default only above ~21 TiB; main on Linux stack), `:66` (`getrlimit`/`sysinfo` untraced `NeedsCall`), `:98` (nothing bounds stack; overflow at any call; "correct" if always overflows as `main` starts), `:105` (`ulimit -v`/overcommit) | A theorem about `main`'s contract must carry the resource ledger and the preamble exit-status convention (first-actions §1.5, §1.8). M1 only states restricted Theorem 1 with these as named parameters; do not implement a preamble or claim L3 proved. |
+| Handshake/ledger/root budget are outside MIR | `DETAILS.md:11` (`ulimit -s` sets `stack_size`; default only above ~21 TiB; main on Linux stack), `:66` (`getrlimit`/`sysinfo` untraced `NeedsCall`), `:98` (nothing bounds stack; overflow at any call; "correct" if always overflows as `main` starts), `:105` (`ulimit -v`/overcommit) | A theorem about `main`'s contract must carry the resource ledger and the preamble exit-status convention (first-actions §1.5, §1.8). The runtime already emits `sysinfo`/`getrlimit`/`claim_stack` probe/`exit_group`; the new piece is an explicit effective-claimed-room check after `claim_stack` (2026-12-23 F-19: row 8 updated to the effective-room wording; see addendum history). M1 only states restricted Theorem 1 with these as named parameters; do not implement a preamble or claim L3 proved. |
 | `Frames.antt` is not the stack invariant | `refinement/function/src/Frames.antt:15–29`: `call_frame`/`storage_frame`, `frames_after` pushes on `inr _` call and pops on `ret`, pushes `storage_frame` on `allocate_stack`/`for_scope`, pops on `free_stack`/`end_of_scope`; no weights, no `used`, compile-time only | Structurally hints the active-frame list, but has no numeric capacity and lives in backend refinement, not MIR logic. Do not reuse as the logic invariant; `StackThread.frames` is new (with `weight`) and keeps the same order convention. |
 
 *End of M1 kill-gate design.*
@@ -404,13 +421,16 @@ docs/STACK-BOUNDED.md             -- checked vs assumed manifest (new)
 
 ## Addendum after `runtime-notes.md`
 
-Row 8 of §7 and the M5 hand-off note still describe the handshake as starting with
+Row 8 of §7 and the K5 hand-off note originally described the handshake as starting with
 `getrlimit`/`exit_group`. `runtime-notes.md` shows the runtime already runs
 `getrlimit(RLIMIT_STACK)`, probes/grows the stack in `claim_stack`, sets `r15 =
-claimed_bottom + reserve` (`reserve = 4112`), has `main_thunk` check `rsp` against `r15`,
-and emits `exit_group(rax)`. So the M2 hand-off is: add an explicit `B_root + E_rt` check
+claimed_bottom + reserve` (`reserve = 4112`, verified `Starter::Linux`; hosted `--foreign-stack`
+can be larger), has `main_thunk` check `rsp` against `r15`,
+and emits `exit_group(rax)`. So the post-gate M2 hand-off is: add an explicit `B_root + E_rt` check
 on the **effective claimed room after `claim_stack`** (not raw `RLIMIT_STACK`, which memory
-caps and `claim_stack` halving can reduce), add `exit_group(H_fail)` on refusal instead of
+caps and `claim_stack` halving can reduce; corrected algebra per runtime-notes §2 /
+proof-obligations D1: `S0 − r15 ≥ B_root + 16 + E_sig`, equivalently `S0 − C ≥ B_root + reserve + 16 + E_sig`), add `exit_group(H_fail)` on refusal instead of
 `Runtime::Overflow` breakpoint (no status is reserved today; `main` may return any `u8`),
 and add `main_stack_budget`/`main_runtime_reserve` to `RuntimeConfig` (runtime-notes §4).
 M1 itself does not change: `Handshake_ok launch host world B` remains an abstract parameter.
+(2026-12-23: row 8 above has been updated to the effective-claimed-room wording; this addendum is kept as history.)
