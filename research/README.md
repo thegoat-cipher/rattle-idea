@@ -100,16 +100,55 @@ Landed:
 | [`runtime-handshake-impl-2026-12-23.md`](runtime-handshake-impl-2026-12-23.md) | Source-level runtime/config edits in `D:\rq1-work\runtime-handshake`: `main_stack_budget`/`main_runtime_reserve`, effective-room check, `H_fail`, CLI flag, runtime-spec lemma |
 | [`witness-reproduction-2026-12-23.md`](witness-reproduction-2026-12-23.md) + [`../witnesses/`](../witnesses/README.md) | Surface-syntax verification and candidate `w_frame_16m`/`w_frame_5m`/`w_rec`/`w_heap` sources; no prebuilt Rattle binary, so nothing compiled/run |
 
-Round-2 status:
+Round-2 status (historical; superseded by round 3 and the 2026-12-24 batch below):
 
-- **Library is green at 279 declarations** (Allow 2, Check 81, Lib 0, ResJudge 4,
+- **Library was green at 279 declarations** (Allow 2, Check 81, Lib 0, ResJudge 4,
   StackMachine 72, Toy 120), 0 rejected, 0 holes; repo and checker tree byte-identical.
-  `has_res_no_faults` proves the two no-fault conjuncts of `Keep_B`; `HasRes` itself is
+  `has_res_no_faults` proved the two no-fault conjuncts of `Keep_B`; `HasRes` itself was
   still unproved (O2 `K`/return value, O5 fuel, O6 ending/`MayEndAs`, O7 assembly).
-- Drafts (`Term.antt`, `Witness.antt`, `Theorem1.antt`, `Allow.antt`) are checked in private
-  copies, not merged into the main library. `Allow.antt` was checked against the round-1
-  221-declaration tree; the others against the 279-declaration tree.
+- Drafts (`Term.antt`, `Witness.antt`, `Theorem1.antt`, `Allow.antt`) were checked in
+  private copies at that point; they were merged in round 3 (commit `5d4a10b`, 457
+  declarations) and are no longer pending.
 - `python -m unittest discover -s tests` in `prototype/budget` passes 27/27; no `antt`
   process should be left running after a check.
-- `m1-status.md`, `STACK-BOUNDED.md`, `m1/README.md`, and the root `README.md` still state
-  220/239-era status and need a single reconciliation pass before the next commit.
+- The four status docs were reconciled to round 3 (457) in
+  [`status-reconciliation-2026-12-24.md`](status-reconciliation-2026-12-24.md) and to the
+  729 state in [`docs-729-2026-12-24.md`](docs-729-2026-12-24.md).
+
+## 2026-12-24 batch
+
+Landed:
+
+| File | Scope |
+|---|---|
+| [`merge-round3-2026-12-24.md`](merge-round3-2026-12-24.md) | Round-3 draft merge (commit `5d4a10b`): `Term` (70), `Witness` (57) + `Theorem1` (13), `Allow` pile + split/rejoin (2 → 6), L2 additions (Check 81 → 111, Toy 120 → 124), split `d_call.spend`; **457 declarations in 9 modules** |
+| [`status-reconciliation-2026-12-24.md`](status-reconciliation-2026-12-24.md) | Reconciliation of the four status docs to the 457/round-3 state; old→new claim table; out-of-scope stale counts |
+| [`l3-2026-12-24.md`](l3-2026-12-24.md) | `L3.antt` (50): record-based `Input`, handshake arithmetic (`r15`, `main_entry_rsp = S0 − 8`, `E_rt_A = 16 + X_rt`, `E_rt_B = reserve + E_rt_A`, `RoomA`/`RoomB`), `PreambleInstr`, `Exec`, `Handshake_code`, `Handshake_ok`, `TableAgree`, `IsBuiltFrom_φ`, `Requires`, `Side`, spawn-free scanners + `SequentialSubset`, `RunOf`, `EnvLedger`, `FairNonKilled`, `NoResidualAbort`, `ResidualLedger`/`ResidualLedgerOK`/`ManifestNoResidual`, `MeetsClaim_φ`; lemmas `room_A_to_B`/`room_B_to_A`/`room_equiv`/`main_entry_plus_8`/`main_entry_slack`/`handshake_form_b`/`side_requires`/`side_budget`/`no_residual_*`/`manifest_no_residual_ok`; manifest generator at `prototype/manifest/`; runtime-handshake review (source arithmetic/placement sound under form-B reading; fixes needed before merge; runtime copy not built/re-proved); **507 declarations** |
+| [`l2sim-2026-12-24.md`](l2sim-2026-12-24.md) | `L2Sim.antt` (54): absolute-page `PageGapsOK`/`pages_covered_abs`, `PhiAgree`, `L2Sim` record, `ValidNoCallFault`, `l2sim_no_call_fault_to_no_stack_fault`, `valid_sound_to_no_stack_fault` (conditional on `L2Sim`; `Valid`/`PhiAgree` carried but unused in B4), `probe_prev_touch`/`probe_history_from_seq`/`probe_sequence_run`; `L2Sim` not inhabited; **561 declarations** |
+| [`replay-2026-12-24.md`](replay-2026-12-24.md) | `Replay.antt` (79): `StackStepE`/`StepBE`/`RunBE` extended repertoire (old 7 + `performs`, `violates`, `calls_platform`, `misuses_platform`, `cleans_up`, `wakes_up`, `exhausts_any`), `project_stepE`, `NotStackExhaustStep`, `NoSpawnStep`, `CallFits`, `CallFitsState`, `FramesMirror`, `MIRRun`, `FairMIR`, `ReplayResult`, `replay_step`, `replay_run` (erasure, move/non-pause, `FramesMirror`, `FairMIR → FairBE`), `for_frame_exhaust_rejected`, `call_over_budget_rejected`, `p0_replay_of_run`, `small_replay_example`; toy `StackStep` untouched; no concrete P0 `Program`/`InToy` run; `FairMIR` not connected to trusted `IsFair`; `NotStackExhaustStep`/`CallFits` not discharged from `ResProof`/L2; **640 declarations** |
+| [`hasres-2026-12-24.md`](hasres-2026-12-24.md) | `HasRes.antt` (89): O2 `ToyRes` recursive predicate + `toy_res_of_toycode` + `ToyRes (d_ret n v) → v ≡ ret0v`; O5 `theight`/`ToyCtx`/`LiveToy`/`ToyState`, `step_toy_enter` strict decrease, `run_terminates_toy2` from `InToy` + `ResProof` with no `RootFuel` hypothesis; O6 `ending_toy` (every ending is `returned ret0v` or `aborted table_overflow`, never `aborted stack_overflow`, with `∥ MayEndAs K_toy o tr ∥₁`); O7 `has_res_toy`, `has_res : InToy p code → ResProof T w code K_toy ToyArgs B → Keep_B p w K_toy B`, `has_res_HasRes : HasRes T p w code K_toy B`; remaining: `HasRes` for arbitrary `K` not proved (only `K_toy` closed), `Term`'s old `RootFuel` unused, `table_exhausts` classified as `aborted table_overflow` not proved impossible; **729 declarations** |
+| [`docs-729-2026-12-24.md`](docs-729-2026-12-24.md) | Status-doc reconciliation to the 729 state: files changed, old→new claims, unresolved items |
+
+2026-12-24 status:
+
+- **Library is green at 729 declarations in 13 modules** (Allow 6, Check 111, HasRes 89,
+  L2Sim 54, L3 50, Lib 0, Replay 79, ResJudge 4, StackMachine 72, Term 70, Theorem1 13,
+  Toy 124, Witness 57), 0 rejected, 0 holes; 180 dependency modules; repo and checker tree
+  byte-identical, LF-only, no BOM, no `axiom`/`postulate`/`opaque`/`sorry`/`admit`. Exact
+  command: `antt.exe check --arena-nodes 33554432 --memory-limit 8GiB --no-cache -j 1
+  logic\stack\src` (exit 0, ~8 s; warnings unused-import only).
+- `has_res` is proved for `K_toy` (`HasRes.antt`); `HasRes` for arbitrary `K` is not proved
+  (`Theorem1.antt` still takes it as a hypothesis). `L2Sim` is not inhabited; `FairMIR` is
+  not connected to trusted `IsFair`; `NotStackExhaustStep`/`CallFits` are not discharged
+  from `ResProof`/L2; no concrete `Program`/`InToy`; `Term`'s old `RootFuel` is unused;
+  `table_exhausts` is classified as `aborted table_overflow`, not proved impossible.
+- `L3.antt` defines the executable-side records (`Handshake_code`, `Handshake_ok`,
+  `TableAgree`, `IsBuiltFrom_φ`, `Requires`, `Side`, `SequentialSubset`, `RunOf`,
+  `EnvLedger`, `FairNonKilled`, `NoResidualAbort`, `ResidualLedger`, `MeetsClaim_φ`) and
+  proves the handshake arithmetic lemmas; the records lack concrete `Program`/ELF/run
+  inhabitants. The runtime copy `D:\rq1-work\runtime-handshake` is not built/re-proved and
+  needs the fixes listed in `l3-2026-12-24.md` before merge.
+- `prototype/manifest/` holds the Python stdlib manifest-generator prototype (sample
+  log/manifest; not the P3.5 generated output). `prototype/budget/` still passes 27/27
+  tests. No analyzer, real x86 checker, runtime preamble or evaluation harness exists; M1
+  is not green.

@@ -1,12 +1,13 @@
 # RQ1 evaluation plan (E1'–E12') and the `STACK-BOUNDED` manifest
 
-Status: revised draft (2026-12-23) for the paper's §7 and the P3.5 artifact. Paths refer to
+Status: revised draft (2026-12-24) for the paper's §7 and the P3.5 artifact. Paths refer to
 `anthropics/rattle` @ `3237c14` unless marked proposed. **[proposed]** = harness design;
 **[check]** = depends on how the prototype/M1 lands. All numbers marked *envelope* are
 planning targets, **not results**. No analyzer, real x86 checker, runtime preamble, or
-evaluation harness exists at this commit; **M1 is not green** — 220 declarations after round 1
-(0 rejected, 0 holes), but `has_res`/`InToy`, the `Allow`/H1 guard, the step-repertoire/
-projection-direction gap, and the restricted Theorem 1 statement remain open
+evaluation harness exists at this commit; **M1 is not green** — 729 declarations in 13
+modules (0 rejected, 0 holes; `has_res` is proved for `K_toy` only), but arbitrary-`K`
+`HasRes`, a concrete `Program`/`InToy`, `L2Sim` inhabitation, `FairMIR`↔`IsFair`, the replay
+hypotheses, the `Allow` model instance, and the restricted Theorem 1 hypotheses remain open
 ([`m1-status.md`](m1-status.md), [`README.md:12–21`](README.md)). No evaluation has been run.
 
 **Reading key.** `B_min` = least budget satisfying the checked side conditions;
@@ -22,17 +23,19 @@ proof milestones in [`m1-killgate.md:376–381`](m1-killgate.md).
 ## 0. Status, gates, and what runs at M1
 
 **Stop rule (unchanged).** Per [`m1-killgate.md` §6](m1-killgate.md) and
-[`m1-status.md:20–23,476–480`](m1-status.md): do not build the analyzer, real x86 checker,
-runtime preamble, or E1'–E12' harness until item 3 (`has_res`/`InToy`/`ResMatch`/termination/
-witness), the remaining item-2 piece (`Allow`/H1), the step-repertoire/projection-direction
-gap, the restricted Theorem 1 statement, and criteria 1–4 are green. The proof work is the
-priority; evaluation is not a paper result yet.
+[`m1-status.md`](m1-status.md): do not build the analyzer, real x86 checker, runtime
+preamble, or E1'–E12' harness until the remaining item-3 gaps (arbitrary-`K` `HasRes`, a
+concrete `Program`/`InToy`, `L2Sim` inhabitation, `FairMIR`↔`IsFair`, the replay hypotheses
+and `Keep_BE` link), the remaining item-2 piece (`Allow`/H1 semantic model instance), the
+`allocate_stack`/`find_thread_local` repertoire gap, the restricted Theorem 1 hypotheses,
+and criteria 1–4 are green. The proof work is the priority; evaluation is not a paper result
+yet.
 
 **What to run at M1 only** (label every output `dry-run`; do not put these in a paper
 evaluation table):
 
 - **toy E4'**: AnTT check time and declaration count of the toy library (current checked
-  status: 6 modules, 220 declarations admitted, 0 rejected, 0 holes, 137 dependency modules;
+  status: 13 modules, 729 declarations admitted, 0 rejected, 0 holes, 180 dependency modules;
   command in §14);
 - **toy E3' mutation replay**: 20 operators on `fixtCert`/`certN1`, 6 functions, ~20 mutants;
   every non-equivalent mutant rejects; equivalent mutants classified;
@@ -54,9 +57,10 @@ directory.
 | **G2** | M3 (real programs) | E1', E2', E5', E8' real, E9', E10' | E2' rejects 100% of `W-frame`/`W-rec` at 8 MiB and ≥90% of stack-class `W-*` variants (residuals reported separately); `FR-A = 0`; E9' ≥50% of real programs with indirect sites fit 8 MiB; E8' median `R_tight ≤ 10×` | Rescope per §12.2; do not write the headline claim |
 | **G3** | Paper | E12' | Functional outputs byte-identical; manifest schema valid; residual ledger complete; `make repro < 2 h` | Artifact-only paper; no evaluation claims |
 
-**G0 is currently blocked.** M1 is not green as of 2026-12-22/23 (round 1: `has_res` not
-proved; `Allow`/H1 open; step-repertoire/projection-direction gap; restricted Theorem 1
-unwritten). No evaluation stage below can start as a paper result.
+**G0 is currently blocked.** M1 is not green as of 2026-12-24 (729 declarations; `has_res`
+proved for `K_toy` only; arbitrary-`K` `HasRes`, concrete `Program`/`InToy`, `L2Sim`
+inhabitation, `FairMIR`↔`IsFair`, replay hypotheses, `Allow` model instance and restricted
+Theorem 1 hypotheses open). No evaluation stage below can start as a paper result.
 
 **Go/No-Go hinges (planning targets, not results):** (1) E2' rejects 100% of `W-frame`/
 `W-rec` at 8 MiB (plus ≥90% of stack-class `W-*`); (2) E3'/E11' produce 0 false accepts and
@@ -512,8 +516,9 @@ distributions and worst program; `O_hs_ok < 1 µs`, `O_hs_size < 256 B`; `.text`
 no per-call instrumentation. If verify time becomes non-interactive for corpus, that is a
 usability failure reported in E10', not soundness failure.
 
-**At M1 (dry-run only):** toy AnTT check time/declaration count (current checked status 220
-admissions; not a result). **Depends on:** none formally for shape; M1 toy for dry-run.
+**At M1 (dry-run only):** toy AnTT check time/declaration count (current checked status 729
+admissions in 13 modules; not a result). **Depends on:** none formally for shape; M1 toy for
+dry-run.
 **Effort:** 2 pw. **Falsifies:** "the approach is cheap enough to use."
 
 ### E5' — Failure UX
@@ -920,7 +925,7 @@ Let `p` be a program, `E` its final ELF, `f` a function, `x` an input.
 | `φ` | Certificate decoder. | Hand audit (§3.4); `-fstack-usage`/`.stack_sizes` on siblings as lower-bound sanity check. | Never compare `φ` to a rebuild's `φ` and call it observed. |
 | `T_check` | `hyperfine --warmup 3 --runs 30` around checker. | `perf stat -e instructions` for size-normalized number. | Pin CPU; performance governor; no other load. |
 | `T_analyze` | `/usr/bin/time -v` + `hyperfine`; record peak RSS. | None. | Deterministic analyzer; `--threads 1` canonical, `--threads 8` parallel. |
-| `T_proof` | `antt check --arena-nodes 33554432 --memory-limit 32GiB --no-cache -j 1` for M1 toy; full verifier `contracts`/`theorem`/`verdict` steps for full system. | None. | Same command as M1 check; record exit code and declaration count. |
+| `T_proof` | `antt check --arena-nodes 33554432 --memory-limit 8GiB --no-cache -j 1` for M1 toy; full verifier `contracts`/`theorem`/`verdict` steps for full system. | None. | Same command as M1 check; record exit code and declaration count. |
 | `O_hs` | `hyperfine` on no-op program with `--main-stack-budget 0` vs budget; `size`/`objdump` for `.text`. | `perf stat -e instructions`. | Timing not a correctness gate; text diff is. `O_hs_ok` below single-run noise: measure 10,000 execs and divide or count instructions. |
 | Determinism | Two clean builds, `sha256sum` all outputs, `diff -r`. | Third build on second machine. | Functional outputs only; timings excluded. |
 
@@ -1284,7 +1289,7 @@ calls: { syscall_table_sha256, syscalls_needed: [...], runtime_calls: [...],
          "mprotect_on_own_stack", "mmap_growsdown"], seccomp_notes }
 residual_channels: [
   { kind: "stack_overflow", status: "DEFINED_NOT_LINKED|OPEN_PENDING_HAS_RES|CLOSED_BY_THEOREM",
-    blocks_progress: "pending_has_res|false", note: "Keep_B forbids; has_res/L1.sound/L3 open at M1" },
+    blocks_progress: "pending_has_res|false", note: "Keep_B forbids; has_res proved for K_toy only; arbitrary-K HasRes/L1.sound/L3 open at M1" },
   { kind: "heap_overflow", status: "OPEN", blocks_progress: true, note: "P3.2" },
   { kind: "table_overflow", status: "OPEN", blocks_progress: true, note: "generic/witness tables" },
   { kind: "type_overflow", status: "OPEN", blocks_progress: true, note: "layout/type depth" },
@@ -1460,18 +1465,19 @@ every output `dry-run`:
 
 | Step | Command / input | Expected | What it validates |
 |---|---|---|---|
-| 1. AnTT check | `antt.exe check --arena-nodes 33554432 --memory-limit 32GiB --no-cache -j 1 logic\stack\src` (`STACK-BOUNDED.md:35`) | `RattleStack`: 6 modules, 220 declarations admitted, 0 rejected, 0 holes; 137 dependency modules; per-module `Allow` 2, `Check` 81, `Lib` 0, `ResJudge` 4, `StackMachine` 56, `Toy` 77 (round 1 status; not an evaluation result) | Proof artifact checks; timing harness records stable declaration count |
+| 1. AnTT check | `antt.exe check --arena-nodes 33554432 --memory-limit 8GiB --no-cache -j 1 logic\stack\src` (`STACK-BOUNDED.md`) | `RattleStack`: 13 modules, 729 declarations admitted, 0 rejected, 0 holes; 180 dependency modules; per-module `Allow` 6, `Check` 111, `HasRes` 89, `L2Sim` 54, `L3` 50, `Lib` 0, `Replay` 79, `ResJudge` 4, `StackMachine` 72, `Term` 70, `Theorem1` 13, `Toy` 124, `Witness` 57 (2026-12-24 status; not an evaluation result) | Proof artifact checks; timing harness records stable declaration count |
 | 2. Toy positives | P0–P3 (`Toy.antt`) | P0/P1/P3 universal over `ToyArgs` at 96/112/104; P2 per-`x` at `64+(x+1)·32` and universal at 8256; `P2_threshold : ResProof ... ToyArgs B → 8256 ≤ B`; all derive | `ResProof`/`Admitted` path and threshold reporting |
-| 3. Toy negatives | `N1_rejected`, `drop_rejected`, `jump_probe_rejected_d`, `jump_valid_rejected_all`, stored `no_P0_at_64`/`no_P2_at_96`/`no_P0_at_95`/`no_P1_at_111`/`no_P3_at_103`/`no_P2_x1_at_96`, `no_gaps_desc`; `fixtValid` accepts | All reject (`¬ Valid`/`¬ ResProof`) or accept (`fixtValid` is `Valid` proof fixture); `HasRes` is type only; no `has_res` | Rejection/acceptance harness and reason codes; do not claim decidable `check` or `has_res` |
+| 3. Toy negatives | `N1_rejected`, `drop_rejected`, `jump_probe_rejected_d`, `jump_valid_rejected_all`, stored `no_P0_at_64`/`no_P2_at_96`/`no_P0_at_95`/`no_P1_at_111`/`no_P3_at_103`/`no_P2_x1_at_96`, `no_gaps_desc`; `fixtValid` accepts | All reject (`¬ Valid`/`¬ ResProof`) or accept (`fixtValid` is `Valid` proof fixture); `has_res` is proved for `K_toy` only (`HasRes.antt`), arbitrary-`K` `HasRes` open | Rejection/acceptance harness and reason codes; do not claim decidable `check` or arbitrary-`K` `has_res` |
 | 4. Toy mutation | 20 operators on `fixtCert`/`certN1`; applicable subset; 6 functions | Every non-equivalent mutant rejects; equivalent mutants classified | Mutation script and equivalence filter on finite object |
 | 5. E11' tabletop | 10 H cases mapped to corrected `runtime-notes` algebra (`Option A/B`, `room_after_claim`, probe/move-first window, vDSO user-code charge, `E_rt` measurement) | Each marked `has code`/`no code`; no execution claim | Handshake test plan without pretending preamble exists |
 | 6. Freeze | `preregistration.md`, `golden/pass_fail.tsv`, `out/programs.csv` schema | SHA-256 recorded; predicates only | Artifact reproducibility contract |
 
 Do **not** run E1'/E2'/E8'/E9' on toy (no ELF, no codegen, 6 functions); percentages would
 be category error. Do not put M1 toy numbers in paper evaluation table; keep in clearly
-labelled `dry-run/` directory. M1 is not green: step 1 checks proof artifact only; `has_res`/
-`InToy`, `Allow`/H1, step-repertoire/projection-direction and restricted S1 remain open
-before G0 can pass.
+labelled `dry-run/` directory. M1 is not green: step 1 checks proof artifact only;
+arbitrary-`K` `HasRes`, a concrete `Program`/`InToy`, `L2Sim` inhabitation, `FairMIR`↔
+`IsFair`, the replay hypotheses, the `Allow` model instance and the restricted S1 hypotheses
+remain open before G0 can pass.
 
 ---
 

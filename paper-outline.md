@@ -8,9 +8,11 @@ certificate over an ELF image, no executable checker, and no runtime preamble
 target statement, abstract, artifact status, and manifest schema agree. Sections are the
 planned paper sections; unverified points are marked `[check]`.
 
-**Status date:** 2026-12-23. **M1 is not green** at round 1 (220 declarations, 0 rejected,
-0 holes; `has_res`/`InToy`, the `Allow` guard, the step repertoire/projection direction, and
-the restricted statement remain open — see [`m1-status.md`](m1-status.md)).
+**Status date:** 2026-12-24. **M1 is not green** at the 729-declaration, 13-module state
+(0 rejected, 0 holes; `has_res` is proved for `K_toy`, but arbitrary-`K` `HasRes`, a concrete
+`Program`/`InToy`, `L2Sim` inhabitation, `FairMIR`↔`IsFair`, the replay hypotheses, the
+`Allow` model instance and the restricted Theorem 1 hypotheses remain open — see
+[`m1-status.md`](m1-status.md)).
 
 ---
 
@@ -29,11 +31,13 @@ the restricted statement remain open — see [`m1-status.md`](m1-status.md)).
 > into an explicit refusal. We give the full target statement, a 25-item precondition ledger,
 > and a mechanized core in AnTT: an instrumented MIR machine with a one-directional
 > projection, an allowance-indexed toy calculus with threshold necessity, and a
-> certificate-soundness theorem for a toy ISA. The core checks at 220 declarations with
-> 0 rejected, 0 holes, and no new axioms (round 1), but M1 is not green: `has_res`, the
-> `Allow` guard, the step repertoire/projection direction, and the restricted statement
-> remain open. We do not yet have the end-to-end theorem: the executable checker and the
-> runtime preamble are future work. Heap, table, type, permitted panic, thread, and FFI
+> certificate-soundness theorem for a toy ISA. The core checks at 729 declarations in 13
+> modules with 0 rejected, 0 holes, and no new axioms (2026-12-24), but M1 is not green:
+> `has_res` is proved for `K_toy` only; arbitrary-`K` `HasRes`, a concrete `Program`/`InToy`,
+> `L2Sim` inhabitation, `FairMIR`↔`IsFair`, the replay hypotheses, the `Allow` model
+> instance, and the restricted statement remain open. We do not yet have the end-to-end
+> theorem: the executable checker and the runtime preamble are future work. Heap, table,
+> type, permitted panic, thread, and FFI
 > channels remain; progress requires a residual-abort-free fragment. The contribution is the
 > conjunction, not any ingredient: Nola/RustHalt, verified ELF assemblers,
 > PCC-for-resources, and Stack-Aware CompCert each anticipate one piece.
@@ -88,19 +92,25 @@ workshop, with every claim restricted to the specification, the 25-premise ledge
 core, and the planned evaluation. Full PLDI/OOPSLA (MVP-C) only after the machine/runtime
 items 9–14 and evaluation items 15–20 of reviewer audit §(e) exist. Ordered next work:
 (1) rewrite claims/title/status (this revision); (2) `ResProof`/`Admitted` fix and stored
-negatives (done in round 1); (3) prove `has_res` for a defined `InToy`/`P0` — if it does not
-close, stop and reframe as MVP-A; (4) `FairB → IsFair`, `Keep_B` missing conjuncts, a `P4`
-with a `system_call`, and the restricted S1 statement; (5) decide CPP/ITP vs MVP-C.
+negatives (done in round 1); (3) prove `has_res` for a defined `InToy`/`P0` — `has_res` is
+now proved for `K_toy` (`HasRes.antt`), with arbitrary-`K` `HasRes`, a concrete `Program`/
+`InToy`, `L2Sim` inhabitation and the replay hypotheses still open; (4) `FairB → IsFair`,
+`Keep_B` missing conjuncts, a `P4` with a `system_call`, and the restricted S1 statement;
+(5) decide CPP/ITP vs MVP-C.
 
 ---
 
-## Artifact status (2026-12-23; honest evidence line)
+## Artifact status (2026-12-24; honest evidence line)
 
-- Toy AnTT library `m1/rattle/logic/stack/` (six modules: `Allow`, `Check`, `Lib`,
-  `ResJudge`, `StackMachine`, `Toy`): **220 declarations admitted, 0 rejected, 0 holes**
-  (`Allow` 2, `Check` 81, `Lib` 0, `ResJudge` 4, `StackMachine` 56, `Toy` 77; 137 dependency
-  modules; round 0 was 180 with 2/80/0/4/33/61). No new `axiom`/trusted primitive; no trusted
-  `.antt` file edited.
+- Toy AnTT library `m1/rattle/logic/stack/` (13 modules: `Allow`, `Check`, `HasRes`, `L2Sim`,
+  `L3`, `Lib`, `Replay`, `ResJudge`, `StackMachine`, `Term`, `Theorem1`, `Toy`, `Witness`):
+  **729 declarations admitted, 0 rejected, 0 holes** (`Allow` 6, `Check` 111, `HasRes` 89,
+  `L2Sim` 54, `L3` 50, `Lib` 0, `Replay` 79, `ResJudge` 4, `StackMachine` 72, `Term` 70,
+  `Theorem1` 13, `Toy` 124, `Witness` 57; 180 dependency modules; history: round 0 180,
+  round 1 220, partial round-2 239, round 2 279, round 3 457, L3 507, L2Sim 561, Replay 640,
+  HasRes 729). No new `axiom`/trusted primitive; no trusted `.antt` file edited. Exact check:
+  `antt.exe check --arena-nodes 33554432 --memory-limit 8GiB --no-cache -j 1 logic\stack\src`
+  (exit 0, ~8 s; warnings unused-import only).
 - Checked: `project_step` and `project_run`/`project_run_of_runs` to a local `ErasedRun`
   (`state`/`step` shape only; no fairness/goal transfer); `ResProof` indexed by `Admitted`
   with a row for every admitted argument list; P0/P1/P3 universal over `ToyArgs` at 96 / 112 /
@@ -111,18 +121,40 @@ with a `system_call`, and the restricted S1 statement; (5) decide CPP/ITP vs MVP
   `drop_rejected`, `target_closure`, `jump_probe_rejected_d`/`jump_probe_rejected`,
   Valid-level `jump_valid_rejected`/`jump_valid_rejected_all`, positive probed-`sub`
   `fixtValid`, toy `ToyState`/`ToyRun`/`NoCallFault`, and `valid_sound` (live states only;
-  does not consume `Valid.frame`/`Valid.probe`, faulted runs satisfy it vacuously; no
-  `NoCallFault` connection; no `Keep_B` link).
-- Open/blocking: `has_res` itself; `InToy`/concrete toy `Program`/`CodeTable`↔`Program`;
-  `ResMatch`/`step_match`/`run_match`; termination/`ResFuel`; ending/`MayEndAs`; inert `K`
-  content; `Allow`/H1 guard (`allow_spend` is a wrapper over unconditional
-  `RattleSep.Ghost.change`; `d_call.spend` unread by soundness lemmas); step repertoire and
-  projection direction (`project_step` runs decorated→MIR; L3 needs MIR→decorated); restricted
-  Theorem 1 statement; `valid_sound`→`Keep_B`; full page coverage. `V` is a proof relation,
-  not a decidable boolean checker (`Valid` is a record of obligations over `get_elem?`; no
+  faulted runs satisfy it vacuously; no `Keep_B` link). Round 2 added `InToy`, `ResMatch`/
+  `ResCtx`/`LiveMatch`/`MatchState`, `step_match` (all seven `StackStep` constructors),
+  `run_match`, `no_calls_fault`, `no_stack_fault`, `no_stack_abort`, `keep_no_faults`,
+  `has_res_no_faults`. Round 3 merged `Term.antt` (70), `Witness.antt` (57) + `Theorem1.antt`
+  (13), the `Allow` ghost-cell pile + `Top`/`allow_split`/`allow_rejoin` (6) with split
+  `d_call.spend` consumed by `ResCtx`/`step_match_enter`, and the L2 additions (`Check` 111,
+  `Toy` 124: frame-relative `pages_covered`, `valid_sound_strong`, `valid_sound_faulted_run`,
+  bridge lemmas). 2026-12-24 added: `L3.antt` (50; record-based executable-side predicates,
+  handshake arithmetic `RoomA`/`RoomB`/`E_rt_A`/`E_rt_B`, spawn-free scanners, residual
+  ledger, `MeetsClaim_φ`, lemmas `room_A_to_B`/`room_B_to_A`/`room_equiv`/`main_entry_plus_8`/
+  `main_entry_slack`/`handshake_form_b`/`side_requires`/`side_budget`/`no_residual_*`/
+  `manifest_no_residual_ok`); `L2Sim.antt` (54; absolute-page `PageGapsOK`/`pages_covered_abs`,
+  `PhiAgree`, `L2Sim`, `ValidNoCallFault`, `l2sim_no_call_fault_to_no_stack_fault`,
+  `valid_sound_to_no_stack_fault` conditional on `L2Sim`, path-level `probe_prev_touch`/
+  `probe_history_from_seq`/`probe_sequence_run`); `Replay.antt` (79; `StackStepE` extended
+  repertoire, `project_stepE`, `NotStackExhaustStep`/`NoSpawnStep`/`CallFits`/`FramesMirror`/
+  `MIRRun`/`FairMIR`/`ReplayResult`, `replay_step`/`replay_run`, rejection tests and small
+  example); `HasRes.antt` (89; O2 `ToyRes`/`toy_res_of_toycode`, O5 `theight`/
+  `run_terminates_toy2` with no `RootFuel`, O6 `ending_toy`, O7 `has_res_toy`/`has_res :
+  InToy p code → ResProof T w code K_toy ToyArgs B → Keep_B p w K_toy B`/`has_res_HasRes`).
+- Open/blocking: `HasRes` for arbitrary `K` (only `K_toy` closed; `Theorem1.antt` still takes
+  it as a hypothesis); a concrete toy `Program`/`InToy`; `L2Sim` inhabitation (`Valid`/
+  `PhiAgree` carried but unused in the B4 proof); `FairMIR`↔`IsFair`; discharging
+  `NotStackExhaustStep`/`CallFits` from `ResProof`/L2 and linking `Keep_BE` to `has_res`;
+  `Term.antt`'s old `RootFuel` unused; `table_exhausts` classified as `aborted table_overflow`
+  not proved impossible; `valid_sound`→`Keep_B`; `Valid.probe`/`ProbeOK` policy split;
+  `allocate_stack`/`find_thread_local`; a concrete semantic `Resources`/`Table` model
+  instance for `Allow`; L3 records lack concrete `Program`/ELF/run inhabitants; runtime copy
+  unbuilt/unproved with review fixes needed before merge. `V` is a proof relation, not a
+  decidable boolean checker (`Valid` is a record of obligations over `get_elem?`; no
   `Dec`/`decode`/`check`). No analyzer, real x86 checker, runtime preamble, `RuntimeConfig`
-  change, `STACK-BOUNDED.json` generator, or evaluation harness exists. No evaluation has
-  been run; all numbers in the evaluation plan are planning envelopes.
+  change in this repository, generated `STACK-BOUNDED.json` (only a Python prototype at
+  `prototype/manifest/`), or evaluation harness exists. No evaluation has been run; all
+  numbers in the evaluation plan are planning envelopes.
 
 ---
 
@@ -182,9 +214,11 @@ with a `system_call`, and the restricted S1 statement; (5) decide CPP/ITP vs MVP
   4. The runtime-handshake design: effective claimed room after `claim_stack` compared
      against `B_root + E_rt + E_sig` before `main`, refusal `exit_group(H_fail)` outside every
      contract; `E_rt` algebra and defaults are `[check]`/proposed.
-  5. The mechanized core in AnTT (220 declarations, 0 rejected, 0 holes, no new axioms;
-     M1 not green: `has_res`, `Allow`/H1, step repertoire/projection direction, S1 statement
-     open) and the planned evaluation E1'–E12' (no results).
+  5. The mechanized core in AnTT (729 declarations in 13 modules, 0 rejected, 0 holes, no
+     new axioms; M1 not green: `has_res` proved for `K_toy` only, arbitrary-`K` `HasRes`,
+     concrete `Program`/`InToy`, `L2Sim` inhabitation, `FairMIR`↔`IsFair`, replay hypotheses,
+     `Allow` model instance and S1 statement open) and the planned evaluation E1'–E12' (no
+     results).
 - Preview of the target answer (not a proved theorem): for sequential, statically laid-out
   programs in the declared fragment (no reachable `spawn`; see §6 for the step-repertoire
   restriction or added inert constructors) with `NoResidualAbort(K,p)`, `K.total = some A`,
@@ -258,16 +292,19 @@ with a `system_call`, and the restricted S1 statement; (5) decide CPP/ITP vs MVP
   `Admitted : List Value → Type 0` and stores `row : (args) → Admitted args → ResRow`, with
   pointwise `entry_need` (the old arbitrary-`args` defect is gone); `ResRow.need` is only an
   upper bound, callee derivations are inline in `d_call`, and the design's
-  `ResRow.need : List Value → ℕ` shape is `[check]` (H5).
-- Ghost allowance `Allow(n)` (decision D4): definition `Allow T n = variable T 0 whole n`;
-  call rule `n ≥ w(g)`, callee gets `n − w(g)`, return restores, recursion closed by
-  `Measure` (future). **Honest status (R2-02 / H1):** `allow_spend`'s type carries `w ≤ m`
-  but its body is `change T 0 m (m − w)` with `le` unused; `RattleSep.Ghost.change` is
-  unconditional and importable, and `d_call.spend` is never consumed by any soundness lemma.
-  Do not claim "no free restore" as a property of the logic. Either seal `Allow` (abstract
-  resource; `change` not exported; only the call rule eliminates it) or drop it and prove a
-  no-increase metatheorem over the `n` index. Why not a constant numeral and why not linear
-  credit/`Cost` (`Cost = Measure → Measure`, futex `credit : ℕ → Assertion`).
+  `ResRow.need : List Value → ℕ` shape is `[check]` (H5). `L3.antt` defines a toy `Side`
+  record (`admitted : Requires x`, `main_fits : w zero ≤ B`) with `side_requires`/
+  `side_budget`, but no symbolic theorem.
+- Ghost allowance `Allow(n)` (decision D4): definition `Allow T n = each_below n (λ i.
+  variable T i whole zero)` (a pile of `n` whole cells); call rule `n ≥ w(g)`, callee gets
+  `n − w(g)`, return restores, recursion closed by `Measure` (future). **Honest status
+  (R2-02 / H1):** round 3 merged the ghost-cell pile (`Allow` 6: `Allow`, `drop_cells`,
+  `allow_spend`, `Top`, `allow_split`, `allow_rejoin`); `allow_spend` weakens the pile
+  structurally without `Ghost.change`, the old restore term is not derivable, and
+  `d_call.spend` (split form) is consumed by `step_match_enter`/`ResCtx`. Residual H1 caveat:
+  no concrete semantic `Resources`/`Table` model instance is constructed. Why not a constant
+  numeral and why not linear credit/`Cost` (`Cost = Measure → Measure`, futex
+  `credit : ℕ → Assertion`).
 - Function contracts: closed parameter-dependent budget where expressible, otherwise
   allowance-indexed clause; generic/trait propagation (E10' preview).
 - Canonical budget syntax (P0 dependency): closed arithmetic, named parameters, weight
@@ -319,7 +356,8 @@ with a `system_call`, and the restricted S1 statement; (5) decide CPP/ITP vs MVP
 - `IsBuiltFrom_φ` definition; `TableAgree(φ, w, p)`; `Cover(ρ, crates)`; existing
   `IsBuiltFrom` record unchanged (`meets`/`is_compiled` trusted; no edit to `Program.antt`);
   new relation composes. **Artifact gap (R1-05):** `TableAgree`, `Cover`, and `IsBuiltFrom_φ`
-  are undefined, premise (ii) of Theorem 1 is a placeholder, and there is no `L2.agree`.
+  are toy records in `L3.antt` without concrete `Program`/ELF/run inhabitants, premise (ii)
+  of Theorem 1 is a placeholder, and there is no `L2.agree`.
   Define all three, prove `L2.agree` and the reachability/domain cover; canonical
   serialization (P0) covers domains.
 - ELF endpoint note (T2): verified ELF assemblers (APLAS 2023) reach relocatable ELF objects
@@ -463,8 +501,8 @@ with a `system_call`, and the restricted S1 statement; (5) decide CPP/ITP vs MVP
 ## §6 Specification S1 (target theorem) and proof plan
 
 **Naming (reviewer audit D.4):** the paper's "Theorem 1" is **Specification S1 (target
-theorem)** until `has_res` and the remaining lemmas exist. The theorem is stated, not
-proved. The following conditions are the target statement (first-actions §4.3 refined by
+theorem)** until arbitrary-`K` `HasRes` and the remaining lemmas exist. The theorem is
+stated, not proved. The following conditions are the target statement (first-actions §4.3 refined by
 proof-obligations §1 and reviewer audit):
 
 - `p` is a sequential MIR program with **no reachable `spawn`**; the fragment must either add
@@ -501,17 +539,16 @@ proof-obligations §1 and reviewer audit):
   any run of an invocation uses at most `φ(f)`; probes; indirect targets; vDSO/signal;
   checker source proof) + L3 (`IsBuiltFrom_φ`/`MeetsClaim_φ` composition) ⇒ Specification S1.
   Required obligations and known gaps:
-  - **L1:** `has_res` (`ResProof → Keep_B` for a defined `InToy`/`P0`); `InToy`/concrete toy
-    `Program`/`CodeTable`↔`Rattle Program`/denotation; `ResMatch`/`step_match`/`run_match`;
-    termination/`ResFuel`; ending/`MayEndAs`; inert `K` content (C1 — `Res` has no
-    `ensures`/`total`; a concrete `InToy` can supply `ret0` for toy, a generic `ResProof`
-    cannot); `Keep_B` missing conjuncts (R2-04); `FairB → IsFair` + `Settles` (R2-08);
-    `L1.toLogic` (R1-14); `L1.instantiate`; `L1.fair-exists` `[check]`; `L1.replay`
-    `: (MIR run with no stack-exhaust step) + (Σ w ≤ B at each call) → decorated run with
-    used = Σw` — `project_step` currently runs decorated→MIR (the easy direction) and L3
-    needs the converse, which is false for the static `exhausts` branch; prove `replay` or
-    state the gap (R1-02). `project_run` is only a local `ErasedRun` with no `Starts`/
-    `IsFair`/`Terminates`.
+  - **L1:** `has_res` is proved for `K_toy` (`HasRes.antt`); open: arbitrary-`K` `HasRes`,
+    `InToy`/concrete toy `Program`/`CodeTable`↔`Rattle Program`/denotation, `L2Sim`
+    inhabitation, `FairMIR → IsFair` + `Settles`, discharging `NotStackExhaustStep`/
+    `CallFits` from `ResProof`/L2 and linking `Keep_BE` to `has_res`; `Keep_B` missing
+    conjuncts (R2-04); `L1.toLogic` (R1-14); `L1.instantiate`; `L1.fair-exists` `[check]`;
+    `L1.replay`: `Replay.antt` proves `replay_step`/`replay_run` (MIR→decorated, erasure,
+    move/non-pause, `FramesMirror`, `FairMIR → FairBE`) conditional on `NotStackExhaustStep`/
+    `NoSpawnStep`/`CallFits`/`FairMIR`; `project_step` still runs decorated→MIR and the old
+    `Keep_B`/`StackStep` are unchanged. `project_run` is only a local `ErasedRun` with no
+    `Starts`/`IsFair`/`Terminates`.
   - **L2:** `L2.decode` (checker-decoded instructions agree with model/decoding and loaded
     bytes); `L2.rsp` (per-PC interval, joins as hull, singleton at calls/returns);
     `L2.abi` (entry/exit convention, alignment in `δ`/`Valid`, return slot; R1-11);
@@ -577,25 +614,33 @@ Limitations (own up front; every item is a reviewer/audit finding that must be s
 - `heap_overflow`/`table_overflow`/`type_overflow`/permitted panic mean `total` can still be
   vacuous for generic/allocating/panicking code; progress requires `NoResidualAbort(K,p)`.
   Do not hide.
-- **No end-to-end theorem yet:** `has_res` unproved (`HasRes` is a checked type with
-  obligations O1–O7); `InToy`/`ResMatch`/`step_match`/`run_match`, termination/fuel,
-  ending/`MayEndAs` open; `project_step` direction is decorated→MIR while L3 needs
-  MIR→decorated (`L1.replay` missing); `Runs_B`/`Keep_B` step repertoire omits MIR steps and
-  clause 1 is unstatable; `Explanation`→instruction-stream gap; `ResProof` carries no
-  claim/`Logic` content; `Keep_B` omits `Effects`/partial `ensures`; `FairB` is not `IsFair`.
-- **`Allow` is not yet load-bearing (H1/R2-02):** `allow_spend` is a wrapper over
-  unconditional `RattleSep.Ghost.change`; `le` is unused; `d_call.spend` is never consumed;
-  do not claim "no free restore" as a logic property. `d_reserve` accepts any `Room` in the
-  toy; `InToy` must exclude all but `for_frame`.
+- **No end-to-end theorem yet:** `has_res` is proved for `K_toy` (`HasRes.antt`), but
+  `HasRes` for arbitrary `K` is unproved (`Theorem1.antt` still takes it as a hypothesis);
+  a concrete `Program`/`InToy` is not constructed; `L2Sim` is not inhabited; `FairMIR` is not
+  connected to trusted `IsFair`; `NotStackExhaustStep`/`CallFits` are not discharged from
+  `ResProof`/L2 and `Keep_BE` is not linked to `has_res`; `project_step` direction is
+  decorated→MIR while `Replay.antt` supplies the MIR→decorated direction only for the
+  extended relation conditional on those hypotheses; `Runs_B`/`Keep_B` step repertoire
+  omits MIR steps and clause 1 is unstatable; `Explanation`→instruction-stream gap;
+  `ResProof` carries no claim/`Logic` content; `Keep_B` omits `Effects`/partial `ensures`;
+  `FairB` is not `IsFair`.
+- **`Allow`/H1:** the ghost-cell pile (`Allow` 6: `Allow`, `drop_cells`, `allow_spend`,
+  `Top`, `allow_split`, `allow_rejoin`) blocks the old `Ghost.change` restore term and
+  `d_call.spend` is consumed by `step_match_enter`/`ResCtx`; the residual H1 caveat is that
+  no concrete semantic `Resources`/`Table` model instance is constructed. `d_reserve`
+  accepts any `Room` in the toy; `InToy` must exclude all but `for_frame`.
 - **Checker relation vs executable checker (R1-04):** `V` is a proof relation; `Cert` is
   function-valued; `Valid` is a record of propositions, no `Dec`/`decode`/`check`;
-  `N1_rejected` is `¬ Valid`; `fixtValid` is a proof fixture. `TableAgree`/`Cover`/
-  `IsBuiltFrom_φ`/`L2.agree` are undefined placeholders (R1-05). `valid_sound` constrains
-  live states only; it does not connect to `Keep_B`, does not prove `NoCallFault`, and
-  does not consume `Valid.frame`/`Valid.probe`; `GapsOK` strictness and page coverage are
-  toy-level only. The toy `Valid`/`ProbeWitness` still encodes page-spaced touches for
-  `sub ≥ 4096`; the real system's `L2.probe` is the corrected two-part obligation (in-span +
-  pre-check window).
+  `N1_rejected` is `¬ Valid`; `fixtValid` is a proof fixture. `L3.antt` defines toy records
+  for `TableAgree`/`IsBuiltFrom_φ`/`MeetsClaim_φ`/`Handshake_code`/`Handshake_ok`/`Side`/
+  `NoResidualAbort` without concrete `Program`/ELF/run inhabitants; `Cover(ρ,crates)` and
+  `L2.agree` are not built. `valid_sound` constrains live states only; it does not connect
+  to `Keep_B`, does not prove `NoCallFault`, and does not consume `Valid.frame`/`Valid.probe`;
+  `L2Sim.antt` proves absolute-page `pages_covered_abs`, `PhiAgree`/`L2Sim`/`ValidNoCallFault`,
+  `valid_sound_to_no_stack_fault` (conditional on `L2Sim`) and path-level
+  `probe_sequence_run`, but `L2Sim` is not inhabited. The toy `Valid`/`ProbeWitness` still
+  encodes page-spaced touches for `sub ≥ 4096`; the real system's `L2.probe` is the corrected
+  two-part obligation (in-span + pre-check window).
 - **Symbolic `w` untested:** every toy theorem is instantiated at `toy_w`; no
   `(w) → Side → ResProof w` symbolic theorem, no `Side` record; `P0_sym`/`P2_sym` missing.
   The `Side` obligation is ∀-input arithmetic, not "closed"; `ℕ` arithmetic and AnTT 32-bit
@@ -635,10 +680,11 @@ Limitations (own up front; every item is a reviewer/audit finding that must be s
   be authored and labelled; E8' observations are sampled inputs; no ground-truth `φ` audit
   yet; no evaluation has been run. Toy numbers/thresholds 96/112/`64+(x+1)·32`/8256/104 are
   toy-only and under-count return slots/alignment (R1-08).
-- **Residual ledger wording:** `has_res` is unproved, so `stack_overflow` is *defined* as
-  forbidden by `Keep_B`/`Keep^B` but not established: use `DEFINED_NOT_LINKED` /
-  `OPEN_PENDING_HAS_RES`, not `CLOSED_FOR_TOY_SUBSET_ONLY` or `CLOSED_BY_THEOREM` (until
-  `has_res`/L1.sound/L3 exist).
+- **Residual ledger wording:** `has_res` is proved for `K_toy` only, so `stack_overflow` is
+  *defined* as forbidden by `Keep_B`/`Keep^B` and linked for `K_toy`, but not established for
+  the real system: use `DEFINED_NOT_LINKED` / `OPEN_PENDING_HAS_RES`, not
+  `CLOSED_FOR_TOY_SUBSET_ONLY` or `CLOSED_BY_THEOREM` (until arbitrary-`K` `HasRes`/
+  L1.sound/L3 exist).
 
 Related work (use `related-work-notes.md` and `research/related-work-expansion-2026-12-22.md`;
 all entries below are sourced there, unverified items marked `[check]`):
@@ -720,9 +766,10 @@ free-memory/cgroup handshake check.
 
 One paragraph: the paper gives the diagnosis and formal witness, the specification
 (`Keep^B_K`, `⊢_res^w`, the 25-premise ledger), the certificate/handshake architecture, and
-a mechanized toy core (220 declarations, 0 rejected, 0 holes, no new axioms; M1 not green);
-the artifact is the toy library plus status and the `STACK-BOUNDED` manifest schema, not a
-full pipeline. Planned harnesses E1'–E12' and the manifest generator are future work; all
+a mechanized toy core (729 declarations in 13 modules, 0 rejected, 0 holes, no new axioms;
+M1 not green); the artifact is the toy library plus status and the `STACK-BOUNDED` manifest
+schema, not a full pipeline. Planned harnesses E1'–E12' and the generated manifest are
+future work (a Python manifest-generator prototype exists at `prototype/manifest/`); all
 claims trace to Specification S1 (target) and the residual ledger. No end-to-end theorem or
 evaluation result is claimed.
 
@@ -735,7 +782,7 @@ evaluation result is claimed.
 | 1 | Escape hatch is real and precisely located. | Must claim | "Rattle's guarantee admits a stack overflow at any function entry, and `MayEndAs _ (aborted _) _ = Unit` lets any non-panic abort satisfy `ensures`." Evidence: `Guarantee.antt:71`; `Machine.antt:57–64`; `first-actions.md` §2. |
 | 2 | Stack channel is the one closed; heap/table/type/panic remain. | Must claim (as specification) | "We specify a closure of the stack channel for the sequential fragment: `Keep^B_K` forbids `StackFault` and explicit `aborted stack_overflow`; heap, table, type, permitted panic, threads and FFI remain open and are listed." Do not say "we close the escape hatch" in present end-to-end tense. |
 | 3 | Specification and mechanized core are contributions. | Must claim | "We give the specification, the 25-item ledger, and a mechanized core of its proof." |
-| 4 | M1 core status. | Must claim (honest) | "AnTT core checks at 220 declarations, 0 rejected, 0 holes, no new axioms; M1 is not green: `has_res`, the `Allow` guard, the step repertoire/projection direction and the restricted statement remain open." No "M1 green". |
+| 4 | M1 core status. | Must claim (honest) | "AnTT core checks at 729 declarations in 13 modules, 0 rejected, 0 holes, no new axioms; M1 is not green: `has_res` is proved for `K_toy` only, and arbitrary-`K` `HasRes`, a concrete `Program`/`InToy`, `L2Sim` inhabitation, `FairMIR`↔`IsFair`, the replay hypotheses, the `Allow` model instance and the restricted statement remain open." No "M1 green". |
 | 5 | `V` is a relation; executable checker future work. | Must claim | "A checker relation `V(φ,E,π,ρ)` over a toy ISA; the finite certificate, decoder, boolean check and `Dec` instance are future work." Must not say "decidable checker validates" or "N1 fixtures return false". |
 | 6 | Analyzer untrusted; checker is trust boundary. | Must claim | "The analyzer is untrusted; the checker relation is the trust boundary (executable form future work)." Must not say "the analyzer is verified". |
 | 7 | Runtime handshake design. | Must claim (hedged) | "A trusted preamble checks the effective claimed room after `claim_stack` against `B + E_rt + E_sig` and exits `exit_group(H_fail)` before `main`; refusal is outside every contract." Must not say "verified/checked handshake" or "confirms memory covers the budget". |
@@ -744,15 +791,15 @@ evaluation result is claimed.
 | 10 | Probe/move-first rule. | Must claim | "`claim_stack`'s probe maps the claimed span; `L2.probe` must prove in-span access and bound the move-first window (`MakeRoom`/`OpenFrame`) ≤ `reserve` or test-first." Must not claim a page-touch rule is already proved or that it is needed for the claimed span. |
 | 11 | "from contracts to machine code" / old title. | Must not (current) | Use *Specifying and Mechanizing Stack-Bounded Totality*; no machine-code pipeline yet. |
 | 12 | "We prove Theorem 1." | Must not | "We state Specification S1 (target theorem) and mechanize a core." |
-| 13 | "The logic proves the weighted sum along every active chain." | Must not | "The judgment tracks an allowance index; the run link (`has_res`, `L1.replay`) is missing." |
+| 13 | "The logic proves the weighted sum along every active chain." | Must not | "The judgment tracks an allowance index; `has_res` is proved for `K_toy` only, arbitrary-`K` `HasRes` is open, and the real `L1.replay`/`L3` link is missing." |
 | 14 | "Loops and recursion are handled." | Must not | "Finite unrolling and structural recursion are mechanized; `Leads`/`Measure` are future work; loops are bounded." |
-| 15 | "The `Allow` cell enforces no free restore." | Must not (as theorem) | "We do not export a named restore rule; in the toy the guard is a wrapper over unconditional `Ghost.change` (H1) and `spend` is not consumed; seal it or drop it for an index-discipline metatheorem." |
+| 15 | "The `Allow` cell enforces no free restore." | Must not (as real-system theorem) | "The toy ghost-cell pile (`Allow` 6) blocks the old `Ghost.change` restore term and `d_call.spend` is consumed by `step_match_enter`/`ResCtx`; the residual H1 caveat is that no concrete semantic `Resources`/`Table` model instance is constructed." |
 | 16 | "The handshake confirms memory covers the budget." | Must not | "The handshake checks the limit/claimed span; memory availability (E7) is an environment premise; overcommit/cgroup can still OOM." (R3-01) |
 | 17 | "The handshake is proved on real Linux." | Must not | "The preamble is trusted; the model/runtime effective-room lemma is `[check]`." |
-| 18 | "Simulation/step repertoire is complete." | Must not | "`project_step` runs decorated→MIR; `Runs_B`/`Keep_B` omit `performs`/`calls_platform`/`violates`/`cleans_up`/`allocate_stack`/`find_thread_local`; add inert constructors + `lift_step` or restrict the fragment and drop 'same system calls'." (R1-02, R1-03) |
+| 18 | "Simulation/step repertoire is complete." | Must not | "`project_step` runs decorated→MIR; `Replay.antt` adds `StackStepE` (`performs`/`violates`/`calls_platform`/`misuses_platform`/`cleans_up`/`wakes_up`/`exhausts_any`) and proves `replay_step`/`replay_run` conditional on `NotStackExhaustStep`/`NoSpawnStep`/`CallFits`/`FairMIR`; `allocate_stack`/`find_thread_local` are not per-call charges and `Keep_BE` is not linked to `has_res`." (R1-02, R1-03) |
 | 19 | "`⊢_res` extends the existing Logic triples / `L1.toLogic` holds." | Must not (yet) | "`ResProof` carries no old `⊢` derivation; make it carry one (or a `Claim`/`Fold` component) and prove `L1.toLogic`." (R1-14) |
 | 20 | "`Side` is closed arithmetic." | Must not | "`Side(w,B,params)` is a ∀-input arithmetic obligation; at `φ` it is checked under `requires`; no `Side` record or symbolic theorem yet." (R1-07) |
-| 21 | "`TableAgree`/`Cover`/`IsBuiltFrom_φ`/`L2.agree` hold." | Must not | "Definitions to be given and proved; premise (ii) is a placeholder today." (R1-05) |
+| 21 | "`TableAgree`/`Cover`/`IsBuiltFrom_φ`/`L2.agree` hold." | Must not | "`L3.antt` defines toy records for `TableAgree`/`IsBuiltFrom_φ`/`MeetsClaim_φ`/`Handshake_code`/`Handshake_ok`/`Side`/`NoResidualAbort` without concrete `Program`/ELF/run inhabitants; `Cover(ρ,crates)` and `L2.agree` are not built; premise (ii) is a placeholder today." (R1-05) |
 | 22 | "Final ELF certificate exists / first to reach ELF bytes." | Must not (present/exclusive) | "A certificate relation over a toy ISA; ELF certificate future work. APLAS 2023 verified ELF assemblers and CompCertELF already reach ELF; the delta is binding the stack-weight table to a certificate over the final linked image." (T2) |
 | 23 | "First total correctness for a Rust-like language." | Must not (T1) | "Nola/RustHalt (PACMPL 2025) is the first semantic and mechanized foundation for total correctness of Rust; our claim is the resource/abort extension and machine-code binding." |
 | 24 | "First certificate/decidable resource bound." | Must not (T3) | "Crary–Weirich (POPL 2000), PCC-for-resources (LADC 2009), ACC (PPDP 2005), translation validation/self-certifying compilation already do resource certificates; we borrow the analyzer/checker pattern; novelty is stack bytes, final image, `TableAgree`, handshake." |
@@ -766,7 +813,7 @@ evaluation result is claimed.
 | 32 | "Every fair run including SIGKILL satisfies `ensures`." | Must not | "Externally killed runs get `always`/`limit`/`has_not_crashed` and an `Explanation` only, per `MeetsClaim`." |
 | 33 | "Preamble failure satisfies the contract / `H_fail` is a reserved status." | Must not | "Pre-main launch-failure outcome outside the claim; `H_fail` is not a reserved numeric status (any `u8` return is legal); use a stderr marker/`always` clause." (R3-09) |
 | 34 | "`find_thread_local` is a per-call frame charge in `φ(f)`." | Must not | "In this backend `main` reads the static copy with `r14 = 0`; a spawned thread's copy is `locals_size` at thread start; charge TLS to `locals_size`/thread startup, not `φ(f)`." (D2) |
-| 35 | "`stack_overflow` is `CLOSED_BY_THEOREM` / `CLOSED_FOR_TOY_SUBSET_ONLY`." | Must not | "`has_res` unproved; use `DEFINED_NOT_LINKED` / `OPEN_PENDING_HAS_RES`; `Keep_B` forbids it but does not derive it from `ResProof`." |
-| 36 | "`valid_sound` proves fault-freedom / connects to `Keep_B` / `fixtValid` is a checker run." | Must not | "`valid_sound` constrains live states only; faulted runs satisfy it vacuously; no `NoCallFault` premise, no `Keep_B` link; `Valid.frame`/`Valid.probe` unused; `fixtValid` is a `Valid` proof fixture, not a checker acceptance." |
+| 35 | "`stack_overflow` is `CLOSED_BY_THEOREM` / `CLOSED_FOR_TOY_SUBSET_ONLY`." | Must not | "`has_res` is proved for `K_toy` only; use `DEFINED_NOT_LINKED` / `OPEN_PENDING_HAS_RES`; `Keep_B` forbids it and `has_res` derives it from `ResProof` for `K_toy`, but arbitrary-`K` `HasRes` and the real system link are open." |
+| 36 | "`valid_sound` proves fault-freedom / connects to `Keep_B` / `fixtValid` is a checker run." | Must not | "`valid_sound` constrains live states only; faulted runs satisfy it vacuously; no `NoCallFault` premise, no `Keep_B` link; `Valid.frame`/`Valid.probe` unused in base `valid_sound`; `fixtValid` is a `Valid` proof fixture, not a checker acceptance. `L2Sim.antt` proves `valid_sound_to_no_stack_fault` conditional on `L2Sim` (not inhabited)." |
 | 37 | "`Keep_B` is the paper's full `Keep^B_K`." | Must not | "Toy `Keep_B` omits `Effects`/`Allowed` and the partial-claim `ensures` clause; `FairB` is not `IsFair`." (R2-04, R2-08) |
 | 38 | "Toy thresholds 96/112/`64+(x+1)·32`/8256/104 are real bounds." | Must not | "Toy-only numbers; they under-count return slots and alignment; label every occurrence toy (R1-08)." |
