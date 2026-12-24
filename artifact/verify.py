@@ -1,0 +1,699 @@
+#!/usr/bin/env python3
+"""RQ1 artifact skeleton verifier (Python 3 stdlib only; NEVER runs antt).
+
+Runs the non-AnTT checks from the RQ1 working repository:
+  * static toy-library scan (22 modules, 1341 declarations, LF/no BOM/no forbidden keywords)
+  * prototype/budget unittest suite (expected 27/27)
+  * prototype/cert-checker unittest suite (expected 79/79)
+  * prototype/eval dry-run harness in a temporary staging tree (expected 125 rows:
+    69 pass, 0 fail, 56 blocked) + make_manifest.py --verify
+  * prototype/manifest/gen_manifest.py (expected exit 0; source scan)
+
+Hashes the toy library, prototypes, eval harness and key reports, and writes:
+  <artifact>/manifest.json     (§11-shaped fields, tools, hashes, row verdicts, gaps)
+  <artifact>/checksums.sha256  (sha256sum -c compatible, repo-relative paths)
+
+The AnTT check of the current 22-module / 1341-declaration library is printed for
+manual execution and is NOT run by this script.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import platform
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+EXPECTED_MODULES = {
+    "Allow": 6,
+    "Check": 111,
+    "ConcreteT1": 87,
+    "HasRes": 90,
+    "InToyFix": 62,
+    "KeepBE": 89,
+    "L2Sim": 54,
+    "L2SimInhabit": 47,
+    "L3": 50,
+    "Lib": 0,
+    "PortR": 171,
+    "Replay": 85,
+    "ResJudge": 4,
+    "StackMachine": 72,
+    "Term": 70,
+    "Theorem1": 16,
+    "Theorem1Closed": 12,
+    "Theorem1L3": 7,
+    "Toy": 124,
+    "ToyProgram": 35,
+    "Vacuity": 92,
+    "Witness": 57,
+}
+EXPECTED_MODULE_COUNT = 22
+EXPECTED_DECL_TOTAL = 1341
+EXPECTED_BUDGET_TESTS = 27
+EXPECTED_CERT_TESTS = 79
+EXPECTED_EVAL_ROWS = (125, 69, 0, 56)
+
+DECL_KW = re.compile(
+    r"^\s*(?:pub\s+)?(?:abbrev\s+(?:pub\s+)?|data\s+(?:pub\s+)?|record\s+(?:pub\s+)?|"
+    r"theorem\s+(?:pub\s+)?|pub\s+abbrev\s+|pub\s+data\s+|pub\s+record\s+|pub\s+theorem\s+)"
+    r"[A-Za-z_\u03c6]"
+)
+DECL_BARE = re.compile(r"^(?:pub\s+)?[A-Za-z_\u03c6][^\s:()]*(\s+[^:=]*)?\s*:")
+DECL_BAD = re.compile(
+    r"^(from|use|mod|import|open|namespace|variable|section|end|let|if|then|else|match|with|where)\b"
+)
+FORBIDDEN_RE = re.compile(
+    r"^\s*(?:pub\s+)?(?:abbrev\s+)?(?:data\s+|record\s+)?(?:pub\s+)?"
+    r"(axiom|postulate|opaque|sorry|admit)\b"
+)
+ANSI_CMD = (
+    r"Set-Location D:\rq1-work\rattle-src\rattle; "
+    r"D:\rq1-work\target\debug\antt.exe check --arena-nodes 33554432 "
+    r"--memory-limit 8GiB --no-cache -j 1 logic\stack\src"
+)
+WRAPPER_CMD = (
+    r"powershell -NoProfile -File D:\rq1-work\check-stack.ps1 "
+    r"-Tree D:\rq1-work\rattle-src\rattle"
+)
+
+
+def sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def run(cmd, cwd: Path, timeout: int = 300, env_extra: dict | None = None):
+    env = os.environ.copy()
+    env["PYTHONIOENCODING"] = "utf-8"
+    if env_extra:
+        env.update(env_extra)
+    p = subprocess.run(
+        cmd, cwd=str(cwd), capture_output=True, text=True, encoding="utf-8",
+        errors="replace", timeout=timeout, env=env,
+    )
+    return p.returncode, p.stdout or "", p.stderr or ""
+
+
+def count_declarations_file(path: Path) -> int:
+    """Static declaration scan calibrated against the reported per-module AnTT counts.
+
+    Not a typechecker: counts declaration headers (keyword form, top-level bare `name :`,
+    members of `abbrev mutual`, and bare declarations inside a `mod _ ... where` block).
+    """
+    n = 0
+    inmut = False
+    inmod = False
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.lstrip().startswith("--"):
+            continue
+        s = line.strip()
+        ind = len(line) - len(line.lstrip(" "))
+        if re.match(r"^mod\s+_\b.*\bwhere\b", s):
+            inmod = True
+            continue
+        if re.match(r"^(?:abbrev|pub)\s+mutual\b", s):
+            inmut = True
+            continue
+        if inmut and ind == 0:
+            inmut = False
+        if DECL_KW.match(line):
+            n += 1
+            inmut = False
+            continue
+        if inmut and ind == 2 and DECL_BARE.match(s) and not DECL_BAD.match(s):
+            n += 1
+            continue
+        if (ind == 0 or (inmod and ind == 2)) and DECL_BARE.match(s) and not DECL_BAD.match(s):
+            n += 1
+    return n
+
+
+def scan_library(repo: Path, tree: Path | None):
+    src = repo / "m1" / "rattle" / "logic" / "stack" / "src"
+    files = sorted(src.glob("*.antt"))
+    per_module = {p.stem: count_declarations_file(p) for p in files}
+    lib_text = (src / "Lib.antt").read_text(encoding="utf-8")
+    exported = re.findall(r"^\s*pub\s+mod\s+([A-Za-z0-9_]+)\s*$", lib_text, re.M)
+    expected_exported = sorted(m for m in EXPECTED_MODULES if m != "Lib")
+
+    bad_bytes = []
+    forbidden = []
+    for p in files:
+        data = p.read_bytes()
+        if data.startswith(b"\xef\xbb\xbf"):
+            bad_bytes.append(f"{p.name}: BOM")
+        if b"\r" in data:
+            bad_bytes.append(f"{p.name}: CR")
+        for lineno, line in enumerate(data.decode("utf-8").splitlines(), 1):
+            m = FORBIDDEN_RE.match(line)
+            if m:
+                forbidden.append(f"{p.name}:{lineno}:{m.group(1)}")
+
+    mismatch = {
+        m: {"static": per_module.get(m), "expected": n}
+        for m, n in sorted(EXPECTED_MODULES.items())
+        if per_module.get(m) != n
+    }
+    extra_files = sorted(set(per_module) - set(EXPECTED_MODULES))
+    total = sum(per_module.values())
+    static_ok = (
+        len(files) == EXPECTED_MODULE_COUNT
+        and total == EXPECTED_DECL_TOTAL
+        and not mismatch
+        and not extra_files
+        and exported == expected_exported
+    )
+
+    tree_info = {"tree": str(tree) if tree else None, "available": False, "identical": None,
+                 "mismatched": [], "missing_in_tree": []}
+    if tree and (tree / "logic" / "stack" / "src").is_dir():
+        tsrc = tree / "logic" / "stack" / "src"
+        tree_info["available"] = True
+        tf = {p.name for p in tsrc.glob("*.antt")}
+        mf = {p.name for p in files}
+        tree_info["missing_in_tree"] = sorted(mf - tf)
+        tree_info["extra_in_tree"] = sorted(tf - mf)
+        mism = []
+        for p in files:
+            q = tsrc / p.name
+            if q.exists() and sha256_file(p) != sha256_file(q):
+                mism.append(p.name)
+        tree_info["mismatched"] = mism
+        tree_info["identical"] = (not mism and not tree_info["missing_in_tree"]
+                                  and not tree_info["extra_in_tree"])
+
+    return {
+        "source_dir": "m1/rattle/logic/stack/src",
+        "module_count": len(files),
+        "lib_exported_modules": len(exported),
+        "lib_exported": exported,
+        "lib_exports_match": exported == expected_exported,
+        "per_module_static": dict(sorted(per_module.items())),
+        "per_module_expected": dict(sorted(EXPECTED_MODULES.items())),
+        "declarations_static_total": total,
+        "expected_declarations_total": EXPECTED_DECL_TOTAL,
+        "mismatch": mismatch,
+        "extra_files": extra_files,
+        "static_ok": static_ok,
+        "hygiene": {
+            "lf_only": not bad_bytes,
+            "bad_bytes": bad_bytes,
+            "forbidden_hits": forbidden,
+            "no_forbidden_keywords": not forbidden,
+        },
+        "rattle_tree": tree_info,
+    }
+
+
+def collect_hashes(repo: Path):
+    cats: dict[str, list[str]] = {}
+
+    def add(cat: str, p: Path):
+        if p.is_file():
+            cats.setdefault(cat, []).append(p.relative_to(repo).as_posix())
+
+    src = repo / "m1" / "rattle" / "logic" / "stack"
+    for p in sorted((src / "src").glob("*.antt")):
+        add("toy_library", p)
+    add("toy_library", src / "antt-project.json")
+
+    def walk(cat: str, base: Path, rel_base: Path, skip_dirs=()):
+        if not base.exists():
+            return
+        for p in sorted(base.rglob("*")):
+            if not p.is_file():
+                continue
+            parts = set(p.relative_to(base).parts)
+            if parts & set(skip_dirs):
+                continue
+            if p.suffix == ".pyc" or "__pycache__" in p.parts:
+                continue
+            add(cat, p)
+
+    walk("prototypes", repo / "prototype" / "budget", repo)
+    walk("prototypes", repo / "prototype" / "cert-checker", repo)
+    walk("prototypes", repo / "prototype" / "manifest", repo)
+    walk("eval_harness", repo / "prototype" / "eval" / "eval", repo, skip_dirs=("out",))
+    for name in ("results.json", "manifest.json", "manifest.yaml", "run_eval.log"):
+        add("eval_sample_outputs", repo / "prototype" / "eval" / "out" / name)
+
+    for name in ("README.md", "STACK-BOUNDED.md", "evaluation-plan.md", "m1-status.md",
+                 "m1-killgate.md", "p0-budget-interface.md", "proof-obligations.md",
+                 "first-actions.md", "design-decisions.md", "runtime-notes.md",
+                 "witness-notes.md", "paper-outline.md"):
+        add("reports", repo / name)
+    for p in sorted((repo / "research").glob("*.md")):
+        if p.name == "artifact-2026-12-24.md":
+            continue  # self-report: excluded to avoid a circular checksum on the report
+        add("reports", p)
+    add("reports", repo / "research" / "README.md")
+
+    flat = {}
+    for cat in sorted(cats):
+        seen = set()
+        for rel in sorted(cats[cat]):
+            if rel in seen:
+                continue
+            seen.add(rel)
+            p = repo / rel
+            flat[rel] = {"category": cat, "sha256": sha256_file(p), "bytes": p.stat().st_size}
+    return flat
+
+
+def parse_ran(output: str):
+    m = re.search(r"Ran (\d+) tests?", output)
+    ok = bool(re.search(r"^OK\b", output, re.M))
+    return (int(m.group(1)) if m else None), ok
+
+
+def main() -> int:
+    here = Path(__file__).resolve().parent
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--repo", default=os.environ.get(
+        "RQ1_REPO", r"C:\Users\Avi\Documents\Default Project"))
+    ap.add_argument("--tree", default=os.environ.get(
+        "RQ1_TREE", r"D:\rq1-work\rattle-src\rattle"))
+    ap.add_argument("--artifact", default=str(here))
+    ap.add_argument("--antt", default=os.environ.get(
+        "RQ1_ANTT", r"D:\rq1-work\target\debug\antt.exe"))
+    args = ap.parse_args()
+
+    repo = Path(args.repo).resolve()
+    tree = Path(args.tree) if args.tree and Path(args.tree).exists() else None
+    artifact = Path(args.artifact).resolve()
+    artifact.mkdir(parents=True, exist_ok=True)
+    antt_path = Path(args.antt) if args.antt else None
+
+    checks = []
+    lines = []
+
+    def record(cid, ok, expected, actual, detail="", info=False):
+        status = "info" if info else ("pass" if ok else "fail")
+        rec = {"id": cid, "status": status, "expected": expected, "actual": actual}
+        if detail:
+            rec["detail"] = detail
+        checks.append(rec)
+        tag = "INFO" if info else ("PASS" if ok else "FAIL")
+        lines.append(f"[{tag}] {cid}: {actual}" + (f" | {detail}" if detail else ""))
+
+    # ---- static toy library -------------------------------------------------
+    lib = scan_library(repo, tree)
+    record("library-static", lib["static_ok"],
+           f"{EXPECTED_MODULE_COUNT} modules, {EXPECTED_DECL_TOTAL} declarations (static scan matches reported per-module counts)",
+           f"{lib['module_count']} modules, {lib['declarations_static_total']} declarations",
+           f"Lib exports {lib['lib_exported_modules']} modules; mismatches={lib['mismatch'] or 'none'}")
+    hyg = lib["hygiene"]
+    tree_ok = lib["rattle_tree"]["identical"] is not False
+    record("library-hygiene", hyg["lf_only"] and hyg["no_forbidden_keywords"] and tree_ok,
+           "LF-only/no BOM, zero forbidden keywords, m1 tree == rattle-src tree (when present)",
+           f"bad_bytes={len(hyg['bad_bytes'])}, forbidden={len(hyg['forbidden_hits'])}, "
+           f"rattle_tree_identical={lib['rattle_tree']['identical']}",
+           "m1/rattle/logic/stack/src vs D:\\rq1-work\\rattle-src\\rattle\\logic\\stack\\src"
+           if lib["rattle_tree"]["available"] else "rattle tree not present; compared m1 only")
+
+    # ---- budget prototype tests --------------------------------------------
+    rc, out, err = run([sys.executable, "-m", "unittest", "discover", "-s", "tests"],
+                       repo / "prototype" / "budget")
+    n, ok = parse_ran(out + "\n" + err)
+    budget_ok = rc == 0 and ok and n == EXPECTED_BUDGET_TESTS
+    record("budget-prototype-tests", budget_ok, f"{EXPECTED_BUDGET_TESTS}/{EXPECTED_BUDGET_TESTS} OK",
+           f"{n}/{EXPECTED_BUDGET_TESTS} tests, exit {rc}", "python -m unittest discover -s tests (cwd prototype/budget)")
+
+    # ---- cert-checker prototype tests --------------------------------------
+    rc, out, err = run([sys.executable, "-m", "unittest", "discover", "-s", "tests"],
+                       repo / "prototype" / "cert-checker")
+    n, ok = parse_ran(out + "\n" + err)
+    cert_ok = rc == 0 and ok and n == EXPECTED_CERT_TESTS
+    record("cert-checker-prototype-tests", cert_ok, f"{EXPECTED_CERT_TESTS}/{EXPECTED_CERT_TESTS} OK",
+           f"{n}/{EXPECTED_CERT_TESTS} tests, exit {rc}", "python -m unittest discover -s tests (cwd prototype/cert-checker)")
+
+    # ---- manifest generator ------------------------------------------------
+    tmp = Path(tempfile.mkdtemp(prefix="rq1-artifact-verify-"))
+    gen_info = {"command": "python prototype/manifest/gen_manifest.py --tree m1/rattle --log <nonexistent> --out <tmp>",
+                "exit_code": None, "log_used": None, "modules_declared": None,
+                "stage": None, "gen_source_declarations_sum": None,
+                "note": "generator regex undercounts Allow/Check/StackMachine; static scan above is calibrated"}
+    try:
+        gm_out = tmp / "gen_manifest.yaml"
+        cmd = [sys.executable, str(repo / "prototype" / "manifest" / "gen_manifest.py"),
+               "--tree", str(repo / "m1" / "rattle"),
+               "--log", str(tmp / "no-such-check.log"), "--out", str(gm_out)]
+        rc, out, err = run(cmd, repo)
+        gen_info["exit_code"] = rc
+        gm_text = gm_out.read_text(encoding="utf-8") if gm_out.exists() else ""
+        m = re.search(r"^\s*stage:\s*(\S+)", gm_text, re.M)
+        if m:
+            gen_info["stage"] = m.group(1)
+        m = re.search(r"^\s*log_used:\s*(\S+)", gm_text, re.M)
+        if m:
+            gen_info["log_used"] = m.group(1) == "True"
+        m = re.search(r"^\s*modules_declared:\s*(\d+)", gm_text, re.M)
+        if m:
+            gen_info["modules_declared"] = int(m.group(1))
+        vals = [int(x) for x in re.findall(r"^\s+source_declarations:\s+(\d+)", gm_text, re.M)]
+        gen_info["gen_source_declarations_sum"] = sum(vals)
+        gen_info["residual_channels_present"] = "residual_channels:" in gm_text
+        gen_info["stack_overflow_status"] = (
+            "OPEN_PENDING_HAS_RES" if "status: OPEN_PENDING_HAS_RES" in gm_text else None)
+        gen_ok = (rc == 0 and gen_info["modules_declared"] == 21
+                  and gen_info["log_used"] is False
+                  and gen_info["residual_channels_present"])
+        record("manifest-generator", gen_ok,
+               "exit 0; modules_declared 21 (+Lib = 22); log_used False; residual_channels present",
+               f"exit {rc}; modules_declared={gen_info['modules_declared']}; log_used={gen_info['log_used']}; "
+               f"source_scan_sum={gen_info['gen_source_declarations_sum']} (heuristic; calibrated scan={lib['declarations_static_total']})",
+               f"stage label={gen_info['stage']} (stale 'M1-toy-L3' label from generator); stack_overflow={gen_info['stack_overflow_status']}")
+
+        # ---- eval harness in staging tree ---------------------------------
+        stage = tmp / "eval-stage"
+        ignore = shutil.ignore_patterns("__pycache__", "*.pyc", "out")
+        shutil.copytree(repo / "prototype" / "eval" / "eval", stage / "eval", ignore=ignore)
+        shutil.copytree(repo / "prototype" / "budget", stage / "prototype" / "budget",
+                        ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+        shutil.copytree(repo / "prototype" / "cert-checker", stage / "prototype" / "cert-checker",
+                        ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+        rc, out, err = run([sys.executable, "eval/run_eval.py", "--root", "."], stage)
+        eval_results_path = stage / "out" / "results.json"
+        eval_manifest_path = stage / "out" / "manifest.json"
+        eval_info = {"exit_code": rc, "summary": None, "per_experiment": {}, "rows": [],
+                     "results_sha256": None, "manifest_sha256": None,
+                     "matches_repo_sample_results": None, "verify_line": None}
+        eval_ok = False
+        if rc == 0 and eval_results_path.exists():
+            res = json.loads(eval_results_path.read_text(encoding="utf-8"))
+            rows = res.get("rows", [])
+            npass = sum(1 for r in rows if r.get("status") == "pass")
+            nfail = sum(1 for r in rows if r.get("status") == "fail")
+            nblocked = sum(1 for r in rows if r.get("status") == "blocked")
+            eval_info["summary"] = {"rows_total": len(rows), "pass": npass, "fail": nfail, "blocked": nblocked}
+            per = {}
+            for r in rows:
+                exp = r.get("experiment", "?")
+                per.setdefault(exp, {"pass": 0, "fail": 0, "blocked": 0})
+                per[exp][r.get("status", "?")] = per[exp].get(r.get("status", "?"), 0) + 1
+            eval_info["per_experiment"] = dict(sorted(per.items()))
+            eval_info["rows"] = [
+                {"id": r.get("id"), "experiment": r.get("experiment"),
+                 "status": r.get("status"), "actual": r.get("actual")}
+                for r in rows
+            ]
+            eval_info["results_sha256"] = sha256_file(eval_results_path)
+            if eval_manifest_path.exists():
+                eval_info["manifest_sha256"] = sha256_file(eval_manifest_path)
+            repo_res = repo / "prototype" / "eval" / "out" / "results.json"
+            if repo_res.exists():
+                eval_info["matches_repo_sample_results"] = (
+                    sha256_file(repo_res) == eval_info["results_sha256"])
+            rc2, out2, err2 = run([sys.executable, "eval/make_manifest.py", "--verify", "out/manifest.json"], stage)
+            vline = (out2 + err2).strip().splitlines()
+            eval_info["verify_line"] = vline[-1] if vline else ""
+            eval_ok = (rc == 0 and rc2 == 0
+                       and eval_info["summary"] == {"rows_total": 125, "pass": 69, "fail": 0, "blocked": 56}
+                       and "manifest OK" in eval_info["verify_line"])
+            eval_detail = (f"staged from prototype/eval/eval + prototype/budget + prototype/cert-checker; "
+                           f"results matches repo sample={eval_info['matches_repo_sample_results']}; "
+                           f"manifest_verify={eval_info['verify_line']}")
+        else:
+            eval_detail = f"run_eval exit {rc}; stderr tail={err.strip()[-300:]}"
+        record("eval-harness-dry-run", eval_ok,
+               "125 rows (69 pass, 0 fail, 56 blocked); manifest verify OK",
+               (f"{eval_info['summary']['rows_total']} rows ({eval_info['summary']['pass']} pass, "
+                f"{eval_info['summary']['fail']} fail, {eval_info['summary']['blocked']} blocked)"
+                if eval_info["summary"] else f"no results (exit {rc})"),
+               eval_detail)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    # ---- hashes / checksums ------------------------------------------------
+    files = collect_hashes(repo)
+    checksums_lines = [f"{meta['sha256']}  {rel}" for rel, meta in sorted(files.items())]
+    checksums_path = artifact / "checksums.sha256"
+    checksums_path.write_text("\n".join(checksums_lines) + "\n", encoding="utf-8", newline="\n")
+
+    # ---- antt info (NEVER executed) ---------------------------------------
+    antt_info = {"path": str(antt_path) if antt_path else None, "exists": False,
+                 "sha256": None, "bytes": None, "invoked": False}
+    if antt_path and antt_path.exists():
+        antt_info.update({"exists": True, "sha256": sha256_file(antt_path),
+                          "bytes": antt_path.stat().st_size})
+    record("antt-check", False,
+           "manual only: 22 modules, 1341 declarations admitted, 0 rejected, 0 holes (expected; NOT run here)",
+           "NOT RUN by verify.py (antt never invoked)",
+           f"manual wrapper: {WRAPPER_CMD}", info=True)
+    record("antt-binary", antt_info["exists"],
+           "D:\\rq1-work\\target\\debug\\antt.exe present (hashed, not executed)",
+           f"exists={antt_info['exists']}, sha256={str(antt_info['sha256'])[:16]}...", info=True)
+
+    # ---- section 11 shaped fields -----------------------------------------
+    residual_channels = [
+        {"kind": "stack_overflow", "status": "OPEN_PENDING_HAS_RES", "blocks_progress": "pending_has_res",
+         "note": ("Keep_B forbids StackFault and aborted stack_overflow. PortR proves has_res over "
+                  "inhabited InToyR for K_toy (concrete leaf Keep_BR at B=64); legacy InToy is "
+                  "uninhabited (ToyProgram.intoy_uninhabited) so legacy-InToy theorems are vacuous; "
+                  "Vacuity proves T1Hyp/T1Hyp_toy empty; HasRes for arbitrary K and Theorem1*/"
+                  "Replay/KeepBE legacy-InToy statements are not ported; Keep_B at B>=64 for the "
+                  "leaf is open. Status stays OPEN_PENDING_HAS_RES.")},
+        {"kind": "heap_overflow", "status": "OPEN", "blocks_progress": True,
+         "note": "P3.2; no real-program relation mechanised."},
+        {"kind": "table_overflow", "status": "OPEN", "blocks_progress": True,
+         "note": "P3.2; generic/witness tables; table_exhausts classified as aborted table_overflow."},
+        {"kind": "type_overflow", "status": "OPEN", "blocks_progress": True,
+         "note": "P3.2; layout/type depth remains."},
+        {"kind": "user_abort", "status": "OPEN_WHEN_MAY_PANIC", "blocks_progress": "depends_on_claim",
+         "note": "K_toy.may_panic = false; NoResidualAbort leaf instance open."},
+        {"kind": "external_fatal_signal", "status": "MEETSCLAIM_ONLY", "blocks_progress": False,
+         "note": "outside toy; MeetsClaim-only on the real side."},
+        {"kind": "thread_spawn", "status": "OUT_OF_SCOPE", "blocks_progress": "if reachable",
+         "note": "P3.4; no spawn constructor in toy; SequentialSubset scanner only."},
+        {"kind": "foreign_code", "status": "OUT_OF_SCOPE", "blocks_progress": "if reachable",
+         "note": "P3.3; out of scope."},
+    ]
+
+    assumed = [
+        {"id": "Theorem1.L2Model", "note": "section parameter: certificate/agreement bridge; not a closed model."},
+        {"id": "Theorem1.L3Model", "note": "section parameter: fair non-killed run -> L3Witness (MIR replay + Explains)."},
+        {"id": "Theorem1.T1Hyp", "note": "record includes legacy InToy p code; Vacuity proves T1Hyp and T1Hyp_toy uninhabited."},
+        {"id": "Theorem1.T1Hyp.has_res", "note": "HasRes for arbitrary Claim K is a hypothesis; only K_toy closed."},
+        {"id": "Theorem1.T1Hyp.is_built/table_agree/handshake_code/sequential/total/no_residual/side_w", "note": "named premises; only leaf instances in ConcreteT1, universal forms not proved."},
+        {"id": "InToyR port scope", "note": "PortR proves toy match/HasRes/Keep_BR for K_toy over InToyR; Replay/KeepBE/Theorem1* still take legacy (empty) InToy; only leaf inhabited; no P0-P3 InToyR inhabitants."},
+        {"id": "ConcreteT1.leaf_toy", "note": "theorem1_leaf_toy holds for the concrete leaf instance; universal T1HypR_toy fields and L3ModelL3 remain open."},
+        {"id": "Vacuity", "note": "Keep_BE leaf false for all K,B; Keep_B leaf empty at B=0; Keep_B leaf at B>=64 open; T1Hyp/HypToyL3 empty."},
+        {"id": "L2Sim", "note": "inhabited only degenerately by l2simCall (constant callR, pure-stutter stutterRun, no Starts_B/Runs_B/FairB)."},
+        {"id": "Allow model", "note": "no concrete semantic Resources/Table instance; Allow is section-parameterized."},
+        {"id": "cert-checker", "note": "rq1-stack-cert/1 Python reference model only (synthetic ET_DYN fixtures); not the proved x86 checker; P2 window and decoder subset gaps."},
+        {"id": "runtime handshake", "note": "RuntimeConfig fields and preamble check exist only as unbuilt source edits in D:\\rq1-work\\runtime-handshake and D:\\rq1-work\\work-runtime; not built, re-proved or merged."},
+        {"id": "evaluation harness", "note": "dry-run harness only; parses a stale captured 753/15 log; 56 rows blocked; not paper results."},
+        {"id": "status docs", "note": "status docs (including research/docs-1341-2026-12-24.md) were refreshed to 1341 declarations / 22 modules during the run; hashed at snapshot."},
+    ]
+
+    open_obligations = [
+        {"id": "HasRes-arbitrary-K", "note": "HasRes for arbitrary Claim K remains open; only K_toy."},
+        {"id": "legacy-InToy-vacuity", "note": "legacy InToy uninhabited (intoy_uninhabited); legacy-InToy theorems vacuous; T1Hyp/T1Hyp_toy empty."},
+        {"id": "port-replay-keepbe-theorem1", "note": "Replay, KeepBE, Theorem1* were not ported to InToyR; legacy InToy remains in their types."},
+        {"id": "concrete-universal-hypotheses", "note": "T1HypR_toy.is_built/handshake_code universal over arbitrary Exec, no_residual NoResidualAbort leaf, L3ModelL3 open."},
+        {"id": "leaf-Keep_B", "note": "Keep_B for leaf at B>=64 not inhabited; Keep_BE leaf false for all K,B; Keep_B leaf false at B=0."},
+        {"id": "L2Sim-nondegenerate", "note": "no genuine halting flat/tree simulation; Valid/PhiAgree carried unused; valid_sound not linked to Keep_B."},
+        {"id": "Allow-model-instance", "note": "no concrete semantic Resources/Table instance; generic Rule.Logic/Leads/Measure not built."},
+        {"id": "run-hypotheses", "note": "NotStackExhaustStep, executable/MIR correspondence (RunOf/Explanation -> MIRRun), old-only replay premise, FairMIR->IsFair open."},
+        {"id": "real-checker-analyzer-ELF", "note": "no proved analyzer, real x86 checker, real Rattle binary, ELF images or codegen pipeline."},
+        {"id": "runtime-handshake", "note": "handshake source unbuilt/unproved; stale runtime theory/answer proofs need regeneration."},
+        {"id": "eval-blocked-rows", "note": "56/125 dry-run rows blocked (E1',E2',E3',E5',E7'-real,E8',E9',E10',E11' H-1..H-10, E12'); captured toy log is 753/15 not 1341/22."},
+        {"id": "antt-1341-check-manual", "note": "AnTT check of the 22-module/1341-declaration tree is expected but NOT run by verify.py; run the 8GiB wrapper manually (16 GiB Job Object cap; never 32GiB)."},
+        {"id": "status-doc-drift", "note": "status docs including research/docs-1341-2026-12-24.md were refreshed to 1341/22 during the run; remaining drift is gen_manifest stage label stale 'M1-toy-L3' and its regex undercounting 3 modules (heuristic sum 1311 vs 1341)."},
+    ]
+
+    section11 = {
+        "manifest_version": 0,
+        "kind": "section11-shaped design-stage fields (NOT the P3.5 generated STACK-BOUNDED.json)",
+        "stage": "M1-toy-partial-1341",
+        "reconciled": "2026-12-24",
+        "generated": False,
+        "rattle_commit": "3237c14",
+        "antt_library": "m1/rattle/logic/stack (byte-identical to rattle-src/rattle/logic/stack/src)",
+        "build": {
+            "target": "toy-MIR (no ELF, no x86_64-linux image)",
+            "rattle_commit": "3237c14",
+            "antt_commit": None,
+            "opt_level": None,
+            "features": None,
+            "whole_program": None,
+            "config_hash": None,
+            "runtime_config": None,
+        },
+        "binary": None,
+        "claim": {
+            "name": "K_toy", "always": "Unit {0}", "ensures": "status == 0",
+            "may_panic": False, "total": "some usual_assumptions", "detaches": False,
+            "limit_present": False, "canonical_claim_hash": None,
+            "status": "toy Claim {0,0} definition only; no MeetsClaim/IsBuiltFrom link",
+        },
+        "budget": {
+            "B_root": None, "B_min": None, "E_rt": None, "E_sig": None,
+            "E_rt_status": None, "E_sig_scope": None,
+            "toy_B": {"P0": "B >= 96", "P1": "B >= 112",
+                      "P2": "x < 256 -> B >= 64 + (x + 1) * 32; universal B >= 8256",
+                      "P3": "B >= 104"},
+            "default_policy": "B_root = rlimit - E_rt - E_sig (proposed)",
+        },
+        "E_rt_components": {
+            "reserve_bytes": 4112, "entry_bytes": 16, "bytes_above_path": 9216,
+            "room_algebra": "option_A: S0 - r15 >= B_root + ENTRY_BYTES + E_sig; option_B: S0 - C >= B_root + reserve + ENTRY_BYTES + E_sig",
+            "note": "design-stage values only; runtime unbuilt, not measured",
+        },
+        "table": {
+            "phi_hash": None, "function_count": 6,
+            "phi_values_sorted": [[0, 64], [1, 32], [2, 48], [3, 32], [4, 40], [5, 24]],
+            "symbolic_w": "toy_w : FunctionId -> N; 0->64, 1->32, 2->48, 3->32, 4->40, 5->24, other->0",
+            "reachability_set_hash": None, "table_agree": None,
+            "status": "toy weight table only; no phi, no TableAgree theorem",
+        },
+        "certificate": {
+            "format_version": "M1 Check.antt toy relation (not the real V(phi,E,pi,rho))",
+            "sha256": None, "analyzer_sha256": None, "checker_sha256": None,
+            "checker_kind": "relation", "dec_instance": False, "checker_verdict": None,
+            "per_function_entries": None, "indirect_sites": None, "probe_sites": None,
+            "tls_sites": None, "dynamic_stack_sites": None,
+            "probe_obligation": "in_span_plus_precheck_window (design; checker prototype Stage-C)",
+            "status": "toy Valid relation + valid_sound; Python rq1-stack-cert/1 reference checker passes 79/79 tests; no proved executable checker",
+        },
+        "proof": {
+            "stack_judgment": "toy_partial", "proof_manifest_sha256": None,
+            "axioms": [], "new_trusted_primitives": [],
+            "trusted_base_manifest_sha256": None, "side_condition_hash": None,
+            "side_conditions_ok": None,
+            "side_condition_scope": "toy explicit N <= premises on P0-P3; universal P2 threshold 8256; no forall-x Side instantiation",
+            "has_res_status": "unproved",
+            "has_res_status_detail": "proved for K_toy over legacy InToy (vacuous) and over inhabited InToyR (PortR; concrete leaf Keep_BR); arbitrary-K HasRes open",
+            "keep_b_link": False,
+            "status": "ToyProgram.intoy_uninhabited makes legacy-InToy theorems vacuous; PortR proves K_toy HasRes/Keep_BR over InToyR; ConcreteT1 proves leaf theorem1_leaf_toy; Vacuity proves T1Hyp empty and Keep_BE leaf false; main restricted Theorem1 still conditional on empty legacy InToy hyp",
+        },
+        "calls": {
+            "syscall_table_sha256": None, "syscalls_needed": None, "runtime_calls": None,
+            "handshake_calls": ["sysinfo", "getrlimit", "rt_sigprocmask(arg0=3)", "rt_sigaction", "exit_group"],
+            "new_syscalls": [],
+            "excluded_calls": ["prlimit64", "clone", "fork", "execve", "sigaltstack",
+                               "mprotect_on_own_stack", "mmap_growsdown"],
+            "seccomp_notes": None,
+            "status": "not applicable to the toy; runtime edits unbuilt in private copies",
+        },
+        "assumptions": assumed,
+        "residual_channels": residual_channels,
+        "handshake": {
+            "mechanism": "claimed_room_check_after_claim_stack_before_main",
+            "status": "proposed_not_implemented",
+            "min_claimed_room_expr": "B_root + E_rt + E_sig",
+            "reserve_bytes": 4112, "entry_bytes": 16, "bytes_above_path": 9216,
+            "room_algebra": {
+                "option_A": "S0 - r15 >= B_root + ENTRY_BYTES + E_sig",
+                "option_B": "S0 - C >= B_root + reserve + ENTRY_BYTES + E_sig",
+                "equivalent": True, "reserve_counted_once": True,
+                "entry_bytes_includes_thunk_and_return": True,
+            },
+            "effective_room_check_after_claim_stack": True,
+            "check_before_run_main": True,
+            "memory_check": False,
+            "outcome_on_failure": "H_fail_exit_excluded_from_claim (H_FAIL=125)",
+            "handshake_refusal_excluded_from_claim": True,
+            "handshake_code": "Handshake_code(E,B) obligation; L3 record defines shape, no inhabitant",
+            "handshake_ok": "Handshake_ok launch premise; L3 record over Input",
+            "new_syscalls": [],
+            "status_detail": "L3.antt proves room_A_to_B/room_B_to_A/room_equiv/handshake_form_b; source edits in D:\\rq1-work\\work-runtime unbuilt/unproved; main repo unchanged",
+        },
+        "reproduce": None,
+    }
+
+    tools = {
+        "python": {"version": platform.python_version(), "implementation": platform.python_implementation(),
+                   "platform": platform.platform()},
+        "antt_binary": antt_info,
+        "budget_prototype": {"path": "prototype/budget", "version": "prototype-2026-12-23",
+                             "tests_expected": EXPECTED_BUDGET_TESTS},
+        "certcheck_prototype": {"path": "prototype/cert-checker", "version": "0.1.0",
+                                "tests_expected": EXPECTED_CERT_TESTS},
+        "eval_harness": {"path": "prototype/eval/eval", "version": "dry-run-M1-2026-12-24",
+                         "expected_rows": {"total": 125, "pass": 69, "fail": 0, "blocked": 56}},
+        "manifest_generator": {"path": "prototype/manifest/gen_manifest.py"},
+        "toy_library": {"path": "m1/rattle/logic/stack/src", "modules": lib["module_count"],
+                        "declarations_static_total": lib["declarations_static_total"],
+                        "declarations_expected": EXPECTED_DECL_TOTAL},
+    }
+
+    checked = [
+        {"id": "library-static", "status": checks[0]["status"],
+         "note": f"{lib['module_count']} modules, {lib['declarations_static_total']} declarations (static scan matches reported per-module AnTT counts; NOT a typecheck)"},
+        {"id": "library-hygiene", "status": checks[1]["status"],
+         "note": "LF/no BOM/no CR; no axiom/postulate/opaque/sorry/admit; m1 tree byte-identical to rattle-src when present"},
+        {"id": "budget-prototype-tests", "status": checks[2]["status"], "note": "27/27 unittest OK"},
+        {"id": "cert-checker-prototype-tests", "status": checks[3]["status"], "note": "79/79 unittest OK (reference model, synthetic fixtures)"},
+        {"id": "manifest-generator", "status": checks[4]["status"],
+         "note": "gen_manifest.py exit 0; 21 declared modules + Lib; log_used False; residual ledger present"},
+        {"id": "eval-harness-dry-run", "status": checks[5]["status"],
+         "note": "125 rows: 69 pass, 0 fail, 56 blocked; make_manifest --verify OK; dry-run shape only"},
+        {"id": "file-hashes", "status": "pass",
+         "note": f"{len(files)} files hashed into manifest.json and checksums.sha256"},
+    ]
+
+    manifest = {
+        "artifact_manifest_version": 1,
+        "kind": "rq1-artifact-skeleton-manifest",
+        "stage": "M1-toy-partial-1341",
+        "generated": True,
+        "generated_by": "artifact/verify.py",
+        "note": ("Skeleton verification manifest (non-AnTT). Manifest version 0 section11 fields are "
+                 "design-stage and NOT the generated P3.5 STACK-BOUNDED.json. All 1341/22 counts are "
+                 "static scan matching reported per-module AnTT counts; verify.py never runs antt. "
+                 "Evaluation rows are dry-run only and not paper results."),
+        "tools": tools,
+        "checks": checks,
+        "library": lib,
+        "eval_rows": eval_info,
+        "manifest_generator": gen_info,
+        "files": files,
+        "checked": checked,
+        "assumed": assumed,
+        "residual_channels": residual_channels,
+        "open_obligations": open_obligations,
+        "section11": section11,
+    }
+
+    manifest_path = artifact / "manifest.json"
+    manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=True) + "\n",
+                             encoding="utf-8", newline="\n")
+
+    # ---- summary ----------------------------------------------------------
+    lines.append(f"[INFO] antt command (manual only): {WRAPPER_CMD}")
+    lines.append(f"[INFO] antt raw command: {ANSI_CMD}")
+    lines.append(f"[INFO] memory cap: 16 GiB Job Object via check-stack.ps1 (default -CapGb 16); "
+                 f"antt --memory-limit 8GiB; never 32GiB")
+    lines.append(f"[INFO] manifest: {manifest_path} ({manifest_path.stat().st_size} bytes)")
+    lines.append(f"[INFO] checksums: {checksums_path} ({len(checksums_lines)} files)")
+    lines.append(f"[INFO] eval results sha256={eval_info.get('results_sha256')} "
+                 f"manifest sha256={eval_info.get('manifest_sha256')} "
+                 f"matches_repo_sample={eval_info.get('matches_repo_sample_results')}")
+    all_ok = all(c["status"] in ("pass", "info") for c in checks)
+    lines.append(f"RESULT: {'PASS' if all_ok else 'FAIL'}")
+
+    text = "\n".join(lines)
+    print(text)
+    (artifact / "verify-output.txt").write_text(text + "\n", encoding="utf-8", newline="\n")
+    return 0 if all_ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

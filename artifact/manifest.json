@@ -1,0 +1,2142 @@
+{
+  "artifact_manifest_version": 1,
+  "kind": "rq1-artifact-skeleton-manifest",
+  "stage": "M1-toy-partial-1341",
+  "generated": true,
+  "generated_by": "artifact/verify.py",
+  "note": "Skeleton verification manifest (non-AnTT). Manifest version 0 section11 fields are design-stage and NOT the generated P3.5 STACK-BOUNDED.json. All 1341/22 counts are static scan matching reported per-module AnTT counts; verify.py never runs antt. Evaluation rows are dry-run only and not paper results.",
+  "tools": {
+    "python": {
+      "version": "3.13.14",
+      "implementation": "CPython",
+      "platform": "Windows-11-10.0.26200-SP0"
+    },
+    "antt_binary": {
+      "path": "D:\\rq1-work\\target\\debug\\antt.exe",
+      "exists": true,
+      "sha256": "6ad7d881ea40696f22ba29d76beefc12fbfe9cf84bb3ad5c3db51f0371ddd410",
+      "bytes": 123121078,
+      "invoked": false
+    },
+    "budget_prototype": {
+      "path": "prototype/budget",
+      "version": "prototype-2026-12-23",
+      "tests_expected": 27
+    },
+    "certcheck_prototype": {
+      "path": "prototype/cert-checker",
+      "version": "0.1.0",
+      "tests_expected": 79
+    },
+    "eval_harness": {
+      "path": "prototype/eval/eval",
+      "version": "dry-run-M1-2026-12-24",
+      "expected_rows": {
+        "total": 125,
+        "pass": 69,
+        "fail": 0,
+        "blocked": 56
+      }
+    },
+    "manifest_generator": {
+      "path": "prototype/manifest/gen_manifest.py"
+    },
+    "toy_library": {
+      "path": "m1/rattle/logic/stack/src",
+      "modules": 22,
+      "declarations_static_total": 1341,
+      "declarations_expected": 1341
+    }
+  },
+  "checks": [
+    {
+      "id": "library-static",
+      "status": "pass",
+      "expected": "22 modules, 1341 declarations (static scan matches reported per-module counts)",
+      "actual": "22 modules, 1341 declarations",
+      "detail": "Lib exports 21 modules; mismatches=none"
+    },
+    {
+      "id": "library-hygiene",
+      "status": "pass",
+      "expected": "LF-only/no BOM, zero forbidden keywords, m1 tree == rattle-src tree (when present)",
+      "actual": "bad_bytes=0, forbidden=0, rattle_tree_identical=True",
+      "detail": "m1/rattle/logic/stack/src vs D:\\rq1-work\\rattle-src\\rattle\\logic\\stack\\src"
+    },
+    {
+      "id": "budget-prototype-tests",
+      "status": "pass",
+      "expected": "27/27 OK",
+      "actual": "27/27 tests, exit 0",
+      "detail": "python -m unittest discover -s tests (cwd prototype/budget)"
+    },
+    {
+      "id": "cert-checker-prototype-tests",
+      "status": "pass",
+      "expected": "79/79 OK",
+      "actual": "79/79 tests, exit 0",
+      "detail": "python -m unittest discover -s tests (cwd prototype/cert-checker)"
+    },
+    {
+      "id": "manifest-generator",
+      "status": "pass",
+      "expected": "exit 0; modules_declared 21 (+Lib = 22); log_used False; residual_channels present",
+      "actual": "exit 0; modules_declared=21; log_used=False; source_scan_sum=1311 (heuristic; calibrated scan=1341)",
+      "detail": "stage label=M1-toy-L3 (stale 'M1-toy-L3' label from generator); stack_overflow=OPEN_PENDING_HAS_RES"
+    },
+    {
+      "id": "eval-harness-dry-run",
+      "status": "pass",
+      "expected": "125 rows (69 pass, 0 fail, 56 blocked); manifest verify OK",
+      "actual": "125 rows (69 pass, 0 fail, 56 blocked)",
+      "detail": "staged from prototype/eval/eval + prototype/budget + prototype/cert-checker; results matches repo sample=True; manifest_verify=manifest OK: 125 rows (69 pass, 0 fail, 56 blocked); residual_channels=8; stack_overflow=OPEN_PENDING_HAS_RES"
+    },
+    {
+      "id": "antt-check",
+      "status": "info",
+      "expected": "manual only: 22 modules, 1341 declarations admitted, 0 rejected, 0 holes (expected; NOT run here)",
+      "actual": "NOT RUN by verify.py (antt never invoked)",
+      "detail": "manual wrapper: powershell -NoProfile -File D:\\rq1-work\\check-stack.ps1 -Tree D:\\rq1-work\\rattle-src\\rattle"
+    },
+    {
+      "id": "antt-binary",
+      "status": "info",
+      "expected": "D:\\rq1-work\\target\\debug\\antt.exe present (hashed, not executed)",
+      "actual": "exists=True, sha256=6ad7d881ea40696f..."
+    }
+  ],
+  "library": {
+    "source_dir": "m1/rattle/logic/stack/src",
+    "module_count": 22,
+    "lib_exported_modules": 21,
+    "lib_exported": [
+      "Allow",
+      "Check",
+      "ConcreteT1",
+      "HasRes",
+      "InToyFix",
+      "KeepBE",
+      "L2Sim",
+      "L2SimInhabit",
+      "L3",
+      "PortR",
+      "Replay",
+      "ResJudge",
+      "StackMachine",
+      "Term",
+      "Theorem1",
+      "Theorem1Closed",
+      "Theorem1L3",
+      "Toy",
+      "ToyProgram",
+      "Vacuity",
+      "Witness"
+    ],
+    "lib_exports_match": true,
+    "per_module_static": {
+      "Allow": 6,
+      "Check": 111,
+      "ConcreteT1": 87,
+      "HasRes": 90,
+      "InToyFix": 62,
+      "KeepBE": 89,
+      "L2Sim": 54,
+      "L2SimInhabit": 47,
+      "L3": 50,
+      "Lib": 0,
+      "PortR": 171,
+      "Replay": 85,
+      "ResJudge": 4,
+      "StackMachine": 72,
+      "Term": 70,
+      "Theorem1": 16,
+      "Theorem1Closed": 12,
+      "Theorem1L3": 7,
+      "Toy": 124,
+      "ToyProgram": 35,
+      "Vacuity": 92,
+      "Witness": 57
+    },
+    "per_module_expected": {
+      "Allow": 6,
+      "Check": 111,
+      "ConcreteT1": 87,
+      "HasRes": 90,
+      "InToyFix": 62,
+      "KeepBE": 89,
+      "L2Sim": 54,
+      "L2SimInhabit": 47,
+      "L3": 50,
+      "Lib": 0,
+      "PortR": 171,
+      "Replay": 85,
+      "ResJudge": 4,
+      "StackMachine": 72,
+      "Term": 70,
+      "Theorem1": 16,
+      "Theorem1Closed": 12,
+      "Theorem1L3": 7,
+      "Toy": 124,
+      "ToyProgram": 35,
+      "Vacuity": 92,
+      "Witness": 57
+    },
+    "declarations_static_total": 1341,
+    "expected_declarations_total": 1341,
+    "mismatch": {},
+    "extra_files": [],
+    "static_ok": true,
+    "hygiene": {
+      "lf_only": true,
+      "bad_bytes": [],
+      "forbidden_hits": [],
+      "no_forbidden_keywords": true
+    },
+    "rattle_tree": {
+      "tree": "D:\\rq1-work\\rattle-src\\rattle",
+      "available": true,
+      "identical": true,
+      "mismatched": [],
+      "missing_in_tree": [],
+      "extra_in_tree": []
+    }
+  },
+  "eval_rows": {
+    "exit_code": 0,
+    "summary": {
+      "rows_total": 125,
+      "pass": 69,
+      "fail": 0,
+      "blocked": 56
+    },
+    "per_experiment": {
+      "E1'": {
+        "pass": 0,
+        "fail": 0,
+        "blocked": 32
+      },
+      "E10'": {
+        "pass": 0,
+        "fail": 0,
+        "blocked": 1
+      },
+      "E11'": {
+        "pass": 1,
+        "fail": 0,
+        "blocked": 11
+      },
+      "E12'": {
+        "pass": 1,
+        "fail": 0,
+        "blocked": 1
+      },
+      "E2'": {
+        "pass": 0,
+        "fail": 0,
+        "blocked": 3
+      },
+      "E3'": {
+        "pass": 0,
+        "fail": 0,
+        "blocked": 2
+      },
+      "E4'": {
+        "pass": 17,
+        "fail": 0,
+        "blocked": 1
+      },
+      "E5'": {
+        "pass": 0,
+        "fail": 0,
+        "blocked": 1
+      },
+      "E6'": {
+        "pass": 1,
+        "fail": 0,
+        "blocked": 1
+      },
+      "E7'": {
+        "pass": 0,
+        "fail": 0,
+        "blocked": 1
+      },
+      "E7'/E11'": {
+        "pass": 49,
+        "fail": 0,
+        "blocked": 0
+      },
+      "E8'": {
+        "pass": 0,
+        "fail": 0,
+        "blocked": 1
+      },
+      "E9'": {
+        "pass": 0,
+        "fail": 0,
+        "blocked": 1
+      }
+    },
+    "rows": [
+      {
+        "id": "E1-COVERAGE",
+        "experiment": "E1'",
+        "status": "blocked",
+        "actual": "blocked: no compiled Rattle binary (only antt.exe exists under D:\\rq1-work\\target); no real x86-64 ELF from the Rattle backend; analyzer/verifier (build/interface/contracts/theorem/verdict/logic) pipeline and codegen configs absent; toy 6-function library is not valid for E1' (evaluation-plan 0/14)"
+      },
+      {
+        "id": "E1-M1",
+        "experiment": "E1'",
+        "status": "blocked",
+        "actual": "blocked: no compiled Rattle binary (only antt.exe exists under D:\\rq1-work\\target); no real x86-64 ELF from the Rattle backend; analyzer/verifier (build/interface/contracts/theorem/verdict/logic) pipeline and codegen configs absent; microbenchmark source and 4-config images absent"
+      },
+      {
+        "id": "E1-M2",
+        "experiment": "E1'",
+        "status": "blocked",
+        "actual": "blocked: no compiled Rattle binary (only antt.exe exists under D:\\rq1-work\\target); no real x86-64 ELF from the Rattle backend; analyzer/verifier (build/interface/contracts/theorem/verdict/logic) pipeline and codegen configs absent; microbenchmark source and 4-config images absent"
+      },
+      {
+        "id": "E1-M3",
+        "experiment": "E1'",
+        "status": "blocked",
+        "actual": "blocked: no compiled Rattle binary (only antt.exe exists under D:\\rq1-work\\target); no real x86-64 ELF from the Rattle backend; analyzer/verifier (build/interface/contracts/theorem/verdict/logic) pipeline and codegen configs absent; microbenchmark source and 4-config images absent"
+      },
+      {
+        "id": "E1-M4",
+        "experiment": "E1'",
+        "status": "blocked",
+        "actual": "blocked: no compiled Rattle binary (only antt.exe exists under D:\\rq1-work\\target); no real x86-64 ELF from the Rattle backend; analyzer/verifier (build/interface/contracts/theorem/verdict/logic) pipeline and codegen configs absent; microbenchmark source and 4-config images absent"
+      },
+      {
+        "id": "E1-M5",
+        "experiment": "E1'",
+        "status": "blocked",
+        "actual": "blocked: no compiled Rattle binary (only antt.exe exists under D:\\rq1-work\\target); no real x86-64 ELF from the Rattle backend; analyzer/verifier (build/interface/contracts/theorem/verdict/logic) pipeline and codegen configs absent; microbenchmark source and 4-config images absent"
+      },
+      {
+        "id": "E1-M6",
+        "experiment": "E1'",
+        "status": "blocked",
+        "actual": "blocked: no compiled Rattle binary (only antt.exe exists under D:\\rq1-work\\target); no real x86-64 ELF from the Rattle backend; analyzer/verifier (build/interface/contracts/theorem/verdict/logic) pipeline and codegen configs absent; microbenchmark source and 4-config images absent"
+      },
+      {
+        "id": "E1-M7",
+        "experiment": "E1'",
+        "status": "blocked",
+        "actual": "blocked: no compiled Rattle binary (only antt.exe exists under D:\\rq1-work\\target); no real x86-64 ELF from the Rattle backend; analyzer/verifier (build/interface/contracts/theorem/verdict/logic) pipeline and codegen configs absent; microbenchmark source and 4-config images absent"
+      },
+      {
+        "id": "E1-M8",
+        "experiment": "E1'",
+        "status": "blocked",
+        "actual": "blocked: no compiled Rattle binary (only antt.exe exists under D:\\rq1-work\\target); no real x86-64 ELF from the Rattle backend; analyzer/verifier (build/interface/contracts/theorem/verdict/logic) pipeline and codegen configs absent; microbenchmark source and 4-config images absent"
+      },
+      {
+        "id": "E1-M9",
+        "experiment": "E1'",
+        "status": "blocked",
+        "actual": "blocked: no compiled Rattle binary (only antt.exe exists under D:\\rq1-work\\target); no real x86-64 ELF from the Rattle backend; analyzer/verifier (build/interface/contracts/theorem/verdict/logic) pipeline and codegen configs absent; microbenchmark source and 4-config images absent"
+      },
+      {
+        "id": "E1-M10",
+        "experiment": "E1'",
+        "status": "blocked",
+        "actual": "blocked: no compiled Rattle binary (only antt.exe exists under D:\\rq1-work\\target); no real x86-64 ELF from the Rattle backend; analyzer/verifier (build/interface/contracts/theorem/verdict/logic) pipeline and codegen configs absent; microbenchmark source and 4-config images absent"
+      },
+      {
+        "id": "E1-M11",
+        "experiment": "E1'",
+        "status": "blocked",
+        "actual": "blocked: no compiled Rattle binary (only antt.exe exists under D:\\rq1-work\\target); no real x86-64 ELF from the Rattle backend; analyzer/verifier (build/interface/contracts/theorem/verdict/logic) pipeline and codegen configs absent; microbenchmark source and 4-config images absent"
+      },
+      {
+        "id": "E1-M12",
+        "experiment": "E1'",
+        "status": "blocked",
+        "actual": "blocked: no compiled Rattle binary (only antt.exe exists under D:\\rq1-work\\target); no real x86-64 ELF from the Rattle backend; analyzer/verifier (build/interface/contracts/theorem/verdict/logic) pipeline and codegen configs absent; microbenchmark source and 4-config images absent"
+      },
+      {
+        "id": "E1-M13",
+        "experiment": "E1'",
+        "status": "blocked",
+        "actual": "blocked: no compiled Rattle binary (only antt.exe exists under D:\\rq1-work\\target); no real x86-64 ELF from the Rattle backend; analyzer/verifier (build/interface/contracts/theorem/verdict/logic) pipeline and codegen configs absent; microbenchmark source and 4-config images absent"
+      },
+      {
+        "id": "E1-M14",
+        "experiment": "E1'",
+        "status": "blocked",
+        "actual": "blocked: no compiled Rattle binary (only antt.exe exists under D:\\rq1-work\\target); no real x86-64 ELF from the Rattle backend; analyzer/verifier (build/interface/contracts/theorem/verdict/logic) pipeline and codegen configs absent; microbenchmark source and 4-config images absent"
+      },
+      {
+        "id": "E1-M15",
+        "experiment": "E1'",
+        "status": "blocked",
+        "actual": "blocked: no compiled Rattle binary (only antt.exe exists under D:\\rq1-work\\target); no real x86-64 ELF from the Rattle backend; analyzer/verifier (build/interface/contracts/theorem/verdict/logic) pipeline and codegen configs absent; microbenchmark source and 4-config images absent"
+      },
+      {
+        "id": "E1-M16",
+        "experiment": "E1'",
+        "status": "blocked",
+        "actual": "blocked: no compiled Rattle binary (only antt.exe exists under D:\\rq1-work\\target); no real x86-64 ELF from the Rattle backend; analyzer/verifier (build/interface/contracts/theorem/verdict/logic) pipeline and codegen configs absent; microbenchmark source and 4-config images absent"
+      },
+      {
+        "id": "E1-M17",
+        "experiment": "E1'",
+        "status": "blocked",
+        "actual": "blocked: no compiled Rattle binary (only antt.exe exists under D:\\rq1-work\\target); no real x86-64 ELF from the Rattle backend; analyzer/verifier (build/interface/contracts/theorem/verdict/logic) pipeline and codegen configs absent; microbenchmark source and 4-config images absent"
+      },
+      {
+        "id": "E1-M18",
+        "experiment": "E1'",
+        "status": "blocked",
+        "actual": "blocked: no compiled Rattle binary (only antt.exe exists under D:\\rq1-work\\target); no real x86-64 ELF from the Rattle backend; analyzer/verifier (build/interface/contracts/theorem/verdict/logic) pipeline and codegen configs absent; microbenchmark source and 4-config images absent"
+      },
+      {
+        "id": "E1-M19",
+        "experiment": "E1'",
+        "status": "blocked",
+        "actual": "blocked: no compiled Rattle binary (only antt.exe exists under D:\\rq1-work\\target); no real x86-64 ELF from the Rattle backend; analyzer/verifier (build/interface/contracts/theorem/verdict/logic) pipeline and codegen configs absent; microbenchmark source and 4-config images absent"
+      },
+      {
+        "id": "E1-M20",
+        "experiment": "E1'",
+        "status": "blocked",
+        "actual": "blocked: no compiled Rattle binary (only antt.exe exists under D:\\rq1-work\\target); no real x86-64 ELF from the Rattle backend; analyzer/verifier (build/interface/contracts/theorem/verdict/logic) pipeline and codegen configs absent; microbenchmark source and 4-config images absent"
+      },
+      {
+        "id": "E1-M21",
+        "experiment": "E1'",
+        "status": "blocked",
+        "actual": "blocked: no compiled Rattle binary (only antt.exe exists under D:\\rq1-work\\target); no real x86-64 ELF from the Rattle backend; analyzer/verifier (build/interface/contracts/theorem/verdict/logic) pipeline and codegen configs absent; microbenchmark source and 4-config images absent"
+      },
+      {
+        "id": "E1-M22",
+        "experiment": "E1'",
+        "status": "blocked",
+        "actual": "blocked: no compiled Rattle binary (only antt.exe exists under D:\\rq1-work\\target); no real x86-64 ELF from the Rattle backend; analyzer/verifier (build/interface/contracts/theorem/verdict/logic) pipeline and codegen configs absent; microbenchmark source and 4-config images absent"
+      },
+      {
+        "id": "E1-M23",
+        "experiment": "E1'",
+        "status": "blocked",
+        "actual": "blocked: no compiled Rattle binary (only antt.exe exists under D:\\rq1-work\\target); no real x86-64 ELF from the Rattle backend; analyzer/verifier (build/interface/contracts/theorem/verdict/logic) pipeline and codegen configs absent; microbenchmark source and 4-config images absent"
+      },
+      {
+        "id": "E1-R1",
+        "experiment": "E1'",
+        "status": "blocked",
+        "actual": "blocked: no compiled Rattle binary (only antt.exe exists under D:\\rq1-work\\target); no real x86-64 ELF from the Rattle backend; analyzer/verifier (build/interface/contracts/theorem/verdict/logic) pipeline and codegen configs absent; corpus images/inputs absent"
+      },
+      {
+        "id": "E1-R2",
+        "experiment": "E1'",
+        "status": "blocked",
+        "actual": "blocked: no compiled Rattle binary (only antt.exe exists under D:\\rq1-work\\target); no real x86-64 ELF from the Rattle backend; analyzer/verifier (build/interface/contracts/theorem/verdict/logic) pipeline and codegen configs absent; corpus images/inputs absent"
+      },
+      {
+        "id": "E1-R3",
+        "experiment": "E1'",
+        "status": "blocked",
+        "actual": "blocked: no compiled Rattle binary (only antt.exe exists under D:\\rq1-work\\target); no real x86-64 ELF from the Rattle backend; analyzer/verifier (build/interface/contracts/theorem/verdict/logic) pipeline and codegen configs absent; corpus images/inputs absent"
+      },
+      {
+        "id": "E1-R4",
+        "experiment": "E1'",
+        "status": "blocked",
+        "actual": "blocked: no compiled Rattle binary (only antt.exe exists under D:\\rq1-work\\target); no real x86-64 ELF from the Rattle backend; analyzer/verifier (build/interface/contracts/theorem/verdict/logic) pipeline and codegen configs absent; corpus images/inputs absent"
+      },
+      {
+        "id": "E1-R5",
+        "experiment": "E1'",
+        "status": "blocked",
+        "actual": "blocked: no compiled Rattle binary (only antt.exe exists under D:\\rq1-work\\target); no real x86-64 ELF from the Rattle backend; analyzer/verifier (build/interface/contracts/theorem/verdict/logic) pipeline and codegen configs absent; corpus images/inputs absent"
+      },
+      {
+        "id": "E1-R6",
+        "experiment": "E1'",
+        "status": "blocked",
+        "actual": "blocked: no compiled Rattle binary (only antt.exe exists under D:\\rq1-work\\target); no real x86-64 ELF from the Rattle backend; analyzer/verifier (build/interface/contracts/theorem/verdict/logic) pipeline and codegen configs absent; corpus images/inputs absent"
+      },
+      {
+        "id": "E1-R7",
+        "experiment": "E1'",
+        "status": "blocked",
+        "actual": "blocked: no compiled Rattle binary (only antt.exe exists under D:\\rq1-work\\target); no real x86-64 ELF from the Rattle backend; analyzer/verifier (build/interface/contracts/theorem/verdict/logic) pipeline and codegen configs absent; corpus images/inputs absent"
+      },
+      {
+        "id": "E1-R8",
+        "experiment": "E1'",
+        "status": "blocked",
+        "actual": "blocked: no compiled Rattle binary (only antt.exe exists under D:\\rq1-work\\target); no real x86-64 ELF from the Rattle backend; analyzer/verifier (build/interface/contracts/theorem/verdict/logic) pipeline and codegen configs absent; corpus images/inputs absent"
+      },
+      {
+        "id": "E2-TEETH",
+        "experiment": "E2'",
+        "status": "blocked",
+        "actual": "blocked: no compiled Rattle binary (only antt.exe exists under D:\\rq1-work\\target); no real x86-64 ELF from the Rattle backend; analyzer/verifier (build/interface/contracts/theorem/verdict/logic) pipeline and codegen configs absent; pre_res verifier, W-* corpus and compiled executables absent"
+      },
+      {
+        "id": "E2-LEGIT",
+        "experiment": "E2'",
+        "status": "blocked",
+        "actual": "blocked: no compiled Rattle binary (only antt.exe exists under D:\\rq1-work\\target); no real x86-64 ELF from the Rattle backend; analyzer/verifier (build/interface/contracts/theorem/verdict/logic) pipeline and codegen configs absent; no real corpus build or analysis pipeline"
+      },
+      {
+        "id": "E2-RESIDUALS",
+        "experiment": "E2'",
+        "status": "blocked",
+        "actual": "blocked: no compiled Rattle binary (only antt.exe exists under D:\\rq1-work\\target); no real x86-64 ELF from the Rattle backend; analyzer/verifier (build/interface/contracts/theorem/verdict/logic) pipeline and codegen configs absent; MIR Explanation/trace tooling absent"
+      },
+      {
+        "id": "E3-FUZZ",
+        "experiment": "E3'",
+        "status": "blocked",
+        "actual": "blocked: no real x86-64 ELF from the Rattle backend; no compiled Rattle binary; QEMU/Unicorn HWM observer not built; executable checker only on synthetic fixtures"
+      },
+      {
+        "id": "E3-MUTANTS",
+        "experiment": "E3'",
+        "status": "blocked",
+        "actual": "blocked: no 40 baseline images; mutation/equivalence scripts not present in artifacts; synthetic fixtures are not the 40-image corpus"
+      },
+      {
+        "id": "E4-TOY-CHECK-753",
+        "experiment": "E4'",
+        "status": "pass",
+        "actual": "RattleStack: 15 module(s), 753 declaration(s) admitted, 0 not, 0 rejected, 0 holes"
+      },
+      {
+        "id": "E4-TOY-PER-MODULE",
+        "experiment": "E4'",
+        "status": "pass",
+        "actual": "sum=753; Allow=6, Check=111, HasRes=89, L2Sim=54, L3=50, Lib=0, Replay=79, ResJudge=4, StackMachine=72, Term=70, Theorem1=16, Theorem1Closed=14, Theorem1L3=7, Toy=124, Witness=57"
+      },
+      {
+        "id": "E4-PHI-HASH",
+        "experiment": "E4'",
+        "status": "pass",
+        "actual": "canonical: [[0,64],[1,32],[2,48],[3,32],[4,40],[5,24]]; phi_hash: 936c608ce1398783d6b44497ad2ce13883dbff272eda79d8bb73ec5fb9003d2e"
+      },
+      {
+        "id": "E4-P0-POS-96",
+        "experiment": "E4'",
+        "status": "pass",
+        "actual": "PASS (exit 0)"
+      },
+      {
+        "id": "E4-P0-NEG-95",
+        "experiment": "E4'",
+        "status": "pass",
+        "actual": "FAIL (exit 1)"
+      },
+      {
+        "id": "E4-P0-NEG-64",
+        "experiment": "E4'",
+        "status": "pass",
+        "actual": "FAIL (exit 1)"
+      },
+      {
+        "id": "E4-P1-POS-112",
+        "experiment": "E4'",
+        "status": "pass",
+        "actual": "PASS (exit 0)"
+      },
+      {
+        "id": "E4-P1-NEG-111",
+        "experiment": "E4'",
+        "status": "pass",
+        "actual": "FAIL (exit 1)"
+      },
+      {
+        "id": "E4-P2-POS-192",
+        "experiment": "E4'",
+        "status": "pass",
+        "actual": "PASS (exit 0)"
+      },
+      {
+        "id": "E4-P2-NEG-191",
+        "experiment": "E4'",
+        "status": "pass",
+        "actual": "FAIL (exit 1)"
+      },
+      {
+        "id": "E4-P2-UNIV-POS-8256",
+        "experiment": "E4'",
+        "status": "pass",
+        "actual": "PASS (exit 0)"
+      },
+      {
+        "id": "E4-P2-UNIV-NEG-8255",
+        "experiment": "E4'",
+        "status": "pass",
+        "actual": "FAIL (exit 1)"
+      },
+      {
+        "id": "E4-P3-POS-104",
+        "experiment": "E4'",
+        "status": "pass",
+        "actual": "PASS (exit 0)"
+      },
+      {
+        "id": "E4-P3-NEG-103",
+        "experiment": "E4'",
+        "status": "pass",
+        "actual": "FAIL (exit 1)"
+      },
+      {
+        "id": "E4-GRAMMAR-CANON",
+        "experiment": "E4'",
+        "status": "pass",
+        "actual": "2 + w(0) + x * w(3)"
+      },
+      {
+        "id": "E4-GUARD-REJECT",
+        "experiment": "E4'",
+        "status": "pass",
+        "actual": "exit 2 with E_UNGUARDED_SUB"
+      },
+      {
+        "id": "E4-BUDGET-SUITE",
+        "experiment": "E4'",
+        "status": "pass",
+        "actual": "Ran 27 tests, OK (exit 0)"
+      },
+      {
+        "id": "E4-TIMING",
+        "experiment": "E4'",
+        "status": "blocked",
+        "actual": "blocked: no compiled Rattle binary (only antt.exe exists under D:\\rq1-work\\target); no real x86-64 ELF from the Rattle backend; analyzer/verifier (build/interface/contracts/theorem/verdict/logic) pipeline and codegen configs absent; runtime preamble unbuilt; verifier CLI steps and real images absent"
+      },
+      {
+        "id": "E5-FAILURE-UX",
+        "experiment": "E5'",
+        "status": "blocked",
+        "actual": "blocked: no compiled Rattle binary (only antt.exe exists under D:\\rq1-work\\target); no real x86-64 ELF from the Rattle backend; analyzer/verifier (build/interface/contracts/theorem/verdict/logic) pipeline and codegen configs absent; diagnostics pipeline and reader study absent"
+      },
+      {
+        "id": "E6-TOY-DECL",
+        "experiment": "E6'",
+        "status": "pass",
+        "actual": "753 admitted / 15 modules; 0 rejected; 0 holes"
+      },
+      {
+        "id": "E6-CONFIGS",
+        "experiment": "E6'",
+        "status": "blocked",
+        "actual": "blocked: no compiled Rattle binary (only antt.exe exists under D:\\rq1-work\\target); no real x86-64 ELF from the Rattle backend; analyzer/verifier (build/interface/contracts/theorem/verdict/logic) pipeline and codegen configs absent; no codegen configs, images, certificates or analyzer"
+      },
+      {
+        "id": "E7-SUITE",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "Ran 79 tests, OK (exit 0)"
+      },
+      {
+        "id": "E7-A1",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "reject:hash_mismatch; reject:interval_inconsistent; reject:hash_mismatch; reject:interval_inconsistent"
+      },
+      {
+        "id": "E7-A2",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "reject:hash_mismatch; reject:target_unknown"
+      },
+      {
+        "id": "E7-A3",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "reject:probe_missing; reject:probe_order; reject:probe_unexpected"
+      },
+      {
+        "id": "E7-A4",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "reject:hash_mismatch; reject:missing_pc; reject:missing_pc"
+      },
+      {
+        "id": "E7-A5",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "reject:frame_bound; accept"
+      },
+      {
+        "id": "E7-A6",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "reject:hash_mismatch"
+      },
+      {
+        "id": "E7-A7",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "reject:elf_bounds; reject:hash_mismatch; reject:elf_bounds; reject:hash_mismatch"
+      },
+      {
+        "id": "E7-A8",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "reject:decode_mid"
+      },
+      {
+        "id": "E7-A9",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "reject:ifunc"
+      },
+      {
+        "id": "E7-A10",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "reject:init_code"
+      },
+      {
+        "id": "E7-A11",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "reject:writable_text; reject:writable_text"
+      },
+      {
+        "id": "E7-A12",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "accept; accept"
+      },
+      {
+        "id": "E7-A13",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "accept"
+      },
+      {
+        "id": "E7-A14",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "reject:resource_limit"
+      },
+      {
+        "id": "E7-A15",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "reject:interval_inconsistent; reject:interval_inconsistent"
+      },
+      {
+        "id": "E7-A16",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "reject:indirect_empty; reject:indirect_empty"
+      },
+      {
+        "id": "E7-A17",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "accept; reject:target_closure; accept"
+      },
+      {
+        "id": "E7-A18",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "reject:frame_bound"
+      },
+      {
+        "id": "E7-A19",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "reject:hash_mismatch; reject:rsp_underflow"
+      },
+      {
+        "id": "E7-A20",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "reject:ret_offset"
+      },
+      {
+        "id": "E7-A21",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "reject:align"
+      },
+      {
+        "id": "E7-A22",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "reject:red_zone_call"
+      },
+      {
+        "id": "E7-A23",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "reject:window_exceeded"
+      },
+      {
+        "id": "E7-A24",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "accept; reject:probe_missing"
+      },
+      {
+        "id": "E7-A25",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "reject:probe_order; reject:probe_gap"
+      },
+      {
+        "id": "E7-A26",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "reject:probe_predecessor"
+      },
+      {
+        "id": "E7-A27",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "reject:budget_mismatch; reject:budget_mismatch; reject:budget_mismatch; reject:budget_mismatch; reject:budget_mismatch"
+      },
+      {
+        "id": "E7-A28",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "reject:fp_unknown"
+      },
+      {
+        "id": "E7-A29",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "reject:unsupported_rsp"
+      },
+      {
+        "id": "E7-A30",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "reject:noncanonical; reject:noncanonical; reject:noncanonical; reject:malformed; reject:malformed; reject:malformed; reject:malformed"
+      },
+      {
+        "id": "E7-A31",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "reject:hash_mismatch"
+      },
+      {
+        "id": "E7-A32",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "reject:hash_mismatch; reject:decode_overrun; accept"
+      },
+      {
+        "id": "E7-P1",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "accept"
+      },
+      {
+        "id": "E7-P2",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "none"
+      },
+      {
+        "id": "E7-P3",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "accept"
+      },
+      {
+        "id": "E7-P4",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "accept"
+      },
+      {
+        "id": "E7-P5",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "accept"
+      },
+      {
+        "id": "E7-P6",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "accept"
+      },
+      {
+        "id": "E7-P7",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "accept"
+      },
+      {
+        "id": "E7-P8",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "accept"
+      },
+      {
+        "id": "E7-P9",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "accept"
+      },
+      {
+        "id": "E7-P10",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "accept"
+      },
+      {
+        "id": "E7-P11",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "accept"
+      },
+      {
+        "id": "E7-P12",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "accept; accept; accept; accept"
+      },
+      {
+        "id": "E7-P13",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "accept"
+      },
+      {
+        "id": "E7-P14",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "accept"
+      },
+      {
+        "id": "E7-P15",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "accept; accept; reject:indirect_empty"
+      },
+      {
+        "id": "E7-P16",
+        "experiment": "E7'/E11'",
+        "status": "pass",
+        "actual": "reject:probe_order; reject:probe_unexpected; reject:probe_order"
+      },
+      {
+        "id": "E7-REAL-ELF",
+        "experiment": "E7'",
+        "status": "blocked",
+        "actual": "blocked: no real x86-64 ELF from the Rattle backend; no compiled Rattle binary; real stack-check binary absent; prototype ran synthetic ET_DYN fixtures only (rows E7-A*/E7-P*)"
+      },
+      {
+        "id": "E8-PRECISION",
+        "experiment": "E8'",
+        "status": "blocked",
+        "actual": "blocked: no compiled Rattle binary (only antt.exe exists under D:\\rq1-work\\target); no real x86-64 ELF from the Rattle backend; analyzer/verifier (build/interface/contracts/theorem/verdict/logic) pipeline and codegen configs absent; HWM oracle, analyzer, real corpus and external baselines absent"
+      },
+      {
+        "id": "E9-DISPATCH",
+        "experiment": "E9'",
+        "status": "blocked",
+        "actual": "blocked: no compiled Rattle binary (only antt.exe exists under D:\\rq1-work\\target); no real x86-64 ELF from the Rattle backend; analyzer/verifier (build/interface/contracts/theorem/verdict/logic) pipeline and codegen configs absent; real indirect-site programs, analyzer target sets and branch tracing absent"
+      },
+      {
+        "id": "E10-INTERFACE",
+        "experiment": "E10'",
+        "status": "blocked",
+        "actual": "blocked: no compiled Rattle binary (only antt.exe exists under D:\\rq1-work\\target); no real x86-64 ELF from the Rattle backend; analyzer/verifier (build/interface/contracts/theorem/verdict/logic) pipeline and codegen configs absent; allowance-indexed contract pipeline, files and writers absent"
+      },
+      {
+        "id": "E11-TABLETOP",
+        "experiment": "E11'",
+        "status": "blocked",
+        "actual": "blocked: tabletop is a manual non-execution mapping not produced by this harness; runtime preamble unbuilt/unproved; STACK-BOUNDED handshake status proposed_not_implemented"
+      },
+      {
+        "id": "E11-H-1",
+        "experiment": "E11'",
+        "status": "blocked",
+        "actual": "blocked: runtime unbuilt; handshake preamble unbuilt (source edits in D:\\rq1-work\\runtime-handshake unbuilt/unproved); no compiled Rattle binary; Handshake_code/Handshake_ok open"
+      },
+      {
+        "id": "E11-H-2",
+        "experiment": "E11'",
+        "status": "blocked",
+        "actual": "blocked: runtime unbuilt; handshake preamble unbuilt (source edits in D:\\rq1-work\\runtime-handshake unbuilt/unproved); no compiled Rattle binary; Handshake_code/Handshake_ok open"
+      },
+      {
+        "id": "E11-H-3",
+        "experiment": "E11'",
+        "status": "blocked",
+        "actual": "blocked: runtime unbuilt; handshake preamble unbuilt (source edits in D:\\rq1-work\\runtime-handshake unbuilt/unproved); no compiled Rattle binary; Handshake_code/Handshake_ok open"
+      },
+      {
+        "id": "E11-H-4",
+        "experiment": "E11'",
+        "status": "blocked",
+        "actual": "blocked: runtime unbuilt; handshake preamble unbuilt (source edits in D:\\rq1-work\\runtime-handshake unbuilt/unproved); no compiled Rattle binary; Handshake_code/Handshake_ok open"
+      },
+      {
+        "id": "E11-H-5",
+        "experiment": "E11'",
+        "status": "blocked",
+        "actual": "blocked: runtime unbuilt; handshake preamble unbuilt (source edits in D:\\rq1-work\\runtime-handshake unbuilt/unproved); no compiled Rattle binary; Handshake_code/Handshake_ok open"
+      },
+      {
+        "id": "E11-H-6",
+        "experiment": "E11'",
+        "status": "blocked",
+        "actual": "blocked: runtime unbuilt; handshake preamble unbuilt (source edits in D:\\rq1-work\\runtime-handshake unbuilt/unproved); no compiled Rattle binary; Handshake_code/Handshake_ok open"
+      },
+      {
+        "id": "E11-H-7",
+        "experiment": "E11'",
+        "status": "blocked",
+        "actual": "blocked: runtime unbuilt; handshake preamble unbuilt (source edits in D:\\rq1-work\\runtime-handshake unbuilt/unproved); no compiled Rattle binary; Handshake_code/Handshake_ok open"
+      },
+      {
+        "id": "E11-H-8",
+        "experiment": "E11'",
+        "status": "blocked",
+        "actual": "blocked: runtime unbuilt; handshake preamble unbuilt (source edits in D:\\rq1-work\\runtime-handshake unbuilt/unproved); no compiled Rattle binary; Handshake_code/Handshake_ok open"
+      },
+      {
+        "id": "E11-H-9",
+        "experiment": "E11'",
+        "status": "blocked",
+        "actual": "blocked: runtime unbuilt; handshake preamble unbuilt (source edits in D:\\rq1-work\\runtime-handshake unbuilt/unproved); no compiled Rattle binary; Handshake_code/Handshake_ok open"
+      },
+      {
+        "id": "E11-H-10",
+        "experiment": "E11'",
+        "status": "blocked",
+        "actual": "blocked: runtime unbuilt; handshake preamble unbuilt (source edits in D:\\rq1-work\\runtime-handshake unbuilt/unproved); no compiled Rattle binary; Handshake_code/Handshake_ok open"
+      },
+      {
+        "id": "E11-CHECKER-DESIGN-32",
+        "experiment": "E11'",
+        "status": "pass",
+        "actual": "32/32 attack rows pass; 16/16 positive/policy rows pass; suite=OK; 0 false accepts on fixtures"
+      },
+      {
+        "id": "E12-ARTIFACT",
+        "experiment": "E12'",
+        "status": "blocked",
+        "actual": "blocked: full artifact corpus/build pipeline absent (no compiled Rattle binary, no ELF images, container/two-machine repro not set up); only dry-run harness manifest generated"
+      },
+      {
+        "id": "E12-MANIFEST-DRYRUN",
+        "experiment": "E12'",
+        "status": "pass",
+        "actual": "2 generations byte-identical; manifest parses; residual_channels 8/8; stack_overflow=OPEN_PENDING_HAS_RES"
+      }
+    ],
+    "results_sha256": "84727fa412971f3fc8fbf6e6e60be374d4fa4b62694fb160185e6579d0a47c53",
+    "manifest_sha256": "5074a023649d2953cfe58e8c6e2ac6c96c740fe553f473990f0c9fb6069f9af8",
+    "matches_repo_sample_results": true,
+    "verify_line": "manifest OK: 125 rows (69 pass, 0 fail, 56 blocked); residual_channels=8; stack_overflow=OPEN_PENDING_HAS_RES"
+  },
+  "manifest_generator": {
+    "command": "python prototype/manifest/gen_manifest.py --tree m1/rattle --log <nonexistent> --out <tmp>",
+    "exit_code": 0,
+    "log_used": false,
+    "modules_declared": 21,
+    "stage": "M1-toy-L3",
+    "gen_source_declarations_sum": 1311,
+    "note": "generator regex undercounts Allow/Check/StackMachine; static scan above is calibrated",
+    "residual_channels_present": true,
+    "stack_overflow_status": "OPEN_PENDING_HAS_RES"
+  },
+  "files": {
+    "prototype/eval/eval/README.md": {
+      "category": "eval_harness",
+      "sha256": "7e3ffd6a071c28ab0e0894151186fdb1cc784f38648bf2d458fc138c698c6f80",
+      "bytes": 16129
+    },
+    "prototype/eval/eval/artifacts/toy_check_753.txt": {
+      "category": "eval_harness",
+      "sha256": "395ea986cbc24194084d78ee7bddde1dd3062477678b64230fb40a1de6f7fc40",
+      "bytes": 2162
+    },
+    "prototype/eval/eval/artifacts/toy_library/Allow.antt": {
+      "category": "eval_harness",
+      "sha256": "3520228b9de7f70f19b5a9799050235afc527f95670f0d63f8c4288df6bd9b8b",
+      "bytes": 3212
+    },
+    "prototype/eval/eval/artifacts/toy_library/Check.antt": {
+      "category": "eval_harness",
+      "sha256": "64d313f1b6d0798b6f195f7e6209bf2be496c2b5d7dd52c6a0ebb29898faf18b",
+      "bytes": 43636
+    },
+    "prototype/eval/eval/artifacts/toy_library/HasRes.antt": {
+      "category": "eval_harness",
+      "sha256": "c5cfec899af7221d1563a81e57f66a0f0589b2945589cfc3c95063fa8d7ef773",
+      "bytes": 53297
+    },
+    "prototype/eval/eval/artifacts/toy_library/L2Sim.antt": {
+      "category": "eval_harness",
+      "sha256": "b8a4f0bf68e67965acb20ba902162508f42b6aea38320e92e5ec7275ac0149ca",
+      "bytes": 34682
+    },
+    "prototype/eval/eval/artifacts/toy_library/L3.antt": {
+      "category": "eval_harness",
+      "sha256": "581a6b3c4c0043f5c6741fc60d5e183982437227443daf7530957262e3a39244",
+      "bytes": 15433
+    },
+    "prototype/eval/eval/artifacts/toy_library/Lib.antt": {
+      "category": "eval_harness",
+      "sha256": "c6cb86b49e3f7f66e28e73cdab8c503a22c7241842ccc81b659a2b1d8e9e1aea",
+      "bytes": 353
+    },
+    "prototype/eval/eval/artifacts/toy_library/Replay.antt": {
+      "category": "eval_harness",
+      "sha256": "4d94a0bc5b7b325ba61c0d7d5945059b1b804c62e5d16f1d6a40984bc9c85c90",
+      "bytes": 72009
+    },
+    "prototype/eval/eval/artifacts/toy_library/ResJudge.antt": {
+      "category": "eval_harness",
+      "sha256": "7ca14f63e08eb3f21a4d37f8e04a91c907a5cc5cb537f66cf3c5abdb69ed11c3",
+      "bytes": 3845
+    },
+    "prototype/eval/eval/artifacts/toy_library/StackMachine.antt": {
+      "category": "eval_harness",
+      "sha256": "a2ad08de7ebf7e29773d731ef8c6b27b7a5baf3b728a7fda30edf1294417c26c",
+      "bytes": 32805
+    },
+    "prototype/eval/eval/artifacts/toy_library/Term.antt": {
+      "category": "eval_harness",
+      "sha256": "4e67fa4360a12744923d246b7c8fdb30c8b8892a5d86bd0906f9f41e93f3e665",
+      "bytes": 50769
+    },
+    "prototype/eval/eval/artifacts/toy_library/Theorem1.antt": {
+      "category": "eval_harness",
+      "sha256": "c291940d1fc348c58065e79e90314f6a7422d63c3dc2ca36ce63d4a79358d203",
+      "bytes": 11740
+    },
+    "prototype/eval/eval/artifacts/toy_library/Theorem1Closed.antt": {
+      "category": "eval_harness",
+      "sha256": "8e9b06f840452fbbc647f0bd6c35240615d011aa61c3895ebb978807536dd13c",
+      "bytes": 9873
+    },
+    "prototype/eval/eval/artifacts/toy_library/Theorem1L3.antt": {
+      "category": "eval_harness",
+      "sha256": "b4bbbac1a7e5f8893ac6b3d4ca42f1798a82fbe565b7e5bc5a0d585dfc626d93",
+      "bytes": 6357
+    },
+    "prototype/eval/eval/artifacts/toy_library/Toy.antt": {
+      "category": "eval_harness",
+      "sha256": "d8dd412983e283f65ae15701371e3859aaeaecec0ab90925d818f10e8774ffc2",
+      "bytes": 60988
+    },
+    "prototype/eval/eval/artifacts/toy_library/Witness.antt": {
+      "category": "eval_harness",
+      "sha256": "1f124826f8fbe928031052e790412c3ce981819b1a13b4fafc429dfd9767e57c",
+      "bytes": 29304
+    },
+    "prototype/eval/eval/make_manifest.py": {
+      "category": "eval_harness",
+      "sha256": "cefb4e0483a74e951183dc06c9ea9b66e326b3fd0bc320fe5cad9d2b3847e529",
+      "bytes": 28285
+    },
+    "prototype/eval/eval/preregistration.tsv": {
+      "category": "eval_harness",
+      "sha256": "d02206a4b344dd55c2dcb5c4b0f0d4d2ff494f2b3c31344363a9f0ce4bc9af3d",
+      "bytes": 4676
+    },
+    "prototype/eval/eval/preregistration_positive.tsv": {
+      "category": "eval_harness",
+      "sha256": "526cbff6268474df04343556af83166f4d372dee38e811a3dd581197b4f982c1",
+      "bytes": 1993
+    },
+    "prototype/eval/eval/run_eval.py": {
+      "category": "eval_harness",
+      "sha256": "4e65e61daeea1d101d80e888349a2351469e5c6d6c31c6ba514b776784b8d37a",
+      "bytes": 47220
+    },
+    "prototype/eval/out/manifest.json": {
+      "category": "eval_sample_outputs",
+      "sha256": "5074a023649d2953cfe58e8c6e2ac6c96c740fe553f473990f0c9fb6069f9af8",
+      "bytes": 122339
+    },
+    "prototype/eval/out/manifest.yaml": {
+      "category": "eval_sample_outputs",
+      "sha256": "1d4f23adfb29f3f65af0dc4a7f3c077c6c09e5f22606f63785bcd2958d7b7515",
+      "bytes": 113061
+    },
+    "prototype/eval/out/results.json": {
+      "category": "eval_sample_outputs",
+      "sha256": "84727fa412971f3fc8fbf6e6e60be374d4fa4b62694fb160185e6579d0a47c53",
+      "bytes": 107335
+    },
+    "prototype/eval/out/run_eval.log": {
+      "category": "eval_sample_outputs",
+      "sha256": "a47f3e7151a6ad19669e2a2948cd4869703aeb885c621f5039f40c24f699ab5a",
+      "bytes": 31431
+    },
+    "prototype/budget/README.md": {
+      "category": "prototypes",
+      "sha256": "a06e81659b039efc00beb205c95346ebce03ff3f2be8149ab634607f13a7a6eb",
+      "bytes": 5205
+    },
+    "prototype/budget/budget/__init__.py": {
+      "category": "prototypes",
+      "sha256": "2e3f96dab4fc0085f49c05e93b2f8df218226170073150003aa3f5ba463968ad",
+      "bytes": 827
+    },
+    "prototype/budget/budget/__main__.py": {
+      "category": "prototypes",
+      "sha256": "d220d88dd9a25cd0629c5176dd6532a2db1da40eb014a8e80796b0ddeb134918",
+      "bytes": 83
+    },
+    "prototype/budget/budget/cli.py": {
+      "category": "prototypes",
+      "sha256": "7189b0923410802ea4247fea0201636600a74a81e65d4093edcbac66f5349c9b",
+      "bytes": 11939
+    },
+    "prototype/budget/budget/errors.py": {
+      "category": "prototypes",
+      "sha256": "b0b181e5be98922bb4c0226f5b08504c4428d6bc7acd4ad52845d152062046bd",
+      "bytes": 1837
+    },
+    "prototype/budget/budget/evaluator.py": {
+      "category": "prototypes",
+      "sha256": "e7fde3adc917c0eb8a83309d3859accf5b228d2b21040125177ea4ae22e982da",
+      "bytes": 6225
+    },
+    "prototype/budget/budget/hashing.py": {
+      "category": "prototypes",
+      "sha256": "69ff4861a1e9235140cd8a38b3cd7429c3c90d1e64876ac6596e71b3b572aff6",
+      "bytes": 5452
+    },
+    "prototype/budget/budget/normalize.py": {
+      "category": "prototypes",
+      "sha256": "6cba57ac71d1aa16be7afdfac3ce526320bd482fea4e12f78f1ebed72b479e99",
+      "bytes": 14828
+    },
+    "prototype/budget/budget/parser.py": {
+      "category": "prototypes",
+      "sha256": "2b25b7c6d327e795d9d32518b543436225fcaf1fc211be80a374c4830ac38403",
+      "bytes": 22076
+    },
+    "prototype/budget/examples/toy_phi.json": {
+      "category": "prototypes",
+      "sha256": "f6fe13e90829e1e91c188829816a91ea2af79f93d05baf3a2c81d74c5621fd26",
+      "bytes": 77
+    },
+    "prototype/budget/tests/test_budget.py": {
+      "category": "prototypes",
+      "sha256": "a2c6668d9123249e88aa63b1435fb5c4a151db31731ede87cf222ea34c9e563f",
+      "bytes": 13401
+    },
+    "prototype/cert-checker/README.md": {
+      "category": "prototypes",
+      "sha256": "1444ccee6766c84ec8d10ecd697ca964c215fef41f276065cd9ff8827c133a25",
+      "bytes": 7735
+    },
+    "prototype/cert-checker/certcheck/__init__.py": {
+      "category": "prototypes",
+      "sha256": "4413c93a781ade2c44616aab2c1533b8778ae7f09161a1f1580c65166284eae3",
+      "bytes": 169
+    },
+    "prototype/cert-checker/certcheck/__main__.py": {
+      "category": "prototypes",
+      "sha256": "021bec547b07327e4638cd9c0ec2e892eedd4c7b67a680cbd5d366a8353dd267",
+      "bytes": 958
+    },
+    "prototype/cert-checker/certcheck/analyzer.py": {
+      "category": "prototypes",
+      "sha256": "5c245d4cb701f3c1799ba6b9de98d63f8d7296ed2fac53b2be0579c98891c0a9",
+      "bytes": 18482
+    },
+    "prototype/cert-checker/certcheck/canonical.py": {
+      "category": "prototypes",
+      "sha256": "cbf8e23272880ba3ab3a4b09f25d83ff3cb8c57db514b41ea373f588fb0eb175",
+      "bytes": 18846
+    },
+    "prototype/cert-checker/certcheck/checker.py": {
+      "category": "prototypes",
+      "sha256": "8bcdbb9ab8d33626e0244a22c960f25391e3ff349569673be0db6b5369a3bdc8",
+      "bytes": 39790
+    },
+    "prototype/cert-checker/certcheck/decode.py": {
+      "category": "prototypes",
+      "sha256": "76bf5aeb22e8a74046da0796926004fdde4d26a4f2a64cd18b9d2b6b067c6434",
+      "bytes": 32289
+    },
+    "prototype/cert-checker/certcheck/elf.py": {
+      "category": "prototypes",
+      "sha256": "2554665c58c21cbdf43e512d47971665e7b2ef292d5272f42ad230db4810851c",
+      "bytes": 10938
+    },
+    "prototype/cert-checker/certcheck/errors.py": {
+      "category": "prototypes",
+      "sha256": "047a83a0d65f6fc714f0a24880c07482b21fd3fc62a44d1751dd57c8cb0dac2c",
+      "bytes": 2062
+    },
+    "prototype/cert-checker/tests/elfbuild.py": {
+      "category": "prototypes",
+      "sha256": "bd70e88b2db1488ea1241a6fe12b54922c5abbd5fc81f0d1f2e24172c62d082a",
+      "bytes": 3556
+    },
+    "prototype/cert-checker/tests/fixtures.py": {
+      "category": "prototypes",
+      "sha256": "fd1afb6f8cc9fd1000a3cbac17c44e9aa6eb5acf2a9d1245ceaec5eddbbd6179",
+      "bytes": 12737
+    },
+    "prototype/cert-checker/tests/last_run.txt": {
+      "category": "prototypes",
+      "sha256": "f18031b37ff46365829ab0459ff31816a37bd75bbee98ab05f9fd80d0d1591e8",
+      "bytes": 9055
+    },
+    "prototype/cert-checker/tests/test_certcheck.py": {
+      "category": "prototypes",
+      "sha256": "5d122f5452c491d7f094f1d6565949fea3a0a1f3a811860978d0f6bebcd4b74e",
+      "bytes": 44446
+    },
+    "prototype/manifest/README.md": {
+      "category": "prototypes",
+      "sha256": "8ab86747f215eaa331eb1a94585750dc6121474bf32fa0be61901a8e819b2339",
+      "bytes": 1765
+    },
+    "prototype/manifest/gen_manifest.py": {
+      "category": "prototypes",
+      "sha256": "36905db913819f5629e8f33b35ef9ca4a8a4a91614701077fa6508b55362a8ff",
+      "bytes": 10890
+    },
+    "prototype/manifest/sample-check.log": {
+      "category": "prototypes",
+      "sha256": "19c947b5a163af4f0431a659e5fe3af633cc6b68f90964fd5864d30a454c5694",
+      "bytes": 2955
+    },
+    "prototype/manifest/sample-manifest.yaml": {
+      "category": "prototypes",
+      "sha256": "b73c083d2f1bef502428c001b1fac380029a537a74db57254d583b01fa8d36a6",
+      "bytes": 7340
+    },
+    "README.md": {
+      "category": "reports",
+      "sha256": "9c04e6afdde9bff0666cfa0b9f2d8b7cf2dc93fbd9a111ae9f721d45260ab8b7",
+      "bytes": 64957
+    },
+    "STACK-BOUNDED.md": {
+      "category": "reports",
+      "sha256": "d3826084907ebb799f87f291d7da78c882350ee59d21ee6719700173e55a5cba",
+      "bytes": 123384
+    },
+    "design-decisions.md": {
+      "category": "reports",
+      "sha256": "00c844e50fa4d664625cdcc2159bd77346eacbc66a34e0543bf3ea5e9552f61f",
+      "bytes": 25256
+    },
+    "evaluation-plan.md": {
+      "category": "reports",
+      "sha256": "56264e7f97b96567f7b1fec431712ee9ecb423ef400f0eb9afd6302001312123",
+      "bytes": 135976
+    },
+    "first-actions.md": {
+      "category": "reports",
+      "sha256": "c37d59b4b29cbcfc9a84a157dd03db3ccf559538ade6c548f19dfe3aa19dd992",
+      "bytes": 51267
+    },
+    "m1-killgate.md": {
+      "category": "reports",
+      "sha256": "3941f2f632a3dbf83685a26502e131c2607c746f50b5b134c0f0765c49e49e79",
+      "bytes": 49299
+    },
+    "m1-status.md": {
+      "category": "reports",
+      "sha256": "e51049f4967b7a041bc1267379fe581fab93ba20e2b583533f2ad0affcfe6dfe",
+      "bytes": 134325
+    },
+    "p0-budget-interface.md": {
+      "category": "reports",
+      "sha256": "016bffd472c14f082d9bd7638add4772f722c6747489a3df78991ac08c8c4213",
+      "bytes": 17093
+    },
+    "paper-outline.md": {
+      "category": "reports",
+      "sha256": "e1bd85c003d7e9c6e481b432e36dc8ad78393b8ca5affbc16c3edb6b48360c3c",
+      "bytes": 70077
+    },
+    "proof-obligations.md": {
+      "category": "reports",
+      "sha256": "124c4189adee27fbf123c06b54e28aedddb0abb850a0637e924b200150a6c350",
+      "bytes": 75607
+    },
+    "research/README.md": {
+      "category": "reports",
+      "sha256": "7d58e5027c337a0543eced31cfb703e550b27d1f5b69742c3a9c3c2c08902dd3",
+      "bytes": 40002
+    },
+    "research/allow-h1-design-2026-12-23.md": {
+      "category": "reports",
+      "sha256": "ce63da081281e8eca5b9cf75e1e40c899e7dbfd2c04c6aa669bd897132430035",
+      "bytes": 21729
+    },
+    "research/bibtex-verification-2026-12-23.md": {
+      "category": "reports",
+      "sha256": "00d485e8d43a9b5d7416a63c7d82ed48159d95cee2d0efc1e29315758e7b9822",
+      "bytes": 28455
+    },
+    "research/cert-checker-2026-12-24.md": {
+      "category": "reports",
+      "sha256": "da7af104d3bfed7cbbcd2f6bd644bef87c38862fddfe23d28a93d4d2ee321a51",
+      "bytes": 44169
+    },
+    "research/certificate-checker-design-2026-12-23.md": {
+      "category": "reports",
+      "sha256": "7090b4969099be83b1d5220eac7d4b4e1425604d218d982fa02dd68ab6fc6f61",
+      "bytes": 68132
+    },
+    "research/concrete-t1-2026-12-24.md": {
+      "category": "reports",
+      "sha256": "f247a6c16d16410211ade5678588a67fb965ba01654653b63bea16746160ebb0",
+      "bytes": 25242
+    },
+    "research/docs-1341-2026-12-24.md": {
+      "category": "reports",
+      "sha256": "343025c41315db7d06e06e703431b445aeff466ef67af007475190b1d80334c3",
+      "bytes": 12444
+    },
+    "research/docs-729-2026-12-24.md": {
+      "category": "reports",
+      "sha256": "6914f0cf51c24f26d857a6c61cfe663554b298de383ed4998c870519c5c83a20",
+      "bytes": 10448
+    },
+    "research/docs-753-2026-12-24.md": {
+      "category": "reports",
+      "sha256": "2891c1540ad61a3cbe74b0ad37f93ecb5a0234d2568b3bd0ae66f476492ac401",
+      "bytes": 9233
+    },
+    "research/docs-989-2026-12-24.md": {
+      "category": "reports",
+      "sha256": "98290da12945ae66fbe82c702983dc40b88be050b4ed867eb3349597c310cfeb",
+      "bytes": 12157
+    },
+    "research/esig-probing-memo-2026-12-23.md": {
+      "category": "reports",
+      "sha256": "09174795fff3234c344e6137e1b5c5492b616c830ddbcb71175c6a7d1500b7a4",
+      "bytes": 55038
+    },
+    "research/eval-harness-2026-12-24.md": {
+      "category": "reports",
+      "sha256": "c9cdae6f7e0bb6a8ebfd6909e659446461a1d26b3fa59631ea32df58b95ed277",
+      "bytes": 53209
+    },
+    "research/evaluation-expansion-2026-12-22.md": {
+      "category": "reports",
+      "sha256": "6805ac5a8cb934296e7469fe72688e320ce9dd5f5cc293644e72b52027c26240",
+      "bytes": 94574
+    },
+    "research/hasres-2026-12-24.md": {
+      "category": "reports",
+      "sha256": "9903ed5f345e07d7961a72560759001d2ec9f129b2a870dd958fc0008836d44d",
+      "bytes": 17376
+    },
+    "research/intoy-fix-2026-12-24.md": {
+      "category": "reports",
+      "sha256": "08ea80ac2188a57a597d3e325466e000fa6c36750761ad6540c60a53c9e27a44",
+      "bytes": 25725
+    },
+    "research/keepbe-2026-12-24.md": {
+      "category": "reports",
+      "sha256": "cd7bce8c4876a48ea11ed5845b6885c41213676d476c2fa678636a9aadf45228",
+      "bytes": 24788
+    },
+    "research/l2-probe-valid-sound-2026-12-23.md": {
+      "category": "reports",
+      "sha256": "129b850ec782d0e051ea0f1065bca7110233c6e4401e7e7788f7cebe92b7afea",
+      "bytes": 29988
+    },
+    "research/l2sim-2026-12-24.md": {
+      "category": "reports",
+      "sha256": "34001d164189d2b1cd89ead62fb8ee35aa3b38a7e43aa9f871d4d613b83022c3",
+      "bytes": 23092
+    },
+    "research/l2sim-inhabit-2026-12-24.md": {
+      "category": "reports",
+      "sha256": "69a68a4f29c42f75eeb7758beceb7627304a04f62ae67a34a7aa2ab3a191f8ed",
+      "bytes": 26033
+    },
+    "research/l3-2026-12-24.md": {
+      "category": "reports",
+      "sha256": "2715ec30c8b9bd1ac02cfa826f17185b922ad2dff668259dda05f47b1e98f96d",
+      "bytes": 26183
+    },
+    "research/merge-round3-2026-12-24.md": {
+      "category": "reports",
+      "sha256": "98cfb98107d0ee0fc447655dfbf979eecd0bd3974d89ce6cc6204f308b5c6f17",
+      "bytes": 4026
+    },
+    "research/no-residual-abort-design-2026-12-23.md": {
+      "category": "reports",
+      "sha256": "559acacf1893332756cb8bb5229ad738e2b7f5442b1b20502f89c2c68add6074",
+      "bytes": 60419
+    },
+    "research/p0-budget-prototype-2026-12-23.md": {
+      "category": "reports",
+      "sha256": "349b9d892309f550725a41112549a3f87479882716781549dc7bce69861d6639",
+      "bytes": 6582
+    },
+    "research/port-intoyr-2026-12-24.md": {
+      "category": "reports",
+      "sha256": "e7c7d64d597e5ef6a8925996b7432e038340963b0d515821c8f0ccfe6f5ab23a",
+      "bytes": 27738
+    },
+    "research/rattle-source-verification-2026-12-22.md": {
+      "category": "reports",
+      "sha256": "bd4c2947e62e1eafa6bf56ed4155956826d33b82c1849a92ab541516b9f3910e",
+      "bytes": 88141
+    },
+    "research/related-work-expansion-2026-12-22.md": {
+      "category": "reports",
+      "sha256": "6a4ae73d2f07f14a9fc38b5db0bbd5fa4386dcf1c04926edc967a4884d8dc366",
+      "bytes": 96283
+    },
+    "research/replay-2026-12-24.md": {
+      "category": "reports",
+      "sha256": "d67db2f95b5f1eaa7d215b349288eb160f84d1401379803b254aecf2be3ce9f9",
+      "bytes": 19453
+    },
+    "research/reviewer-audit-2026-12-22.md": {
+      "category": "reports",
+      "sha256": "05889cdbd42dabd6e59547ce968a959115f9921077625c92a4160fd3548c57b1",
+      "bytes": 69193
+    },
+    "research/runtime-fixes-2026-12-24.md": {
+      "category": "reports",
+      "sha256": "991d2c1c9bf62ff4bdda373c1bb3825702410ac611dadf846088821e4c62c224",
+      "bytes": 18479
+    },
+    "research/runtime-handshake-impl-2026-12-23.md": {
+      "category": "reports",
+      "sha256": "b4e3d839909b41099a6d1783471b518cbb55cd41fa0a493515247b286bcd2b9e",
+      "bytes": 18664
+    },
+    "research/status-reconciliation-2026-12-24.md": {
+      "category": "reports",
+      "sha256": "b8ec94689fcb603a126f875143e8b6b777c06233a5d8ee2dd185f55ce795958e",
+      "bytes": 23299
+    },
+    "research/termination-endings-draft-2026-12-23.md": {
+      "category": "reports",
+      "sha256": "61865f9dc083eb60b82cd28441bc4f59950fbbbb8da8f6021d2df75df70cfb8a",
+      "bytes": 21982
+    },
+    "research/theorem1-witness-draft-2026-12-23.md": {
+      "category": "reports",
+      "sha256": "f69ccca43683539aeb0e27bde15859042921eca6c6157fc8b235a2758c351b34",
+      "bytes": 40857
+    },
+    "research/thm1-wire-2026-12-24.md": {
+      "category": "reports",
+      "sha256": "00e1565130f7f530d4cd8f65b0072b1f9c8f36b5ede41bca42a5e0877a0dd542",
+      "bytes": 20590
+    },
+    "research/vacuity-audit-2026-12-24.md": {
+      "category": "reports",
+      "sha256": "6ebcc0a439571fb840646ec5f327a946968ec7156d45d94025dd342db6b16296",
+      "bytes": 22130
+    },
+    "research/witness-reproduction-2026-12-23.md": {
+      "category": "reports",
+      "sha256": "7d8850ca7bc2f53f73c926c360ae9c52053ea3460c84ee3820ea57e8926ab26a",
+      "bytes": 28106
+    },
+    "runtime-notes.md": {
+      "category": "reports",
+      "sha256": "48809b0151eb22871cf071a1c4c96b9c4e5f7d5b0d924206a651b643a0194495",
+      "bytes": 20658
+    },
+    "witness-notes.md": {
+      "category": "reports",
+      "sha256": "4e73fc92f7551d1254ea6f19187e792d463f8c2656aca80dfb6983ffdaa7beb6",
+      "bytes": 11273
+    },
+    "m1/rattle/logic/stack/antt-project.json": {
+      "category": "toy_library",
+      "sha256": "d25005169ac82553da0c9ff4a66b2d5f687ba79c4d4d84e2d5c5f5dc7c6f7827",
+      "bytes": 762
+    },
+    "m1/rattle/logic/stack/src/Allow.antt": {
+      "category": "toy_library",
+      "sha256": "3520228b9de7f70f19b5a9799050235afc527f95670f0d63f8c4288df6bd9b8b",
+      "bytes": 3212
+    },
+    "m1/rattle/logic/stack/src/Check.antt": {
+      "category": "toy_library",
+      "sha256": "64d313f1b6d0798b6f195f7e6209bf2be496c2b5d7dd52c6a0ebb29898faf18b",
+      "bytes": 43636
+    },
+    "m1/rattle/logic/stack/src/ConcreteT1.antt": {
+      "category": "toy_library",
+      "sha256": "fef2a09bcd399b62b88dd2329a5b13f7184212ec15d2f4eaba697c2b59aaa479",
+      "bytes": 29921
+    },
+    "m1/rattle/logic/stack/src/HasRes.antt": {
+      "category": "toy_library",
+      "sha256": "0263315915df53b301ddf24b800263c6ae97b996f3db8ab8f2e044a68df2f21f",
+      "bytes": 54818
+    },
+    "m1/rattle/logic/stack/src/InToyFix.antt": {
+      "category": "toy_library",
+      "sha256": "35d051f1f69f206af9c5c3559592c1d282f65b15580b574ddfe8bae0b42a0dce",
+      "bytes": 26584
+    },
+    "m1/rattle/logic/stack/src/KeepBE.antt": {
+      "category": "toy_library",
+      "sha256": "bebfabdc324e290816bb8fee5e72b3406d319bc6b04aeff91e65d81309cc683e",
+      "bytes": 74807
+    },
+    "m1/rattle/logic/stack/src/L2Sim.antt": {
+      "category": "toy_library",
+      "sha256": "b8a4f0bf68e67965acb20ba902162508f42b6aea38320e92e5ec7275ac0149ca",
+      "bytes": 34682
+    },
+    "m1/rattle/logic/stack/src/L2SimInhabit.antt": {
+      "category": "toy_library",
+      "sha256": "3bad07a106d6d311448da3212c1c58a938cd62a3745954b7e9fc529bea9871d3",
+      "bytes": 13567
+    },
+    "m1/rattle/logic/stack/src/L3.antt": {
+      "category": "toy_library",
+      "sha256": "dee4de0b4e1ef6ff7ac022648cd28f05d5be283eac720933ee5f27665bae321b",
+      "bytes": 15437
+    },
+    "m1/rattle/logic/stack/src/Lib.antt": {
+      "category": "toy_library",
+      "sha256": "db7cdfa6c55a17cd1abeba83bd1cddb73401c3028d560603996081e9e0b76c37",
+      "bytes": 474
+    },
+    "m1/rattle/logic/stack/src/PortR.antt": {
+      "category": "toy_library",
+      "sha256": "4cd1b33cb98ce82c726c64d3fb4f4f53291078f652ffa1cae0103f8b822cb91a",
+      "bytes": 111483
+    },
+    "m1/rattle/logic/stack/src/Replay.antt": {
+      "category": "toy_library",
+      "sha256": "ef4f357befcc0a22f134254d45e2a4c2bc6d0b6cbf8db5267c1572db4ef4d8e5",
+      "bytes": 79658
+    },
+    "m1/rattle/logic/stack/src/ResJudge.antt": {
+      "category": "toy_library",
+      "sha256": "7ca14f63e08eb3f21a4d37f8e04a91c907a5cc5cb537f66cf3c5abdb69ed11c3",
+      "bytes": 3845
+    },
+    "m1/rattle/logic/stack/src/StackMachine.antt": {
+      "category": "toy_library",
+      "sha256": "a2ad08de7ebf7e29773d731ef8c6b27b7a5baf3b728a7fda30edf1294417c26c",
+      "bytes": 32805
+    },
+    "m1/rattle/logic/stack/src/Term.antt": {
+      "category": "toy_library",
+      "sha256": "4e67fa4360a12744923d246b7c8fdb30c8b8892a5d86bd0906f9f41e93f3e665",
+      "bytes": 50769
+    },
+    "m1/rattle/logic/stack/src/Theorem1.antt": {
+      "category": "toy_library",
+      "sha256": "c291940d1fc348c58065e79e90314f6a7422d63c3dc2ca36ce63d4a79358d203",
+      "bytes": 11740
+    },
+    "m1/rattle/logic/stack/src/Theorem1Closed.antt": {
+      "category": "toy_library",
+      "sha256": "6bd0ce5873c419e6ac236caa2fecbd25459d357e1dd5e021b3af2c363d070d9b",
+      "bytes": 9246
+    },
+    "m1/rattle/logic/stack/src/Theorem1L3.antt": {
+      "category": "toy_library",
+      "sha256": "0c38d9a2167015e6b1cfd831855d808ce934cc5caa57a26b5018fcd439c36da2",
+      "bytes": 6373
+    },
+    "m1/rattle/logic/stack/src/Toy.antt": {
+      "category": "toy_library",
+      "sha256": "d8dd412983e283f65ae15701371e3859aaeaecec0ab90925d818f10e8774ffc2",
+      "bytes": 60988
+    },
+    "m1/rattle/logic/stack/src/ToyProgram.antt": {
+      "category": "toy_library",
+      "sha256": "6676a3745c3db18f325f92f59d399eb01f600e8cde0a906a4d3ad14f1cc4a9c9",
+      "bytes": 19856
+    },
+    "m1/rattle/logic/stack/src/Vacuity.antt": {
+      "category": "toy_library",
+      "sha256": "a2eff91dfcc6ea890e7aa0c9312e14b8592b70fab1bdf8cc6dc8179d26e8828b",
+      "bytes": 24913
+    },
+    "m1/rattle/logic/stack/src/Witness.antt": {
+      "category": "toy_library",
+      "sha256": "1f124826f8fbe928031052e790412c3ce981819b1a13b4fafc429dfd9767e57c",
+      "bytes": 29304
+    }
+  },
+  "checked": [
+    {
+      "id": "library-static",
+      "status": "pass",
+      "note": "22 modules, 1341 declarations (static scan matches reported per-module AnTT counts; NOT a typecheck)"
+    },
+    {
+      "id": "library-hygiene",
+      "status": "pass",
+      "note": "LF/no BOM/no CR; no axiom/postulate/opaque/sorry/admit; m1 tree byte-identical to rattle-src when present"
+    },
+    {
+      "id": "budget-prototype-tests",
+      "status": "pass",
+      "note": "27/27 unittest OK"
+    },
+    {
+      "id": "cert-checker-prototype-tests",
+      "status": "pass",
+      "note": "79/79 unittest OK (reference model, synthetic fixtures)"
+    },
+    {
+      "id": "manifest-generator",
+      "status": "pass",
+      "note": "gen_manifest.py exit 0; 21 declared modules + Lib; log_used False; residual ledger present"
+    },
+    {
+      "id": "eval-harness-dry-run",
+      "status": "pass",
+      "note": "125 rows: 69 pass, 0 fail, 56 blocked; make_manifest --verify OK; dry-run shape only"
+    },
+    {
+      "id": "file-hashes",
+      "status": "pass",
+      "note": "124 files hashed into manifest.json and checksums.sha256"
+    }
+  ],
+  "assumed": [
+    {
+      "id": "Theorem1.L2Model",
+      "note": "section parameter: certificate/agreement bridge; not a closed model."
+    },
+    {
+      "id": "Theorem1.L3Model",
+      "note": "section parameter: fair non-killed run -> L3Witness (MIR replay + Explains)."
+    },
+    {
+      "id": "Theorem1.T1Hyp",
+      "note": "record includes legacy InToy p code; Vacuity proves T1Hyp and T1Hyp_toy uninhabited."
+    },
+    {
+      "id": "Theorem1.T1Hyp.has_res",
+      "note": "HasRes for arbitrary Claim K is a hypothesis; only K_toy closed."
+    },
+    {
+      "id": "Theorem1.T1Hyp.is_built/table_agree/handshake_code/sequential/total/no_residual/side_w",
+      "note": "named premises; only leaf instances in ConcreteT1, universal forms not proved."
+    },
+    {
+      "id": "InToyR port scope",
+      "note": "PortR proves toy match/HasRes/Keep_BR for K_toy over InToyR; Replay/KeepBE/Theorem1* still take legacy (empty) InToy; only leaf inhabited; no P0-P3 InToyR inhabitants."
+    },
+    {
+      "id": "ConcreteT1.leaf_toy",
+      "note": "theorem1_leaf_toy holds for the concrete leaf instance; universal T1HypR_toy fields and L3ModelL3 remain open."
+    },
+    {
+      "id": "Vacuity",
+      "note": "Keep_BE leaf false for all K,B; Keep_B leaf empty at B=0; Keep_B leaf at B>=64 open; T1Hyp/HypToyL3 empty."
+    },
+    {
+      "id": "L2Sim",
+      "note": "inhabited only degenerately by l2simCall (constant callR, pure-stutter stutterRun, no Starts_B/Runs_B/FairB)."
+    },
+    {
+      "id": "Allow model",
+      "note": "no concrete semantic Resources/Table instance; Allow is section-parameterized."
+    },
+    {
+      "id": "cert-checker",
+      "note": "rq1-stack-cert/1 Python reference model only (synthetic ET_DYN fixtures); not the proved x86 checker; P2 window and decoder subset gaps."
+    },
+    {
+      "id": "runtime handshake",
+      "note": "RuntimeConfig fields and preamble check exist only as unbuilt source edits in D:\\rq1-work\\runtime-handshake and D:\\rq1-work\\work-runtime; not built, re-proved or merged."
+    },
+    {
+      "id": "evaluation harness",
+      "note": "dry-run harness only; parses a stale captured 753/15 log; 56 rows blocked; not paper results."
+    },
+    {
+      "id": "status docs",
+      "note": "status docs (including research/docs-1341-2026-12-24.md) were refreshed to 1341 declarations / 22 modules during the run; hashed at snapshot."
+    }
+  ],
+  "residual_channels": [
+    {
+      "kind": "stack_overflow",
+      "status": "OPEN_PENDING_HAS_RES",
+      "blocks_progress": "pending_has_res",
+      "note": "Keep_B forbids StackFault and aborted stack_overflow. PortR proves has_res over inhabited InToyR for K_toy (concrete leaf Keep_BR at B=64); legacy InToy is uninhabited (ToyProgram.intoy_uninhabited) so legacy-InToy theorems are vacuous; Vacuity proves T1Hyp/T1Hyp_toy empty; HasRes for arbitrary K and Theorem1*/Replay/KeepBE legacy-InToy statements are not ported; Keep_B at B>=64 for the leaf is open. Status stays OPEN_PENDING_HAS_RES."
+    },
+    {
+      "kind": "heap_overflow",
+      "status": "OPEN",
+      "blocks_progress": true,
+      "note": "P3.2; no real-program relation mechanised."
+    },
+    {
+      "kind": "table_overflow",
+      "status": "OPEN",
+      "blocks_progress": true,
+      "note": "P3.2; generic/witness tables; table_exhausts classified as aborted table_overflow."
+    },
+    {
+      "kind": "type_overflow",
+      "status": "OPEN",
+      "blocks_progress": true,
+      "note": "P3.2; layout/type depth remains."
+    },
+    {
+      "kind": "user_abort",
+      "status": "OPEN_WHEN_MAY_PANIC",
+      "blocks_progress": "depends_on_claim",
+      "note": "K_toy.may_panic = false; NoResidualAbort leaf instance open."
+    },
+    {
+      "kind": "external_fatal_signal",
+      "status": "MEETSCLAIM_ONLY",
+      "blocks_progress": false,
+      "note": "outside toy; MeetsClaim-only on the real side."
+    },
+    {
+      "kind": "thread_spawn",
+      "status": "OUT_OF_SCOPE",
+      "blocks_progress": "if reachable",
+      "note": "P3.4; no spawn constructor in toy; SequentialSubset scanner only."
+    },
+    {
+      "kind": "foreign_code",
+      "status": "OUT_OF_SCOPE",
+      "blocks_progress": "if reachable",
+      "note": "P3.3; out of scope."
+    }
+  ],
+  "open_obligations": [
+    {
+      "id": "HasRes-arbitrary-K",
+      "note": "HasRes for arbitrary Claim K remains open; only K_toy."
+    },
+    {
+      "id": "legacy-InToy-vacuity",
+      "note": "legacy InToy uninhabited (intoy_uninhabited); legacy-InToy theorems vacuous; T1Hyp/T1Hyp_toy empty."
+    },
+    {
+      "id": "port-replay-keepbe-theorem1",
+      "note": "Replay, KeepBE, Theorem1* were not ported to InToyR; legacy InToy remains in their types."
+    },
+    {
+      "id": "concrete-universal-hypotheses",
+      "note": "T1HypR_toy.is_built/handshake_code universal over arbitrary Exec, no_residual NoResidualAbort leaf, L3ModelL3 open."
+    },
+    {
+      "id": "leaf-Keep_B",
+      "note": "Keep_B for leaf at B>=64 not inhabited; Keep_BE leaf false for all K,B; Keep_B leaf false at B=0."
+    },
+    {
+      "id": "L2Sim-nondegenerate",
+      "note": "no genuine halting flat/tree simulation; Valid/PhiAgree carried unused; valid_sound not linked to Keep_B."
+    },
+    {
+      "id": "Allow-model-instance",
+      "note": "no concrete semantic Resources/Table instance; generic Rule.Logic/Leads/Measure not built."
+    },
+    {
+      "id": "run-hypotheses",
+      "note": "NotStackExhaustStep, executable/MIR correspondence (RunOf/Explanation -> MIRRun), old-only replay premise, FairMIR->IsFair open."
+    },
+    {
+      "id": "real-checker-analyzer-ELF",
+      "note": "no proved analyzer, real x86 checker, real Rattle binary, ELF images or codegen pipeline."
+    },
+    {
+      "id": "runtime-handshake",
+      "note": "handshake source unbuilt/unproved; stale runtime theory/answer proofs need regeneration."
+    },
+    {
+      "id": "eval-blocked-rows",
+      "note": "56/125 dry-run rows blocked (E1',E2',E3',E5',E7'-real,E8',E9',E10',E11' H-1..H-10, E12'); captured toy log is 753/15 not 1341/22."
+    },
+    {
+      "id": "antt-1341-check-manual",
+      "note": "AnTT check of the 22-module/1341-declaration tree is expected but NOT run by verify.py; run the 8GiB wrapper manually (16 GiB Job Object cap; never 32GiB)."
+    },
+    {
+      "id": "status-doc-drift",
+      "note": "status docs including research/docs-1341-2026-12-24.md were refreshed to 1341/22 during the run; remaining drift is gen_manifest stage label stale 'M1-toy-L3' and its regex undercounting 3 modules (heuristic sum 1311 vs 1341)."
+    }
+  ],
+  "section11": {
+    "manifest_version": 0,
+    "kind": "section11-shaped design-stage fields (NOT the P3.5 generated STACK-BOUNDED.json)",
+    "stage": "M1-toy-partial-1341",
+    "reconciled": "2026-12-24",
+    "generated": false,
+    "rattle_commit": "3237c14",
+    "antt_library": "m1/rattle/logic/stack (byte-identical to rattle-src/rattle/logic/stack/src)",
+    "build": {
+      "target": "toy-MIR (no ELF, no x86_64-linux image)",
+      "rattle_commit": "3237c14",
+      "antt_commit": null,
+      "opt_level": null,
+      "features": null,
+      "whole_program": null,
+      "config_hash": null,
+      "runtime_config": null
+    },
+    "binary": null,
+    "claim": {
+      "name": "K_toy",
+      "always": "Unit {0}",
+      "ensures": "status == 0",
+      "may_panic": false,
+      "total": "some usual_assumptions",
+      "detaches": false,
+      "limit_present": false,
+      "canonical_claim_hash": null,
+      "status": "toy Claim {0,0} definition only; no MeetsClaim/IsBuiltFrom link"
+    },
+    "budget": {
+      "B_root": null,
+      "B_min": null,
+      "E_rt": null,
+      "E_sig": null,
+      "E_rt_status": null,
+      "E_sig_scope": null,
+      "toy_B": {
+        "P0": "B >= 96",
+        "P1": "B >= 112",
+        "P2": "x < 256 -> B >= 64 + (x + 1) * 32; universal B >= 8256",
+        "P3": "B >= 104"
+      },
+      "default_policy": "B_root = rlimit - E_rt - E_sig (proposed)"
+    },
+    "E_rt_components": {
+      "reserve_bytes": 4112,
+      "entry_bytes": 16,
+      "bytes_above_path": 9216,
+      "room_algebra": "option_A: S0 - r15 >= B_root + ENTRY_BYTES + E_sig; option_B: S0 - C >= B_root + reserve + ENTRY_BYTES + E_sig",
+      "note": "design-stage values only; runtime unbuilt, not measured"
+    },
+    "table": {
+      "phi_hash": null,
+      "function_count": 6,
+      "phi_values_sorted": [
+        [
+          0,
+          64
+        ],
+        [
+          1,
+          32
+        ],
+        [
+          2,
+          48
+        ],
+        [
+          3,
+          32
+        ],
+        [
+          4,
+          40
+        ],
+        [
+          5,
+          24
+        ]
+      ],
+      "symbolic_w": "toy_w : FunctionId -> N; 0->64, 1->32, 2->48, 3->32, 4->40, 5->24, other->0",
+      "reachability_set_hash": null,
+      "table_agree": null,
+      "status": "toy weight table only; no phi, no TableAgree theorem"
+    },
+    "certificate": {
+      "format_version": "M1 Check.antt toy relation (not the real V(phi,E,pi,rho))",
+      "sha256": null,
+      "analyzer_sha256": null,
+      "checker_sha256": null,
+      "checker_kind": "relation",
+      "dec_instance": false,
+      "checker_verdict": null,
+      "per_function_entries": null,
+      "indirect_sites": null,
+      "probe_sites": null,
+      "tls_sites": null,
+      "dynamic_stack_sites": null,
+      "probe_obligation": "in_span_plus_precheck_window (design; checker prototype Stage-C)",
+      "status": "toy Valid relation + valid_sound; Python rq1-stack-cert/1 reference checker passes 79/79 tests; no proved executable checker"
+    },
+    "proof": {
+      "stack_judgment": "toy_partial",
+      "proof_manifest_sha256": null,
+      "axioms": [],
+      "new_trusted_primitives": [],
+      "trusted_base_manifest_sha256": null,
+      "side_condition_hash": null,
+      "side_conditions_ok": null,
+      "side_condition_scope": "toy explicit N <= premises on P0-P3; universal P2 threshold 8256; no forall-x Side instantiation",
+      "has_res_status": "unproved",
+      "has_res_status_detail": "proved for K_toy over legacy InToy (vacuous) and over inhabited InToyR (PortR; concrete leaf Keep_BR); arbitrary-K HasRes open",
+      "keep_b_link": false,
+      "status": "ToyProgram.intoy_uninhabited makes legacy-InToy theorems vacuous; PortR proves K_toy HasRes/Keep_BR over InToyR; ConcreteT1 proves leaf theorem1_leaf_toy; Vacuity proves T1Hyp empty and Keep_BE leaf false; main restricted Theorem1 still conditional on empty legacy InToy hyp"
+    },
+    "calls": {
+      "syscall_table_sha256": null,
+      "syscalls_needed": null,
+      "runtime_calls": null,
+      "handshake_calls": [
+        "sysinfo",
+        "getrlimit",
+        "rt_sigprocmask(arg0=3)",
+        "rt_sigaction",
+        "exit_group"
+      ],
+      "new_syscalls": [],
+      "excluded_calls": [
+        "prlimit64",
+        "clone",
+        "fork",
+        "execve",
+        "sigaltstack",
+        "mprotect_on_own_stack",
+        "mmap_growsdown"
+      ],
+      "seccomp_notes": null,
+      "status": "not applicable to the toy; runtime edits unbuilt in private copies"
+    },
+    "assumptions": [
+      {
+        "id": "Theorem1.L2Model",
+        "note": "section parameter: certificate/agreement bridge; not a closed model."
+      },
+      {
+        "id": "Theorem1.L3Model",
+        "note": "section parameter: fair non-killed run -> L3Witness (MIR replay + Explains)."
+      },
+      {
+        "id": "Theorem1.T1Hyp",
+        "note": "record includes legacy InToy p code; Vacuity proves T1Hyp and T1Hyp_toy uninhabited."
+      },
+      {
+        "id": "Theorem1.T1Hyp.has_res",
+        "note": "HasRes for arbitrary Claim K is a hypothesis; only K_toy closed."
+      },
+      {
+        "id": "Theorem1.T1Hyp.is_built/table_agree/handshake_code/sequential/total/no_residual/side_w",
+        "note": "named premises; only leaf instances in ConcreteT1, universal forms not proved."
+      },
+      {
+        "id": "InToyR port scope",
+        "note": "PortR proves toy match/HasRes/Keep_BR for K_toy over InToyR; Replay/KeepBE/Theorem1* still take legacy (empty) InToy; only leaf inhabited; no P0-P3 InToyR inhabitants."
+      },
+      {
+        "id": "ConcreteT1.leaf_toy",
+        "note": "theorem1_leaf_toy holds for the concrete leaf instance; universal T1HypR_toy fields and L3ModelL3 remain open."
+      },
+      {
+        "id": "Vacuity",
+        "note": "Keep_BE leaf false for all K,B; Keep_B leaf empty at B=0; Keep_B leaf at B>=64 open; T1Hyp/HypToyL3 empty."
+      },
+      {
+        "id": "L2Sim",
+        "note": "inhabited only degenerately by l2simCall (constant callR, pure-stutter stutterRun, no Starts_B/Runs_B/FairB)."
+      },
+      {
+        "id": "Allow model",
+        "note": "no concrete semantic Resources/Table instance; Allow is section-parameterized."
+      },
+      {
+        "id": "cert-checker",
+        "note": "rq1-stack-cert/1 Python reference model only (synthetic ET_DYN fixtures); not the proved x86 checker; P2 window and decoder subset gaps."
+      },
+      {
+        "id": "runtime handshake",
+        "note": "RuntimeConfig fields and preamble check exist only as unbuilt source edits in D:\\rq1-work\\runtime-handshake and D:\\rq1-work\\work-runtime; not built, re-proved or merged."
+      },
+      {
+        "id": "evaluation harness",
+        "note": "dry-run harness only; parses a stale captured 753/15 log; 56 rows blocked; not paper results."
+      },
+      {
+        "id": "status docs",
+        "note": "status docs (including research/docs-1341-2026-12-24.md) were refreshed to 1341 declarations / 22 modules during the run; hashed at snapshot."
+      }
+    ],
+    "residual_channels": [
+      {
+        "kind": "stack_overflow",
+        "status": "OPEN_PENDING_HAS_RES",
+        "blocks_progress": "pending_has_res",
+        "note": "Keep_B forbids StackFault and aborted stack_overflow. PortR proves has_res over inhabited InToyR for K_toy (concrete leaf Keep_BR at B=64); legacy InToy is uninhabited (ToyProgram.intoy_uninhabited) so legacy-InToy theorems are vacuous; Vacuity proves T1Hyp/T1Hyp_toy empty; HasRes for arbitrary K and Theorem1*/Replay/KeepBE legacy-InToy statements are not ported; Keep_B at B>=64 for the leaf is open. Status stays OPEN_PENDING_HAS_RES."
+      },
+      {
+        "kind": "heap_overflow",
+        "status": "OPEN",
+        "blocks_progress": true,
+        "note": "P3.2; no real-program relation mechanised."
+      },
+      {
+        "kind": "table_overflow",
+        "status": "OPEN",
+        "blocks_progress": true,
+        "note": "P3.2; generic/witness tables; table_exhausts classified as aborted table_overflow."
+      },
+      {
+        "kind": "type_overflow",
+        "status": "OPEN",
+        "blocks_progress": true,
+        "note": "P3.2; layout/type depth remains."
+      },
+      {
+        "kind": "user_abort",
+        "status": "OPEN_WHEN_MAY_PANIC",
+        "blocks_progress": "depends_on_claim",
+        "note": "K_toy.may_panic = false; NoResidualAbort leaf instance open."
+      },
+      {
+        "kind": "external_fatal_signal",
+        "status": "MEETSCLAIM_ONLY",
+        "blocks_progress": false,
+        "note": "outside toy; MeetsClaim-only on the real side."
+      },
+      {
+        "kind": "thread_spawn",
+        "status": "OUT_OF_SCOPE",
+        "blocks_progress": "if reachable",
+        "note": "P3.4; no spawn constructor in toy; SequentialSubset scanner only."
+      },
+      {
+        "kind": "foreign_code",
+        "status": "OUT_OF_SCOPE",
+        "blocks_progress": "if reachable",
+        "note": "P3.3; out of scope."
+      }
+    ],
+    "handshake": {
+      "mechanism": "claimed_room_check_after_claim_stack_before_main",
+      "status": "proposed_not_implemented",
+      "min_claimed_room_expr": "B_root + E_rt + E_sig",
+      "reserve_bytes": 4112,
+      "entry_bytes": 16,
+      "bytes_above_path": 9216,
+      "room_algebra": {
+        "option_A": "S0 - r15 >= B_root + ENTRY_BYTES + E_sig",
+        "option_B": "S0 - C >= B_root + reserve + ENTRY_BYTES + E_sig",
+        "equivalent": true,
+        "reserve_counted_once": true,
+        "entry_bytes_includes_thunk_and_return": true
+      },
+      "effective_room_check_after_claim_stack": true,
+      "check_before_run_main": true,
+      "memory_check": false,
+      "outcome_on_failure": "H_fail_exit_excluded_from_claim (H_FAIL=125)",
+      "handshake_refusal_excluded_from_claim": true,
+      "handshake_code": "Handshake_code(E,B) obligation; L3 record defines shape, no inhabitant",
+      "handshake_ok": "Handshake_ok launch premise; L3 record over Input",
+      "new_syscalls": [],
+      "status_detail": "L3.antt proves room_A_to_B/room_B_to_A/room_equiv/handshake_form_b; source edits in D:\\rq1-work\\work-runtime unbuilt/unproved; main repo unchanged"
+    },
+    "reproduce": null
+  }
+}
