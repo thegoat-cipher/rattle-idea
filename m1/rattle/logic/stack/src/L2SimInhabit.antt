@@ -1,0 +1,337 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- RQ1 M1: inhabitants of `L2Sim` (concrete flat run + stuttering MIR run) and
+-- the `PhiAgree` call-budget bridge.
+
+mod L2SimInhabit {𝓁} where
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌<◌, ◌-◌
+from RattleDenotation.Operations use Call, Invocation, Op, call
+from RattleDenotation.Program use Program, enter
+from RattleTrees.Tree use pure, root
+from RattleDenotation.Platform use Event
+from RattleLanguage.Syntax use FunctionId
+from RattleLanguage.Types use Concrete
+from RattleLanguage.Value use Callee, Value
+from RattleMachine.Machine use Outcome, State, Step, StepBy, aborted, is_asleep, running
+from RattleMachine.Thread use Caller, ThreadStep, at_node
+from RattleMachine.History use empty_history
+from RattleMachine.World use World
+from RattleStack.Replay use CallFitsState, NotStackExhaustStep
+from RattleTrees.Node use op
+from std.Logic use inr
+from RattleStack.Check use
+    Cert, In, Instr, ProbeWitness, ToyCaller, ToyMove, ToyRun, ToyState, ToyStep, Valid, add,
+    call_direct, call_indirect, jcc, jmp, nop, pop, push, ret, sub, t_call_direct_ok, t_jmp,
+    touch, toy_live, toy_fault, toy_move, toy_stop
+from RattleStack.L2Sim {𝓁} use
+    L2Sim, PhiAgree, ValidNoCallFault, l2sim_no_call_fault_to_no_stack_fault,
+    valid_no_call_fault_elim
+from RattleStack.ResJudge {𝓁} use CodeTable
+from RattleStack.StackMachine use
+    Live, NoStackFault, RunB, StackState, StackThread, StepB, halted, live, stack_fault, stack_new,
+    stutter
+from RattleStack.Toy {𝓁} use callee_of, toy_w, u8c
+from RattleStack.ToyProgram {𝓁} use leafProgram
+from native.List use get_elem?
+from std.List use List, [], ◌∷◌
+from std.Bool use false
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- Local restatements of private `Check`/`L2Sim` projection bodies.
+
+abbrev ToyLiveS : ToyState → Type 0
+ToyLiveS (toy_live _ _ _ _ _) = Unit {0}
+ToyLiveS (toy_fault _ _ _ _ _) = ⊥
+
+abbrev ToyFaultedS : ToyState → Type 0
+ToyFaultedS (toy_live _ _ _ _ _) = ⊥
+ToyFaultedS (toy_fault _ _ _ _ _) = Unit {0}
+
+abbrev toyDepthS : ToyState → ℕ
+toyDepthS (toy_live _ _ d _ _) = d
+toyDepthS (toy_fault _ _ d _ _) = d
+
+abbrev toyFnS : ToyState → FunctionId
+toyFnS (toy_live f _ _ _ _) = f
+toyFnS (toy_fault f _ _ _ _) = f
+
+abbrev toyUsedS : ToyState → ℕ
+toyUsedS (toy_live _ _ _ u _) = u
+toyUsedS (toy_fault _ _ _ u _) = u
+
+-- ---- Local restatements of the private Check abbreviation bodies.
+
+abbrev StepOKL : Cert → FunctionId → ℕ → ℕ → Instr → Type 0
+StepOKL cert f pc d nop = cert.δ f (suc pc) ≡ some d
+StepOKL cert f pc d push = cert.δ f (suc pc) ≡ some (d + 8)
+StepOKL cert f pc d pop = (8 ≤ d) × (cert.δ f (suc pc) ≡ some (d - 8))
+StepOKL cert f pc d (sub imm) = cert.δ f (suc pc) ≡ some (d + imm)
+StepOKL cert f pc d (add imm) = (imm ≤ d) × (cert.δ f (suc pc) ≡ some (d - imm))
+StepOKL cert f pc d (touch k) = cert.δ f (suc pc) ≡ some d
+StepOKL cert f pc d (call_direct g) = cert.δ f (suc pc) ≡ some d
+StepOKL cert f pc d (call_indirect site) = cert.δ f (suc pc) ≡ some d
+StepOKL cert f pc d (jmp pc') = cert.δ f pc' ≡ some d
+StepOKL cert f pc d (jcc pc') = (cert.δ f (suc pc) ≡ some d) × (cert.δ f pc' ≡ some d)
+StepOKL cert f pc d ret = d ≡ zero
+
+abbrev FrameOKL : Cert → FunctionId → ℕ → ℕ → Instr → Type 0
+FrameOKL cert f pc d (touch k) = d + k + 8 ≤ cert.φ f
+FrameOKL _ _ _ _ _ = Unit {0}
+
+abbrev ProbeOKL : List Instr → Cert → FunctionId → ℕ → ℕ → Instr → Type 0
+ProbeOKL code cert f pc d (sub imm) = (4096 ≤ imm) → ProbeWitness cert f pc imm d code
+ProbeOKL _ _ _ _ _ _ = Unit {0}
+
+abbrev someIs : {A : Type 0} → A → Option A → Type 0
+someIs x (some y) = x ≡ y
+someIs x none = ⊥
+
+abbrev someInj : {A : Type 0} {x y : A} → some x ≡ some y → x ≡ y
+someInj {x = x} p = subst (someIs x) p refl
+
+abbrev noneIs : {A : Type 0} → Option A → Type 0
+noneIs none = Unit {0}
+noneIs (some _) = ⊥
+
+abbrev noNoneSome : {A : Type 0} {x : A} → none ≡ some x → ⊥
+noNoneSome {x = x} p = subst noneIs p tt
+
+abbrev notInNil : {A : Type 0} {x : A} → In x [] → ⊥
+notInNil h = elim h [ ]
+
+-- ---- Concrete flat run: `main` calls function 1 once, then function 1 loops.
+
+abbrev flatCert : Cert
+flatCert = record {
+  φ = toy_w;
+  δ = λ _ _. some zero;
+  probes = λ _ _. none;
+  targets = λ _ _. [];
+}
+
+abbrev callCode : FunctionId → List Instr
+callCode zero = [ call_direct (suc zero) ]
+callCode _ = [ jmp zero ]
+
+abbrev calls1 : List ToyCaller
+calls1 = [ record { fn = zero; pc = suc zero; depth = zero; used = zero } ]
+
+abbrev callUsed1 : ℕ
+callUsed1 = zero + toy_w (suc zero)
+
+abbrev callToyAt : ℕ → ToyState
+callToyAt zero = toy_live zero zero zero zero []
+callToyAt (suc _) = toy_live (suc zero) zero zero callUsed1 calls1
+
+abbrev callResolved : ℕ → Option FunctionId
+callResolved _ = none
+
+abbrev callStep :
+    (t : ℕ) → ToyMove callCode [] flatCert 64 (callResolved t) (callToyAt t) (callToyAt (suc t))
+callStep zero =
+  toy_move (t_call_direct_ok {f = zero} {pc = zero} {d = zero} {used = zero} {cs = []}
+    {g = suc zero} refl (omega))
+callStep (suc t) =
+  toy_move (t_jmp {f = suc zero} {pc = zero} {d = zero} {used = callUsed1} {cs = calls1}
+    {target = zero} refl)
+
+abbrev pub callRun : ToyRun callCode [] flatCert 64
+callRun = record {
+  state = callToyAt;
+  resolved = callResolved;
+  step = callStep;
+  starts = refl;
+}
+
+abbrev FlatCheck : (f : FunctionId) (pc : ℕ) (i : Instr) → Type 0
+FlatCheck f pc i =
+  (d : ℕ) × (flatCert.δ f pc ≡ some d) × (d ≤ flatCert.φ f)
+  × StepOKL flatCert f pc d i
+  × FrameOKL flatCert f pc d i
+  × ProbeOKL (callCode f) flatCert f pc d i
+
+abbrev flatCheckJmp : (f : FunctionId) (pc : ℕ) (i : Instr)
+    → get_elem? [ jmp zero ] pc ≡ some i → FlatCheck f pc i
+flatCheckJmp f zero i at =
+  subst (λ j. FlatCheck f zero j) (someInj at) (zero, refl, omega, refl, tt, tt)
+flatCheckJmp f (suc p) i at = absurd (noNoneSome at)
+
+abbrev flatCheckCall : (f : FunctionId) (pc : ℕ) (i : Instr)
+    → get_elem? [ call_direct (suc zero) ] pc ≡ some i → FlatCheck f pc i
+flatCheckCall f zero i at =
+  subst (λ j. FlatCheck f zero j) (someInj at) (zero, refl, omega, refl, tt, tt)
+flatCheckCall f (suc p) i at = absurd (noNoneSome at)
+
+abbrev flatCheck : (f : FunctionId) (pc : ℕ) (i : Instr)
+    → get_elem? (callCode f) pc ≡ some i → FlatCheck f pc i
+flatCheck zero pc i at = flatCheckCall zero pc i at
+flatCheck (suc k) pc i at = flatCheckJmp (suc k) pc i at
+
+abbrev pub validCall : Valid callCode [] flatCert
+validCall = record {
+  first = λ f. refl;
+  offsets = λ f pc i at.
+    let ck = flatCheck f pc i at in
+    (ck.0, ck.1, ck.2);
+  local = λ f pc i d at hδ.
+    let ck = flatCheck f pc i at in
+    let eqd : d ≡ ck.0 = someInj (sym hδ ∙ ck.1) in
+    subst (λ k. StepOKL flatCert f pc k i) (sym eqd) ck.3;
+  frame = λ f pc i d at hδ.
+    let ck = flatCheck f pc i at in
+    let eqd : d ≡ ck.0 = someInj (sym hδ ∙ ck.1) in
+    subst (λ k. FrameOKL flatCert f pc k i) (sym eqd) ck.4;
+  probe = λ f pc i d at hδ.
+    let ck = flatCheck f pc i at in
+    let eqd : d ≡ ck.0 = someInj (sym hδ ∙ ck.1) in
+    subst (λ k. ProbeOKL (callCode f) flatCert f pc k i) (sym eqd) ck.5;
+  targets = λ f pc site at g ig. absurd (notInNil ig);
+}
+
+abbrev pub phiAgreeCall : PhiAgree toy_w flatCert
+phiAgreeCall = λ g. refl
+
+abbrev callNotFaulted : (t : ℕ) → ToyFaultedS (callToyAt t) → ⊥
+callNotFaulted zero hf = hf
+callNotFaulted (suc t) hf = hf
+
+abbrev pub validNoCallFaultCall : ValidNoCallFault callCode [] flatCert 64 callRun
+validNoCallFaultCall t hf = callNotFaulted t hf
+
+-- ---- Concrete stuttering MIR run and the state relation.
+
+abbrev pub inv0 : Invocation
+inv0 = call (callee_of zero) [] u8c
+
+abbrev pub worldEmpty : World
+worldEmpty = record { memory = []; history = empty_history; sleepers = []; trace = [] }
+
+abbrev pub st0 : StackThread
+st0 = stack_new inv0
+
+abbrev pub stutterRun : RunB leafProgram toy_w 64 inv0
+stutterRun = record {
+  state = λ _. live st0 worldEmpty;
+  step = λ _. stutter;
+}
+
+abbrev pub callR : (t : ℕ) → StackState → ToyState → Type 0
+callR t s st = (s ≡ live st0 worldEmpty) × (st ≡ callToyAt t)
+
+abbrev stackTag : StackState → ℕ
+stackTag (live _ _) = zero
+stackTag (halted _ _) = suc zero
+stackTag (stack_fault _) = suc (suc zero)
+
+abbrev liveNotFault : {st : StackThread} {world : World} {th : StackThread}
+    → live st world ≡ stack_fault th → ⊥
+liveNotFault e = omega (ap stackTag e)
+
+abbrev liveNotHalted : {st : StackThread} {world : World} {o : Outcome} {trace : List Event}
+    → live st world ≡ halted o trace → ⊥
+liveNotHalted e = omega (ap stackTag e)
+
+abbrev callLiveOK : (t : ℕ) → ToyLiveS (callToyAt t)
+callLiveOK zero = tt
+callLiveOK (suc t) = tt
+
+abbrev callDepthOK : (t : ℕ) → toyDepthS (callToyAt t) ≤ flatCert.φ (toyFnS (callToyAt t))
+callDepthOK zero = omega
+callDepthOK (suc t) = omega
+
+abbrev pub l2simCall :
+    L2Sim leafProgram toy_w 64 inv0 callCode [] flatCert stutterRun callRun
+l2simCall = record {
+  R = callR;
+  start = (refl, refl);
+  at = λ t. (refl, refl);
+  live = λ t s st hr hlive. subst (λ z. ToyLiveS z) (sym hr.1) (callLiveOK t);
+  fault = λ t s st hr th hst. absurd (liveNotFault (sym hr.0 ∙ hst));
+  fault_back = λ t s st hr hf.
+    absurd (callNotFaulted t (subst (λ z. ToyFaultedS z) hr.1 hf));
+  abort = λ t trace st hr. liveNotHalted (sym hr.0);
+  depth = λ t s st hr hlive htoy.
+    subst (λ z. toyDepthS z ≤ flatCert.φ (toyFnS z)) (sym hr.1) (callDepthOK t);
+}
+
+abbrev pub l2simCallNoStackFault : NoStackFault stutterRun
+l2simCallNoStackFault =
+  l2sim_no_call_fault_to_no_stack_fault
+    {p = leafProgram} {w = toy_w} {B = 64} {inv = inv0}
+    {codeL = callCode} {table = []} {cert = flatCert}
+    {rB = stutterRun} {rT = callRun} l2simCall
+    (valid_no_call_fault_elim {codeL = callCode} {table = []} {cert = flatCert} {B = 64}
+      {r = callRun} validNoCallFaultCall)
+
+-- ---- `PhiAgree` turns a certified flat call budget into the `w`-budget of `CallFits`.
+
+abbrev pub phiCallBudget :
+    {w : FunctionId → ℕ} {cert : Cert} → PhiAgree w cert
+    → (g used B : ℕ) → used + cert.φ g ≤ B → used + w g ≤ B
+phiCallBudget {w = w} {cert = cert} agree g used B le =
+  subst (λ k. used + k ≤ B) (agree g) le
+
+abbrev mirCallsStep :
+    (p : Program) (world : World) (callee : Callee) (args : List Value) (result : Concrete)
+    (next : Caller) (callers : List Caller) (awake : is_asleep world zero ≡ false)
+    → Step p
+        (running [ at_node (op (inr (call callee args result)) next) callers ] world)
+        (running [ at_node (root (enter p (call callee args result))) (next ∷ callers) ] world)
+mirCallsStep p world callee args result next callers awake =
+  Step.schedules
+    [ at_node (op (inr (call callee args result)) next) callers ]
+    world zero
+    (at_node (op (inr (call callee args result)) next) callers)
+    refl awake
+    (StepBy.moves (ThreadStep.calls (call callee args result) next callers))
+
+abbrev pub flatCallFitsMir :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {codeL : FunctionId → List Instr}
+    {table : List FunctionId} {cert : Cert}
+    → Valid codeL table cert
+    → PhiAgree w cert
+    → (f : FunctionId) (pc d used : ℕ) (g : FunctionId)
+    → (at : get_elem? (codeL f) pc ≡ some (call_direct g))
+    → used + cert.φ g ≤ B
+    → (st : StackThread) → st.used ≡ used
+    → (callee : Callee) → callee.id ≡ g
+    → (args : List Value) (result : Concrete)
+    → (next : Caller) (callers : List Caller)
+    → (world : World) → (awake : is_asleep world zero ≡ false)
+    → CallFitsState w B (live st world)
+        (mirCallsStep p world callee args result next callers awake)
+      × NotStackExhaustStep
+        (mirCallsStep p world callee args result next callers awake)
+flatCallFitsMir {w = w} {B = B} {cert = cert} v agree f pc d used g at le st hused callee hg
+    args result next callers world awake =
+  let hb : used + w g ≤ B = phiCallBudget {w = w} {cert = cert} agree g used B le in
+  let h1 : used + w g ≡ st.used + w g = ap (λ u. u + w g) (sym hused) in
+  let hb1 : st.used + w g ≤ B = subst (λ k. k ≤ B) h1 hb in
+  let h2 : st.used + w g ≡ st.used + w callee.id = ap (λ z. st.used + w z) (sym hg) in
+  let hb2 : st.used + w callee.id ≤ B = subst (λ k. k ≤ B) h2 hb1 in
+  (hb2, tt)
+
+abbrev pub awakeEmpty : is_asleep worldEmpty zero ≡ false
+awakeEmpty = refl
+
+abbrev pub concreteFlatCallFits :
+    CallFitsState toy_w 64 (live st0 worldEmpty)
+        (mirCallsStep leafProgram worldEmpty (callee_of (suc zero)) [] u8c pure []
+          awakeEmpty)
+      × NotStackExhaustStep
+        (mirCallsStep leafProgram worldEmpty (callee_of (suc zero)) [] u8c pure []
+          awakeEmpty)
+concreteFlatCallFits =
+  flatCallFitsMir {p = leafProgram} {w = toy_w} {B = 64}
+    {codeL = callCode} {table = []} {cert = flatCert}
+    validCall phiAgreeCall zero zero zero zero (suc zero) refl (omega)
+    st0 refl (callee_of (suc zero)) refl [] u8c pure [] worldEmpty awakeEmpty
+
+abbrev pub l2simCallBundle :
+    L2Sim leafProgram toy_w 64 inv0 callCode [] flatCert stutterRun callRun
+  × Valid callCode [] flatCert
+  × PhiAgree toy_w flatCert
+  × ValidNoCallFault callCode [] flatCert 64 callRun
+l2simCallBundle = (l2simCall, validCall, phiAgreeCall, validNoCallFaultCall)

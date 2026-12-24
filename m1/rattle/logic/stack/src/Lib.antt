@@ -15,5 +15,7 @@ pub mod Term
 pub mod Theorem1
 pub mod Theorem1Closed
 pub mod Theorem1L3
+pub mod L2SimInhabit
 pub mod Toy
+pub mod ToyProgram
 pub mod Witness

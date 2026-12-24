@@ -1,0 +1,423 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- RQ1 M1: concrete toy program pieces and the `InToy` obstruction.
+
+mod ToyProgram {𝓁} where
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌<◌, ◌-◌
+from native.Nat use lt_of_not-le
+from native.Decide use dec_le
+from RattleDenotation.Operations use
+    Builtin, Call, Invocation, Op, Room, abort, call, end_of_scope, for_frame, for_scope,
+    for_tables, reserve
+from RattleDenotation.Program use Program, enter, tree_for
+from RattleDenotation.Denotation use
+    aborting, check_result, context_of, denotation, goes_on, or_fault, prologue, reserving,
+    run_function
+from RattleDenotation.Context use Context
+from RattleDenotation.Tables use builds_tables
+from RattleLanguage.Syntax use
+    AbortKind, Body, Function, FunctionId, Generics, Statement, Static, StaticId, Ty, constant,
+    return, seq, skip, type_overflow, u8
+from RattleLanguage.Limits use CompilationConfig
+from RattleLanguage.Options use bind, only_if
+from RattleLanguage.Target use Target, x86_64
+from RattleLanguage.Types use Concrete, Declarations, add_terms, instantiate, part_of, scalar
+from RattleLanguage.Value use Callee, Value
+from RattleStack.ResJudge {𝓁} use CodeTable
+from RattleStack.Toy {𝓁} use
+    InToy, ToyCode, ToyId, callee_of, codeP0, codeP1, codeP2, codeP3, frame, ret0, ret0v, u8c,
+    tc_call, tc_choose0, tc_choose1, tc_frame, tc_ret
+from RattleTrees.Node use
+    Node, Signature, choose, fault, graft, map_children, op, ret, ◌⊕◌, fin
+from RattleTrees.Proofs.Tree use node-root, root-generate, root-node
+from RattleTrees.Tree use Tree, generate, grow_bind, node, pure, root, ◌>>=◌
+from native.Bool use eqb, ltb, ltb-eq-false_iff
+from native.List use get_elem?, length
+from std.Bool use Bool, cond, false, not, true, ◌&&◌
+from std.List use List, [], map, ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- Concrete `Program` and `CodeTable` for the minimal leaf (`frame ret0`) program.
+
+abbrev pub leafDecls : Declarations
+leafDecls = record {
+  target = x86_64;
+  limits = record { max_type_depth = zero };
+  types = λ _. none;
+  impls = λ _. none;
+  any_trait = zero;
+  thread_locals = λ _. none;
+}
+
+abbrev pub leafFunction : Function
+leafFunction = record {
+  generics = record { parameter_count = zero; terms = [] };
+  parameters = [];
+  result = Ty.int u8;
+  variables = [];
+  body = seq (return (constant (Ty.int u8) zero)) skip;
+}
+
+abbrev pub leafCode : CodeTable
+leafCode _ _ = frame ret0
+
+abbrev pub leafProgram : Program
+leafProgram = record {
+  declarations = leafDecls;
+  functions = λ g. cond (ltb g 6) (some leafFunction) none;
+  statics = [];
+  system_calls = λ _. none;
+  foreign = λ _ _ _. node fault;
+}
+
+abbrev pub leafProgram_functions_zero : leafProgram.functions zero ≡ some leafFunction
+leafProgram_functions_zero = refl
+
+-- ---- Root tags of `Node` values and the `ToyCode` root view.
+
+abbrev builtinTag : Builtin → ℕ
+builtinTag (reserve room) =
+  elim room [
+  | for_frame ↦ suc (suc (suc zero))
+  | for_tables ↦ suc (suc (suc (suc zero)))
+  | for_scope _ ↦ suc (suc (suc (suc (suc zero))))
+  | end_of_scope ↦ suc (suc (suc (suc (suc zero))))
+  ]
+builtinTag _ = suc (suc (suc (suc (suc zero))))
+
+abbrev opTag : Builtin ⊎ Invocation → ℕ
+opTag (inl b) = builtinTag b
+opTag (inr _) = suc (suc (suc (suc (suc zero))))
+
+abbrev nodeTag : Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value) → ℕ
+nodeTag (ret _) = zero
+nodeTag fault = suc zero
+nodeTag (choose _ _) = suc (suc zero)
+nodeTag (op o _) = opTag o
+
+abbrev frameChild : Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value)
+    → Tree (Op ⊕ Call) Value
+frameChild (op (inl (reserve for_frame)) f) = f tt
+frameChild _ = ret0
+
+abbrev frameChildTree : Tree (Op ⊕ Call) Value → Tree (Op ⊕ Call) Value
+frameChildTree t = frameChild (root t)
+
+abbrev frameChildTree_frame : (x : Tree (Op ⊕ Call) Value)
+    → frameChildTree (frame x) ≡ x
+frameChildTree_frame x =
+  ap frameChild (root-node (op (inl (reserve for_frame)) (λ _. x)))
+
+abbrev frame_child_eq :
+    {x y : Tree (Op ⊕ Call) Value} → frame x ≡ frame y → x ≡ y
+frame_child_eq {x = x} {y = y} e =
+  sym (frameChildTree_frame x) ∙ ap frameChildTree e ∙ frameChildTree_frame y
+
+abbrev toyRoot :
+    {t : Tree (Op ⊕ Call) Value} → ToyCode t
+    → Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value)
+toyRoot tc_ret = ret ret0v
+toyRoot (tc_frame {t = t0} tc0) = op (inl (reserve for_frame)) (λ _. t0)
+toyRoot (tc_choose0 {t = t0} tc0) = choose (fin 0) (λ _. t0)
+toyRoot (tc_choose1 {next = next} tcs) = choose (fin 1) next
+toyRoot (tc_call {g = g} {args = args} {t = t0} toyid tc0) =
+  op (inr (call (callee_of g) args u8c)) (λ _. t0)
+
+abbrev toyRootEq :
+    {t : Tree (Op ⊕ Call) Value} (tc : ToyCode t) → root t ≡ toyRoot tc
+toyRootEq tc_ret = root-node (ret ret0v)
+toyRootEq (tc_frame {t = t0} tc0) =
+  root-node (op (inl (reserve for_frame)) (λ _. t0))
+toyRootEq (tc_choose0 {t = t0} tc0) =
+  root-node (choose (fin 0) (λ _. t0))
+toyRootEq (tc_choose1 {next = next} tcs) =
+  root-node (choose (fin 1) next)
+toyRootEq (tc_call {g = g} {args = args} {t = t0} toyid tc0) =
+  root-node (op (inr (call (callee_of g) args u8c)) (λ _. t0))
+
+abbrev toyKind : {t : Tree (Op ⊕ Call) Value} → ToyCode t → ℕ
+toyKind tc_ret = zero
+toyKind (tc_frame tc0) = suc (suc (suc zero))
+toyKind (tc_choose0 tc0) = suc (suc zero)
+toyKind (tc_choose1 tcs) = suc (suc zero)
+toyKind (tc_call toyid tc0) = suc (suc (suc (suc (suc zero))))
+
+abbrev toyRootTag :
+    {t : Tree (Op ⊕ Call) Value} (tc : ToyCode t) → nodeTag (toyRoot tc) ≡ toyKind tc
+toyRootTag tc_ret = refl
+toyRootTag (tc_frame {t = t0} tc0) = refl
+toyRootTag (tc_choose0 {t = t0} tc0) = refl
+toyRootTag (tc_choose1 {next = next} tcs) = refl
+toyRootTag (tc_call {g = g} {args = args} {t = t0} toyid tc0) = refl
+
+abbrev toyIndexTag :
+    {t : Tree (Op ⊕ Call) Value} (tc : ToyCode t) → nodeTag (root t) ≡ toyKind tc
+toyIndexTag tc = ap nodeTag (toyRootEq tc) ∙ toyRootTag tc
+
+-- ---- Root obstruction lemmas.
+
+abbrev tablesTree : Tree (Op ⊕ Call) Value → Tree (Op ⊕ Call) Value
+tablesTree inner = node (op (inl (reserve for_tables)) (λ _. inner))
+
+abbrev toyNotTablesAt :
+    {t : Tree (Op ⊕ Call) Value} (tc : ToyCode t) (inner : Tree (Op ⊕ Call) Value)
+    → t ≡ tablesTree inner → ⊥
+toyNotTablesAt tc_ret inner e =
+  let h1 : nodeTag (root ret0) ≡ suc (suc (suc (suc zero))) =
+    ap (λ z. nodeTag (root z)) e
+    ∙ ap nodeTag (root-node (op (inl (reserve for_tables)) (λ _. inner))) in
+  omega (sym (toyIndexTag tc_ret) ∙ h1)
+toyNotTablesAt (tc_frame {t = t0} tc0) inner e =
+  let h1 : nodeTag (root (frame t0)) ≡ suc (suc (suc (suc zero))) =
+    ap (λ z. nodeTag (root z)) e
+    ∙ ap nodeTag (root-node (op (inl (reserve for_tables)) (λ _. inner))) in
+  omega (sym (toyIndexTag (tc_frame {t = t0} tc0)) ∙ h1)
+toyNotTablesAt (tc_choose0 {t = t0} tc0) inner e =
+  let h1 : nodeTag (root (node (choose (fin 0) (λ _. t0)))) ≡ suc (suc (suc (suc zero))) =
+    ap (λ z. nodeTag (root z)) e
+    ∙ ap nodeTag (root-node (op (inl (reserve for_tables)) (λ _. inner))) in
+  omega (sym (toyIndexTag (tc_choose0 {t = t0} tc0)) ∙ h1)
+toyNotTablesAt (tc_choose1 {next = next} tcs) inner e =
+  let h1 : nodeTag (root (node (choose (fin 1) next))) ≡ suc (suc (suc (suc zero))) =
+    ap (λ z. nodeTag (root z)) e
+    ∙ ap nodeTag (root-node (op (inl (reserve for_tables)) (λ _. inner))) in
+  omega (sym (toyIndexTag (tc_choose1 {next = next} tcs)) ∙ h1)
+toyNotTablesAt (tc_call {g = g} {args = args} {t = t0} toyid tc0) inner e =
+  let h1 : nodeTag (root (node (op (inr (call (callee_of g) args u8c)) (λ _. t0))))
+      ≡ suc (suc (suc (suc zero))) =
+    ap (λ z. nodeTag (root z)) e
+    ∙ ap nodeTag (root-node (op (inl (reserve for_tables)) (λ _. inner))) in
+  omega (sym (toyIndexTag (tc_call {g = g} {args = args} {t = t0} toyid tc0)) ∙ h1)
+
+abbrev toyNotFaultAt :
+    {t : Tree (Op ⊕ Call) Value} (tc : ToyCode t)
+    → t ≡ node fault → ⊥
+toyNotFaultAt tc_ret e =
+  let h1 : nodeTag (root ret0) ≡ suc zero =
+    ap (λ z. nodeTag (root z)) e ∙ ap nodeTag (root-node fault) in
+  omega (sym (toyIndexTag tc_ret) ∙ h1)
+toyNotFaultAt (tc_frame {t = t0} tc0) e =
+  let h1 : nodeTag (root (frame t0)) ≡ suc zero =
+    ap (λ z. nodeTag (root z)) e ∙ ap nodeTag (root-node fault) in
+  omega (sym (toyIndexTag (tc_frame {t = t0} tc0)) ∙ h1)
+toyNotFaultAt (tc_choose0 {t = t0} tc0) e =
+  let h1 : nodeTag (root (node (choose (fin 0) (λ _. t0)))) ≡ suc zero =
+    ap (λ z. nodeTag (root z)) e ∙ ap nodeTag (root-node fault) in
+  omega (sym (toyIndexTag (tc_choose0 {t = t0} tc0)) ∙ h1)
+toyNotFaultAt (tc_choose1 {next = next} tcs) e =
+  let h1 : nodeTag (root (node (choose (fin 1) next))) ≡ suc zero =
+    ap (λ z. nodeTag (root z)) e ∙ ap nodeTag (root-node fault) in
+  omega (sym (toyIndexTag (tc_choose1 {next = next} tcs)) ∙ h1)
+toyNotFaultAt (tc_call {g = g} {args = args} {t = t0} toyid tc0) e =
+  let h1 : nodeTag (root (node (op (inr (call (callee_of g) args u8c)) (λ _. t0))))
+      ≡ suc zero =
+    ap (λ z. nodeTag (root z)) e ∙ ap nodeTag (root-node fault) in
+  omega (sym (toyIndexTag (tc_call {g = g} {args = args} {t = t0} toyid tc0)) ∙ h1)
+
+abbrev toyNotTablesFrameAt :
+    {t : Tree (Op ⊕ Call) Value} (tc : ToyCode t) (inner : Tree (Op ⊕ Call) Value)
+    → t ≡ frame (tablesTree inner) → ⊥
+toyNotTablesFrameAt tc_ret inner e =
+  let h1 : nodeTag (root ret0) ≡ suc (suc (suc zero)) =
+    ap (λ z. nodeTag (root z)) e
+    ∙ ap nodeTag (root-node (op (inl (reserve for_frame)) (λ _. tablesTree inner))) in
+  omega (sym (toyIndexTag tc_ret) ∙ h1)
+toyNotTablesFrameAt (tc_frame {t = t0} tc0) inner e =
+  toyNotTablesAt {t = t0} tc0 inner (frame_child_eq e)
+toyNotTablesFrameAt (tc_choose0 {t = t0} tc0) inner e =
+  let h1 : nodeTag (root (node (choose (fin 0) (λ _. t0)))) ≡ suc (suc (suc zero)) =
+    ap (λ z. nodeTag (root z)) e
+    ∙ ap nodeTag (root-node (op (inl (reserve for_frame)) (λ _. tablesTree inner))) in
+  omega (sym (toyIndexTag (tc_choose0 {t = t0} tc0)) ∙ h1)
+toyNotTablesFrameAt (tc_choose1 {next = next} tcs) inner e =
+  let h1 : nodeTag (root (node (choose (fin 1) next))) ≡ suc (suc (suc zero)) =
+    ap (λ z. nodeTag (root z)) e
+    ∙ ap nodeTag (root-node (op (inl (reserve for_frame)) (λ _. tablesTree inner))) in
+  omega (sym (toyIndexTag (tc_choose1 {next = next} tcs)) ∙ h1)
+toyNotTablesFrameAt (tc_call {g = g} {args = args} {t = t0} toyid tc0) inner e =
+  let h1 : nodeTag (root (node (op (inr (call (callee_of g) args u8c)) (λ _. t0))))
+      ≡ suc (suc (suc zero)) =
+    ap (λ z. nodeTag (root z)) e
+    ∙ ap nodeTag (root-node (op (inl (reserve for_frame)) (λ _. tablesTree inner))) in
+  omega (sym (toyIndexTag (tc_call {g = g} {args = args} {t = t0} toyid tc0)) ∙ h1)
+
+abbrev toyNotFaultFrameAt :
+    {t : Tree (Op ⊕ Call) Value} (tc : ToyCode t)
+    → t ≡ frame (node fault) → ⊥
+toyNotFaultFrameAt tc_ret e =
+  let h1 : nodeTag (root ret0) ≡ suc (suc (suc zero)) =
+    ap (λ z. nodeTag (root z)) e
+    ∙ ap nodeTag (root-node (op (inl (reserve for_frame)) (λ _. node fault))) in
+  omega (sym (toyIndexTag tc_ret) ∙ h1)
+toyNotFaultFrameAt (tc_frame {t = t0} tc0) e =
+  toyNotFaultAt {t = t0} tc0 (frame_child_eq e)
+toyNotFaultFrameAt (tc_choose0 {t = t0} tc0) e =
+  let h1 : nodeTag (root (node (choose (fin 0) (λ _. t0)))) ≡ suc (suc (suc zero)) =
+    ap (λ z. nodeTag (root z)) e
+    ∙ ap nodeTag (root-node (op (inl (reserve for_frame)) (λ _. node fault))) in
+  omega (sym (toyIndexTag (tc_choose0 {t = t0} tc0)) ∙ h1)
+toyNotFaultFrameAt (tc_choose1 {next = next} tcs) e =
+  let h1 : nodeTag (root (node (choose (fin 1) next))) ≡ suc (suc (suc zero)) =
+    ap (λ z. nodeTag (root z)) e
+    ∙ ap nodeTag (root-node (op (inl (reserve for_frame)) (λ _. node fault))) in
+  omega (sym (toyIndexTag (tc_choose1 {next = next} tcs)) ∙ h1)
+toyNotFaultFrameAt (tc_call {g = g} {args = args} {t = t0} toyid tc0) e =
+  let h1 : nodeTag (root (node (op (inr (call (callee_of g) args u8c)) (λ _. t0))))
+      ≡ suc (suc (suc zero)) =
+    ap (λ z. nodeTag (root z)) e
+    ∙ ap nodeTag (root-node (op (inl (reserve for_frame)) (λ _. node fault))) in
+  omega (sym (toyIndexTag (tc_call {g = g} {args = args} {t = t0} toyid tc0)) ∙ h1)
+
+abbrev pub toyNoTablesFrame : (inner : Tree (Op ⊕ Call) Value)
+    → ToyCode (frame (tablesTree inner)) → ⊥
+toyNoTablesFrame inner tc = toyNotTablesFrameAt tc inner refl
+
+abbrev pub toyNoFaultFrame : ToyCode (frame (node fault)) → ⊥
+toyNoFaultFrame tc = toyNotFaultFrameAt tc refl
+
+abbrev toyNoFault : ToyCode (node fault) → ⊥
+toyNoFault tc = toyNotFaultAt tc refl
+
+abbrev toyNoTables : (inner : Tree (Op ⊕ Call) Value) → ToyCode (tablesTree inner) → ⊥
+toyNoTables inner tc = toyNotTablesAt tc inner refl
+
+-- ---- A faulty tree absorbs any continuation.
+
+abbrev pub fault_bind :
+    {E : Signature} {A B : Type 0} (k : A → Tree E B)
+    → ((node fault) >>= k) ≡ node fault
+unfolding ◌>>=◌ generate
+fault_bind {E = E} {A = A} {B = B} k =
+  let t : Tree E A = node fault in
+  let grow = grow_bind k in
+  let nA : Node E A (Tree E A) = fault in
+  let nG : Node E B (Tree E A ⊎ Tree E B) = fault in
+  let nF : Node E B (Tree E B) = fault in
+  let rg : root (generate grow (inl t)) ≡ map_children (generate grow) (grow (inl t)) =
+    root-generate grow (inl t) in
+  let e1 : root t ≡ nA = root-node nA in
+  let hg : grow (inl t) ≡ nG =
+    ap (λ z. graft (λ a. map_children inr (root (k a))) inl z) e1 in
+  let hmap : map_children (generate grow) (grow (inl t)) ≡ nF =
+    ap (map_children (generate grow)) hg in
+  let hroot : root (generate grow (inl t)) ≡ nF = rg ∙ hmap in
+  sym (node-root (generate grow (inl t))) ∙ ap node hroot
+
+-- ---- Reduction of `denotation` in the two `builds_tables` cases.
+
+abbrev boolCases : (b : Bool) → (b ≡ true) ⊎ (b ≡ false)
+boolCases b =
+  elim b as (λ b'. (b' ≡ true) ⊎ (b' ≡ false)) [ | true ↦ inl refl | false ↦ inr refl ]
+
+abbrev only_if_false : {A : Type 0} (b : Bool) (x : A) → b ≡ false → only_if b x ≡ none
+only_if_false b x h = ap (λ z. cond z (some x) none) h
+
+abbrev builds_zero_param : {f : Function} → builds_tables f ≡ false
+    → f.generics.parameter_count ≡ zero
+builds_zero_param {f = f} h =
+  let hle : f.generics.parameter_count + length f.generics.terms ≤ zero =
+    (ltb-eq-false_iff zero (f.generics.parameter_count + length f.generics.terms)).0 h in
+  omega hle
+
+abbrev context_of_none_param0 :
+    (decls : Declarations) (f : Function) (c : Concrete)
+    → f.generics.parameter_count ≡ zero
+    → context_of decls f [ c ] ≡ none
+context_of_none_param0 decls f c h =
+  let he : eqb (length [ c ]) f.generics.parameter_count ≡ false =
+    ap (λ z. eqb (length [ c ]) z) h in
+  let hinst : instantiate decls f.generics [ c ] ≡ none =
+    only_if_false (eqb (length [ c ]) f.generics.parameter_count)
+      (add_terms decls.target (part_of decls decls.limits.max_type_depth) f.generics.terms
+        (map some [ c ])) he in
+  ap (λ o. bind o (λ environment. some (record { declarations = decls; environment = environment })))
+    hinst
+
+abbrev denotationBody :
+    (decls : Declarations) (f : Function) (gargs : List Concrete)
+    (args : List Value) (result : Concrete) → Tree (Op ⊕ Call) Value
+denotationBody decls f gargs args result =
+  (or_fault (context_of decls f gargs)) >>= λ context.
+    cond (goes_on context f args result)
+      ((or_fault (check_result context f result)) >>= λ _. run_function context f args)
+      (aborting type_overflow)
+
+abbrev denotation_false_fault :
+    (decls : Declarations) (f : Function) (c : Concrete)
+    → builds_tables f ≡ false
+    → denotation decls f [ c ] [] u8c ≡ frame (node fault)
+denotation_false_fault decls f c hbt =
+  let hzero : f.generics.parameter_count ≡ zero = builds_zero_param {f = f} hbt in
+  let hctx : context_of decls f [ c ] ≡ none = context_of_none_param0 decls f c hzero in
+  let k : Context → Tree (Op ⊕ Call) Value =
+    λ context. cond (goes_on context f [] u8c)
+      ((or_fault (check_result context f u8c)) >>= λ _. run_function context f [])
+      (aborting type_overflow) in
+  let nfC : Tree (Op ⊕ Call) Context = node fault in
+  let nfV : Tree (Op ⊕ Call) Value = node fault in
+  let hof : or_fault (context_of decls f [ c ]) ≡ nfC = ap or_fault hctx in
+  let hb1 : ((or_fault (context_of decls f [ c ])) >>= k) ≡ (nfC >>= k) =
+    ap (λ t. t >>= k) hof in
+  let hb2 : (nfC >>= k) ≡ nfV = fault_bind k in
+  let hinner : ((or_fault (context_of decls f [ c ])) >>= k) ≡ nfV = hb1 ∙ hb2 in
+  let hrew : reserving (builds_tables f) for_tables
+        ((or_fault (context_of decls f [ c ])) >>= k)
+      ≡ ((or_fault (context_of decls f [ c ])) >>= k) =
+    ap (λ b. reserving b for_tables
+        ((or_fault (context_of decls f [ c ])) >>= k)) hbt in
+  let hpro1 : prologue f ((or_fault (context_of decls f [ c ])) >>= k)
+      ≡ reserving true for_frame ((or_fault (context_of decls f [ c ])) >>= k) =
+    ap (λ t. reserving true for_frame t) hrew in
+  let hpro2 : reserving true for_frame ((or_fault (context_of decls f [ c ])) >>= k)
+      ≡ frame nfV =
+    ap (λ t. reserving true for_frame t) hinner in
+  hpro1 ∙ hpro2
+
+abbrev denotation_true_tables :
+    (decls : Declarations) (f : Function) (gargs : List Concrete)
+    (args : List Value) (result : Concrete)
+    → builds_tables f ≡ true
+    → denotation decls f gargs args result
+      ≡ frame (tablesTree (denotationBody decls f gargs args result))
+denotation_true_tables decls f gargs args result hbt =
+  let inner : Tree (Op ⊕ Call) Value = denotationBody decls f gargs args result in
+  let hrew : reserving (builds_tables f) for_tables inner ≡ tablesTree inner =
+    ap (λ b. reserving b for_tables inner) hbt in
+  ap (λ t. reserving true for_frame t) hrew
+
+-- ---- `InToy` is uninhabitable: `enter_all` contradicts the grammar `ToyCode`.
+
+abbrev pub intoy_uninhabited :
+    (p : Program) (code : CodeTable) → InToy p code → ⊥
+intoy_uninhabited p code hin =
+  let fm = hin.main_fn in
+  let f : Function = fm.0 in
+  let hfun : p.functions zero ≡ some f = fm.1 in
+  let c0 : Callee = callee_of zero in
+  let c1 : Callee = record { id = zero; generic_args = [ scalar (Ty.int u8) ] } in
+  let e0 : enter p (call c0 [] u8c) ≡ code zero [] = hin.enter_all c0 [] u8c in
+  let e1 : enter p (call c1 [] u8c) ≡ code zero [] = hin.enter_all c1 [] u8c in
+  let h0 : enter p (call c0 [] u8c) ≡ denotation p.declarations f [] [] u8c =
+    ap (λ o. tree_for p o (call c0 [] u8c)) hfun in
+  let h1 : enter p (call c1 [] u8c)
+      ≡ denotation p.declarations f [ scalar (Ty.int u8) ] [] u8c =
+    ap (λ o. tree_for p o (call c1 [] u8c)) hfun in
+  let d0 : denotation p.declarations f [] [] u8c ≡ code zero [] = sym h0 ∙ e0 in
+  let d1 : denotation p.declarations f [ scalar (Ty.int u8) ] [] u8c ≡ code zero [] =
+    sym h1 ∙ e1 in
+  let tc0 : ToyCode (code zero []) = hin.code_toy zero [] (inl refl) in
+  elim (boolCases (builds_tables f)) [
+  | inl hbt ↦
+      let hT : code zero []
+          ≡ frame (tablesTree (denotationBody p.declarations f [] [] u8c)) =
+        sym d0 ∙ denotation_true_tables p.declarations f [] [] u8c hbt in
+      toyNoTablesFrame (denotationBody p.declarations f [] [] u8c)
+        (subst (λ z. ToyCode z) hT tc0)
+  | inr hbf ↦
+      let hF : code zero [] ≡ frame (node fault) =
+        sym d1 ∙ denotation_false_fault p.declarations f (scalar (Ty.int u8)) hbf in
+      toyNoFaultFrame (subst (λ z. ToyCode z) hF tc0)
+  ]
