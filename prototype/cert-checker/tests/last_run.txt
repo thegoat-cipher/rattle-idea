@@ -1,0 +1,95 @@
+test_A10_init_array (test_certcheck.TestAttackTable.test_A10_init_array) ... ok
+test_A11_writable_text (test_certcheck.TestAttackTable.test_A11_writable_text) ... ok
+test_A12_icf_alias (test_certcheck.TestAttackTable.test_A12_icf_alias) ... ok
+test_A13_stripped_symbols (test_certcheck.TestAttackTable.test_A13_stripped_symbols) ... ok
+test_A14_huge_targets_array_resource_limit (test_certcheck.TestAttackTable.test_A14_huge_targets_array_resource_limit) ... ok
+test_A15_lo_plus_minus_one (test_certcheck.TestAttackTable.test_A15_lo_plus_minus_one) ... ok
+test_A16_targets_empty (test_certcheck.TestAttackTable.test_A16_targets_empty) ... ok
+test_A17_target_omitted_closure (test_certcheck.TestAttackTable.test_A17_target_omitted_closure) ... ok
+test_A18_frame_bound_47 (test_certcheck.TestAttackTable.test_A18_frame_bound_47) ... ok
+test_A19_add_rsp_over_restore (test_certcheck.TestAttackTable.test_A19_add_rsp_over_restore) ... ok
+test_A1_patch_sub_rsp_imm8 (test_certcheck.TestAttackTable.test_A1_patch_sub_rsp_imm8) ... ok
+test_A1b_patch_sub_rsp_imm32_to_0x2000 (test_certcheck.TestAttackTable.test_A1b_patch_sub_rsp_imm32_to_0x2000) ... ok
+test_A20_ret_at_depth_8 (test_certcheck.TestAttackTable.test_A20_ret_at_depth_8) ... ok
+test_A21_misaligned_call_depth_32 (test_certcheck.TestAttackTable.test_A21_misaligned_call_depth_32) ... ok
+test_A22_red_zone_with_call (test_certcheck.TestAttackTable.test_A22_red_zone_with_call) ... ok
+test_A23_makeroom_window (test_certcheck.TestAttackTable.test_A23_makeroom_window) ... ok
+test_A24_plain_drop_explicit_missing (test_certcheck.TestAttackTable.test_A24_plain_drop_explicit_missing) ... ok
+test_A25_probe_non_monotone_and_gap (test_certcheck.TestAttackTable.test_A25_probe_non_monotone_and_gap) ... ok
+test_A26_jmp_into_probe_sequence (test_certcheck.TestAttackTable.test_A26_jmp_into_probe_sequence) ... ok
+test_A27_budget_mutations (test_certcheck.TestAttackTable.test_A27_budget_mutations) ... ok
+test_A28_rbp_unknown_after_pop (test_certcheck.TestAttackTable.test_A28_rbp_unknown_after_pop) ... ok
+test_A29_sub_rsp_rax_no_dynamic (test_certcheck.TestAttackTable.test_A29_sub_rsp_rax_no_dynamic) ... ok
+test_A2_patch_direct_call_target (test_certcheck.TestAttackTable.test_A2_patch_direct_call_target) ... ok
+test_A30_noncanonical_json (test_certcheck.TestAttackTable.test_A30_noncanonical_json) ... ok
+test_A31_data_byte_changed_outside_code (test_certcheck.TestAttackTable.test_A31_data_byte_changed_outside_code) ... ok
+test_A32_old_cert_on_opt_image (test_certcheck.TestAttackTable.test_A32_old_cert_on_opt_image) ... ok
+test_A3_explicit_probe_deleted (test_certcheck.TestAttackTable.test_A3_explicit_probe_deleted) ... ok
+test_A4_insert_nop_and_shift_pcs (test_certcheck.TestAttackTable.test_A4_insert_nop_and_shift_pcs) ... ok
+test_A5_swap_frame_bounds (test_certcheck.TestAttackTable.test_A5_swap_frame_bounds) ... ok
+test_A6_certificate_from_another_build (test_certcheck.TestAttackTable.test_A6_certificate_from_another_build) ... ok
+test_A7_truncated_elf (test_certcheck.TestAttackTable.test_A7_truncated_elf) ... ok
+test_A8_jmp_into_middle_of_instruction (test_certcheck.TestAttackTable.test_A8_jmp_into_middle_of_instruction) ... ok
+test_A9_irelative (test_certcheck.TestAttackTable.test_A9_irelative) ... ok
+test_R_access_above_entry (test_certcheck.TestExtraRejects.test_R_access_above_entry) ... ok
+test_R_budget_math (test_certcheck.TestExtraRejects.test_R_budget_math) ... ok
+test_R_decode_overrun (test_certcheck.TestExtraRejects.test_R_decode_overrun) ... ok
+test_R_duplicate_and_unsorted_ids (test_certcheck.TestExtraRejects.test_R_duplicate_and_unsorted_ids) ... ok
+test_R_dynamic_entries (test_certcheck.TestExtraRejects.test_R_dynamic_entries) ... ok
+test_R_dynamic_needed_and_init (test_certcheck.TestExtraRejects.test_R_dynamic_needed_and_init) ... ok
+test_R_elf_bounds_variants (test_certcheck.TestExtraRejects.test_R_elf_bounds_variants) ... ok
+test_R_elf_header_variants (test_certcheck.TestExtraRejects.test_R_elf_header_variants) ... ok
+test_R_entry_unknown (test_certcheck.TestExtraRejects.test_R_entry_unknown) ... ok
+test_R_frame_bound_access (test_certcheck.TestExtraRejects.test_R_frame_bound_access) ... ok
+test_R_frame_bound_below_8 (test_certcheck.TestExtraRejects.test_R_frame_bound_below_8) ... ok
+test_R_interp (test_certcheck.TestExtraRejects.test_R_interp) ... ok
+test_R_interval_domain (test_certcheck.TestExtraRejects.test_R_interval_domain) ... ok
+test_R_interval_overflow (test_certcheck.TestExtraRejects.test_R_interval_overflow) ... ok
+test_R_malformed_schema (test_certcheck.TestExtraRejects.test_R_malformed_schema) ... ok
+test_R_missing_pc_and_extra_pc (test_certcheck.TestExtraRejects.test_R_missing_pc_and_extra_pc) ... ok
+test_R_overlap_function_region (test_certcheck.TestExtraRejects.test_R_overlap_function_region) ... ok
+test_R_rsp_not_exact_call (test_certcheck.TestExtraRejects.test_R_rsp_not_exact_call) ... ok
+test_R_sig_plus_wmax_exceeds_reserve (test_certcheck.TestExtraRejects.test_R_sig_plus_wmax_exceeds_reserve) ... ok
+test_R_tail_call_and_rsp_not_exact (test_certcheck.TestExtraRejects.test_R_tail_call_and_rsp_not_exact) ... ok
+test_R_target_set_and_unknown (test_certcheck.TestExtraRejects.test_R_target_set_and_unknown) ... ok
+test_R_targets_on_non_indirect (test_certcheck.TestExtraRejects.test_R_targets_on_non_indirect) ... ok
+test_R_unsorted_or_duplicate_dynamic (test_certcheck.TestExtraRejects.test_R_unsorted_or_duplicate_dynamic) ... ok
+test_R_unsupported_instr_and_decode (test_certcheck.TestExtraRejects.test_R_unsupported_instr_and_decode) ... ok
+test_R_unsupported_instr_before_pc_mismatch (test_certcheck.TestExtraRejects.test_R_unsupported_instr_before_pc_mismatch) ... ok
+test_R_unsupported_operand (test_certcheck.TestExtraRejects.test_R_unsupported_operand) ... ok
+test_R_unsupported_rsp_forms (test_certcheck.TestExtraRejects.test_R_unsupported_rsp_forms) ... ok
+test_R_version (test_certcheck.TestExtraRejects.test_R_version) ... ok
+test_R_window_accumulates_without_guard (test_certcheck.TestExtraRejects.test_R_window_accumulates_without_guard) ... ok
+test_R_window_exceeded_via_guard_reset_small (test_certcheck.TestExtraRejects.test_R_window_exceeded_via_guard_reset_small) ... ok
+test_P10_memcall_pointer_slot_accepts (test_certcheck.TestPositives.test_P10_memcall_pointer_slot_accepts) ... ok
+test_P11_sections_ignored_accepts (test_certcheck.TestPositives.test_P11_sections_ignored_accepts)
+A13: garbage section header fields are ignored; symbols are never read. ... ok
+test_P12_budget_corrected_arithmetic_accepts (test_certcheck.TestPositives.test_P12_budget_corrected_arithmetic_accepts)
+E_rt >= 16 (not including reserve); threshold = B_root + E_rt + E_sig. ... ok
+test_P13_bracketed_rbp_tracking_and_pop_rbp (test_certcheck.TestPositives.test_P13_bracketed_rbp_tracking_and_pop_rbp)
+A certificate with rbp_lo/rbp_hi claims and pop rbp -> Top is accepted. ... ok
+test_P14_dynamic_scope_hull_accepts (test_certcheck.TestPositives.test_P14_dynamic_scope_hull_accepts)
+Stage-L1 dynamic site listed with a verifiable rodata_const witness. ... ok
+test_P15_conditional_branch_intra_and_jump_table (test_certcheck.TestPositives.test_P15_conditional_branch_intra_and_jump_table)
+Jcc intra-function edges and an intra-function jump-table JmpInd target. ... ok
+test_P16_explicit_probe_witness_wrong_order_paths (test_certcheck.TestPositives.test_P16_explicit_probe_witness_wrong_order_paths) ... ok
+test_P1_base_fixture_accepts (test_certcheck.TestPositives.test_P1_base_fixture_accepts) ... ok
+test_P2_worked_example_bytes_and_hand_calculation (test_certcheck.TestPositives.test_P2_worked_example_bytes_and_hand_calculation)
+Design section 1.7: f is 38 bytes, entry 0x401100, phi(f)=48. ... ok
+test_P3_alias_two_ids_one_entry_accepts (test_certcheck.TestPositives.test_P3_alias_two_ids_one_entry_accepts)
+A12: ICF alias ids 2 and 4 at 0x401200; targets list both. ... ok
+test_P4_red_zone_without_call_accepts (test_certcheck.TestPositives.test_P4_red_zone_without_call_accepts)
+A22 half 2: red-zone store without a call is accepted when phi covers it. ... ok
+test_P5_probe_explicit_one_touch_accepts (test_certcheck.TestPositives.test_P5_probe_explicit_one_touch_accepts) ... ok
+test_P6_probe_explicit_two_touches_accepts (test_certcheck.TestPositives.test_P6_probe_explicit_two_touches_accepts) ... ok
+test_P7_plain_drop_accepted_under_claim_policy (test_certcheck.TestPositives.test_P7_plain_drop_accepted_under_claim_policy)
+A24 positive half. ... ok
+test_P8_inserted_nop_reanalyzed_accepts (test_certcheck.TestPositives.test_P8_inserted_nop_reanalyzed_accepts)
+A4 positive half: nop inserted at f entry, fresh certificate accepts. ... ok
+test_P9_opt_variant_reanalyzed_accepts (test_certcheck.TestPositives.test_P9_opt_variant_reanalyzed_accepts)
+A32 positive half: -O3-style main reanalyzed accepts. ... ok
+
+----------------------------------------------------------------------
+Ran 79 tests in 0.258s
+
+OK

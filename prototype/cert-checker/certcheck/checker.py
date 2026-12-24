@@ -1,0 +1,906 @@
+"""Checker V(E, C) for the rq1-stack-cert/1 prototype.
+
+Design reference: certificate-checker-design-2026-12-23.md section 2, with the
+corrected budget arithmetic of esig-probing-memo-2026-12-23.md section 3/4 and
+runtime-handshake-impl-2026-12-23.md:
+
+    reserve == 4112
+    E_rt >= 16                       (E_rt^A = 16 + X_rt; reserve NOT included)
+    threshold == B_root + E_rt + E_sig  (checked, <= 2^63 - 1)
+    main entry rsp = S0 - 8          (L3 Handshake_code concern, not V)
+
+probe_policy: "claim" (default; P1 + P2 move-first window, probes must be [])
+              "explicit" (P1 + P2 + P3 page-probe witnesses)
+"""
+
+from __future__ import annotations
+
+import hashlib
+from dataclasses import dataclass, field
+from typing import Dict, List, Optional, Set, Tuple
+
+from .canonical import (
+    DynEntry, FuncCert, PcEntry, ProbeWitness, StackCert, FORMAT_V1,
+    parse_cert, serialize_cert,
+)
+from .decode import Instr, decode_region
+from .elf import ElfImage, parse_elf
+from .errors import At, Reject, Verdict, accept, reject
+
+# ---- resource bounds (section 2.8, frozen for this prototype) ----------------
+
+MAX_IMAGE_BYTES = 1 << 30
+MAX_CERT_BYTES = 64 << 20
+MAX_FUNCTIONS = 1 << 20
+MAX_INSTR_FUNC = 1 << 20
+MAX_INSTR_TOTAL = 1 << 26
+MAX_FUNC_BYTES = 64 << 20
+MAX_PHI = 1 << 40
+MAX_ADDR = 1 << 40
+MAX_TARGETS = 65536
+MAX_PROBES = 65536
+MAX_TOUCH = 4096
+MAX_DYN = 65536
+MAX_B = 1 << 40
+MAX_THRESHOLD = (1 << 63) - 1
+
+RESERVE = 4112
+MIN_E_RT = 16
+
+
+@dataclass
+class _FuncState:
+    cert: FuncCert
+    instrs: List[Instr]
+    by_pc: Dict[int, Instr]
+    idx_by_pc: Dict[int, int]
+    dyn_map: Dict[int, DynEntry]
+    has_call: bool
+    w_max: int = 0
+
+
+@dataclass
+class _Ctx:
+    elf: ElfImage
+    funcs_by_id: Dict[int, FuncCert]
+    entries_map: Dict[int, List[int]]       # entry vaddr -> [mir_id...]
+    branch_map: Dict[int, List[Tuple[int, int]]] = field(default_factory=dict)
+
+    def add_branch_target(self, target_addr: int, mir_id: int, pc: int) -> None:
+        self.branch_map.setdefault(target_addr, []).append((mir_id, pc))
+
+
+# ---- small helpers -----------------------------------------------------------
+
+def _rbp_of(p: PcEntry) -> Optional[Tuple[int, int]]:
+    if p.rbp_lo is None:
+        return None
+    return (p.rbp_lo, p.rbp_hi)
+
+
+def _contains(claim: PcEntry, out_lo: int, out_hi: int, out_rbp: Optional[Tuple[int, int]]) -> bool:
+    """claimed state contains the transferred state (interval subset; rbp Top rules)."""
+    if claim.lo > out_lo or out_hi > claim.hi:
+        return False
+    cr = _rbp_of(claim)
+    if out_rbp is None:
+        # Top (unknown rbp) is contained only by a claimed Top (absent fields)
+        return cr is None
+    if cr is None:
+        # a concrete rbp interval is contained by claimed Top
+        return True
+    return cr[0] <= out_rbp[0] and out_rbp[1] <= cr[1]
+
+
+def _child_instrs_next_exists(idx: int, n: int) -> bool:
+    return idx + 1 < n
+
+
+def _ro_pointer(elf: ElfImage, slot_addr: int) -> Optional[int]:
+    """Read an 8-byte pointer slot at link time from a PF_W-clear PT_LOAD.
+
+    R_X86_64_RELATIVE addend is used when it covers the slot; otherwise raw bytes.
+    None if the slot is not statically readable from read-only segments.
+    """
+    raw = elf.ro_bytes(slot_addr, 8)
+    if raw is None:
+        return None
+    rel = elf.relative_by_offset.get(slot_addr)
+    if rel is not None:
+        return rel.r_addend
+    return int.from_bytes(raw, "little")
+
+
+# ---- main entry --------------------------------------------------------------
+
+def check(E: bytes, C: bytes, probe_policy: str = "claim") -> Verdict:
+    """V(E, C). Deterministic, total within the section 2.8 bounds."""
+    if probe_policy not in ("claim", "explicit"):
+        raise ValueError(f"unknown probe policy {probe_policy!r}")
+    try:
+        meta = _check(E, C, probe_policy)
+        return accept(**meta)
+    except Reject as r:
+        return reject(r.code, r.detail, r.at)
+
+
+def _check(E: bytes, C: bytes, probe_policy: str) -> dict:
+    # 1. certificate size, JSON parse, typed record, version
+    if len(C) > MAX_CERT_BYTES:
+        raise Reject("resource_limit", "certificate exceeds MAX_CERT_BYTES")
+    cert = parse_cert(C)
+    if cert.format != FORMAT_V1:
+        raise Reject("version", f"format {cert.format!r} is not {FORMAT_V1!r}")
+
+    # 2. schema caps (resource limits)
+    _check_caps(cert)
+
+    # 3. canonicality: re-serialize and require byte equality
+    if serialize_cert(cert) != C:
+        raise Reject("noncanonical", "certificate bytes differ from canonical re-serialization")
+
+    # 4. image binding
+    if len(E) > MAX_IMAGE_BYTES:
+        raise Reject("resource_limit", "image exceeds MAX_IMAGE_BYTES")
+    if len(E) != cert.image.size or hashlib.sha256(E).hexdigest() != cert.image.sha256:
+        raise Reject("hash_mismatch", "image sha256/size differs from certificate")
+
+    # 5. budget arithmetic (corrected: reserve excluded from E_rt)
+    _check_budget(cert)
+
+    # 6. ELF parse / validation
+    elf = parse_elf(E)
+
+    # 7. function map ordering, region overlap, root binding
+    funcs = cert.functions
+    prev = -1
+    for f in funcs:
+        if f.mir_id == prev:
+            raise Reject("duplicate_id", f"mir_id {f.mir_id} repeated", at=(f.mir_id, f.entry))
+        if f.mir_id < prev:
+            raise Reject("unsorted_id", f"mir_id {f.mir_id} after {prev}", at=(f.mir_id, f.entry))
+        prev = f.mir_id
+
+    _check_region_overlap(funcs)
+
+    funcs_by_id = {f.mir_id: f for f in funcs}
+    entries_map: Dict[int, List[int]] = {}
+    for f in funcs:
+        entries_map.setdefault(f.entry, []).append(f.mir_id)
+
+    root_f = funcs_by_id.get(cert.root.mir_id)
+    if root_f is None or root_f.entry != cert.root.entry:
+        raise Reject("entry_unknown", "root.entry/root.mir_id does not match a FuncCert entry")
+    if elf.exec_bytes(cert.root.entry, 1) is None:
+        raise Reject("entry_unknown", "root.entry is not inside a PF_X PT_LOAD")
+
+    ctx = _Ctx(elf=elf, funcs_by_id=funcs_by_id, entries_map=entries_map)
+
+    # 8. Stage B: per-function decode + interval post-fixpoint + targets + window
+    states: Dict[int, _FuncState] = {}
+    total_instr = 0
+    for f in funcs:
+        st = _check_function(f, cert, ctx)
+        total_instr += len(st.instrs)
+        if total_instr > MAX_INSTR_TOTAL:
+            raise Reject("resource_limit", "total instructions exceed 2^26", at=(f.mir_id, f.entry))
+        states[f.mir_id] = st
+
+    # 9. Stage C: probe policy
+    _check_probes(cert, ctx, states, probe_policy)
+
+    # 10. signals envelope vs window hull (verdict metadata; reject if violated)
+    w_max = max((st.w_max for st in states.values()), default=0)
+    if cert.budget.E_sig + w_max > RESERVE:
+        raise Reject("window_exceeded", f"E_sig({cert.budget.E_sig}) + W_max({w_max}) > reserve 4112")
+
+    phi = {f.mir_id: f.frame_bound for f in funcs}
+    return {"phi": phi, "w_max": w_max, "E_sig": cert.budget.E_sig,
+            "threshold": cert.budget.threshold, "reserve": RESERVE}
+
+
+def _check_caps(cert: StackCert) -> None:
+    for a in (cert.root.entry,):
+        if a > MAX_ADDR:
+            raise Reject("resource_limit", "address above MAX_ADDR")
+    if len(cert.functions) > MAX_FUNCTIONS:
+        raise Reject("resource_limit", "too many functions")
+    for f in cert.functions:
+        if f.size > MAX_FUNC_BYTES:
+            raise Reject("resource_limit", "function size exceeds MAX_FUNC_BYTES", at=(f.mir_id, f.entry))
+        if f.frame_bound > MAX_PHI:
+            raise Reject("resource_limit", "frame_bound exceeds MAX_PHI", at=(f.mir_id, f.entry))
+        if f.entry > MAX_ADDR:
+            raise Reject("resource_limit", "function entry above MAX_ADDR", at=(f.mir_id, f.entry))
+        if len(f.pcs) > MAX_INSTR_FUNC:
+            raise Reject("resource_limit", "too many pcs in function", at=(f.mir_id, f.entry))
+        if len(f.probes) > MAX_PROBES:
+            raise Reject("resource_limit", "too many probes", at=(f.mir_id, f.entry))
+        for w in f.probes:
+            if len(w.touch_pcs) > MAX_TOUCH or len(w.ks) > MAX_TOUCH:
+                raise Reject("resource_limit", "probe touch list exceeds 4096", at=(f.mir_id, w.drop_pc))
+            if w.drop_pc > MAX_ADDR or any(t > MAX_ADDR for t in w.touch_pcs):
+                raise Reject("resource_limit", "probe address above MAX_ADDR", at=(f.mir_id, w.drop_pc))
+        if len(f.dynamic) > MAX_DYN:
+            raise Reject("resource_limit", "too many dynamic entries", at=(f.mir_id, f.entry))
+        for e in f.dynamic:
+            if e.pc > MAX_ADDR or (e.source is not None and e.source > MAX_ADDR):
+                raise Reject("resource_limit", "dynamic address above MAX_ADDR", at=(f.mir_id, e.pc))
+        for p in f.pcs:
+            if p.pc > MAX_ADDR:
+                raise Reject("resource_limit", "pc above MAX_ADDR", at=(f.mir_id, p.pc))
+            if p.targets is not None and len(p.targets) > MAX_TARGETS:
+                raise Reject("resource_limit", "targets list exceeds 65536", at=(f.mir_id, p.pc))
+
+
+def _check_budget(cert: StackCert) -> None:
+    b = cert.budget
+    if b.reserve != RESERVE:
+        raise Reject("budget_mismatch", f"reserve {b.reserve} != {RESERVE}")
+    if b.E_rt < MIN_E_RT:
+        raise Reject("budget_mismatch", f"E_rt {b.E_rt} < 16")
+    if b.B_root > MAX_B:
+        raise Reject("budget_mismatch", f"B_root {b.B_root} > MAX_B")
+    if b.B_root + b.E_rt + b.E_sig > MAX_THRESHOLD:
+        raise Reject("budget_mismatch", "threshold arithmetic overflows 2^63-1")
+    total = b.B_root + b.E_rt + b.E_sig
+    if b.threshold != total:
+        raise Reject("budget_mismatch", f"threshold {b.threshold} != B_root+E_rt+E_sig ({total})")
+
+
+def _check_region_overlap(funcs: List[FuncCert]) -> None:
+    """No distinct function entry may lie strictly inside another function region."""
+    if not funcs:
+        return
+    ordered = sorted(funcs, key=lambda f: (f.entry, f.mir_id))
+    active_end = -1
+    i = 0
+    n = len(ordered)
+    while i < n:
+        entry = ordered[i].entry
+        j = i
+        group_end = entry
+        while j < n and ordered[j].entry == entry:
+            group_end = max(group_end, ordered[j].entry + ordered[j].size)
+            j += 1
+        if active_end > entry:  # entry strictly inside an earlier region
+            raise Reject("decode_mid", f"function entry {entry:#x} lies inside another function region",
+                         at=(ordered[i].mir_id, entry))
+        if group_end > active_end:
+            active_end = group_end
+        i = j
+
+
+# ---- per-function checking ---------------------------------------------------
+
+def _check_function(f: FuncCert, cert: StackCert, ctx: _Ctx) -> _FuncState:
+    elf = ctx.elf
+    mid = f.mir_id
+
+    # region inside a PF_X segment; frame_bound >= 8 (includes the entry return slot)
+    if f.frame_bound < 8:
+        raise Reject("frame_bound", f"frame_bound {f.frame_bound} < 8", at=(mid, f.entry))
+    if f.size == 0:
+        raise Reject("decode_overrun", "function size is 0", at=(mid, f.entry))
+    buf = elf.exec_bytes(f.entry, f.size)
+    if buf is None:
+        raise Reject("elf_bounds", "function region not inside one PF_X PT_LOAD file range", at=(mid, f.entry))
+
+    # linear decode exactly `size` bytes
+    instrs, derr = decode_region(f.entry, buf)
+    if derr is not None:
+        raise Reject(derr.code, derr.detail, at=(mid, getattr(derr, "pc", f.entry)))
+    starts = [i.pc for i in instrs]
+    start_set = set(starts)
+    idx_by_pc = {pc: k for k, pc in enumerate(starts)}
+    by_pc = {i.pc: i for i in instrs}
+
+    # pcs must be exactly the decoded instruction starts, ascending
+    _check_pc_alignment(f, starts)
+
+    # dynamic entries: structural ordering before use
+    dyn_map: Dict[int, DynEntry] = {}
+    prev_pc = -1
+    for e in f.dynamic:
+        if e.pc <= prev_pc:
+            raise Reject("malformed", "dynamic entries not strictly ascending/unique", at=(mid, e.pc))
+        prev_pc = e.pc
+        dyn_map[e.pc] = e
+    for e in f.dynamic:
+        if e.pc not in start_set:
+            raise Reject("dynamic_uncovered", "DynEntry.pc is not a decoded instruction start", at=(mid, e.pc))
+        if by_pc[e.pc].cls != "NonConstRsp":
+            raise Reject("dynamic_witness", "DynEntry listed on a non-dynamic instruction", at=(mid, e.pc))
+
+    has_call = any(i.cls in ("CallRel", "CallInd") for i in instrs)
+
+    st = _FuncState(cert=f, instrs=instrs, by_pc=by_pc, idx_by_pc=idx_by_pc,
+                    dyn_map=dyn_map, has_call=has_call)
+
+    # ---- per-PC ascending: domain, targets, transfer, edge containment ----
+    for idx, (p, ins) in enumerate(zip(f.pcs, instrs)):
+        pc = ins.pc
+        at = (mid, pc)
+
+        # interval domain for the claimed state
+        if p.lo > p.hi:
+            raise Reject("interval_domain", "lo > hi", at=at)
+        if p.hi > f.frame_bound:
+            raise Reject("interval_domain", "hi > frame_bound", at=at)
+        if p.lo > MAX_PHI:
+            raise Reject("interval_domain", "lo > MAX_PHI", at=at)
+        if p.rbp_lo is not None:
+            if p.rbp_lo > p.rbp_hi:
+                raise Reject("interval_domain", "rbp_lo > rbp_hi", at=at)
+            if p.rbp_hi > f.frame_bound or p.rbp_hi > MAX_PHI:
+                raise Reject("interval_domain", "rbp interval exceeds frame_bound", at=at)
+
+        # entry invariant: [0,0] contained and rbp Top
+        if idx == 0:
+            if p.lo != 0:
+                raise Reject("interval_inconsistent", "entry [0,0] not contained (lo != 0)", at=at)
+            if p.rbp_lo is not None:
+                raise Reject("interval_inconsistent", "entry rbp must be Top (rbp fields absent)", at=at)
+
+        cls = ins.cls
+        is_ind = cls in ("CallInd", "JmpInd")
+
+        # targets well-formedness
+        tlist: Optional[List[int]] = None
+        if is_ind:
+            if p.targets is None or len(p.targets) == 0:
+                raise Reject("indirect_empty", "indirect call/jmp has no targets", at=at)
+            for k in range(1, len(p.targets)):
+                if p.targets[k] <= p.targets[k - 1]:
+                    raise Reject("target_set", "targets not strictly ascending/unique", at=at)
+            for t in p.targets:
+                if t not in ctx.funcs_by_id:
+                    raise Reject("target_unknown", f"target id {t} not in functions", at=at)
+            tlist = p.targets
+        else:
+            if p.targets is not None:
+                raise Reject("malformed", "targets present on a non-indirect instruction", at=at)
+
+        lo, hi = p.lo, p.hi
+        rbp = _rbp_of(p)
+        out_lo, out_hi, out_rbp = lo, hi, rbp
+        edges: List[int] = []
+        exit_ctrl = False
+
+        # ---- transfer table (section 2.4) ----
+        if cls == "Push":
+            if hi + 8 > f.frame_bound or hi + 16 > f.frame_bound:
+                raise Reject("frame_bound", "push return/value slot exceeds frame_bound", at=at)
+            out_lo, out_hi = lo + 8, hi + 8
+            if not _child_instrs_next_exists(idx, len(instrs)):
+                raise Reject("decode_overrun", "push falls off end of region", at=at)
+            edges.append(starts[idx + 1])
+
+        elif cls == "Pop":
+            if lo < 8:
+                raise Reject("rsp_underflow", "pop with depth < 8 would raise rsp above entry", at=at)
+            if hi + 8 > f.frame_bound:
+                raise Reject("frame_bound", "pop read exceeds frame_bound", at=at)
+            out_lo, out_hi = lo - 8, hi - 8
+            if ins.reg == "rbp":
+                out_rbp = None
+            if not _child_instrs_next_exists(idx, len(instrs)):
+                raise Reject("decode_overrun", "pop falls off end of region", at=at)
+            edges.append(starts[idx + 1])
+
+        elif cls == "SubRspImm":
+            imm = ins.imm or 0
+            if hi + imm > MAX_PHI:
+                raise Reject("interval_overflow", "hi + imm > MAX_PHI", at=at)
+            out_lo, out_hi = lo + imm, hi + imm
+            if not _child_instrs_next_exists(idx, len(instrs)):
+                raise Reject("decode_overrun", "sub falls off end of region", at=at)
+            edges.append(starts[idx + 1])
+
+        elif cls == "AddRspImm":
+            imm = ins.imm or 0
+            if imm > lo:
+                raise Reject("rsp_underflow", "add rsp, imm with imm > lo", at=at)
+            out_lo, out_hi = lo - imm, hi - imm
+            if not _child_instrs_next_exists(idx, len(instrs)):
+                raise Reject("decode_overrun", "add falls off end of region", at=at)
+            edges.append(starts[idx + 1])
+
+        elif cls == "LeaRsp":
+            disp = ins.imm or 0          # lea rsp,[rsp+disp]: new rsp = rsp + disp
+            if disp >= 0:                # rsp rises: depth decreases (guarded like add rsp)
+                amt = disp
+                if amt > lo:
+                    raise Reject("rsp_underflow", "lea rsp,[rsp+amt] with amt > lo", at=at)
+                out_lo, out_hi = lo - amt, hi - amt
+            else:                        # rsp lowers: depth increases (like sub rsp)
+                amt = -disp
+                if hi + amt > MAX_PHI:
+                    raise Reject("interval_overflow", "hi + (-disp) > MAX_PHI", at=at)
+                out_lo, out_hi = lo + amt, hi + amt
+            if not _child_instrs_next_exists(idx, len(instrs)):
+                raise Reject("decode_overrun", "lea rsp falls off end of region", at=at)
+            edges.append(starts[idx + 1])
+
+        elif cls == "MovRbpRsp":
+            out_rbp = (lo, hi)
+            if not _child_instrs_next_exists(idx, len(instrs)):
+                raise Reject("decode_overrun", "falls off end of region", at=at)
+            edges.append(starts[idx + 1])
+
+        elif cls == "LeaRbp":
+            disp = ins.imm or 0
+            nl, nh = lo - disp, hi - disp
+            if nl < 0 or nh < 0:
+                out_rbp = None
+            elif nh > MAX_PHI:
+                raise Reject("interval_overflow", "rbp interval > MAX_PHI", at=at)
+            else:
+                out_rbp = (nl, nh)
+            if not _child_instrs_next_exists(idx, len(instrs)):
+                raise Reject("decode_overrun", "falls off end of region", at=at)
+            edges.append(starts[idx + 1])
+
+        elif cls == "OtherRbpWrite":
+            out_rbp = None
+            if not _child_instrs_next_exists(idx, len(instrs)):
+                raise Reject("decode_overrun", "falls off end of region", at=at)
+            edges.append(starts[idx + 1])
+
+        elif cls == "CallRel":
+            target = pc + ins.length + (ins.imm or 0)
+            if not _child_instrs_next_exists(idx, len(instrs)):
+                raise Reject("decode_overrun", "call falls off end of region", at=at)
+            if target not in ctx.entries_map:
+                raise Reject("target_unknown", f"call target {target:#x} is not a certified entry", at=at)
+            if lo != hi:
+                raise Reject("rsp_not_exact", "call depth not exact", at=at)
+            if lo % 16 != 8:
+                raise Reject("align", f"call depth {lo} not ≡ 8 (mod 16)", at=at)
+            if lo + 8 > f.frame_bound:
+                raise Reject("frame_bound", "call return slot depth + 8 exceeds frame_bound", at=at)
+            ctx.add_branch_target(target, mid, pc)
+            edges.append(starts[idx + 1])
+
+        elif cls == "CallInd":
+            # static closure for RIP-relative read-only pointer slots
+            if ins.mem_kind == "mem_rip":
+                slot = pc + ins.length + (ins.rip_disp or 0)
+                val = _ro_pointer(elf, slot)
+                if val is not None:
+                    _check_indirect_closure(val, tlist, ctx, at)
+                    ctx.add_branch_target(val, mid, pc)
+            elif ins.mem_kind == "mem_stack":
+                _check_access(f, p, rbp, ins.base, ins.disp, 8, False, False, False, has_call, at)
+            if not _child_instrs_next_exists(idx, len(instrs)):
+                raise Reject("decode_overrun", "call falls off end of region", at=at)
+            if lo != hi:
+                raise Reject("rsp_not_exact", "indirect call depth not exact", at=at)
+            if lo % 16 != 8:
+                raise Reject("align", f"call depth {lo} not ≡ 8 (mod 16)", at=at)
+            if lo + 8 > f.frame_bound:
+                raise Reject("frame_bound", "call return slot depth + 8 exceeds frame_bound", at=at)
+            edges.append(starts[idx + 1])
+
+        elif cls == "JmpRel":
+            target = pc + ins.length + (ins.imm or 0)
+            if f.entry <= target < f.entry + f.size:
+                if target not in start_set:
+                    raise Reject("decode_mid", f"jmp target {target:#x} is not an instruction start", at=at)
+                ctx.add_branch_target(target, mid, pc)
+                edges.append(target)
+            else:
+                if target not in ctx.entries_map:
+                    raise Reject("target_unknown", f"jmp target {target:#x} is not a certified entry", at=at)
+                ctx.add_branch_target(target, mid, pc)
+                if lo != hi:
+                    raise Reject("rsp_not_exact", "tail jmp depth not exact", at=at)
+                if lo != 0:
+                    raise Reject("tail_call", f"tail jmp at depth {lo} != 0", at=at)
+                exit_ctrl = True
+
+        elif cls == "Jcc":
+            target = pc + ins.length + (ins.imm or 0)
+            trap_guard = (idx > 0 and instrs[idx - 1].cls == "Guard"
+                          and instrs[idx - 1].end == pc
+                          and not (f.entry <= target < f.entry + f.size))
+            if f.entry <= target < f.entry + f.size:
+                if target not in start_set:
+                    raise Reject("decode_mid", f"jcc target {target:#x} is not an instruction start", at=at)
+                edges.append(target)
+                ctx.add_branch_target(target, mid, pc)
+            elif trap_guard:
+                # trap/overflow branch of a Guard leaves the function (exit)
+                ctx.add_branch_target(target, mid, pc)
+            else:
+                raise Reject("decode_mid", f"jcc target {target:#x} outside function region", at=at)
+            if not _child_instrs_next_exists(idx, len(instrs)):
+                raise Reject("decode_overrun", "jcc falls off end of region", at=at)
+            edges.append(starts[idx + 1])
+
+        elif cls == "JmpInd":
+            kind = ins.mem_kind
+            if kind == "mem_rip":
+                slot = pc + ins.length + (ins.rip_disp or 0)
+                val = _ro_pointer(elf, slot)
+                if val is not None:
+                    if val in ctx.entries_map:
+                        _check_indirect_closure(val, tlist, ctx, at)
+                        ctx.add_branch_target(val, mid, pc)
+                        if lo != hi:
+                            raise Reject("rsp_not_exact", "indirect tail jmp depth not exact", at=at)
+                        if lo != 0:
+                            raise Reject("tail_call", "indirect tail jmp at depth != 0", at=at)
+                        exit_ctrl = True
+                    elif val in start_set:
+                        # jump table into the same function
+                        if mid not in tlist:
+                            raise Reject("target_closure", "jump-table target function id not listed", at=at)
+                        ctx.add_branch_target(val, mid, pc)
+                        edges.append(val)
+                    else:
+                        raise Reject("target_closure", f"indirect jmp pointer {val:#x} matches no target", at=at)
+                # else: writable/unreadable slot: targets well-formedness only
+            elif kind == "mem_stack":
+                _check_access(f, p, rbp, ins.base, ins.disp, 8, False, False, False, has_call, at)
+                if lo != hi:
+                    raise Reject("rsp_not_exact", "indirect tail jmp depth not exact", at=at)
+                if lo != 0:
+                    raise Reject("tail_call", "indirect tail jmp at depth != 0", at=at)
+                exit_ctrl = True
+            else:  # register or other-memory indirect jmp: indirect tail jump
+                for t in tlist:
+                    ctx.add_branch_target(ctx.funcs_by_id[t].entry, mid, pc)
+                if lo != hi:
+                    raise Reject("rsp_not_exact", "indirect tail jmp depth not exact", at=at)
+                if lo != 0:
+                    raise Reject("tail_call", f"indirect tail jmp at depth {lo} != 0", at=at)
+                exit_ctrl = True
+
+        elif cls == "Ret":
+            if lo != hi:
+                raise Reject("rsp_not_exact", "ret depth not exact", at=at)
+            if lo != 0:
+                raise Reject("ret_offset", f"ret at depth {lo} != 0", at=at)
+            exit_ctrl = True
+
+        elif cls == "Guard":
+            if not _child_instrs_next_exists(idx, len(instrs)):
+                raise Reject("decode_overrun", "guard falls off end of region", at=at)
+            edges.append(starts[idx + 1])
+
+        elif cls == "StackOp":
+            _check_access(f, p, rbp, ins.base, ins.disp, ins.width, ins.is_write, ins.is_read,
+                          ins.writes_rbp, has_call, at)
+            if ins.writes_rbp:
+                out_rbp = None
+            if not _child_instrs_next_exists(idx, len(instrs)):
+                raise Reject("decode_overrun", "stack op falls off end of region", at=at)
+            edges.append(starts[idx + 1])
+
+        elif cls == "Neutral":
+            if not _child_instrs_next_exists(idx, len(instrs)):
+                raise Reject("decode_overrun", "falls off end of region", at=at)
+            edges.append(starts[idx + 1])
+
+        elif cls == "NonConstRsp":
+            dyn = dyn_map.get(pc)
+            if dyn is None:
+                raise Reject("unsupported_rsp", f"non-constant rsp write ({ins.form}) without DynEntry", at=at)
+            if dyn.kind == "tls":
+                raise Reject("tls_charge", "tls DynEntry is not admissible in this backend", at=at)
+            _verify_dyn_witness(elf, ins, pc, dyn, at)
+            if hi + dyn.max_delta > MAX_PHI:
+                raise Reject("interval_overflow", "dynamic hull exceeds MAX_PHI", at=at)
+            out_lo, out_hi = lo, hi + dyn.max_delta
+            if not _child_instrs_next_exists(idx, len(instrs)):
+                raise Reject("decode_overrun", "dynamic site falls off end of region", at=at)
+            edges.append(starts[idx + 1])
+
+        else:
+            raise Reject("unsupported_instr", f"unclassified instruction {cls}", at=at)
+
+        # ---- edge containment (post-fixpoint) ----
+        for tgt in edges:
+            j = idx_by_pc.get(tgt)
+            if j is None:
+                raise Reject("missing_pc_invariant", f"no PcEntry for target {tgt:#x}", at=at)
+            claim = f.pcs[j]
+            if not _contains(claim, out_lo, out_hi, out_rbp):
+                raise Reject("interval_inconsistent",
+                             f"out state not contained at {tgt:#x}", at=at)
+
+    # ---- move-first window (P2) pass ----
+    st.w_max = _check_window(f, st, ctx)
+    return st
+
+
+def _check_pc_alignment(f: FuncCert, starts: List[int]) -> None:
+    mid = f.mir_id
+    i = j = 0
+    np, ns = len(f.pcs), len(starts)
+    while i < np or j < ns:
+        if i < np and j < ns and f.pcs[i].pc == starts[j]:
+            i += 1
+            j += 1
+        elif j >= ns:
+            raise Reject("extra_pc", f"pcs has extra entry {f.pcs[i].pc:#x}", at=(mid, f.pcs[i].pc))
+        elif i >= np:
+            raise Reject("missing_pc", f"decoded pc {starts[j]:#x} not in pcs", at=(mid, starts[j]))
+        elif f.pcs[i].pc < starts[j]:
+            raise Reject("extra_pc", f"pcs entry {f.pcs[i].pc:#x} is not an instruction start",
+                         at=(mid, f.pcs[i].pc))
+        else:
+            raise Reject("missing_pc", f"decoded pc {starts[j]:#x} missing from pcs", at=(mid, starts[j]))
+
+
+def _check_access(f: FuncCert, p: PcEntry, rbp: Optional[Tuple[int, int]], base: Optional[str],
+                  disp: int, width: int, is_write: bool, is_read: bool, writes_rbp: bool,
+                  has_call: bool, at: At) -> None:
+    """Section 2.4 access bounds for an [rsp+disp]/[rbp+disp] operand."""
+    if base == "rsp":
+        loD = p.lo - disp
+        hiD = p.hi - disp
+    elif base == "rbp":
+        if rbp is None:
+            raise Reject("fp_unknown", "[rbp+disp] access while rbp is Top", at=at)
+        loD = rbp[0] - disp
+        hiD = rbp[1] - disp
+    else:
+        return  # non-stack memory operand: ignored for the stack bound
+    if is_write and hiD < 0:
+        raise Reject("access_above_entry", "store to stack address above entry_rsp", at=at)
+    bound = hiD + width
+    if (bound if bound > 0 else 0) > f.frame_bound:
+        raise Reject("frame_bound", f"stack access bound {bound} exceeds frame_bound", at=at)
+    if base == "rsp" and disp < 0 and has_call:
+        raise Reject("red_zone_call", "rsp-relative negative displacement (red zone) in a function with a call",
+                     at=at)
+    # loD + width is bounded by hiD + width; Python ints never wrap.
+
+
+def _check_indirect_closure(val: int, targets: List[int], ctx: _Ctx, at: At) -> None:
+    ids_at = ctx.entries_map.get(val)
+    if not ids_at:
+        raise Reject("target_closure", f"pointer slot value {val:#x} is not a certified entry", at=at)
+    tset = set(targets)
+    for g in ids_at:
+        if g not in tset:
+            raise Reject("target_closure", f"target id {g} at entry {val:#x} not listed in targets", at=at)
+
+
+def _verify_dyn_witness(elf: ElfImage, ins: Instr, pc: int, dyn: DynEntry, at: At) -> None:
+    """Stage-L1 DynEntry witness check (prototype interpretation, see report)."""
+    if dyn.witness == "literal":
+        if ins.form == "mov_rsp_imm" and ins.imm is not None:
+            if ins.imm > dyn.max_delta:
+                raise Reject("dynamic_witness", f"immediate size {ins.imm} > max_delta {dyn.max_delta}", at=at)
+            return
+        raise Reject("dynamic_witness", "literal witness requires an immediate size operand (mov rsp, imm)", at=at)
+    # rodata_const
+    if ins.form == "mov_rsp_mem_rip" and ins.rip_disp is not None:
+        eff = pc + ins.length + ins.rip_disp
+        if dyn.source != eff:
+            raise Reject("dynamic_witness", f"source {dyn.source:#x} != effective address {eff:#x}", at=at)
+        raw8 = elf.ro_bytes(dyn.source, 8)
+        raw4 = elf.ro_bytes(dyn.source, 4) if raw8 is None else None
+        raw = raw8 if raw8 is not None else raw4
+        if raw is None:
+            raise Reject("dynamic_witness", "size source not in a PF_W-clear PT_LOAD", at=at)
+        word = int.from_bytes(raw, "little")
+        if word > dyn.max_delta:
+            raise Reject("dynamic_witness", f"rodata const {word} > max_delta {dyn.max_delta}", at=at)
+        return
+    raise Reject("dynamic_witness", "rodata_const witness requires a RIP-relative load into rsp", at=at)
+
+
+def _cfg_successors(st: _FuncState, idx: int, f: FuncCert) -> List[int]:
+    """Successor instruction addresses for the window pass (intra-function edges)."""
+    ins = st.instrs[idx]
+    n = len(st.instrs)
+    nxt = [st.instrs[idx + 1].pc] if idx + 1 < n else []
+    cls = ins.cls
+    if cls in ("Push", "Pop", "SubRspImm", "AddRspImm", "LeaRsp", "MovRbpRsp", "LeaRbp",
+               "OtherRbpWrite", "CallRel", "CallInd", "Guard", "StackOp", "Neutral", "NonConstRsp"):
+        return nxt
+    if cls == "Jcc":
+        target = ins.pc + ins.length + (ins.imm or 0)
+        out = list(nxt)
+        if f.entry <= target < f.entry + f.size and target in st.by_pc:
+            out.append(target)
+        return out
+    if cls == "JmpRel":
+        target = ins.pc + ins.length + (ins.imm or 0)
+        if f.entry <= target < f.entry + f.size and target in st.by_pc:
+            return [target]
+        return []
+    if cls == "JmpInd":
+        if ins.mem_kind == "mem_rip":
+            return []  # resolved edges are dealt with in interval pass; tail exit or intra table not needed for window
+        return []
+    if cls == "Ret":
+        return []
+    return nxt
+
+
+def _check_window(f: FuncCert, st: _FuncState, ctx: _Ctx) -> int:
+    """Flow-sensitive hull of rsp lowering since the last successful rsp/r15 guard.
+
+    s(pc) = max over paths of cumulative net lowering since last guard reset,
+    clamped at 0.  A Guard is `cmp rsp,r15` immediately followed (fall-through)
+    by a Jcc whose target leaves the function (trap); the fall-through edge resets
+    s := 0.  Any out_s > reserve rejects window_exceeded.
+    """
+    instrs = st.instrs
+    n = len(instrs)
+    guard_reset_at: Set[int] = set()  # pcs whose fall-through resets s to 0
+    for idx, ins in enumerate(instrs):
+        if ins.cls == "Guard" and idx + 1 < n and instrs[idx + 1].cls == "Jcc":
+            jc = instrs[idx + 1]
+            if jc.pc != ins.end:
+                continue
+            target = jc.pc + jc.length + (jc.imm or 0)
+            if not (f.entry <= target < f.entry + f.size):
+                guard_reset_at.add(jc.pc)
+    entry_pc = st.instrs[0].pc
+    s_in: Dict[int, int] = {entry_pc: 0}
+    w_max = 0
+    pending = [entry_pc]
+    in_queue = set(pending)
+    idx_by_pc = st.idx_by_pc
+    steps = 0
+    while pending:
+        pc = pending.pop()
+        in_queue.discard(pc)
+        idx = idx_by_pc[pc]
+        ins = instrs[idx]
+        s = s_in[pc]
+        if pc in guard_reset_at:
+            out_s = 0
+        else:
+            delta = 0
+            if ins.cls == "Push":
+                delta = 8
+            elif ins.cls == "SubRspImm":
+                delta = ins.imm or 0
+            elif ins.cls == "LeaRsp":
+                delta = -(ins.imm or 0)   # depth change: disp<0 lowers rsp -> depth grows
+            elif ins.cls in ("CallRel", "CallInd"):
+                delta = 8
+            elif ins.cls == "Pop":
+                delta = -8
+            elif ins.cls == "AddRspImm":
+                delta = -(ins.imm or 0)
+            elif ins.cls == "NonConstRsp":
+                dyn = st.dyn_map.get(pc)
+                delta = dyn.max_delta if dyn is not None else 0
+            out_s = s + delta
+            if out_s < 0:
+                out_s = 0
+        if out_s > RESERVE:
+            raise Reject("window_exceeded", f"since-check lowering {out_s} exceeds reserve {RESERVE}",
+                         at=(f.mir_id, pc))
+        if s > w_max:
+            w_max = s
+        if out_s > w_max:
+            w_max = out_s
+        steps += 1
+        if steps > 2000000:
+            raise Reject("resource_limit", "window fixpoint step budget exceeded", at=(f.mir_id, pc))
+        for succ in _cfg_successors(st, idx, f):
+            cur = s_in.get(succ)
+            if cur is None or out_s > cur:
+                s_in[succ] = out_s
+                if succ not in in_queue:
+                    pending.append(succ)
+                    in_queue.add(succ)
+    return w_max
+
+
+# ---- Stage C: probe policy ---------------------------------------------------
+
+def _check_probes(cert: StackCert, ctx: _Ctx, states: Dict[int, _FuncState], policy: str) -> None:
+    if policy == "claim":
+        for f in cert.functions:
+            if f.probes:
+                raise Reject("probe_unexpected", "probes present under claim policy",
+                             at=(f.mir_id, f.probes[0].drop_pc))
+        return
+
+    # explicit policy
+    for f in cert.functions:
+        st = states[f.mir_id]
+        mid = f.mir_id
+        # ordering: ascending drop_pc, unique
+        prev = -1
+        for w in f.probes:
+            if w.drop_pc <= prev:
+                raise Reject("probe_order", "probes not ascending/unique by drop_pc", at=(mid, w.drop_pc))
+            prev = w.drop_pc
+        wmap = {w.drop_pc: w for w in f.probes}
+
+        # every large static lowering must have a witness
+        for ins in st.instrs:
+            big = False
+            if ins.cls == "SubRspImm" and (ins.imm or 0) >= 4096:
+                big = True
+            elif ins.cls == "LeaRsp" and (ins.imm or 0) <= -4096:
+                big = True
+            if big and ins.pc not in wmap:
+                raise Reject("probe_missing", f"no ProbeWitness for drop at {ins.pc:#x}",
+                             at=(mid, ins.pc))
+
+        for w in f.probes:
+            _check_probe_witness(f, st, w, ctx, mid)
+
+
+def _check_probe_witness(f: FuncCert, st: _FuncState, w: ProbeWitness, ctx: _Ctx, mid: int) -> None:
+    at = (mid, w.drop_pc)
+    drop_idx = st.idx_by_pc.get(w.drop_pc)
+    if drop_idx is None:
+        raise Reject("probe_unexpected", "drop_pc is not a decoded instruction start", at=at)
+    ins = st.instrs[drop_idx]
+    if ins.cls == "SubRspImm":
+        drop_amt = ins.imm or 0
+    elif ins.cls == "LeaRsp":
+        drop_amt = -(ins.imm or 0)
+    else:
+        raise Reject("probe_unexpected", "drop_pc is not a SubRspImm/LeaRsp lowering", at=at)
+    if drop_amt <= 0:
+        raise Reject("probe_unexpected", "drop_pc is not a positive lowering", at=at)
+
+    m = len(w.touch_pcs)
+    if m == 0 or len(w.ks) != m:
+        raise Reject("probe_order", "touch_pcs/ks empty or length mismatch", at=at)
+
+    # touch_pcs must be the consecutively preceding instructions of drop_pc
+    if drop_idx < m:
+        raise Reject("probe_order", "not enough preceding instructions for touch_pcs", at=at)
+    for i in range(m):
+        expected = st.instrs[drop_idx - m + i].pc
+        if w.touch_pcs[i] != expected:
+            raise Reject("probe_order",
+                         f"touch_pcs[{i}]={w.touch_pcs[i]:#x} is not the consecutive predecessor {expected:#x}",
+                         at=at)
+
+    # ks ordering and gap bounds (checked before touch-depth matching)
+    ks = w.ks
+    if ks[0] > 4096:
+        raise Reject("probe_gap", "k_1 > 4096", at=at)
+    for i in range(1, m):
+        if ks[i] <= ks[i - 1]:
+            raise Reject("probe_order", f"ks not strictly increasing at {i}", at=at)
+        if ks[i] - ks[i - 1] > 4096:
+            raise Reject("probe_gap", f"k_{i+1} - k_i = {ks[i] - ks[i - 1]} > 4096", at=at)
+    if drop_amt - ks[-1] > 4096:
+        raise Reject("probe_gap", f"drop - k_m = {drop_amt - ks[-1]} > 4096", at=at)
+
+    # each q_i must be a stack store to depth k_i relative to entry
+    for i, q in enumerate(w.touch_pcs):
+        qins = st.by_pc.get(q)
+        if qins is None:
+            raise Reject("probe_order", f"touch pc {q:#x} is not a decoded instruction", at=at)
+        if qins.cls != "StackOp" or not qins.is_write:
+            raise Reject("probe_order", f"touch pc {q:#x} is not a stack store", at=at)
+        qp = f.pcs[st.idx_by_pc[q]]
+        k = ks[i]
+        if qins.base == "rsp":
+            loD, hiD = qp.lo - qins.disp, qp.hi - qins.disp
+            if not (loD <= k <= hiD):
+                raise Reject("probe_order", f"touch depth k={k} not implied by [lo,hi] at {q:#x}", at=at)
+        elif qins.base == "rbp":
+            if qp.rbp_lo is None:
+                raise Reject("probe_order", f"rbp Top at touch pc {q:#x}", at=at)
+            loD, hiD = qp.rbp_lo - qins.disp, qp.rbp_hi - qins.disp
+            if not (loD <= k <= hiD):
+                raise Reject("probe_order", f"touch depth k={k} not implied by rbp interval at {q:#x}", at=at)
+        else:
+            raise Reject("probe_order", f"touch pc {q:#x} is not rsp/rbp-based", at=at)
+
+    # predecessor avoidance: no branch/jump/call from outside the sequence into it
+    forbidden = set(w.touch_pcs) | {w.drop_pc}
+    for addr in forbidden:
+        for (src_mid, src_pc) in ctx.branch_map.get(addr, []):
+            if src_pc not in w.touch_pcs and src_pc != w.drop_pc:
+                raise Reject("probe_predecessor",
+                             f"control transfer at ({src_mid},{src_pc:#x}) targets probe pc {addr:#x}", at=at)
