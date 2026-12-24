@@ -62,10 +62,10 @@ from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 
 -- ---- Local copies of private leaf pieces.
 
-abbrev leafBodyC : CodeTable
+abbrev pub leafBodyC : CodeTable
 leafBodyC _ _ = ret0
 
-abbrev NilArgsC : List Value → Type 0
+abbrev pub NilArgsC : List Value → Type 0
 NilArgsC args = args ≡ []
 
 abbrev flatCertC : Cert
@@ -159,7 +159,7 @@ start_awake inv undefined {th = th} {world = world} eq =
   absurd (omega (ap state_tag hs))
 start_awake inv impossible {th = th} {world = world} eq = absurd (no_none_some eq)
 
-abbrev leafStarts : Starts_B leafProgram inv0 (live st0 worldEmpty)
+abbrev pub leafStarts : Starts_B leafProgram inv0 (live st0 worldEmpty)
 leafStarts =
   let hmem : initial_memory leafProgram leafPlacement ≡ done [] =
     initial_memory_nil leafProgram leafPlacement refl in
@@ -261,7 +261,7 @@ leafRunStep (suc (suc zero)) = actual leafStep2
 leafRunStep (suc (suc (suc zero))) = actual leafStep3
 leafRunStep (suc (suc (suc (suc n)))) = stutter
 
-abbrev leafRun : RunB leafProgram toy_w 64 inv0
+abbrev pub leafRun : RunB leafProgram toy_w 64 inv0
 leafRun = record {
   state = leafState;
   step = leafRunStep;
@@ -281,7 +281,7 @@ leafFair = record {
   ];
 }
 
-abbrev leafRuns : Runs_B leafProgram toy_w 64 inv0 leafRun
+abbrev pub leafRuns : Runs_B leafProgram toy_w 64 inv0 leafRun
 leafRuns = (leafStarts, leafFair)
 
 -- ---- Stack-level guarantee clauses for the concrete leaf run.
@@ -384,7 +384,7 @@ leafSpawnFree g f hfun =
       absurd (no_none_some hnone)
   ]
 
-abbrev leafSequential : SequentialSubset leafProgram
+abbrev pub leafSequential : SequentialSubset leafProgram
 leafSequential = record {
   main_defined = (leafFunction, leafProgram_functions_zero);
   spawn_free = leafSpawnFree;
@@ -392,20 +392,20 @@ leafSequential = record {
   no_statics = refl;
 }
 
-abbrev leafTableAgree : TableAgree toy_w toy_w leafProgram
+abbrev pub leafTableAgree : TableAgree toy_w toy_w leafProgram
 leafTableAgree g f h = refl
 
-abbrev leafTotal : K_toy.total ≡ some usual_assumptions
+abbrev pub leafTotal : K_toy.total ≡ some usual_assumptions
 leafTotal = refl
 
-abbrev leafSide : (x : Input) → Requires x → Side toy_w 64 x
+abbrev pub leafSide : (x : Input) → Requires x → Side toy_w 64 x
 leafSide x h = record { admitted = h; main_fits = omega }
 
 abbrev leafPreamble : List PreambleInstr
 leafPreamble =
   [ p_claim_stack, p_check_room 80 125, p_exit_group 125, p_record_settings, p_run_main ]
 
-abbrev leafExec : Exec
+abbrev pub leafExec : Exec
 leafExec = record {
   program = leafProgram;
   code = callCodeC;
@@ -453,7 +453,7 @@ leafBuilt = record {
   cover = λ g ig. absurd (notInNilC ig);
 }
 
-abbrev leafInput : Input
+abbrev pub leafInput : Input
 leafInput = record {
   values = [];
   handshake_rsp = 8192;
@@ -465,19 +465,19 @@ leafInput = record {
   killed = false;
 }
 
-abbrev leafRequires : Requires leafInput
+abbrev pub leafRequires : Requires leafInput
 leafRequires = refl
 
-abbrev leafErun : ExecRun Input
+abbrev pub leafErun : ExecRun Input
 leafErun = record { input = leafInput; outcome = returned ret0v; trace = [] }
 
-abbrev leafFairNonKilled : FairNonKilled leafErun
+abbrev pub leafFairNonKilled : FairNonKilled leafErun
 leafFairNonKilled = record { fair = refl; not_killed = refl }
 
-abbrev leafHandshakeOk : Handshake_ok leafErun 64
+abbrev pub leafHandshakeOk : Handshake_ok leafErun 64
 leafHandshakeOk = record { entry_split = omega; room = omega }
 
-abbrev leafEnvLedger : EnvLedger leafErun leafExec 64
+abbrev pub leafEnvLedger : EnvLedger leafErun leafExec 64
 leafEnvLedger = record {
   reserve_eq = refl;
   reserve_is_4112 = refl;
@@ -487,7 +487,7 @@ leafEnvLedger = record {
   budget_eq = refl;
 }
 
-abbrev leafInToyC : InToyR leafProgram leafBodyC NilArgsC
+abbrev pub leafInToyC : InToyR leafProgram leafBodyC NilArgsC
 leafInToyC = leafInToy
 
 abbrev set_single_eq : {A : Type 0} (x new : A) (threads : List A) (me : ℕ)
@@ -505,7 +505,7 @@ leafEndsShape o tr (suc (suc (suc zero)), e) = absurd (omega (ap stack_tag e))
 leafEndsShape o tr (suc (suc (suc (suc n))), e) =
   (sym (ap halted_outcome e), sym (ap halted_trace e))
 
-abbrev leafRequiresToy : RequiresToy inv0
+abbrev pub leafRequiresToy : RequiresToy inv0
 leafRequiresToy = (refl, refl, tt, refl)
 
 -- ---- Concrete MIR run (`MayEnd`) for `RunOf` at the leaf program.
@@ -612,7 +612,7 @@ leafMirStarts =
 abbrev leafMayEnd : MayEnd leafProgram (main_call zero) (returned ret0v) []
 leafMayEnd = (running [ new_thread inv0 ] worldEmpty, leafMirStarts, leafMirSteps)
 
-abbrev leafRunOf : RunOf leafExec leafInput leafErun
+abbrev pub leafRunOf : RunOf leafExec leafInput leafErun
 leafRunOf = record {
   same_input = refl;
   main_run = leafMayEnd;
@@ -632,7 +632,7 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
     body = λ n hn. d_ret {g = zero} n ret0v;
   }
 
-  abbrev leafResProofNil : ResProof T toy_w leafBodyC K_toy NilArgsC 64
+  abbrev pub leafResProofNil : ResProof T toy_w leafBodyC K_toy NilArgsC 64
   leafResProofNil = record {
     entry_le = omega;
     row = leaf_row_toyw;
@@ -685,7 +685,7 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
     pub no_residual : NoResidualAbort K_toy leafProgram
     pub side_w : (x : Input) → Requires x → Side toy_w 64 x
 
-  abbrev leafHypR_from :
+  abbrev pub leafHypR_from :
       ((exec : Exec) → IsBuiltFrom_φ leafProgram exec toy_w toy_w 64)
       → ((exec : Exec) → Handshake_code exec 64)
       → NoResidualAbort K_toy leafProgram
@@ -713,7 +713,7 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
       (sym sh.0, sym sh.1);
   }
 
-  abbrev leafWitness :
+  abbrev pub leafWitness :
       L3Witness T Input Exec leafProgram toy_w leafBodyC K_toy 64 toy_w usual_assumptions
         IsBuiltFrom_φ TableAgree Handshake_code Handshake_ok Side NoResidualAbort SequentialSubset
         Requires EnvLedger FairNonKilled RunOf

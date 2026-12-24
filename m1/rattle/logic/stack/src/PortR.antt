@@ -61,20 +61,20 @@ from std.Path use ap, refl, subst, sym, ◌≡◌, ◌∙◌, PathP, coe-coe, to
 
 -- ---- Local copies of wrapper/grammar pieces that are private in InToyFix.
 
-abbrev tablesLayerR : Tree (Op ⊕ Call) Value → Tree (Op ⊕ Call) Value
+abbrev pub tablesLayerR : Tree (Op ⊕ Call) Value → Tree (Op ⊕ Call) Value
 tablesLayerR t = node (op (inl (reserve for_tables)) (λ _. t))
 
-abbrev wrapR : Bool → Tree (Op ⊕ Call) Value → Tree (Op ⊕ Call) Value
+abbrev pub wrapR : Bool → Tree (Op ⊕ Call) Value → Tree (Op ⊕ Call) Value
 wrapR true t = frame (tablesLayerR t)
 wrapR false t = frame t
 
-abbrev PortNilArgs : List Value → Type 0
+abbrev pub PortNilArgs : List Value → Type 0
 PortNilArgs args = args ≡ []
 
-abbrev port_zero_w : FunctionId → ℕ
+abbrev pub port_zero_w : FunctionId → ℕ
 port_zero_w _ = zero
 
-abbrev port_leafBody : CodeTable
+abbrev pub port_leafBody : CodeTable
 port_leafBody _ _ = ret0
 
 -- ---- Wrapper-aware admitted-code license and toy-root invocation predicate.
@@ -82,7 +82,7 @@ port_leafBody _ _ = ret0
 -- `ToyCodeA`, `ta_*` constructors, and `CodeAdm` are imported from InToyFix; the
 -- repaired relation itself now carries `code_adm`.
 
-abbrev wrap_codeA :
+abbrev pub wrap_codeA :
     {Admitted : List Value → Type 0} {t : Tree (Op ⊕ Call) Value}
     → ToyCodeA Admitted t → (b : Bool) → ToyCodeA Admitted (wrapR b t)
 wrap_codeA tc true = ta_frame (ta_tables tc)
@@ -99,7 +99,7 @@ leafInvR = call (callee_of zero) [] u8c
 abbrev pub leafRequiresR : RequiresToyR PortNilArgs leafInvR
 leafRequiresR = (refl, refl, refl, refl)
 
-abbrev leafCodeAdmR : CodeAdm PortNilArgs port_leafBody
+abbrev pub leafCodeAdmR : CodeAdm PortNilArgs port_leafBody
 leafCodeAdmR g args toyid = ta_ret
 
 abbrev pub invocation_argumentsR : Invocation → List Value
@@ -122,14 +122,14 @@ Keep_BR Admitted p w K B =
 
 -- ---- Root of a licensed code tree and its projections.
 
-abbrev pnode_tag : {X : Type 0} → Node (Op ⊕ Call) Value X → ℕ
+abbrev pub pnode_tag : {X : Type 0} → Node (Op ⊕ Call) Value X → ℕ
 pnode_tag (ret _) = zero
 pnode_tag fault = suc zero
 pnode_tag (choose _ _) = suc (suc zero)
 pnode_tag (op (inl _) _) = suc (suc (suc zero))
 pnode_tag (op (inr _) _) = suc (suc (suc (suc zero)))
 
-abbrev toyA_root :
+abbrev pub toyA_root :
     {Admitted : List Value → Type 0} {t : Tree (Op ⊕ Call) Value}
     → ToyCodeA Admitted t → Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value)
 toyA_root ta_ret = ret ret0v
@@ -140,7 +140,7 @@ toyA_root (ta_choose1 {next = next} tcs) = choose (fin 1) next
 toyA_root (ta_call {g = g} {args = args} {t = t0} toyid hadm tc0) =
     op (inr (call (callee_of g) args u8c)) (λ _. t0)
 
-abbrev toyA_root_eq :
+abbrev pub toyA_root_eq :
     {Admitted : List Value → Type 0} {t : Tree (Op ⊕ Call) Value}
     (tc : ToyCodeA Admitted t) → root t ≡ toyA_root tc
 toyA_root_eq ta_ret = root-node (ret ret0v)
@@ -155,72 +155,72 @@ toyA_root_eq (ta_choose1 {next = next} tcs) =
 toyA_root_eq (ta_call {g = g} {args = args} {t = t0} toyid hadm tc0) =
     root-node (op (inr (call (callee_of g) args u8c)) (λ _. t0))
 
-abbrev node_ret_arg : Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value) → Value
+abbrev pub node_ret_arg : Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value) → Value
 node_ret_arg (ret v) = v
 node_ret_arg _ = ret0v
 
-abbrev node_op : Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value) → Builtin ⊎ Invocation
+abbrev pub node_op : Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value) → Builtin ⊎ Invocation
 node_op (op o _) = o
 node_op _ = inl (reserve for_frame)
 
-abbrev retN : (v : Value) → Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value)
+abbrev pub retN : (v : Value) → Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value)
 retN v = ret v
 
-abbrev opN : (o : Builtin ⊎ Invocation)
+abbrev pub opN : (o : Builtin ⊎ Invocation)
     → (f : (Op ⊕ Call).Answer o → Tree (Op ⊕ Call) Value)
     → Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value)
 opN o f = op o f
 
-abbrev chooseN : (a : Arity) → (f : Choice a → Tree (Op ⊕ Call) Value)
+abbrev pub chooseN : (a : Arity) → (f : Choice a → Tree (Op ⊕ Call) Value)
     → Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value)
 chooseN a f = choose a f
 
-abbrev node_reserve_next :
+abbrev pub node_reserve_next :
     Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value) → (Unit {0} → Tree (Op ⊕ Call) Value)
 node_reserve_next (op (inl (reserve _)) f) = f
 node_reserve_next _ = λ _. ret0
 
-abbrev node_call_next :
+abbrev pub node_call_next :
     Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value) → (Value → Tree (Op ⊕ Call) Value)
 node_call_next (op (inr (call _ _ _)) f) = f
 node_call_next _ = λ _. ret0
 
-abbrev node_choose_arity : Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value) → Arity
+abbrev pub node_choose_arity : Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value) → Arity
 node_choose_arity (choose a _) = a
 node_choose_arity _ = fin 0
 
-abbrev node_choose_next_at :
+abbrev pub node_choose_next_at :
     (nd : Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value))
     → Choice (node_choose_arity nd) → Tree (Op ⊕ Call) Value
 node_choose_next_at (choose a f) = f
 node_choose_next_at _ = λ _. ret0
 
-abbrev sum_builtin : Builtin ⊎ Invocation → Builtin
+abbrev pub sum_builtin : Builtin ⊎ Invocation → Builtin
 sum_builtin (inl b) = b
 sum_builtin (inr _) = reserve for_frame
 
-abbrev sum_invocation : Builtin ⊎ Invocation → Invocation
+abbrev pub sum_invocation : Builtin ⊎ Invocation → Invocation
 sum_invocation (inl _) = call (callee_of zero) [] u8c
 sum_invocation (inr inv) = inv
 
-abbrev sum_tag : Builtin ⊎ Invocation → ℕ
+abbrev pub sum_tag : Builtin ⊎ Invocation → ℕ
 sum_tag (inl _) = zero
 sum_tag (inr _) = suc zero
 
-abbrev builtin_reserve_room : Builtin → Room
+abbrev pub builtin_reserve_room : Builtin → Room
 builtin_reserve_room (reserve r) = r
 builtin_reserve_room _ = for_frame
 
-abbrev call_callee : Invocation → Callee
+abbrev pub call_callee : Invocation → Callee
 call_callee (call callee args result) = callee
 
-abbrev call_args : Invocation → List Value
+abbrev pub call_args : Invocation → List Value
 call_args (call callee args result) = args
 
-abbrev call_result : Invocation → Concrete
+abbrev pub call_result : Invocation → Concrete
 call_result (call callee args result) = result
 
-abbrev choose_eq_R :
+abbrev pub choose_eq_R :
     {a a' : Arity} {f : Choice a → Tree (Op ⊕ Call) Value}
     {f' : Choice a' → Tree (Op ⊕ Call) Value}
     → (h : chooseN a f ≡ chooseN a' f')
@@ -237,7 +237,7 @@ choose_eq_R {a = a} {a' = a'} {f = f} {f' = f'} h =
       to_path_p (λ i. Choice (e i)) q0 in
     λ i. p i (q i))
 
-abbrev toyA_root_ret :
+abbrev pub toyA_root_ret :
     {Admitted : List Value → Type 0} {t : Tree (Op ⊕ Call) Value}
     (tc : ToyCodeA Admitted t) {v : Value}
     → toyA_root tc ≡ retN v → v ≡ ret0v
@@ -249,7 +249,7 @@ toyA_root_ret (ta_choose1 tcs) h = absurd (omega (ap pnode_tag h))
 toyA_root_ret (ta_call toyid hadm tc0) h = absurd (omega (ap pnode_tag h))
 
 -- Reserve root: wrapper-aware (for_frame or for_tables), returning the child license.
-abbrev toyA_root_reserve :
+abbrev pub toyA_root_reserve :
     {Admitted : List Value → Type 0} {t : Tree (Op ⊕ Call) Value}
     (tc : ToyCodeA Admitted t) {room : Room}
     {next : Unit {0} → Tree (Op ⊕ Call) Value}
@@ -275,7 +275,7 @@ toyA_root_reserve (ta_choose1 tcs) h = absurd (omega (ap pnode_tag h))
 toyA_root_reserve (ta_call toyid hadm tc0) h =
   absurd (omega (ap sum_tag (ap node_op h)))
 
-abbrev toyA_root_choose :
+abbrev pub toyA_root_choose :
     {Admitted : List Value → Type 0} {t : Tree (Op ⊕ Call) Value}
     (tc : ToyCodeA Admitted t) {arity : Arity}
     {next : Choice arity → Tree (Op ⊕ Call) Value}
@@ -296,7 +296,7 @@ toyA_root_choose {Admitted = Admitted} (ta_choose1 {next = next0} tcs) {arity = 
     subst (λ x. ToyCodeA Admitted x) (ce.1 c) (tcs (coe 1 0 (i. Choice (e i)) c)))
 toyA_root_choose (ta_call toyid hadm tc0) h = absurd (omega (ap pnode_tag h))
 
-abbrev toyA_root_call :
+abbrev pub toyA_root_call :
     {Admitted : List Value → Type 0} {t : Tree (Op ⊕ Call) Value}
     (tc : ToyCodeA Admitted t)
     {callee : Callee} {args : List Value} {result : Concrete}

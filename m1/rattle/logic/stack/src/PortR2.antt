@@ -1,0 +1,2139 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- RQ1 M1: port of the old-only replay / Keep_BE / fairness / witness layer and
+-- Theorem 1 wiring to the inhabited repaired relation `InToyR`.
+--
+-- The legacy `KeepBE` layer used `ToyCode` (only `for_frame` reserves).  Under
+-- `InToyR` the code license is `ToyCodeA Admitted`, whose wrapper may add a
+-- `for_tables` reserve.  The toy invariant below therefore admits both reserve
+-- kinds, and the one genuinely new MIR exhaust — `exhausts {kind = table_overflow}`
+-- at a `for_tables` reserve node — is replayed as the decorated old step
+-- `StackStep.table_exhausts` instead of `exhausts_any`.  Every replayed step is
+-- still `OldStepBE`, so the downstream `Keep_BR` guarantee applies unchanged.
+
+mod PortR2 where
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌<◌, ◌-◌
+from Prim.Native.String use String
+from RattleAssertions.Assertion {0} use Resources
+from RattleAssertions.Ghost {0} use Table
+from RattleDenotation.Operations use
+    Builtin, BuiltinAnswer, Call, Invocation, Op, Request, RequestAnswer, Room, abort, await_reply,
+    call, end_of_scope, find_thread_local, for_frame, for_scope, for_tables, on_memory, on_world,
+    plain, reserve, spawn, system_call
+from RattleDenotation.Platform use Event, OpenCall
+from RattleDenotation.Program use Program, enter
+from RattleDenotation.Tables use builds_tables
+from RattleGuarantees.Guarantee use Claim, MayEndAs, Assumptions, usual_assumptions, may_block
+from RattleIntegers.Integer use ℤ, pos
+from RattleLanguage.MemoryOp use MemoryOp, allocate_stack
+from RattleLanguage.Options use any, bind
+from RattleLanguage.Syntax use
+    AbortKind, Function, FunctionId, Ty, heap_overflow, stack_overflow, table_overflow, type_overflow,
+    u8, user_abort
+from RattleLanguage.Types use Concrete, scalar
+from RattleLanguage.Value use BlockId, Callee, Value, int
+from RattleMachine.Fairness use
+    HasTurn, IsFair, MayHang, Run, in_calls, is_runnable, mover
+from RattleMachine.History use empty_history
+from RattleMachine.Machine use
+    Outcome, State, Step, StepBy, aborted, awaken, ending, faulted, halted, has_ended, has_returned,
+    is_asleep, is_blocked, returned, runs_out, running, start, stopped
+from RattleMachine.Statics use Placement, initial_memory
+from RattleMachine.Thread use Caller, Computation, Thread, ThreadStep, at_node, new_thread
+from RattleMachine.World use RequestChoice, Sleeper, World, perform, start_call
+from RattleMemory.Memory use Block, BlockKind, Memory, ThreadId, thread_local
+from RattleMemory.Result use Result, done, impossible, undefined
+from RattleMemory.ThreadLocals use cleanup
+from RattleStack.InToyFix {0} use
+    InToyR, ToyCodeA, ToyCodeW, enter_agreement, leafInToy, leafInToyTables, leafProgramT,
+    leafResProof, ta_call, ta_choose0, ta_choose1, ta_frame, ta_ret, ta_tables
+from RattleStack.PortR {0} use
+    HasResR, Keep_BR, LiveMatchR, MatchStateR, PortNilArgs, ResCtxR, ResMatchR, RequiresToyR,
+    call_args, call_callee, call_result, chooseN, has_res, has_res_HasRes_R, has_res_R,
+    init_match, invocation_argumentsR, leafInvR, leafRequiresR, lmr, node_op, opN, port_leafBody,
+    port_zero_w, rcr_cons, rcr_nil, retN, rmr_call, rmr_choose, rmr_reserve, rmr_ret, stepB_match,
+    sum_builtin, sum_invocation, sum_tag, toyA_root, toyA_root_call, toyA_root_choose,
+    toyA_root_eq, toyA_root_reserve, toyA_root_ret, wrapR, wrap_codeA
+from RattleStack.ConcreteT1 use
+    NilArgsC, leafBodyC, leafEnvLedger, leafErun, leafExec, leafFairNonKilled, leafHandshakeOk,
+    leafHypR_from, leafInToyC, leafInput, leafRequires, leafRequiresToy, leafResProofNil,
+    leafRun, leafRunOf, leafRuns, leafSequential, leafSide, leafStarts, leafTableAgree,
+    leafTotal, leafWitness
+from RattleStack.L2SimInhabit {0} use st0, worldEmpty
+from RattleStack.L3 use
+    EnvLedger, Exec, FairNonKilled, Handshake_code, Handshake_ok, Input, IsBuiltFrom_φ,
+    NoResidualAbort, Requires, RunOf, SequentialSubset, Side, TableAgree
+from RattleStack.Replay use
+    CallFits, CallFitsRun, CallFitsState, EndsE, FairBE, FairMIR, FramesMirror, FramesMirrorState,
+    IsMoveE, IsPauseStep, Keep_BE, MIRRun, NoSpawnStep, NotStackExhaustStep, OldBy, OldMIRStep,
+    OldStepBE, OldStepE, ReplayResult, RunBE, Runs_BE, StackStepE, StepBE, actualE,
+    calls_platform, cleans_up, exhausts_any, misuses_platform, old, performs, replay_step,
+    replay_step_old, starts_frames_mirror, state_live, stutterE, violates, wakes_up
+from RattleStack.ResJudge {0} use
+    CodeTable, Res, ResProof, ResRow, d_call, d_choose, d_reserve, d_ret
+from RattleStack.StackMachine use
+    ActiveFrame, Ends, FairB, IsMove, Keep_B, Live, NoStackAbort, NoStackFault, RequiresToy, RunB,
+    Runs_B, StackState, StackStep, StackThread, Starts_B, StepB, ToyArgs, actual, calls,
+    calls_fault, chooses, erase, frame_sum, halted, live, no_none_some, node_shape, reserves,
+    returns, stack_fault, stack_new, stutter, table_exhausts, thread_node, used_eq
+from RattleStack.Theorem1Closed {0} use
+    EndsAsK_E, EndsTotalE, NoStackAbortBE, NoStackFaultBE, old_is_move, old_runB, old_runs_B,
+    old_to_stepB
+from RattleStack.Toy {0} use
+    K_toy, ToyCode, ToyId, call_tree, callee_of, frame, loop_step, ret0, ret0v, start_thread_eq,
+    toy_w, u8c
+from RattleStack.ToyProgram {0} use leafProgram
+from RattleStack.Theorem1 {0} use ExecRun
+from RattleStack.Theorem1L3 use l2model_l3
+from RattleStack.Witness {0} use
+    faultRun, faultRun_runs, faultThread, mainInv, root_fault_of_starts
+from RattleTrees.Node use Arity, Choice, Node, choose, fault, fin, op, ret, ω, ◌⊕◌
+from RattleTrees.Proofs.Tree use root-node
+from RattleTrees.Tree use Tree, node, pure, root
+from std.Bool use Bool, cond, false, not, true, ◌&&◌, ◌||◌
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Logic use Lift, inl, inr, ◌⊎◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, sym, ◌≡◌, ◌∙◌
+from native.Bool use eqb
+from native.List use get_elem?, length, set
+from native.Nat use suc_inj
+
+-- ---- Helpers shared by the toy invariant.
+
+abbrev builtin_tag : Builtin → ℕ
+builtin_tag (abort k) = zero
+builtin_tag (on_world r) = suc zero
+builtin_tag (reserve r) = suc (suc zero)
+builtin_tag (spawn inv size) = suc (suc (suc zero))
+builtin_tag (system_call name ops) = suc (suc (suc (suc zero)))
+
+abbrev builtin_room : Builtin → Room
+builtin_room (reserve r) = r
+builtin_room _ = for_frame
+
+abbrev room_tag : Room → ℕ
+room_tag for_frame = zero
+room_tag for_tables = suc zero
+room_tag (for_scope n) = suc (suc zero)
+room_tag end_of_scope = suc (suc (suc zero))
+
+abbrev BuiltinToyR : Builtin → Type 0
+BuiltinToyR (reserve for_frame) = Unit {0}
+BuiltinToyR (reserve for_tables) = Unit {0}
+BuiltinToyR _ = ⊥
+
+abbrev node_builtin : Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value) → Builtin
+node_builtin (op (inl b) next) = b
+node_builtin _ = reserve for_frame
+
+abbrev node_inv : Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value) → Invocation
+node_inv (op (inr inv) next) = inv
+node_inv _ = call (callee_of zero) [] u8c
+
+abbrev node_cont : Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value) → (Value → Tree (Op ⊕ Call) Value)
+node_cont (op (inr inv) next) = next
+node_cont _ = λ _. ret0
+
+abbrev bool_tag : Bool → ℕ
+bool_tag false = zero
+bool_tag true = suc zero
+
+abbrev abort_tag : AbortKind → ℕ
+abort_tag user_abort = zero
+abort_tag stack_overflow = suc zero
+abort_tag heap_overflow = suc (suc zero)
+abort_tag type_overflow = suc (suc (suc zero))
+abort_tag table_overflow = suc (suc (suc (suc zero)))
+
+abbrev some_is : {A : Type 0} → A → Option A → Type 0
+some_is x (some y) = x ≡ y
+some_is x none = ⊥
+
+abbrev some_inj : {A : Type 0} {x y : A} → some x ≡ some y → x ≡ y
+some_inj {x = x} p = subst (some_is x) p refl
+
+abbrev single_get : {A : Type 0} (x y : A) (me : ℕ)
+    → get_elem? [ x ] me ≡ some y → (me ≡ zero) × (x ≡ y)
+single_get x y zero h = (refl, some_inj h)
+single_get x y (suc k) h = absurd (no_none_some h)
+
+abbrev set_single_eq : {A : Type 0} (x new : A) (threads : List A) (me : ℕ)
+    → [ x ] ≡ threads → me ≡ zero → set threads me new ≡ [ new ]
+set_single_eq x new threads me hts hme =
+  ap (λ k. set threads k new) hme ∙ ap (λ ts. set ts zero new) (sym hts)
+
+abbrev thread_callers : Thread → List Caller
+thread_callers (at_node node callers) = callers
+
+abbrev thread_callers_new : (inv : Invocation) → thread_callers (new_thread inv) ≡ []
+thread_callers_new inv = refl
+
+abbrev is_asleep_nil : (world : World) (id : ThreadId)
+    → world.sleepers ≡ [] → is_asleep world id ≡ false
+is_asleep_nil world id h =
+  ap (λ xs. any (λ (it : Sleeper). eqb it.thread id) xs) h
+
+abbrev running_set_single :
+    {th after : Thread} {threads : List Thread} {me : ℕ} {world0 world : World}
+    → [ th ] ≡ threads → me ≡ zero → world0 ≡ world
+    → running (set threads me after) world0 ≡ running [ after ] world
+running_set_single {th = th} {after = after} {threads = threads} {me = me}
+    {world0 = world0} {world = world} hts hme hw =
+  ap (λ ts. running ts world0) (set_single_eq th after threads me hts hme)
+  ∙ ap (λ w. running [ after ] w) hw
+
+abbrev state_tag : State → ℕ
+state_tag (running threads world) = zero
+state_tag (halted outcome trace) = suc zero
+
+abbrev state_world : (d : World) → State → World
+state_world d (running threads world) = world
+state_world d (halted outcome trace) = d
+
+abbrev running_world_eq : {ts ts' : List Thread} {w w' : World}
+    → running ts w ≡ running ts' w' → w ≡ w'
+running_world_eq {w = w} h = ap (state_world w) h
+
+abbrev state_threads : State → List Thread
+state_threads (running threads world) = threads
+state_threads (halted outcome trace) = []
+
+abbrev running_threads_eq : {ts ts' : List Thread} {w w' : World}
+    → running ts w ≡ running ts' w' → ts ≡ ts'
+running_threads_eq h = ap state_threads h
+
+abbrev done_mem : Result Memory → Memory
+done_mem (done m) = m
+done_mem undefined = []
+done_mem impossible = []
+
+abbrev program_eta : (p : Program)
+    → record {
+        declarations = p.declarations;
+        functions = p.functions;
+        statics = p.statics;
+        system_calls = p.system_calls;
+        foreign = p.foreign;
+      } ≡ p
+program_eta p = refl
+
+abbrev initial_memory_nil :
+    (p : Program) (placement : Placement p.declarations.target)
+    → p.statics ≡ [] → initial_memory p placement ≡ done []
+initial_memory_nil p placement h =
+  let e : record p { statics = p.statics } ≡ p = program_eta p in
+  let base : (pl : Placement (record p { statics = [] }).declarations.target)
+      → initial_memory (record p { statics = [] }) pl ≡ done [] = λ pl. refl in
+  let step1 : (pl : Placement (record p { statics = p.statics }).declarations.target)
+      → initial_memory (record p { statics = p.statics }) pl ≡ done [] =
+    subst (λ xs. (pl : Placement (record p { statics = xs }).declarations.target)
+      → initial_memory (record p { statics = xs }) pl ≡ done []) (sym h) base in
+  subst (λ q. (pl : Placement q.declarations.target) → initial_memory q pl ≡ done [])
+    e step1 placement
+
+abbrev starts_world_nil_at :
+    (p : Program) (placement : Placement p.declarations.target)
+    (inv : Invocation) (st : StackThread) (world : World)
+    → (r : Result Memory) → (hr : r ≡ initial_memory p placement)
+    → (hstat : p.statics ≡ [])
+    → start inv r ≡ some (running [ st.thread ] world)
+    → (world.memory ≡ []) × (world.sleepers ≡ [])
+starts_world_nil_at p placement inv st world (done memory) hr hstat h =
+  let hs' : running [ new_thread inv ]
+        (record { memory = memory; history = empty_history; sleepers = []; trace = [] })
+      ≡ running [ st.thread ] world = some_inj h in
+  let hw : record { memory = memory; history = empty_history; sleepers = []; trace = [] }
+      ≡ world = running_world_eq hs' in
+  let hnil : done memory ≡ done [] = hr ∙ initial_memory_nil p placement hstat in
+  let hmem : memory ≡ [] = ap done_mem hnil in
+  (sym (ap (λ w. w.memory) hw) ∙ hmem, sym (ap (λ w. w.sleepers) hw))
+starts_world_nil_at p placement inv st world undefined hr hstat h =
+  let hs' : halted faulted [] ≡ running [ st.thread ] world = some_inj h in
+  absurd (omega (ap state_tag hs'))
+starts_world_nil_at p placement inv st world impossible hr hstat h =
+  absurd (no_none_some h)
+
+-- ---- InToyR-based toy-shaped threads and state invariant.
+
+pub data ToyCallersR (Admitted : List Value → Type 0) : List Caller → Type 0 where
+  tclr_nil : ToyCallersR Admitted []
+  tclr_pure : {callers : List Caller} → ToyCallersR Admitted callers
+      → ToyCallersR Admitted (pure ∷ callers)
+  tclr_const : {t : Tree (Op ⊕ Call) Value} {callers : List Caller}
+      → ToyCodeA Admitted t → ToyCallersR Admitted callers
+      → ToyCallersR Admitted ((λ _. t) ∷ callers)
+
+pub data ToyThreadR (Admitted : List Value → Type 0) : Thread → Type 0 where
+  ttr_init : {inv : Invocation} → RequiresToyR Admitted inv
+      → ToyThreadR Admitted (new_thread inv)
+  ttr_node : {t : Tree (Op ⊕ Call) Value} {callers : List Caller}
+      → ToyCodeA Admitted t → ToyCallersR Admitted callers
+      → ToyThreadR Admitted (at_node (root t) callers)
+
+abbrev pub ToyStateInvR : (Admitted : List Value → Type 0) → (p : Program) → (inv : Invocation)
+    → State → Type 0
+ToyStateInvR Admitted p inv (running (th ∷ []) world) =
+    ToyThreadR Admitted th × (world.memory ≡ []) × (world.sleepers ≡ [])
+ToyStateInvR Admitted p inv (running _ world) = ⊥
+ToyStateInvR Admitted p inv (halted o tr) = Unit {0}
+
+abbrev toy_caller_head :
+    {Admitted : List Value → Type 0} {caller : Caller} {callers : List Caller}
+    → ToyCallersR Admitted (caller ∷ callers)
+    → (caller ≡ pure) ⊎ ((t : Tree (Op ⊕ Call) Value) × (caller ≡ (λ _. t))
+        × ToyCodeA Admitted t)
+toy_caller_head (tclr_pure h) = inl refl
+toy_caller_head (tclr_const tc h) = inr (_, refl, tc)
+
+abbrev toy_callers_tail :
+    {Admitted : List Value → Type 0} {caller : Caller} {callers : List Caller}
+    → ToyCallersR Admitted (caller ∷ callers) → ToyCallersR Admitted callers
+toy_callers_tail (tclr_pure h) = h
+toy_callers_tail (tclr_const tc h) = h
+
+abbrev starts_world_nil_R :
+    {p : Program} {code : CodeTable} {Admitted : List Value → Type 0}
+    {inv : Invocation} {st : StackThread} {world : World}
+    → (hin : InToyR p code Admitted) → (hs : Starts_B p inv (live st world))
+    → (world.memory ≡ []) × (world.sleepers ≡ [])
+starts_world_nil_R {p = p} {inv = inv} {st = st} {world = world} hin hs =
+  starts_world_nil_at p hs.0 inv st world (initial_memory p hs.0) refl hin.no_statics hs.3
+
+-- ---- Root-shape inversion of `ToyCodeA`: the only ops are the two reserves.
+
+abbrev toy_node_op_inlR :
+    {Admitted : List Value → Type 0} {t : Tree (Op ⊕ Call) Value}
+    (tc : ToyCodeA Admitted t) {b : Builtin}
+    {next : BuiltinAnswer b → Computation}
+    → toyA_root tc ≡ op (inl b) next
+    → (b ≡ reserve for_frame) ⊎ (b ≡ reserve for_tables)
+toy_node_op_inlR ta_ret {b = b} {next = next} h =
+  absurd (omega (ap node_shape h))
+toy_node_op_inlR (ta_frame {t = t0} tc0) {b = b} h =
+  inl (sym (ap node_builtin h))
+toy_node_op_inlR (ta_tables {t = t0} tc0) {b = b} h =
+  inr (sym (ap node_builtin h))
+toy_node_op_inlR (ta_choose0 tc0) h = absurd (omega (ap node_shape h))
+toy_node_op_inlR (ta_choose1 tcs) h = absurd (omega (ap node_shape h))
+toy_node_op_inlR (ta_call toyid hadm tc0) h = absurd (omega (ap node_shape h))
+
+abbrev toy_thread_op_inlR :
+    {Admitted : List Value → Type 0} {th : Thread} {b : Builtin}
+    {next : BuiltinAnswer b → Computation} {callers : List Caller}
+    → ToyThreadR Admitted th → th ≡ at_node (op (inl b) next) callers
+    → (b ≡ reserve for_frame) ⊎ (b ≡ reserve for_tables)
+toy_thread_op_inlR {b = b} {next = next} {callers = callers}
+    (ttr_init {inv = inv} hinv) eq =
+  let hnode : op (inr inv) pure ≡ op (inl b) next = ap thread_node eq in
+  absurd (omega (ap node_shape hnode))
+toy_thread_op_inlR {b = b} {next = next} {callers = callers}
+    (ttr_node {t = t} tc tcl) eq =
+  let hnode : root t ≡ op (inl b) next = ap thread_node eq in
+  let hroot : toyA_root tc ≡ op (inl b) next = sym (toyA_root_eq tc) ∙ hnode in
+  toy_node_op_inlR tc hroot
+
+abbrev toy_thread_not_on_worldR :
+    {Admitted : List Value → Type 0} {th : Thread} {request : Request}
+    {next : RequestAnswer request → Computation} {callers : List Caller}
+    → ToyThreadR Admitted th
+    → th ≡ at_node (op (inl (on_world request)) next) callers → ⊥
+toy_thread_not_on_worldR {request = request} hth heq =
+  elim (toy_thread_op_inlR hth heq) [
+  | inl h ↦ absurd (omega (ap builtin_tag h))
+  | inr h ↦ absurd (omega (ap builtin_tag h))
+  ]
+
+abbrev toy_thread_not_system_callR :
+    {Admitted : List Value → Type 0} {th : Thread} {name : String}
+    {operands : List Value} {next : ℤ → Computation} {callers : List Caller}
+    → ToyThreadR Admitted th
+    → th ≡ at_node (op (inl (system_call name operands)) next) callers → ⊥
+toy_thread_not_system_callR {name = name} {operands = operands} hth heq =
+  elim (toy_thread_op_inlR hth heq) [
+  | inl h ↦ absurd (omega (ap builtin_tag h))
+  | inr h ↦ absurd (omega (ap builtin_tag h))
+  ]
+
+abbrev toy_thread_not_spawnR :
+    {Admitted : List Value → Type 0} {th : Thread} {inv : Invocation} {size : ℕ}
+    {next : Bool → Computation} {callers : List Caller}
+    → ToyThreadR Admitted th
+    → th ≡ at_node (op (inl (spawn inv size)) next) callers → ⊥
+toy_thread_not_spawnR {inv = inv} {size = size} hth heq =
+  elim (toy_thread_op_inlR hth heq) [
+  | inl h ↦ absurd (omega (ap builtin_tag h))
+  | inr h ↦ absurd (omega (ap builtin_tag h))
+  ]
+
+abbrev toy_thread_not_abortR :
+    {Admitted : List Value → Type 0} {th : Thread} {kind : AbortKind}
+    {next : ⊥ → Computation} {callers : List Caller}
+    → ToyThreadR Admitted th
+    → th ≡ at_node (op (inl (abort kind)) next) callers → ⊥
+toy_thread_not_abortR {kind = kind} hth heq =
+  elim (toy_thread_op_inlR hth heq) [
+  | inl h ↦ absurd (omega (ap builtin_tag h))
+  | inr h ↦ absurd (omega (ap builtin_tag h))
+  ]
+
+abbrev toy_thread_not_on_memoryR :
+    {Admitted : List Value → Type 0} {th : Thread} {o : MemoryOp}
+    {next : BuiltinAnswer (on_memory o) → Computation} {callers : List Caller}
+    → ToyThreadR Admitted th
+    → th ≡ at_node (op (inl (on_memory o)) next) callers → ⊥
+toy_thread_not_on_memoryR {o = o} hth heq =
+  toy_thread_not_on_worldR {request = plain o} hth heq
+
+abbrev toy_thread_reserve_eqR :
+    {Admitted : List Value → Type 0} {th : Thread} {room : Room}
+    {next : Unit {0} → Computation} {callers : List Caller}
+    → ToyThreadR Admitted th
+    → th ≡ at_node (op (inl (reserve room)) next) callers
+    → (room ≡ for_frame) ⊎ (room ≡ for_tables)
+toy_thread_reserve_eqR hth heq =
+  elim (toy_thread_op_inlR hth heq) [
+  | inl h ↦ inl (ap builtin_room h)
+  | inr h ↦ inr (ap builtin_room h)
+  ]
+
+abbrev toy_root_runs_outR :
+    {Admitted : List Value → Type 0} {t : Tree (Op ⊕ Call) Value}
+    (tc : ToyCodeA Admitted t) {k : AbortKind} {callers : List Caller}
+    → runs_out (at_node (toyA_root tc) callers) ≡ some k
+    → (k ≡ stack_overflow) ⊎ (k ≡ table_overflow)
+toy_root_runs_outR ta_ret h = absurd (no_none_some h)
+toy_root_runs_outR (ta_frame tc0) h = inl (sym (some_inj h))
+toy_root_runs_outR (ta_tables tc0) h = inr (sym (some_inj h))
+toy_root_runs_outR (ta_choose0 tc0) h = absurd (no_none_some h)
+toy_root_runs_outR (ta_choose1 tcs) h = absurd (no_none_some h)
+toy_root_runs_outR (ta_call toyid hadm tc0) h = absurd (no_none_some h)
+
+abbrev toy_thread_runs_outR :
+    {Admitted : List Value → Type 0} {th : Thread} {k : AbortKind}
+    → ToyThreadR Admitted th → runs_out th ≡ some k
+    → (k ≡ stack_overflow) ⊎ (k ≡ table_overflow)
+toy_thread_runs_outR (ttr_init {inv = inv} hinv) h = absurd (no_none_some h)
+toy_thread_runs_outR {k = k} (ttr_node {t = t} {callers = callers} tc tcl) h =
+  let hr : root t ≡ toyA_root tc = toyA_root_eq tc in
+  let h2 : runs_out (at_node (toyA_root tc) callers) ≡ some k =
+    sym (ap (λ nd. runs_out (at_node nd callers)) hr) ∙ h in
+  toy_root_runs_outR tc h2
+
+-- ---- Old-only (or table-exhaust) classification of toy MIR steps.
+
+abbrev TableExhaustStep : {p : Program} {a b : State} → Step p a b → Type 0
+TableExhaustStep (Step.pauses state) = ⊥
+TableExhaustStep (Step.wakes_up threads world id asleep) = ⊥
+TableExhaustStep (Step.schedules threads world me thread slot awake
+    (StepBy.exhausts {kind = table_overflow} drain h)) = Unit {0}
+TableExhaustStep (Step.schedules threads world me thread slot awake by) = ⊥
+
+pub data ToyOldStep {p : Program} : {a b : State} → Step p a b → Type 0 where
+  tos_old : {a b : State} {step : Step p a b} → OldMIRStep step → ToyOldStep step
+  tos_table :
+      {threads : List Thread} {world : World} {me : ThreadId} {thread : Thread}
+      {slot : get_elem? threads me ≡ some thread}
+      {awake : is_asleep world me ≡ false}
+      {h : runs_out thread ≡ some table_overflow}
+      → ToyOldStep (Step.schedules threads world me thread slot awake
+          (StepBy.exhausts {kind = table_overflow} thread h))
+
+-- ---- Toy-thread preservation for the four old moves.
+
+abbrev toy_chooses_threadR :
+    {Admitted : List Value → Type 0} {th : Thread} {arity : Arity}
+    {next : Choice arity → Computation} {callers : List Caller} {choice : Choice arity}
+    → ToyThreadR Admitted th → th ≡ at_node (choose arity next) callers
+    → ToyThreadR Admitted (at_node (root (next choice)) callers)
+toy_chooses_threadR {arity = arity} {next = next} {callers = callers} {choice = choice}
+    (ttr_init {inv = inv} hinv) hthread =
+  let hnode : op (inr inv) pure ≡ choose arity next = ap thread_node hthread in
+  absurd (omega (ap node_shape hnode))
+toy_chooses_threadR {Admitted = Admitted} {arity = arity} {next = next} {callers = callers} {choice = choice}
+    (ttr_node {t = t} {callers = callers'} tc tcl) hthread =
+  let hnode : root t ≡ choose arity next = ap thread_node hthread in
+  let hcallers : callers' ≡ callers = ap thread_callers hthread in
+  let hroot : toyA_root tc ≡ chooseN arity next = sym (toyA_root_eq tc) ∙ hnode in
+  let r = toyA_root_choose tc hroot in
+  let tcl' : ToyCallersR Admitted callers = subst (λ cs. ToyCallersR Admitted cs) hcallers tcl in
+  ttr_node {t = next choice} {callers = callers} (r.1 choice) tcl'
+
+abbrev toy_reserves_threadR :
+    {Admitted : List Value → Type 0} {th : Thread} {room : Room}
+    {next : Unit {0} → Computation} {callers : List Caller}
+    → ToyThreadR Admitted th
+    → th ≡ at_node (op (inl (reserve room)) next) callers
+    → ToyThreadR Admitted (at_node (root (next tt)) callers)
+toy_reserves_threadR {room = room} {next = next} {callers = callers}
+    (ttr_init {inv = inv} hinv) hthread =
+  let hnode : op (inr inv) pure ≡ op (inl (reserve room)) next = ap thread_node hthread in
+  absurd (omega (ap node_shape hnode))
+toy_reserves_threadR {Admitted = Admitted} {room = room} {next = next} {callers = callers}
+    (ttr_node {t = t} {callers = callers'} tc tcl) hthread =
+  let hnode : root t ≡ op (inl (reserve room)) next = ap thread_node hthread in
+  let hcallers : callers' ≡ callers = ap thread_callers hthread in
+  let hroot : toyA_root tc ≡ op (inl (reserve room)) next =
+    sym (toyA_root_eq tc) ∙ hnode in
+  let r = toyA_root_reserve tc hroot in
+  let tcl' : ToyCallersR Admitted callers = subst (λ cs. ToyCallersR Admitted cs) hcallers tcl in
+  ttr_node {t = next tt} {callers = callers} r.1 tcl'
+
+abbrev toy_calls_threadR :
+    {p : Program} {code : CodeTable} {Admitted : List Value → Type 0}
+    {th : Thread} {callee : Callee} {args : List Value} {result : Concrete}
+    {nextCaller : Caller} {callers : List Caller}
+    → (hin : InToyR p code Admitted)
+    → ToyThreadR Admitted th
+    → th ≡ at_node (op (inr (call callee args result)) nextCaller) callers
+    → ToyThreadR Admitted
+        (at_node (root (enter p (call callee args result))) (nextCaller ∷ callers))
+toy_calls_threadR {p = p} {code = code} {Admitted = Admitted} {callee = callee}
+    {args = args} {result = result} {nextCaller = nextCaller} {callers = callers} hin
+    (ttr_init {inv = inv} hinv) hthread =
+  let hnode : op (inr inv) pure ≡ op (inr (call callee args result)) nextCaller =
+    ap thread_node hthread in
+  let hcallers : [] ≡ callers = sym (thread_callers_new inv) ∙ ap thread_callers hthread in
+  let hinv_eq : inv ≡ call callee args result = ap node_inv hnode in
+  let hcont : pure ≡ nextCaller = ap node_cont hnode in
+  let hreq : RequiresToyR Admitted (call callee args result) =
+    subst (λ x. RequiresToyR Admitted x) hinv_eq hinv in
+  let hid : callee.id ≡ zero = hreq.0 in
+  let hgen : callee.generic_args ≡ [] = hreq.1 in
+  let hadm : Admitted args = hreq.2 in
+  let hres : result ≡ u8c = hreq.3 in
+  let toyid0 : ToyId zero = inl refl in
+  let got = hin.functions zero toyid0 in
+  let f : Function = got.0 in
+  let hfun : p.functions zero ≡ some f = got.1 in
+  let b : Bool = builds_tables f in
+  let hcal_pre : record { id = callee.id; generic_args = [] } ≡ callee =
+    subst (λ xs. record { id = callee.id; generic_args = xs } ≡ callee) hgen refl in
+  let hcal_id : record { id = callee.id; generic_args = [] } ≡ callee_of zero =
+    ap (λ x. record { id = x; generic_args = [] }) hid in
+  let hcal : callee ≡ callee_of zero = sym hcal_pre ∙ hcal_id in
+  let hcall : call callee args result ≡ call (callee_of zero) args u8c =
+    ap (λ c. call c args result) hcal
+      ∙ ap (λ r. call (callee_of zero) args r) hres in
+  let hent_canon : enter p (call (callee_of zero) args u8c) ≡ wrapR b (code zero args) =
+    enter_agreement hin zero args toyid0 f hfun hadm in
+  let hlic0 : ToyCodeA Admitted (code zero args) = hin.code_adm zero args toyid0 in
+  let hlicw : ToyCodeA Admitted (wrapR b (code zero args)) = wrap_codeA hlic0 b in
+  let hlic : ToyCodeA Admitted (enter p (call callee args result)) =
+    subst (λ t. ToyCodeA Admitted t)
+      (sym (ap (λ inv0. enter p inv0) hcall ∙ hent_canon)) hlicw in
+  let hcallers' : pure ∷ [] ≡ nextCaller ∷ callers =
+    ap (λ cs. pure ∷ cs) hcallers ∙ ap (λ c. c ∷ callers) hcont in
+  let tcl' : ToyCallersR Admitted (nextCaller ∷ callers) =
+    subst (λ cs. ToyCallersR Admitted cs) hcallers' (tclr_pure tclr_nil) in
+  ttr_node {t = enter p (call callee args result)} {callers = nextCaller ∷ callers} hlic tcl'
+toy_calls_threadR {p = p} {code = code} {Admitted = Admitted} {callee = callee}
+    {args = args} {result = result} {nextCaller = nextCaller} {callers = callers} hin
+    (ttr_node {t = t} {callers = callers'} tc tcl) hthread =
+  let hnode : root t ≡ op (inr (call callee args result)) nextCaller = ap thread_node hthread in
+  let hcallers : callers' ≡ callers = ap thread_callers hthread in
+  let hroot : toyA_root tc ≡ op (inr (call callee args result)) nextCaller =
+    sym (toyA_root_eq tc) ∙ hnode in
+  let r = toyA_root_call tc hroot in
+  let g : FunctionId = r.0 in
+  let toyid : ToyId g = r.1 in
+  let hid : callee.id ≡ g = r.2 in
+  let hgen : callee.generic_args ≡ [] = r.3 in
+  let hres : result ≡ u8c = r.4 in
+  let hadm : Admitted args = r.5 in
+  let t0 : Tree (Op ⊕ Call) Value = r.6 in
+  let hnext : nextCaller ≡ (λ _. t0) = r.7 in
+  let tc0 : ToyCodeA Admitted t0 = r.8 in
+  let toyid_cal : ToyId callee.id = subst (λ x. ToyId x) (sym hid) toyid in
+  let got = hin.functions callee.id toyid_cal in
+  let f : Function = got.0 in
+  let hfun : p.functions callee.id ≡ some f = got.1 in
+  let b : Bool = builds_tables f in
+  let hcal_pre : record { id = callee.id; generic_args = [] } ≡ callee =
+    subst (λ xs. record { id = callee.id; generic_args = xs } ≡ callee) hgen refl in
+  let hcal : callee ≡ callee_of callee.id = sym hcal_pre in
+  let hcall : call callee args result ≡ call (callee_of callee.id) args u8c =
+    ap (λ c. call c args result) hcal
+      ∙ ap (λ rr. call (callee_of callee.id) args rr) hres in
+  let hent : enter p (call (callee_of callee.id) args u8c)
+        ≡ wrapR b (code callee.id args) =
+    enter_agreement hin callee.id args toyid_cal f hfun hadm in
+  let hlic0 : ToyCodeA Admitted (code callee.id args) =
+    hin.code_adm callee.id args toyid_cal in
+  let hlicw : ToyCodeA Admitted (wrapR b (code callee.id args)) = wrap_codeA hlic0 b in
+  let hlic : ToyCodeA Admitted (enter p (call callee args result)) =
+    subst (λ t2. ToyCodeA Admitted t2)
+      (sym (ap (λ inv0. enter p inv0) hcall ∙ hent)) hlicw in
+  let tcl_callers : ToyCallersR Admitted callers =
+    subst (λ cs. ToyCallersR Admitted cs) hcallers tcl in
+  let tcl_const' : ToyCallersR Admitted ((λ _. t0) ∷ callers) =
+    tclr_const tc0 tcl_callers in
+  let hcallers' : (λ _. t0) ∷ callers ≡ nextCaller ∷ callers =
+    ap (λ c. c ∷ callers) (sym hnext) in
+  let tcl' : ToyCallersR Admitted (nextCaller ∷ callers) =
+    subst (λ cs. ToyCallersR Admitted cs) hcallers' tcl_const' in
+  ttr_node {t = enter p (call callee args result)} {callers = nextCaller ∷ callers} hlic tcl'
+
+abbrev toy_returns_threadR :
+    {Admitted : List Value → Type 0} {th : Thread} {value : Value} {caller : Caller}
+    {callers : List Caller}
+    → ToyThreadR Admitted th → th ≡ at_node (ret value) (caller ∷ callers)
+    → ToyThreadR Admitted (at_node (root (caller value)) callers)
+toy_returns_threadR {value = value} (ttr_init {inv = inv} hinv) hthread =
+  let hnode : op (inr inv) pure ≡ ret value = ap thread_node hthread in
+  absurd (omega (ap node_shape hnode))
+toy_returns_threadR {Admitted = Admitted} {value = value} {caller = caller} {callers = callers}
+    (ttr_node {t = t} {callers = callers'} tc tcl) hthread =
+  let hnode : root t ≡ ret value = ap thread_node hthread in
+  let hcallers : callers' ≡ caller ∷ callers = ap thread_callers hthread in
+  let hroot : toyA_root tc ≡ retN value = sym (toyA_root_eq tc) ∙ hnode in
+  let hv : value ≡ ret0v = toyA_root_ret tc hroot in
+  let tcl' : ToyCallersR Admitted (caller ∷ callers) =
+    subst (λ cs. ToyCallersR Admitted cs) hcallers tcl in
+  let hd = toy_caller_head tcl' in
+  let tcl_tail : ToyCallersR Admitted callers = toy_callers_tail tcl' in
+  elim hd [
+  | inl hcaller ↦
+    let hval : caller value ≡ pure value = ap (λ c. c value) hcaller in
+    let hrootv : root (caller value) ≡ ret value = ap root hval ∙ root-node (ret value) in
+    let hroot0 : root (caller value) ≡ root ret0 =
+      hrootv ∙ ap (λ v. ret v) hv ∙ sym (root-node (ret ret0v)) in
+    let th0 : ToyThreadR Admitted (at_node (root ret0) callers) =
+      ttr_node {t = ret0} {callers = callers} ta_ret tcl_tail in
+    subst (λ nd. ToyThreadR Admitted (at_node nd callers)) (sym hroot0) th0
+  | inr q ↦
+    let t0 : Tree (Op ⊕ Call) Value = q.0 in
+    let hcaller : caller ≡ (λ _. t0) = q.1 in
+    let tc0 : ToyCodeA Admitted t0 = q.2 in
+    let hval : caller value ≡ t0 = ap (λ c. c value) hcaller in
+    let hrootv : root (caller value) ≡ root t0 = ap root hval in
+    let th0 : ToyThreadR Admitted (at_node (root t0) callers) =
+      ttr_node {t = t0} {callers = callers} tc0 tcl_tail in
+    subst (λ nd. ToyThreadR Admitted (at_node nd callers)) (sym hrootv) th0
+  ]
+
+abbrev toy_running_invR :
+    {Admitted : List Value → Type 0} {p : Program} {inv : Invocation}
+    {th : Thread} {world : World}
+    → ToyThreadR Admitted th → (world.memory ≡ []) → (world.sleepers ≡ [])
+    → ToyStateInvR Admitted p inv (running [ th ] world)
+toy_running_invR hth hmem hsleep = (hth, hmem, hsleep)
+
+-- ---- One toy MIR step is old-only (or the table-exhaust old step) and preserves
+-- the toy invariant.
+
+abbrev toy_step_inv_R :
+    {p : Program} {code : CodeTable} {Admitted : List Value → Type 0} {inv : Invocation}
+    → (hin : InToyR p code Admitted)
+    → (s s' : State) → (step : Step p s s')
+    → ToyStateInvR Admitted p inv s
+    → NotStackExhaustStep step
+    → ToyOldStep step × ToyStateInvR Admitted p inv s'
+toy_step_inv_R hin (running [] world) s' step tinv nse = elim tinv [ ]
+toy_step_inv_R hin (running (th ∷ (_ ∷ _)) world) s' step tinv nse = elim tinv [ ]
+toy_step_inv_R hin (halted o trace) s' (Step.pauses state) tinv nse = (tos_old tt, tt)
+toy_step_inv_R hin (running (th ∷ []) world) s' (Step.pauses state) tinv nse = (tos_old tt, tinv)
+toy_step_inv_R hin (running (th ∷ []) world) s' (Step.wakes_up threads world0 id asleep) tinv nse =
+  let hfalse : is_asleep world id ≡ false = is_asleep_nil world id tinv.2 in
+  absurd (omega (ap bool_tag (sym hfalse ∙ asleep)))
+toy_step_inv_R {p = p} {Admitted = Admitted} {inv = inv} hin (running (th ∷ []) world) s'
+    (Step.schedules threads world0 me thread slot awake
+      (StepBy.moves (ThreadStep.chooses arity next callers choice))) tinv nse =
+  let got = single_get th thread me slot in
+  let hme : me ≡ zero = got.0 in
+  let hthread : th ≡ at_node (choose arity next) callers = got.1 in
+  let hth' : ToyThreadR Admitted (at_node (root (next choice)) callers) =
+    toy_chooses_threadR {choice = choice} tinv.0 hthread in
+  let built : ToyStateInvR Admitted p inv
+      (running [ at_node (root (next choice)) callers ] world) =
+    toy_running_invR {p = p} {inv = inv} {world = world} hth' tinv.1 tinv.2 in
+  let eq : running (set threads me (at_node (root (next choice)) callers)) world0
+      ≡ running [ at_node (root (next choice)) callers ] world =
+    running_set_single {th = th} {after = at_node (root (next choice)) callers}
+      {threads = threads} {me = me} {world0 = world0} {world = world} refl hme refl in
+  (tos_old tt, subst (λ st. ToyStateInvR Admitted p inv st) (sym eq) built)
+toy_step_inv_R {p = p} {Admitted = Admitted} {inv = inv} hin (running (th ∷ []) world) s'
+    (Step.schedules threads world0 me thread slot awake
+      (StepBy.moves (ThreadStep.reserves room next callers))) tinv nse =
+  let got = single_get th thread me slot in
+  let hme : me ≡ zero = got.0 in
+  let hthread : th ≡ at_node (op (inl (reserve room)) next) callers = got.1 in
+  let hth' : ToyThreadR Admitted (at_node (root (next tt)) callers) =
+    toy_reserves_threadR tinv.0 hthread in
+  let built : ToyStateInvR Admitted p inv
+      (running [ at_node (root (next tt)) callers ] world) =
+    toy_running_invR {p = p} {inv = inv} {world = world} hth' tinv.1 tinv.2 in
+  let eq : running (set threads me (at_node (root (next tt)) callers)) world0
+      ≡ running [ at_node (root (next tt)) callers ] world =
+    running_set_single {th = th} {after = at_node (root (next tt)) callers}
+      {threads = threads} {me = me} {world0 = world0} {world = world} refl hme refl in
+  (tos_old tt, subst (λ st. ToyStateInvR Admitted p inv st) (sym eq) built)
+toy_step_inv_R {p = p} {code = code} {Admitted = Admitted} {inv = inv}
+    hin (running (th ∷ []) world) s'
+    (Step.schedules threads world0 me thread slot awake
+      (StepBy.moves (ThreadStep.calls (call callee args result) nextCaller callers))) tinv nse =
+  let got = single_get th thread me slot in
+  let hme : me ≡ zero = got.0 in
+  let hthread : th ≡ at_node (op (inr (call callee args result)) nextCaller) callers = got.1 in
+  let hth' : ToyThreadR Admitted
+      (at_node (root (enter p (call callee args result))) (nextCaller ∷ callers)) =
+    toy_calls_threadR {p = p} {code = code} {Admitted = Admitted} hin tinv.0 hthread in
+  let built : ToyStateInvR Admitted p inv
+      (running [ at_node (root (enter p (call callee args result))) (nextCaller ∷ callers) ] world) =
+    toy_running_invR {p = p} {inv = inv} {world = world} hth' tinv.1 tinv.2 in
+  let eq : running (set threads me
+        (at_node (root (enter p (call callee args result))) (nextCaller ∷ callers))) world0
+      ≡ running [ at_node (root (enter p (call callee args result))) (nextCaller ∷ callers) ] world =
+    running_set_single {th = th}
+      {after = at_node (root (enter p (call callee args result))) (nextCaller ∷ callers)}
+      {threads = threads} {me = me} {world0 = world0} {world = world} refl hme refl in
+  (tos_old tt, subst (λ st. ToyStateInvR Admitted p inv st) (sym eq) built)
+toy_step_inv_R {p = p} {Admitted = Admitted} {inv = inv} hin (running (th ∷ []) world) s'
+    (Step.schedules threads world0 me thread slot awake
+      (StepBy.moves (ThreadStep.returns value caller callers))) tinv nse =
+  let got = single_get th thread me slot in
+  let hme : me ≡ zero = got.0 in
+  let hthread : th ≡ at_node (ret value) (caller ∷ callers) = got.1 in
+  let hth' : ToyThreadR Admitted (at_node (root (caller value)) callers) =
+    toy_returns_threadR tinv.0 hthread in
+  let built : ToyStateInvR Admitted p inv (running [ at_node (root (caller value)) callers ] world) =
+    toy_running_invR {p = p} {inv = inv} {world = world} hth' tinv.1 tinv.2 in
+  let eq : running (set threads me (at_node (root (caller value)) callers)) world0
+      ≡ running [ at_node (root (caller value)) callers ] world =
+    running_set_single {th = th} {after = at_node (root (caller value)) callers}
+      {threads = threads} {me = me} {world0 = world0} {world = world} refl hme refl in
+  (tos_old tt, subst (λ st. ToyStateInvR Admitted p inv st) (sym eq) built)
+toy_step_inv_R hin (running (th ∷ []) world) s'
+    (Step.schedules threads world0 me thread slot awake
+      (StepBy.halts haltThread outcome h)) tinv nse = (tos_old tt, tt)
+toy_step_inv_R hin (running (th ∷ []) world) s'
+    (Step.schedules threads world0 me thread slot awake
+      (StepBy.performs request next callers choice answer after ok)) tinv nse =
+  let got = single_get th thread me slot in
+  let hthread : th ≡ at_node (op (inl (on_world request)) next) callers = got.1 in
+  absurd (toy_thread_not_on_worldR tinv.0 hthread)
+toy_step_inv_R hin (running (th ∷ []) world) s'
+    (Step.schedules threads world0 me thread slot awake
+      (StepBy.violates request next callers choice bad)) tinv nse =
+  let got = single_get th thread me slot in
+  let hthread : th ≡ at_node (op (inl (on_world request)) next) callers = got.1 in
+  absurd (toy_thread_not_on_worldR tinv.0 hthread)
+toy_step_inv_R hin (running (th ∷ []) world) s'
+    (Step.schedules threads world0 me thread slot awake
+      (StepBy.calls_platform name operands next callers junk it after ok)) tinv nse =
+  let got = single_get th thread me slot in
+  let hthread : th ≡ at_node (op (inl (system_call name operands)) next) callers = got.1 in
+  absurd (toy_thread_not_system_callR tinv.0 hthread)
+toy_step_inv_R hin (running (th ∷ []) world) s'
+    (Step.schedules threads world0 me thread slot awake
+      (StepBy.misuses_platform name operands next callers junk bad)) tinv nse =
+  let got = single_get th thread me slot in
+  let hthread : th ≡ at_node (op (inl (system_call name operands)) next) callers = got.1 in
+  absurd (toy_thread_not_system_callR tinv.0 hthread)
+toy_step_inv_R {Admitted = Admitted} hin (running (th ∷ []) world) s'
+    (Step.schedules threads world0 me thread slot awake
+      (StepBy.exhausts {kind = stack_overflow} drain h)) tinv nse =
+  absurd nse
+toy_step_inv_R {Admitted = Admitted} hin (running (th ∷ []) world) s'
+    (Step.schedules threads world0 me thread slot awake
+      (StepBy.exhausts {kind = user_abort} drain h)) tinv nse =
+  let got = single_get th thread me slot in
+  let hthread : th ≡ drain = got.1 in
+  let hrun : runs_out th ≡ some user_abort =
+    subst (λ t. runs_out t ≡ some user_abort) (sym hthread) h in
+  let hk = toy_thread_runs_outR tinv.0 hrun in
+  elim hk [
+  | inl e ↦ absurd (omega (ap abort_tag e))
+  | inr e ↦ absurd (omega (ap abort_tag e))
+  ]
+toy_step_inv_R {Admitted = Admitted} hin (running (th ∷ []) world) s'
+    (Step.schedules threads world0 me thread slot awake
+      (StepBy.exhausts {kind = heap_overflow} drain h)) tinv nse =
+  let got = single_get th thread me slot in
+  let hthread : th ≡ drain = got.1 in
+  let hrun : runs_out th ≡ some heap_overflow =
+    subst (λ t. runs_out t ≡ some heap_overflow) (sym hthread) h in
+  let hk = toy_thread_runs_outR tinv.0 hrun in
+  elim hk [
+  | inl e ↦ absurd (omega (ap abort_tag e))
+  | inr e ↦ absurd (omega (ap abort_tag e))
+  ]
+toy_step_inv_R {Admitted = Admitted} hin (running (th ∷ []) world) s'
+    (Step.schedules threads world0 me thread slot awake
+      (StepBy.exhausts {kind = type_overflow} drain h)) tinv nse =
+  let got = single_get th thread me slot in
+  let hthread : th ≡ drain = got.1 in
+  let hrun : runs_out th ≡ some type_overflow =
+    subst (λ t. runs_out t ≡ some type_overflow) (sym hthread) h in
+  let hk = toy_thread_runs_outR tinv.0 hrun in
+  elim hk [
+  | inl e ↦ absurd (omega (ap abort_tag e))
+  | inr e ↦ absurd (omega (ap abort_tag e))
+  ]
+toy_step_inv_R {Admitted = Admitted} hin (running (th ∷ []) world) s'
+    (Step.schedules threads world0 me thread slot awake
+      (StepBy.exhausts {kind = table_overflow} drain h)) tinv nse =
+  (tos_table {threads = threads} {world = world0} {me = me} {thread = thread}
+     {slot = slot} {awake = awake} {h = h}, tt)
+toy_step_inv_R {Admitted = Admitted} hin (running (th ∷ []) world) s'
+    (Step.schedules threads world0 me thread slot awake
+      (StepBy.cleans_up value id o chosen)) tinv nse =
+  let got = single_get th thread me slot in
+  let hmem : world.memory ≡ [] = tinv.1 in
+  let hnone : bind (get_elem? world.memory id) (cleanup me id) ≡ none =
+    ap (λ x. bind x (cleanup me id)) (ap (λ xs. get_elem? xs id) hmem) in
+  absurd (no_none_some (sym hnone ∙ chosen))
+toy_step_inv_R hin (running (th ∷ []) world) s'
+    (Step.schedules threads world0 me thread slot awake
+      (StepBy.spawns {stack_size = stack_size} invocation next callers)) tinv nse =
+  let got = single_get th thread me slot in
+  let hthread : th ≡ at_node (op (inl (spawn invocation stack_size)) next) callers = got.1 in
+  absurd (toy_thread_not_spawnR tinv.0 hthread)
+toy_step_inv_R hin (running (th ∷ []) world) s'
+    (Step.schedules threads world0 me thread slot awake
+      (StepBy.spawn_fails {stack_size = stack_size} invocation next callers)) tinv nse =
+  let got = single_get th thread me slot in
+  let hthread : th ≡ at_node (op (inl (spawn invocation stack_size)) next) callers = got.1 in
+  absurd (toy_thread_not_spawnR tinv.0 hthread)
+
+-- ---- Initial toy invariant and the run-level old-only theorem.
+
+abbrev toy_inv_start_R :
+    {p : Program} {code : CodeTable} {Admitted : List Value → Type 0}
+    {world0 : World} {inv : Invocation}
+    → (hin : InToyR p code Admitted) → (hinv : RequiresToyR Admitted inv)
+    → (r : MIRRun p world0 inv)
+    → (st0 : StackThread) → Starts_B p inv (live st0 world0)
+    → ToyStateInvR Admitted p inv (r.state zero)
+toy_inv_start_R {p = p} {code = code} {Admitted = Admitted} {world0 = world0} {inv = inv}
+    hin hinv r st0 hs =
+  let hw = starts_world_nil_R {p = p} {code = code} {Admitted = Admitted}
+    {inv = inv} {st = st0} {world = world0} hin hs in
+  let inv0 : ToyStateInvR Admitted p inv (running [ new_thread inv ] world0) =
+    (ttr_init {inv = inv} hinv, hw.0, hw.1) in
+  subst (λ st. ToyStateInvR Admitted p inv st) (sym r.starts) inv0
+
+abbrev toy_run_inv_R :
+    {p : Program} {code : CodeTable} {Admitted : List Value → Type 0}
+    {world0 : World} {inv : Invocation}
+    → (hin : InToyR p code Admitted) → (hinv : RequiresToyR Admitted inv)
+    → (r : MIRRun p world0 inv) → (st0 : StackThread)
+    → Starts_B p inv (live st0 world0)
+    → ((t : ℕ) → NotStackExhaustStep (r.step t))
+    → (t : ℕ) → ToyStateInvR Admitted p inv (r.state t)
+toy_run_inv_R {p = p} {code = code} {Admitted = Admitted} {world0 = world0} {inv = inv}
+    hin hinv r st0 hs nse zero =
+  toy_inv_start_R {p = p} {code = code} {Admitted = Admitted} {world0 = world0} {inv = inv}
+    hin hinv r st0 hs
+toy_run_inv_R {p = p} {code = code} {Admitted = Admitted} {world0 = world0} {inv = inv}
+    hin hinv r st0 hs nse (suc t) =
+  let prev = toy_run_inv_R {p = p} {code = code} {Admitted = Admitted} {world0 = world0}
+    {inv = inv} hin hinv r st0 hs nse t in
+  (toy_step_inv_R {p = p} {code = code} {Admitted = Admitted} {inv = inv}
+    hin (r.state t) (r.state (suc t)) (r.step t) prev (nse t)).1
+
+abbrev toy_run_old_R :
+    {p : Program} {code : CodeTable} {Admitted : List Value → Type 0}
+    {world0 : World} {inv : Invocation}
+    → (hin : InToyR p code Admitted) → (hinv : RequiresToyR Admitted inv)
+    → (r : MIRRun p world0 inv) → (st0 : StackThread)
+    → Starts_B p inv (live st0 world0)
+    → ((t : ℕ) → NotStackExhaustStep (r.step t))
+    → (t : ℕ) → ToyOldStep (r.step t)
+toy_run_old_R {p = p} {code = code} {Admitted = Admitted} {world0 = world0} {inv = inv}
+    hin hinv r st0 hs nse t =
+  (toy_step_inv_R {p = p} {code = code} {Admitted = Admitted} {inv = inv}
+    hin (r.state t) (r.state (suc t)) (r.step t)
+    (toy_run_inv_R {p = p} {code = code} {Admitted = Admitted} {world0 = world0} {inv = inv}
+      hin hinv r st0 hs nse t)
+    (nse t)).0
+
+abbrev toy_old_elim :
+    {p : Program} {a b : State} {step : Step p a b}
+    → ToyOldStep step → ¬ TableExhaustStep step → OldMIRStep step
+toy_old_elim (tos_old oldm) nte = oldm
+toy_old_elim {step = step} (tos_table {threads = threads} {world = world} {me = me}
+    {thread = thread} {slot = slot} {awake = awake} {h = h}) nte =
+  absurd (nte tt)
+
+abbrev toy_step_old_MIR_R :
+    {p : Program} {code : CodeTable} {Admitted : List Value → Type 0} {inv : Invocation}
+    {s s' : State} {step : Step p s s'}
+    → (hin : InToyR p code Admitted) → ToyStateInvR Admitted p inv s
+    → NotStackExhaustStep step → ¬ TableExhaustStep step → OldMIRStep step
+toy_step_old_MIR_R {p = p} {code = code} {Admitted = Admitted} {inv = inv}
+    {s = s} {s' = s'} {step = step} hin tinv nse nte =
+  toy_old_elim {p = p} {a = s} {b = s'} {step = step}
+    (toy_step_inv_R {p = p} {code = code} {Admitted = Admitted} {inv = inv}
+      hin s s' step tinv nse).0 nte
+
+abbrev toy_run_old_MIR_R :
+    {p : Program} {code : CodeTable} {Admitted : List Value → Type 0}
+    {world0 : World} {inv : Invocation}
+    → (hin : InToyR p code Admitted) → (hinv : RequiresToyR Admitted inv)
+    → (r : MIRRun p world0 inv) → (st0 : StackThread)
+    → Starts_B p inv (live st0 world0)
+    → ((t : ℕ) → NotStackExhaustStep (r.step t))
+    → ((t : ℕ) → ¬ TableExhaustStep (r.step t))
+    → (t : ℕ) → OldMIRStep (r.step t)
+toy_run_old_MIR_R {p = p} {code = code} {Admitted = Admitted} {world0 = world0}
+    {inv = inv} hin hinv r st0 hs nse hno t =
+  toy_old_elim {p = p} {a = r.state t} {b = r.state (suc t)} {step = r.step t}
+    (toy_run_old_R {p = p} {code = code} {Admitted = Admitted} {world0 = world0}
+      {inv = inv} hin hinv r st0 hs nse t)
+    (hno t)
+
+-- ---- NoSpawnStep is derivable from the toy invariant.
+
+abbrev toy_no_spawn_R :
+    {p : Program} {Admitted : List Value → Type 0} {inv : Invocation} {s s' : State}
+    → (step : Step p s s') → ToyStateInvR Admitted p inv s → NoSpawnStep step
+toy_no_spawn_R {s = running [] world} step tinv = elim tinv [ ]
+toy_no_spawn_R {s = running (th ∷ (_ ∷ _)) world} step tinv = elim tinv [ ]
+toy_no_spawn_R {s = halted o trace} (Step.pauses state) tinv = tt
+toy_no_spawn_R {s = running (th ∷ []) world} (Step.pauses state) tinv = tt
+toy_no_spawn_R {s = running (th ∷ []) world} (Step.wakes_up threads world0 id asleep) tinv = tt
+toy_no_spawn_R {s = running (th ∷ []) world}
+    (Step.schedules threads world0 me thread slot awake
+      (StepBy.moves (ThreadStep.chooses arity next callers choice))) tinv = tt
+toy_no_spawn_R {s = running (th ∷ []) world}
+    (Step.schedules threads world0 me thread slot awake
+      (StepBy.moves (ThreadStep.reserves room next callers))) tinv = tt
+toy_no_spawn_R {s = running (th ∷ []) world}
+    (Step.schedules threads world0 me thread slot awake
+      (StepBy.moves (ThreadStep.calls (call callee args result) nextCaller callers))) tinv = tt
+toy_no_spawn_R {s = running (th ∷ []) world}
+    (Step.schedules threads world0 me thread slot awake
+      (StepBy.moves (ThreadStep.returns value caller callers))) tinv = tt
+toy_no_spawn_R {s = running (th ∷ []) world}
+    (Step.schedules threads world0 me thread slot awake
+      (StepBy.halts haltThread outcome h)) tinv = tt
+toy_no_spawn_R {s = running (th ∷ []) world}
+    (Step.schedules threads world0 me thread slot awake
+      (StepBy.performs request next callers choice answer after ok)) tinv = tt
+toy_no_spawn_R {s = running (th ∷ []) world}
+    (Step.schedules threads world0 me thread slot awake
+      (StepBy.violates request next callers choice bad)) tinv = tt
+toy_no_spawn_R {s = running (th ∷ []) world}
+    (Step.schedules threads world0 me thread slot awake
+      (StepBy.calls_platform name operands next callers junk it after ok)) tinv = tt
+toy_no_spawn_R {s = running (th ∷ []) world}
+    (Step.schedules threads world0 me thread slot awake
+      (StepBy.misuses_platform name operands next callers junk bad)) tinv = tt
+toy_no_spawn_R {s = running (th ∷ []) world}
+    (Step.schedules threads world0 me thread slot awake
+      (StepBy.exhausts {kind = kind} drain h)) tinv = tt
+toy_no_spawn_R {s = running (th ∷ []) world}
+    (Step.schedules threads world0 me thread slot awake
+      (StepBy.cleans_up value id o chosen)) tinv = tt
+toy_no_spawn_R {Admitted = Admitted} {s = running (th ∷ []) world}
+    (Step.schedules threads world0 me thread slot awake
+      (StepBy.spawns {stack_size = stack_size} invocation next callers)) tinv =
+  let got = single_get th thread me slot in
+  let hthread : th ≡ at_node (op (inl (spawn invocation stack_size)) next) callers = got.1 in
+  absurd (toy_thread_not_spawnR tinv.0 hthread)
+toy_no_spawn_R {Admitted = Admitted} {s = running (th ∷ []) world}
+    (Step.schedules threads world0 me thread slot awake
+      (StepBy.spawn_fails {stack_size = stack_size} invocation next callers)) tinv =
+  let got = single_get th thread me slot in
+  let hthread : th ≡ at_node (op (inl (spawn invocation stack_size)) next) callers = got.1 in
+  absurd (toy_thread_not_spawnR tinv.0 hthread)
+
+-- ---- Replay a toy step to the extended machine.  Old MIR steps use the legacy
+-- replay; a `table_overflow` exhaust at a `for_tables` reserve node becomes the
+-- decorated `table_exhausts` old step.
+
+abbrev replay_step_R :
+    {p : Program} → {w : FunctionId → ℕ} → {B : ℕ}
+    → {s : StackState} → {a b : State}
+    → (eq : erase s ≡ some a)
+    → (step : Step p a b)
+    → NotStackExhaustStep step
+    → NoSpawnStep step
+    → CallFitsState w B s step
+    → FramesMirrorState w s
+    → ToyOldStep step
+    → (res : ReplayResult p w B a b step s) × OldStepBE res.stepB
+replay_step_R eq step nse nsp cf fm (tos_old oldm) =
+  (replay_step eq step nse nsp cf fm, replay_step_old eq step nse nsp cf fm oldm)
+replay_step_R {p = p} {w = w} {B = B} {s = live st world} {a = a} {b = b} eq step nse nsp cf fm
+    (tos_table {threads = threads} {world = world0} {me = me} {thread = thread}
+      {slot = slot} {awake = awake} {h = h}) =
+  let heq : running [ st.thread ] world ≡ running threads world0 = some_inj eq in
+  let hts : [ st.thread ] ≡ threads = running_threads_eq heq in
+  let hw : world ≡ world0 = running_world_eq heq in
+  let slot' : get_elem? [ st.thread ] me ≡ some thread =
+    subst (λ ts. get_elem? ts me ≡ some thread) (sym hts) slot in
+  let got = single_get st.thread thread me slot' in
+  let hme : me ≡ zero = got.0 in
+  let hthread : st.thread ≡ thread = got.1 in
+  let hrun : runs_out st.thread ≡ some table_overflow =
+    subst (λ t. runs_out t ≡ some table_overflow) (sym hthread) h in
+  let awake0 : is_asleep world0 zero ≡ false =
+    subst (λ k. is_asleep world0 k ≡ false) hme awake in
+  let awake' : is_asleep world zero ≡ false =
+    subst (λ ww. is_asleep ww zero ≡ false) (sym hw) awake0 in
+  let stepE : StackStepE p w B (live st world) (halted (aborted table_overflow) world.trace) =
+    StackStepE.old (StackStep.table_exhausts {st = st} {world = world} hrun awake') in
+  let stepB : StepBE p w B (live st world) (halted (aborted table_overflow) world.trace) =
+    actualE stepE in
+  let hnext : halted (aborted table_overflow) world.trace
+      ≡ halted (aborted table_overflow) world0.trace =
+    ap (λ ww. halted (aborted table_overflow) ww.trace) hw in
+  let res : ReplayResult p w B a b step (live st world) = record {
+    next = halted (aborted table_overflow) world.trace;
+    erases = ap some hnext;
+    stepB = stepB;
+    move_nonpause = λ hm np. np;
+    nonpause_move = λ np. tt;
+    mirror = tt;
+  } in
+  (res, tt)
+replay_step_R {s = halted o tr} {a = a} eq step nse nsp cf fm
+    (tos_table {threads = threads} {world = world0}) =
+  absurd (omega (ap state_tag (some_inj eq)))
+replay_step_R {s = stack_fault st} eq step nse nsp cf fm tos_table =
+  absurd (no_none_some eq)
+
+-- ---- Mirror-state helper.
+
+abbrev live_mirror_state : (s : StackState) (a : State) → erase s ≡ some a → Live s
+    → state_live a
+live_mirror_state (live st world) a eq hlive = subst state_live (some_inj eq) tt
+live_mirror_state (halted outcome trace) a eq hlive = absurd hlive
+live_mirror_state (stack_fault st) a eq hlive = absurd (no_none_some eq)
+
+-- ---- Legacy-shaped proof `old_keep_BE` for `Keep_BR` / `RequiresToyR`.
+
+abbrev old_keep_BE_R :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    {Admitted : List Value → Type 0} {K : Claim {0, 0}}
+    → (r : RunBE p w B inv)
+    → ((t : ℕ) → OldStepBE (r.step t))
+    → (hreq : RequiresToyR Admitted inv)
+    → (runsE : Runs_BE p w B inv r)
+    → Keep_BR Admitted p w K B
+    → NoStackFaultBE r × NoStackAbortBE r × EndsAsK_E K r × EndsTotalE K r
+old_keep_BE_R {p = p} {w = w} {B = B} {inv = inv} {Admitted = Admitted} {K = K}
+    r h hreq runsE hkeep =
+  let rb : RunB p w B inv = old_runB r h in
+  let runsB : Runs_B p w B inv rb = old_runs_B r h runsE in
+  let k = hkeep inv hreq rb runsB in
+  (k.0, k.1, k.2, k.3)
+
+-- ---- Extended guarantee for the repaired relation (used only for the negative
+-- result below; the positive route uses `Keep_BR` on the old `RunB`).
+
+abbrev pub Keep_BE_R :
+    (Admitted : List Value → Type 0) → (p : Program) → (w : FunctionId → ℕ)
+    → (K : Claim {0, 0}) → (B : ℕ) → Type 0
+Keep_BE_R Admitted p w K B =
+    (inv : Invocation) → RequiresToyR Admitted inv
+  → (r : RunBE p w B inv) → Runs_BE p w B inv r
+  → NoStackFaultBE r × NoStackAbortBE r × EndsAsK_E K r × EndsTotalE K r
+
+-- ---- Resources / Table section: credit replay and fairness bridge for InToyR.
+
+mod _ ⦃R : Resources⦄ (T : Table ℕ) where
+
+  abbrev live_match_call_fitsR :
+      {w : FunctionId → ℕ} {code : CodeTable} {Admitted : List Value → Type 0} {B : ℕ}
+      {node : Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value)}
+      {callers : List Caller} {frames : List ActiveFrame} {used : ℕ}
+      {g : FunctionId} {n : ℕ} {t : Tree (Op ⊕ Call) Value}
+      → (r : Res T w code g n t) → (rm : ResMatchR T w code Admitted node r)
+      → (ctx : ResCtxR T w code Admitted n callers frames) → (credit : used + n ≡ B)
+      → {callee : Callee} {args : List Value} {result : Concrete} {next : Caller}
+      → node ≡ op (inr (call callee args result)) next
+      → used + w callee.id ≤ B
+  live_match_call_fitsR r rmr_ret ctx credit h = absurd (omega (ap node_shape h))
+  live_match_call_fitsR r (rmr_reserve lic) ctx credit h = absurd (omega (ap node_shape h))
+  live_match_call_fitsR r (rmr_choose lics) ctx credit h = absurd (omega (ap node_shape h))
+  live_match_call_fitsR {w = w} {B = B} {used = used} {n = n}
+      r (rmr_call {callee = callee0} {args = args0} {result = result0} {next = next0}
+        {le = le} {spend = spend} {callee_ok = callee_ok} {then_ok = then_ok}
+        toyid hid hgen hadm hres next_lic) ctx credit
+      {callee = callee} {args = args} {result = result} {next = next} h =
+    let hop : inr (call callee0 args0 result0) ≡ inr (call callee args result) =
+      ap node_op h in
+    let hcall : call callee0 args0 result0 ≡ call callee args result =
+      ap sum_invocation hop in
+    let hcallee : callee0 ≡ callee = ap call_callee hcall in
+    let le' : w callee.id ≤ n = subst (λ c. w c.id ≤ n) hcallee le in
+    omega (le', credit)
+
+  abbrev match_call_fitsR :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {Admitted : List Value → Type 0}
+      {B : ℕ} {s : StackState} {a b : State}
+      → MatchStateR T w code Admitted B s
+      → (eq : erase s ≡ some a)
+      → (step : Step p a b)
+      → CallFitsState w B s step
+  match_call_fitsR {s = live st world} ms eq (Step.pauses state) = tt
+  match_call_fitsR {s = live st world} ms eq (Step.wakes_up threads world0 id asleep) = tt
+  match_call_fitsR {s = live st world} ms eq
+      (Step.schedules threads world0 me thread slot awake
+        (StepBy.moves (ThreadStep.chooses arity next callers choice))) = tt
+  match_call_fitsR {s = live st world} ms eq
+      (Step.schedules threads world0 me thread slot awake
+        (StepBy.moves (ThreadStep.reserves room next callers))) = tt
+  match_call_fitsR {s = live st world} {a = a} (lmr r rm ctx credit trr) eq
+      (Step.schedules threads world0 me thread slot awake
+        (StepBy.moves (ThreadStep.calls (call callee args result) nextCaller callers))) =
+    let h : running [ st.thread ] world ≡ running threads world0 = some_inj eq in
+    let hts : [ st.thread ] ≡ threads = running_threads_eq h in
+    let slot' : get_elem? [ st.thread ] me ≡ some thread =
+      subst (λ ts. get_elem? ts me ≡ some thread) (sym hts) slot in
+    let got = single_get st.thread thread me slot' in
+    let hthread : st.thread ≡ at_node (op (inr (call callee args result)) nextCaller) callers =
+      got.1 in
+    let hnode : _ ≡ op (inr (call callee args result)) nextCaller = ap thread_node hthread in
+    live_match_call_fitsR r rm ctx credit hnode
+  match_call_fitsR {s = live st world} ms eq
+      (Step.schedules threads world0 me thread slot awake
+        (StepBy.moves (ThreadStep.returns value caller callers))) = tt
+  match_call_fitsR {s = live st world} ms eq
+      (Step.schedules threads world0 me thread slot awake
+        (StepBy.halts haltThread outcome h)) = tt
+  match_call_fitsR {s = live st world} ms eq
+      (Step.schedules threads world0 me thread slot awake
+        (StepBy.performs request next callers choice answer after ok)) = tt
+  match_call_fitsR {s = live st world} ms eq
+      (Step.schedules threads world0 me thread slot awake
+        (StepBy.violates request next callers choice bad)) = tt
+  match_call_fitsR {s = live st world} ms eq
+      (Step.schedules threads world0 me thread slot awake
+        (StepBy.calls_platform name operands next callers junk it after ok)) = tt
+  match_call_fitsR {s = live st world} ms eq
+      (Step.schedules threads world0 me thread slot awake
+        (StepBy.misuses_platform name operands next callers junk bad)) = tt
+  match_call_fitsR {s = live st world} ms eq
+      (Step.schedules threads world0 me thread slot awake
+        (StepBy.exhausts {kind = kind} drain h)) = tt
+  match_call_fitsR {s = live st world} ms eq
+      (Step.schedules threads world0 me thread slot awake
+        (StepBy.cleans_up value id o chosen)) = tt
+  match_call_fitsR {s = live st world} ms eq
+      (Step.schedules threads world0 me thread slot awake
+        (StepBy.spawns invocation next callers)) = tt
+  match_call_fitsR {s = live st world} ms eq
+      (Step.schedules threads world0 me thread slot awake
+        (StepBy.spawn_fails invocation next callers)) = tt
+  match_call_fitsR {s = halted outcome trace} ms eq (Step.pauses state) = tt
+  match_call_fitsR {s = halted outcome trace} ms eq (Step.wakes_up threads world0 id asleep) =
+    absurd (omega (ap state_tag (some_inj eq)))
+  match_call_fitsR {s = halted outcome trace} ms eq
+      (Step.schedules threads world0 me thread slot awake by) =
+    absurd (omega (ap state_tag (some_inj eq)))
+  match_call_fitsR {s = stack_fault st} ms eq step = absurd ms.lower
+
+  -- ---- Replay with CallFits discharged from the ResProof credit invariant.
+
+  abbrev replay_node_credit_R :
+      (p : Program) → (w : FunctionId → ℕ) → (B : ℕ) → (code : CodeTable) →
+      (world0 : World) → (inv : Invocation) → (r : MIRRun p world0 inv) →
+      (st0 : StackThread) → (Admitted : List Value → Type 0) →
+      (hin : InToyR p code Admitted) → (hinv : RequiresToyR Admitted inv) →
+      (hs : Starts_B p inv (live st0 world0)) →
+      (eq0 : erase (live st0 world0) ≡ some (r.state zero)) →
+      (fm0 : FramesMirrorState w (live st0 world0)) →
+      (ms0 : MatchStateR T w code Admitted B (live st0 world0)) →
+      (nse : (t : ℕ) → NotStackExhaustStep (r.step t)) →
+      (t : ℕ) → (s : StackState) × (erase s ≡ some (r.state t))
+        × FramesMirrorState w s × MatchStateR T w code Admitted B s
+  replay_node_credit_R p w B code world0 inv r st0 Admitted hin hinv hs eq0 fm0 ms0 nse zero =
+    (live st0 world0, eq0, fm0, ms0)
+  replay_node_credit_R p w B code world0 inv r st0 Admitted hin hinv hs eq0 fm0 ms0 nse (suc t) =
+    let node = replay_node_credit_R p w B code world0 inv r st0 Admitted hin hinv hs eq0 fm0 ms0 nse t in
+    let oldm : ToyOldStep (r.step t) =
+      toy_run_old_R {p = p} {code = code} {Admitted = Admitted} {world0 = world0} {inv = inv}
+        hin hinv r st0 hs nse t in
+    let tinv : ToyStateInvR Admitted p inv (r.state t) =
+      toy_run_inv_R {p = p} {code = code} {Admitted = Admitted} {world0 = world0} {inv = inv}
+        hin hinv r st0 hs nse t in
+    let nsp : NoSpawnStep (r.step t) =
+      toy_no_spawn_R {p = p} {Admitted = Admitted} {inv = inv}
+        {s = r.state t} {s' = r.state (suc t)} (r.step t) tinv in
+    let cf : CallFitsState w B node.0 (r.step t) = match_call_fitsR node.3 node.1 (r.step t) in
+    let res = replay_step_R node.1 (r.step t) (nse t) nsp cf node.2 oldm in
+    let res0 : ReplayResult p w B (r.state t) (r.state (suc t)) (r.step t) node.0 = res.0 in
+    let oldbe : OldStepBE res0.stepB = res.1 in
+    let sb : StepB p w B node.0 res0.next = old_to_stepB res0.stepB oldbe in
+    let ms' : MatchStateR T w code Admitted B res0.next = stepB_match T hin sb node.3 in
+    (res0.next, res0.erases, res0.mirror, ms')
+
+  abbrev replay_transition_credit_R :
+      (p : Program) → (w : FunctionId → ℕ) → (B : ℕ) → (code : CodeTable) →
+      (world0 : World) → (inv : Invocation) → (r : MIRRun p world0 inv) →
+      (st0 : StackThread) → (Admitted : List Value → Type 0) →
+      (hin : InToyR p code Admitted) → (hinv : RequiresToyR Admitted inv) →
+      (hs : Starts_B p inv (live st0 world0)) →
+      (eq0 : erase (live st0 world0) ≡ some (r.state zero)) →
+      (fm0 : FramesMirrorState w (live st0 world0)) →
+      (ms0 : MatchStateR T w code Admitted B (live st0 world0)) →
+      (nse : (t : ℕ) → NotStackExhaustStep (r.step t)) →
+      (t : ℕ) →
+      ReplayResult p w B (r.state t) (r.state (suc t)) (r.step t)
+        ((replay_node_credit_R p w B code world0 inv r st0 Admitted hin hinv hs eq0 fm0 ms0 nse t).0)
+  replay_transition_credit_R p w B code world0 inv r st0 Admitted hin hinv hs eq0 fm0 ms0 nse t =
+    let node = replay_node_credit_R p w B code world0 inv r st0 Admitted hin hinv hs eq0 fm0 ms0 nse t in
+    let oldm : ToyOldStep (r.step t) =
+      toy_run_old_R {p = p} {code = code} {Admitted = Admitted} {world0 = world0} {inv = inv}
+        hin hinv r st0 hs nse t in
+    let tinv : ToyStateInvR Admitted p inv (r.state t) =
+      toy_run_inv_R {p = p} {code = code} {Admitted = Admitted} {world0 = world0} {inv = inv}
+        hin hinv r st0 hs nse t in
+    let nsp : NoSpawnStep (r.step t) =
+      toy_no_spawn_R {p = p} {Admitted = Admitted} {inv = inv}
+        {s = r.state t} {s' = r.state (suc t)} (r.step t) tinv in
+    let cf : CallFitsState w B node.0 (r.step t) = match_call_fitsR node.3 node.1 (r.step t) in
+    (replay_step_R node.1 (r.step t) (nse t) nsp cf node.2 oldm).0
+
+  abbrev pub replay_run_res_R :
+      {p : Program} {w : FunctionId → ℕ} {B : ℕ} {code : CodeTable}
+      {world0 : World} {inv : Invocation} {Admitted : List Value → Type 0}
+      → (hin : InToyR p code Admitted)
+      → (rp : ResProof T w code K_toy Admitted B)
+      → (r : MIRRun p world0 inv) → (st0 : StackThread)
+      → (hs : Starts_B p inv (live st0 world0))
+      → (nse : (t : ℕ) → NotStackExhaustStep (r.step t))
+      → (fair : FairMIR r)
+      → (hinv : RequiresToyR Admitted inv)
+      → (rB : RunBE p w B inv) × (Runs_BE p w B inv rB)
+        × ((t : ℕ) → erase (rB.state t) ≡ some (r.state t))
+        × ((t : ℕ) → OldStepBE (rB.step t))
+        × ((t : ℕ) → ¬ IsPauseStep (r.step t) → IsMoveE (rB.step t))
+        × (FairMIR r → FairBE rB)
+  replay_run_res_R {p = p} {w = w} {B = B} {code = code} {world0 = world0} {inv = inv}
+      {Admitted = Admitted} hin rp r st0 hs nse fair hinv =
+    let hthread0 : st0.thread ≡ new_thread inv =
+      start_thread_eq T inv (initial_memory p hs.0) {th = st0.thread} {world = world0} hs.3 in
+    let hA : running [ st0.thread ] world0 ≡ running [ new_thread inv ] world0 =
+      ap (λ t. running [ t ] world0) hthread0 in
+    let hB : running [ new_thread inv ] world0 ≡ r.state zero = sym r.starts in
+    let eq0 : erase (live st0 world0) ≡ some (r.state zero) = ap some (hA ∙ hB) in
+    let fm0 : FramesMirrorState w (live st0 world0) =
+      starts_frames_mirror {p = p} {inv = inv} {st = st0} {world = world0} hs w in
+    let ms0 : MatchStateR T w code Admitted B (live st0 world0) =
+      init_match T {p = p} {w = w} {code = code} {Admitted = Admitted} {K = K_toy} {B = B}
+        hin rp inv hinv hs in
+    let rB : RunBE p w B inv = record {
+      state = λ t. (replay_node_credit_R p w B code world0 inv r st0 Admitted hin hinv hs eq0 fm0 ms0 nse t).0;
+      step = λ t. (replay_transition_credit_R p w B code world0 inv r st0 Admitted hin hinv hs eq0 fm0 ms0 nse t).stepB;
+    } in
+    let erases : (t : ℕ) → erase (rB.state t) ≡ some (r.state t) =
+      λ t. (replay_node_credit_R p w B code world0 inv r st0 Admitted hin hinv hs eq0 fm0 ms0 nse t).1 in
+    let oldsteps : (t : ℕ) → OldStepBE (rB.step t) =
+      λ t.
+        let node = replay_node_credit_R p w B code world0 inv r st0 Admitted hin hinv hs eq0 fm0 ms0 nse t in
+        let tinv : ToyStateInvR Admitted p inv (r.state t) =
+          toy_run_inv_R {p = p} {code = code} {Admitted = Admitted} {world0 = world0} {inv = inv}
+            hin hinv r st0 hs nse t in
+        let nsp : NoSpawnStep (r.step t) =
+          toy_no_spawn_R {p = p} {Admitted = Admitted} {inv = inv}
+            {s = r.state t} {s' = r.state (suc t)} (r.step t) tinv in
+        let cf : CallFitsState w B node.0 (r.step t) = match_call_fitsR node.3 node.1 (r.step t) in
+        let oldm : ToyOldStep (r.step t) =
+          toy_run_old_R {p = p} {code = code} {Admitted = Admitted} {world0 = world0} {inv = inv}
+            hin hinv r st0 hs nse t in
+        (replay_step_R node.1 (r.step t) (nse t) nsp cf node.2 oldm).1 in
+    let moves : (t : ℕ) → ¬ IsPauseStep (r.step t) → IsMoveE (rB.step t) =
+      λ t np.
+        (replay_transition_credit_R p w B code world0 inv r st0 Admitted hin hinv hs eq0 fm0 ms0 nse t).nonpause_move np in
+    let mk_fair : FairMIR r → FairBE rB = λ f. record {
+      to_thread = λ now.
+        let o = f.to_thread now in
+        (o.0, o.1, λ s e hl.
+          let eqT : erase (rB.state o.0) ≡ some (r.state o.0) = erases o.0 in
+          let liveNode : Live (rB.state o.0) = subst Live (sym e) hl in
+          let liveMIR : state_live (r.state o.0) =
+            live_mirror_state (rB.state o.0) (r.state o.0) eqT liveNode in
+          let np : ¬ IsPauseStep (r.step o.0) = o.2 (r.state o.0) refl liveMIR in
+          moves o.0 np);
+    } in
+    let runs : Runs_BE p w B inv rB = (hs, mk_fair fair) in
+    (rB, runs, erases, oldsteps, moves, mk_fair)
+
+  abbrev has_res_old_keep_BE_R :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+      {inv : Invocation} {Admitted : List Value → Type 0}
+      → (hin : InToyR p code Admitted)
+      → (rp : ResProof T w code K_toy Admitted B)
+      → (r : RunBE p w B inv)
+      → ((t : ℕ) → OldStepBE (r.step t))
+      → (hreq : RequiresToyR Admitted inv)
+      → (runsE : Runs_BE p w B inv r)
+      → NoStackFaultBE r × NoStackAbortBE r
+        × EndsAsK_E K_toy r × EndsTotalE K_toy r
+  has_res_old_keep_BE_R {p = p} {w = w} {code = code} {B = B} {inv = inv}
+      {Admitted = Admitted} hin rp r h hreq runsE =
+    let hkeep : Keep_BR Admitted p w K_toy B =
+      has_res T {p = p} {w = w} {code = code} {Admitted = Admitted} {B = B} hin rp in
+    old_keep_BE_R {p = p} {w = w} {B = B} {inv = inv} {Admitted = Admitted} {K = K_toy}
+      r h hreq runsE hkeep
+
+  abbrev pub replay_has_res_R :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+      {world0 : World} {inv : Invocation} {Admitted : List Value → Type 0}
+      → (hin : InToyR p code Admitted)
+      → (rp : ResProof T w code K_toy Admitted B)
+      → (r : MIRRun p world0 inv) → (st0 : StackThread)
+      → Starts_B p inv (live st0 world0)
+      → ((t : ℕ) → NotStackExhaustStep (r.step t))
+      → FairMIR r
+      → (hreq : RequiresToyR Admitted inv)
+      → (rB : RunBE p w B inv)
+        × (Runs_BE p w B inv rB)
+        × NoStackFaultBE rB × NoStackAbortBE rB
+        × EndsAsK_E K_toy rB × EndsTotalE K_toy rB
+  replay_has_res_R {p = p} {w = w} {code = code} {B = B} {world0 = world0} {inv = inv}
+      {Admitted = Admitted} hin rp r st0 hs nse fair hreq =
+    let rr = replay_run_res_R {p = p} {w = w} {B = B} {code = code}
+      {world0 = world0} {inv = inv} {Admitted = Admitted} hin rp r st0 hs nse fair hreq in
+    let rB : RunBE p w B inv = rr.0 in
+    let runs : Runs_BE p w B inv rB = rr.1 in
+    let oldsteps : (t : ℕ) → OldStepBE (rB.step t) = rr.3 in
+    let k = has_res_old_keep_BE_R {p = p} {w = w} {code = code} {B = B} {inv = inv}
+      {Admitted = Admitted} hin rp rB oldsteps hreq runs in
+    (rB, runs, k.0, k.1, k.2, k.3)
+
+  -- ---- Trusted-fairness bridge: IsFair -> FairMIR -> FairBE.
+
+  abbrev and_false : (b : Bool) → (b && false) ≡ false
+  and_false false = refl
+  and_false true = refl
+
+  abbrev or_false : (b : Bool) → (b || false) ≡ b
+  or_false false = refl
+  or_false true = refl
+
+  abbrev has_ended_zero : (th : Thread) → has_ended 0 th ≡ false
+  has_ended_zero th = and_false (has_returned th)
+
+  abbrev toy_root_in_calls_falseR :
+      {Admitted : List Value → Type 0} {t : Tree (Op ⊕ Call) Value}
+      (tc : ToyCodeA Admitted t) {callers : List Caller}
+      (test : String → List ℕ → Bool)
+      → in_calls test (at_node (toyA_root tc) callers) ≡ false
+  toy_root_in_calls_falseR ta_ret test = refl
+  toy_root_in_calls_falseR (ta_frame tc0) test = refl
+  toy_root_in_calls_falseR (ta_tables tc0) test = refl
+  toy_root_in_calls_falseR (ta_choose0 tc0) test = refl
+  toy_root_in_calls_falseR (ta_choose1 tcs) test = refl
+  toy_root_in_calls_falseR (ta_call toyid hadm tc0) test = refl
+
+  abbrev toy_in_calls_falseR :
+      {Admitted : List Value → Type 0} {th : Thread}
+      → ToyThreadR Admitted th → (test : String → List ℕ → Bool)
+      → in_calls test th ≡ false
+  toy_in_calls_falseR (ttr_init {inv = inv} hinv) test = refl
+  toy_in_calls_falseR {th = th} (ttr_node {t = t} {callers = callers} tc tcl) test =
+    let h : root t ≡ toyA_root tc = toyA_root_eq tc in
+    subst (λ nd. in_calls test (at_node nd callers) ≡ false) (sym h)
+      (toy_root_in_calls_falseR tc test)
+
+  abbrev toy_is_runnable_R :
+      {p : Program} {Admitted : List Value → Type 0} {inv : Invocation}
+      {th : Thread} {world : World}
+      → (may_hang : MayHang)
+      → (hmay : (th : Thread) → ToyThreadR Admitted th → may_hang th ≡ false)
+      → ToyStateInvR Admitted p inv (running [ th ] world)
+      → is_runnable may_hang (running [ th ] world) 0 ≡ true
+  toy_is_runnable_R {th = th} {world = world} may_hang hmay tinv =
+    let h1 : is_asleep world 0 ≡ false = is_asleep_nil world 0 tinv.2 in
+    let h2 : has_ended 0 th ≡ false = has_ended_zero th in
+    let h3 : may_hang th ≡ false = hmay th tinv.0 in
+    let h4 : (may_hang th || has_ended 0 th) ≡ false =
+      ap (λ b. may_hang th || b) h2 ∙ or_false (may_hang th) ∙ h3 in
+    let h5 : cond (is_asleep world 0) (is_blocked world 0) (may_hang th || has_ended 0 th)
+        ≡ false =
+      ap (λ b. cond b (is_blocked world 0) (may_hang th || has_ended 0 th)) h1 ∙ h4 in
+    ap not h5
+
+  abbrev mover_some_schedulesR :
+      {p : Program} {a b : State} {step : Step p a b} {id : ThreadId} {thread : Thread}
+      → mover step ≡ some (id, thread) → ¬ IsPauseStep step
+  mover_some_schedulesR {step = Step.pauses state} h np = no_none_some h
+  mover_some_schedulesR {step = Step.wakes_up threads world id asleep} h np = no_none_some h
+  mover_some_schedulesR {step = Step.schedules threads world me thread slot awake by} h np = np
+
+  abbrev pub runOfR : {p : Program} {world0 : World} {inv : Invocation}
+      → MIRRun p world0 inv → Run p
+  runOfR r = record { state = r.state; step = r.step; }
+
+  abbrev pub fair_to_fairMIR_R :
+      {p : Program} {Admitted : List Value → Type 0}
+      {world0 : World} {inv : Invocation}
+      → (r : MIRRun p world0 inv)
+      → (may_hang : MayHang)
+      → (hmay : (th : Thread) → ToyThreadR Admitted th → may_hang th ≡ false)
+      → (hinv : (t : ℕ) → ToyStateInvR Admitted p inv (r.state t))
+      → IsFair may_hang (runOfR r)
+      → FairMIR r
+  fair_to_fairMIR_R {p = p} {Admitted = Admitted} {world0 = world0} {inv = inv}
+      r may_hang hmay hinv hfair =
+    record {
+      to_thread = λ now.
+        let o = hfair.to_threads 0 now in
+        (o.0, o.1, λ a e hl.
+          elim (r.state o.0) as (λ st. r.state o.0 ≡ st → state_live a → ¬ IsPauseStep (r.step o.0)) [
+          | running (th ∷ []) world ↦ λ hst hlive.
+            let tinv : ToyStateInvR Admitted p inv (running [ th ] world) =
+              subst (λ x. ToyStateInvR Admitted p inv x) hst (hinv o.0) in
+            let hr : is_runnable may_hang (r.state o.0) 0 ≡ true =
+              subst (λ x. is_runnable may_hang x 0 ≡ true) (sym hst)
+                (toy_is_runnable_R {p = p} {Admitted = Admitted} {inv = inv}
+                  {th = th} {world = world} may_hang hmay tinv) in
+            let turn = o.2 hr in
+            mover_some_schedulesR {p = p} {step = r.step o.0} turn.1
+          | running [] world ↦ λ hst hlive.
+            absurd (subst (λ x. ToyStateInvR Admitted p inv x) hst (hinv o.0))
+          | running (th ∷ (_ ∷ _)) world ↦ λ hst hlive.
+            absurd (subst (λ x. ToyStateInvR Admitted p inv x) hst (hinv o.0))
+          | halted outcome trace ↦ λ hst hlive.
+            absurd (subst (λ x. state_live x) (sym e ∙ hst) hl)
+          ] refl hl);
+    }
+
+  abbrev pub fairMIR_to_fairBE_R :
+      {p : Program} {w : FunctionId → ℕ} {B : ℕ} {world0 : World} {inv : Invocation}
+      → (r : MIRRun p world0 inv) → (rB : RunBE p w B inv)
+      → ((t : ℕ) → erase (rB.state t) ≡ some (r.state t))
+      → ((t : ℕ) → ¬ IsPauseStep (r.step t) → IsMoveE (rB.step t))
+      → FairMIR r → FairBE rB
+  fairMIR_to_fairBE_R r rB erases moves f = record {
+    to_thread = λ now.
+      let o = f.to_thread now in
+      (o.0, o.1, λ s e hl.
+        let eqT : erase (rB.state o.0) ≡ some (r.state o.0) = erases o.0 in
+        let liveNode : Live (rB.state o.0) = subst Live (sym e) hl in
+        let liveMIR : state_live (r.state o.0) =
+          live_mirror_state (rB.state o.0) (r.state o.0) eqT liveNode in
+        let np : ¬ IsPauseStep (r.step o.0) = o.2 (r.state o.0) refl liveMIR in
+        moves o.0 np);
+  }
+
+  abbrev pub fair_to_fairBE_R :
+      {p : Program} {w : FunctionId → ℕ} {B : ℕ} {Admitted : List Value → Type 0}
+      {world0 : World} {inv : Invocation}
+      → (r : MIRRun p world0 inv)
+      → (may_hang : MayHang)
+      → (hmay : (th : Thread) → ToyThreadR Admitted th → may_hang th ≡ false)
+      → (hinv : (t : ℕ) → ToyStateInvR Admitted p inv (r.state t))
+      → (rB : RunBE p w B inv)
+      → ((t : ℕ) → erase (rB.state t) ≡ some (r.state t))
+      → ((t : ℕ) → ¬ IsPauseStep (r.step t) → IsMoveE (rB.step t))
+      → IsFair may_hang (runOfR r) → FairBE rB
+  fair_to_fairBE_R r may_hang hmay hinv rB erases moves hfair =
+    fairMIR_to_fairBE_R r rB erases moves
+      (fair_to_fairMIR_R r may_hang hmay hinv hfair)
+
+  abbrev may_block_toy_R :
+      (Admitted : List Value → Type 0) (it : Assumptions) (th : Thread)
+      → ToyThreadR Admitted th → may_block it th ≡ false
+  may_block_toy_R Admitted it th hth =
+    toy_in_calls_falseR hth (λ name args. not (it.returns name args))
+
+  abbrev pub fair_to_fairBE_may_block_R :
+      {p : Program} {w : FunctionId → ℕ} {B : ℕ} {Admitted : List Value → Type 0}
+      {world0 : World} {inv : Invocation}
+      → (r : MIRRun p world0 inv)
+      → (it : Assumptions)
+      → (hinv : (t : ℕ) → ToyStateInvR Admitted p inv (r.state t))
+      → (rB : RunBE p w B inv)
+      → ((t : ℕ) → erase (rB.state t) ≡ some (r.state t))
+      → ((t : ℕ) → ¬ IsPauseStep (r.step t) → IsMoveE (rB.step t))
+      → IsFair (may_block it) (runOfR r) → FairBE rB
+  fair_to_fairBE_may_block_R r it hinv rB erases moves hfair =
+    fair_to_fairBE_R r (may_block it) (may_block_toy_R _ it) hinv rB erases moves hfair
+
+  -- ---- Final composition: trusted IsFair + toy run -> Keep_BE clauses.
+
+  abbrev pub replay_has_res_fair_R :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+      {world0 : World} {inv : Invocation} {Admitted : List Value → Type 0}
+      → (hin : InToyR p code Admitted)
+      → (rp : ResProof T w code K_toy Admitted B)
+      → (r : MIRRun p world0 inv) → (st0 : StackThread)
+      → Starts_B p inv (live st0 world0)
+      → ((t : ℕ) → NotStackExhaustStep (r.step t))
+      → (it : Assumptions)
+      → IsFair (may_block it) (runOfR r)
+      → (hreq : RequiresToyR Admitted inv)
+      → (rB : RunBE p w B inv)
+        × (Runs_BE p w B inv rB)
+        × NoStackFaultBE rB × NoStackAbortBE rB
+        × EndsAsK_E K_toy rB × EndsTotalE K_toy rB
+  replay_has_res_fair_R {p = p} {w = w} {code = code} {B = B} {world0 = world0}
+      {inv = inv} {Admitted = Admitted} hin rp r st0 hs nse it hfair hreq =
+    let hinv : (t : ℕ) → ToyStateInvR Admitted p inv (r.state t) =
+      λ t. toy_run_inv_R {p = p} {code = code} {Admitted = Admitted} {world0 = world0}
+        {inv = inv} hin hreq r st0 hs nse t in
+    let fair : FairMIR r =
+      fair_to_fairMIR_R {p = p} {Admitted = Admitted} {world0 = world0} {inv = inv} r
+        (may_block it) (may_block_toy_R Admitted it) hinv hfair in
+    replay_has_res_R {p = p} {w = w} {code = code} {B = B} {world0 = world0} {inv = inv}
+      {Admitted = Admitted} hin rp r st0 hs nse fair hreq
+
+  -- ---- Negative result: `Keep_BE_R` over arbitrary `RunBE` is false.  A toy run
+  -- can take `exhausts_any` at a `reserve for_frame` node, so `NoStackAbortBE` fails.
+
+  abbrev stack_eta : (st : StackThread)
+      → record { thread = st.thread; frames = st.frames; used = st.used } ≡ st
+  stack_eta st = refl
+
+  abbrev badStateOf : (sA sB : StackThread) → (world0 : World) → ℕ → StackState
+  badStateOf sA sB world0 zero = live sA world0
+  badStateOf sA sB world0 (suc zero) = live sB world0
+  badStateOf sA sB world0 (suc (suc n)) = halted (aborted stack_overflow) world0.trace
+
+  abbrev badStepOf :
+      (p : Program) → (w : FunctionId → ℕ) → (B : ℕ)
+      → (sA sB : StackThread) → (world0 : World)
+      → (step0 : StepBE p w B (live sA world0) (live sB world0))
+      → (step1 : StepBE p w B (live sB world0) (halted (aborted stack_overflow) world0.trace))
+      → (t : ℕ) → StepBE p w B (badStateOf sA sB world0 t) (badStateOf sA sB world0 (suc t))
+  badStepOf p w B sA sB world0 step0 step1 zero = step0
+  badStepOf p w B sA sB world0 step0 step1 (suc zero) = step1
+  badStepOf p w B sA sB world0 step0 step1 (suc (suc n)) = stutterE
+
+  abbrev badRunOf :
+      (p : Program) → (w : FunctionId → ℕ) → (B : ℕ) → (inv : Invocation)
+      → (sA sB : StackThread) → (world0 : World)
+      → (step0 : StepBE p w B (live sA world0) (live sB world0))
+      → (step1 : StepBE p w B (live sB world0) (halted (aborted stack_overflow) world0.trace))
+      → RunBE p w B inv
+  badRunOf p w B inv sA sB world0 step0 step1 = record {
+    state = badStateOf sA sB world0;
+    step = badStepOf p w B sA sB world0 step0 step1;
+  }
+
+  abbrev badFairOf :
+      (p : Program) → (w : FunctionId → ℕ) → (B : ℕ) → (inv : Invocation)
+      → (sA sB : StackThread) → (world0 : World)
+      → (step0 : StepBE p w B (live sA world0) (live sB world0))
+      → (step1 : StepBE p w B (live sB world0) (halted (aborted stack_overflow) world0.trace))
+      → IsMoveE step0 → IsMoveE step1
+      → FairBE (badRunOf p w B inv sA sB world0 step0 step1)
+  badFairOf p w B inv sA sB world0 step0 step1 hmove0 hmove1 = record {
+    to_thread = λ now.
+      elim now as (λ n. (later : ℕ) × (n ≤ later)
+          × ((s : StackState) → (badRunOf p w B inv sA sB world0 step0 step1).state later ≡ s
+            → Live s → IsMoveE ((badRunOf p w B inv sA sB world0 step0 step1).step later))) [
+      | zero ↦ (zero, omega, λ s e hl. hmove0)
+      | suc zero ↦ (suc zero, omega, λ s e hl. hmove1)
+      | suc (suc n) ↦ (suc (suc n), omega,
+          λ s e hl. absurd (subst (λ x. Live x) (sym e) hl))
+      ];
+  }
+
+  abbrev pub keep_BE_R_false :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+      {world0 : World} {inv : Invocation} {Admitted : List Value → Type 0}
+      → (hin : InToyR p code Admitted)
+      → (rp : ResProof T w code K_toy Admitted B)
+      → (hinv : RequiresToyR Admitted inv)
+      → (stInit : StackThread) → Starts_B p inv (live stInit world0)
+      → (hframe : runs_out (at_node (root (enter p inv)) (pure ∷ [])) ≡ some stack_overflow)
+      → Keep_BE_R Admitted p w K_toy B → ⊥
+  keep_BE_R_false {p = p} {w = w} {code = code} {B = B} {world0 = world0}
+      {inv = call callee args result} {Admitted = Admitted} hin rp hinv stInit hs hframe hkeep =
+    let hid : callee.id ≡ zero = hinv.0 in
+    let hthread0 : stInit.thread ≡ new_thread (call callee args result) =
+      start_thread_eq T (call callee args result) (initial_memory p hs.0)
+        {th = stInit.thread} {world = world0} hs.3 in
+    let hframes : stInit.frames ≡ [] = hs.1 in
+    let hused : stInit.used ≡ zero = hs.2 in
+    let hw = starts_world_nil_R {p = p} {code = code} {Admitted = Admitted}
+      {inv = call callee args result} {st = stInit} {world = world0} hin hs in
+    let awake : is_asleep world0 0 ≡ false = is_asleep_nil world0 0 hw.1 in
+    let le : stInit.used + w callee.id ≤ B =
+      let hle : w zero ≤ B = rp.entry_le in
+      let hle' : w callee.id ≤ B = subst (λ g. w g ≤ B) (sym hid) hle in
+      omega (hused, hle') in
+    let stNext : StackThread = record {
+      thread = at_node (root (enter p (call callee args result))) (pure ∷ []);
+      frames = (callee.id, w callee.id) ∷ stInit.frames;
+      used = stInit.used + w callee.id;
+    } in
+    let hsrc : live stInit world0
+        ≡ live (record stInit {
+            thread = at_node (op (inr (call callee args result)) pure) [];
+          }) world0 =
+      ap (λ s. live s world0) (sym (stack_eta stInit))
+      ∙ ap (λ t. live (record stInit { thread = t }) world0) hthread0 in
+    let base0 : StackStepE p w B
+        (live (record stInit {
+          thread = at_node (op (inr (call callee args result)) pure) [];
+        }) world0)
+        (live stNext world0) =
+      StackStepE.old (StackStep.calls {st = stInit} {world = world0}
+        callee args result pure [] le awake) in
+    let step0 : StepBE p w B (live stInit world0) (live stNext world0) =
+      actualE (subst (λ x. StackStepE p w B x (live stNext world0)) (sym hsrc) base0) in
+    let step1 : StepBE p w B (live stNext world0)
+        (halted (aborted stack_overflow) world0.trace) =
+      actualE (StackStepE.exhausts_any {st = stNext} {world = world0}
+        {kind = stack_overflow} hframe awake) in
+    let badRun : RunBE p w B (call callee args result) =
+      badRunOf p w B (call callee args result) stInit stNext world0 step0 step1 in
+    let badFair : FairBE badRun =
+      badFairOf p w B (call callee args result) stInit stNext world0 step0 step1 tt tt in
+    let badRuns : Runs_BE p w B (call callee args result) badRun = (hs, badFair) in
+    let k = hkeep (call callee args result) hinv badRun badRuns in
+    k.1 2 world0.trace refl
+
+-- ---- Restricted Theorem 1 over the repaired relation: the `has_res` field is
+-- derived (for `K_toy`) from `PortR.has_res_HasRes_R`, never assumed.
+
+mod _ ⦃R : Resources⦄ (T : Table ℕ)
+    (InputT : Type 0) (ExecT : Type 0)
+    (p : Program) (w : FunctionId → ℕ) (code : CodeTable) (K : Claim {0, 0}) (B : ℕ)
+    (φ : FunctionId → ℕ) (A : Assumptions) (Admitted : List Value → Type 0)
+    (IBuilt : Program → ExecT → (FunctionId → ℕ) → (FunctionId → ℕ) → ℕ → Type 0)
+    (TAgree : (FunctionId → ℕ) → (FunctionId → ℕ) → Program → Type 0)
+    (HCode : ExecT → ℕ → Type 0)
+    (HOk : ExecRun InputT → ℕ → Type 0)
+    (SideP : (FunctionId → ℕ) → ℕ → InputT → Type 0)
+    (NoRes : Claim {0, 0} → Program → Type 0)
+    (SeqSub : Program → Type 0)
+    (ReqP : InputT → Type 0)
+    (EnvLed : ExecRun InputT → ExecT → ℕ → Type 0)
+    (FairNK : ExecRun InputT → Type 0)
+    (RunOfP : ExecT → InputT → ExecRun InputT → Type 0)
+    where
+
+  abbrev ExplainsR : (erun : ExecRun InputT) → (inv : Invocation) → (r : RunB p w B inv) → Type 0
+  ExplainsR erun inv r =
+      (o : Outcome) (tr : List Event)
+      → Ends r o tr → (erun.outcome ≡ o) × (erun.trace ≡ tr)
+
+  abbrev pub L2ModelR : Type 0
+  L2ModelR =
+      (exec : ExecT) (x : InputT)
+      → ReqP x
+      → IBuilt p exec w φ B
+      → TAgree φ w p
+      → HCode exec B
+      → SideP w B x
+      → SideP φ B x
+
+  pub record L3WitnessR (erun : ExecRun InputT) : Type 0 where
+    pub inv : Invocation
+    pub hinv : RequiresToyR Admitted inv
+    pub run : RunB p w B inv
+    pub runs : Runs_B p w B inv run
+    pub explains : ExplainsR erun inv run
+
+  abbrev pub L3ModelR : Type 0
+  L3ModelR =
+      (x : InputT) (exec : ExecT) (erun : ExecRun InputT)
+      → ReqP x
+      → RunOfP exec x erun
+      → FairNK erun
+      → HOk erun B
+      → EnvLed erun exec B
+      → IBuilt p exec w φ B
+      → TAgree φ w p
+      → HCode exec B
+      → SideP w B x
+      → SideP φ B x
+      → SeqSub p
+      → L3WitnessR erun
+
+  pub record T1HypR : Type 3 where
+    pub in_toy : InToyR p code Admitted
+    pub resproof : ResProof T w code K Admitted B
+    pub has_res : HasResR T Admitted p w code K B
+    pub is_built : (exec : ExecT) → IBuilt p exec w φ B
+    pub table_agree : TAgree φ w p
+    pub handshake_code : (exec : ExecT) → HCode exec B
+    pub sequential : SeqSub p
+    pub total : K.total ≡ some A
+    pub no_residual : NoRes K p
+    pub side_w : (x : InputT) → ReqP x → SideP w B x
+
+  pub record T1HypR_toy : Type 3 where
+    pub in_toy : InToyR p code Admitted
+    pub resproof : ResProof T w code K Admitted B
+    pub is_built : (exec : ExecT) → IBuilt p exec w φ B
+    pub table_agree : TAgree φ w p
+    pub handshake_code : (exec : ExecT) → HCode exec B
+    pub sequential : SeqSub p
+    pub total : K.total ≡ some A
+    pub no_residual : NoRes K p
+    pub side_w : (x : InputT) → ReqP x → SideP w B x
+
+  -- The fields of `T1HypR` actually consumed by the witness conclusion (the
+  -- executable-side fields `is_built`, `handshake_code`, `table_agree`, `side_w`
+  -- are not needed once an `L3WitnessR` and the run-side premises are supplied).
+  pub record T1CoreR : Type 3 where
+    pub in_toy : InToyR p code Admitted
+    pub resproof : ResProof T w code K Admitted B
+    pub has_res : HasResR T Admitted p w code K B
+    pub sequential : SeqSub p
+    pub total : K.total ≡ some A
+    pub no_residual : NoRes K p
+
+  abbrev pub T1HypR_close : (H : T1HypR_toy) → K ≡ K_toy → T1HypR
+  T1HypR_close H hk = record {
+    in_toy = H.in_toy;
+    resproof = H.resproof;
+    has_res = subst (λ K'. HasResR T Admitted p w code K' B) (sym hk)
+      (has_res_HasRes_R T {p = p} {w = w} {code = code} {Admitted = Admitted} {B = B});
+    is_built = H.is_built;
+    table_agree = H.table_agree;
+    handshake_code = H.handshake_code;
+    sequential = H.sequential;
+    total = H.total;
+    no_residual = H.no_residual;
+    side_w = H.side_w;
+  }
+
+  abbrev pub T1GuaranteeR : (exec : ExecT) (erun : ExecRun InputT)
+      (inv : Invocation) (r : RunB p w B inv) → Type 0
+  T1GuaranteeR exec erun inv r =
+      SeqSub p
+    × (K.total ≡ some A)
+    × NoRes K p
+    × HOk erun B
+    × EnvLed erun exec B
+    × RequiresToyR Admitted inv
+    × Runs_B p w B inv r
+    × ExplainsR erun inv r
+    × NoStackFault r
+    × NoStackAbort r
+    × (¬ (erun.outcome ≡ aborted stack_overflow))
+    × ∥ MayEndAs K erun.outcome erun.trace ∥₁
+    × ((o : Outcome) × (tr : List Event) × Ends r o tr
+        × (¬ (o ≡ aborted stack_overflow)) × ∥ MayEndAs K o tr ∥₁)
+
+  pub record T1ConclusionR (exec : ExecT) (erun : ExecRun InputT) : Type 0 where
+    pub inv : Invocation
+    pub run : RunB p w B inv
+    pub guarantee : T1GuaranteeR exec erun inv run
+
+  abbrev pub theorem1_restricted_R :
+      (L2 : L2ModelR) (L3 : L3ModelR) → (H : T1HypR)
+      → (x : InputT) (exec : ExecT) (erun : ExecRun InputT)
+      → ReqP x
+      → RunOfP exec x erun
+      → FairNK erun
+      → HOk erun B
+      → EnvLed erun exec B
+      → T1ConclusionR exec erun
+  theorem1_restricted_R L2 L3 H x exec erun hreq hrun hfair hok hledger =
+    let hin : InToyR p code Admitted = H.in_toy in
+    let rp : ResProof T w code K Admitted B = H.resproof in
+    let hbuilt : IBuilt p exec w φ B = H.is_built exec in
+    let hcode : HCode exec B = H.handshake_code exec in
+    let hagree : TAgree φ w p = H.table_agree in
+    let hseq : SeqSub p = H.sequential in
+    let hsidew : SideP w B x = H.side_w x hreq in
+    let hsidep : SideP φ B x = L2 exec x hreq hbuilt hagree hcode hsidew in
+    let hr : L3WitnessR erun =
+      L3 x exec erun hreq hrun hfair hok hledger hbuilt hagree hcode hsidew hsidep hseq in
+    let inv : Invocation = hr.inv in
+    let hinv : RequiresToyR Admitted inv = hr.hinv in
+    let r : RunB p w B inv = hr.run in
+    let runs : Runs_B p w B inv r = hr.runs in
+    let expl : ExplainsR erun inv r = hr.explains in
+    let keep : Keep_BR Admitted p w K B = H.has_res hin rp in
+    let kapp = keep inv hinv r runs in
+    let nf : NoStackFault r = kapp.0 in
+    let na : NoStackAbort r = kapp.1 in
+    let tot : (o : Outcome) × (tr : List Event) × Ends r o tr
+        × (¬ (o ≡ aborted stack_overflow)) × ∥ MayEndAs K o tr ∥₁ =
+      kapp.3 A H.total in
+    let o : Outcome = tot.0 in
+    let tr : List Event = tot.1 in
+    let ends : Ends r o tr = tot.2 in
+    let ne : ¬ (o ≡ aborted stack_overflow) = tot.3 in
+    let may : ∥ MayEndAs K o tr ∥₁ = tot.4 in
+    let same : (erun.outcome ≡ o) × (erun.trace ≡ tr) = expl o tr ends in
+    let erun_ne : ¬ (erun.outcome ≡ aborted stack_overflow) =
+      λ eq. ne ((sym same.0) ∙ eq) in
+    let erun_may : ∥ MayEndAs K erun.outcome erun.trace ∥₁ =
+      subst (λ t2. ∥ MayEndAs K erun.outcome t2 ∥₁) (sym same.1)
+        (subst (λ out. ∥ MayEndAs K out tr ∥₁) (sym same.0) may) in
+    record {
+      inv = inv;
+      run = r;
+      guarantee = (hseq, H.total, H.no_residual, hok, hledger, hinv, runs, expl,
+                   nf, na, erun_ne, erun_may, (o, tr, ends, ne, may));
+    }
+
+  abbrev pub theorem1_restricted_closed_R :
+      (L2 : L2ModelR) (L3 : L3ModelR)
+      → (H : T1HypR_toy) → K ≡ K_toy
+      → (x : InputT) (exec : ExecT) (erun : ExecRun InputT)
+      → ReqP x
+      → RunOfP exec x erun
+      → FairNK erun
+      → HOk erun B
+      → EnvLed erun exec B
+      → T1ConclusionR exec erun
+  theorem1_restricted_closed_R L2 L3 H hk =
+    theorem1_restricted_R L2 L3 (T1HypR_close H hk)
+
+  abbrev pub theorem1_at_witness_R :
+      (H : T1HypR) (exec : ExecT) (erun : ExecRun InputT)
+      → (hr : L3WitnessR erun)
+      → HOk erun B
+      → EnvLed erun exec B
+      → T1ConclusionR exec erun
+  theorem1_at_witness_R H exec erun hr hok hledger =
+    let hin : InToyR p code Admitted = H.in_toy in
+    let rp : ResProof T w code K Admitted B = H.resproof in
+    let hseq : SeqSub p = H.sequential in
+    let inv : Invocation = hr.inv in
+    let hinv : RequiresToyR Admitted inv = hr.hinv in
+    let r : RunB p w B inv = hr.run in
+    let runs : Runs_B p w B inv r = hr.runs in
+    let expl : ExplainsR erun inv r = hr.explains in
+    let keep : Keep_BR Admitted p w K B = H.has_res hin rp in
+    let kapp = keep inv hinv r runs in
+    let nf : NoStackFault r = kapp.0 in
+    let na : NoStackAbort r = kapp.1 in
+    let tot : (o : Outcome) × (tr : List Event) × Ends r o tr
+        × (¬ (o ≡ aborted stack_overflow)) × ∥ MayEndAs K o tr ∥₁ =
+      kapp.3 A H.total in
+    let o : Outcome = tot.0 in
+    let tr : List Event = tot.1 in
+    let ends : Ends r o tr = tot.2 in
+    let ne : ¬ (o ≡ aborted stack_overflow) = tot.3 in
+    let may : ∥ MayEndAs K o tr ∥₁ = tot.4 in
+    let same : (erun.outcome ≡ o) × (erun.trace ≡ tr) = expl o tr ends in
+    let erun_ne : ¬ (erun.outcome ≡ aborted stack_overflow) =
+      λ eq. ne ((sym same.0) ∙ eq) in
+    let erun_may : ∥ MayEndAs K erun.outcome erun.trace ∥₁ =
+      subst (λ t2. ∥ MayEndAs K erun.outcome t2 ∥₁) (sym same.1)
+        (subst (λ out. ∥ MayEndAs K out tr ∥₁) (sym same.0) may) in
+    record {
+      inv = inv;
+      run = r;
+      guarantee = (hseq, H.total, H.no_residual, hok, hledger, hinv, runs, expl,
+                   nf, na, erun_ne, erun_may, (o, tr, ends, ne, may));
+    }
+
+  abbrev pub theorem1_at_witness_core_R :
+      (H : T1CoreR) (exec : ExecT) (erun : ExecRun InputT)
+      → (hr : L3WitnessR erun)
+      → HOk erun B
+      → EnvLed erun exec B
+      → T1ConclusionR exec erun
+  theorem1_at_witness_core_R H exec erun hr hok hledger =
+    let hin : InToyR p code Admitted = H.in_toy in
+    let rp : ResProof T w code K Admitted B = H.resproof in
+    let hseq : SeqSub p = H.sequential in
+    let inv : Invocation = hr.inv in
+    let hinv : RequiresToyR Admitted inv = hr.hinv in
+    let r : RunB p w B inv = hr.run in
+    let runs : Runs_B p w B inv r = hr.runs in
+    let expl : ExplainsR erun inv r = hr.explains in
+    let keep : Keep_BR Admitted p w K B = H.has_res hin rp in
+    let kapp = keep inv hinv r runs in
+    let nf : NoStackFault r = kapp.0 in
+    let na : NoStackAbort r = kapp.1 in
+    let tot : (o : Outcome) × (tr : List Event) × Ends r o tr
+        × (¬ (o ≡ aborted stack_overflow)) × ∥ MayEndAs K o tr ∥₁ =
+      kapp.3 A H.total in
+    let o : Outcome = tot.0 in
+    let tr : List Event = tot.1 in
+    let ends : Ends r o tr = tot.2 in
+    let ne : ¬ (o ≡ aborted stack_overflow) = tot.3 in
+    let may : ∥ MayEndAs K o tr ∥₁ = tot.4 in
+    let same : (erun.outcome ≡ o) × (erun.trace ≡ tr) = expl o tr ends in
+    let erun_ne : ¬ (erun.outcome ≡ aborted stack_overflow) =
+      λ eq. ne ((sym same.0) ∙ eq) in
+    let erun_may : ∥ MayEndAs K erun.outcome erun.trace ∥₁ =
+      subst (λ t2. ∥ MayEndAs K erun.outcome t2 ∥₁) (sym same.1)
+        (subst (λ out. ∥ MayEndAs K out tr ∥₁) (sym same.0) may) in
+    record {
+      inv = inv;
+      run = r;
+      guarantee = (hseq, H.total, H.no_residual, hok, hledger, hinv, runs, expl,
+                   nf, na, erun_ne, erun_may, (o, tr, ends, ne, may));
+    }
+
+  abbrev pub theorem1_at_witness_toy_R :
+      (H : T1HypR_toy) → K ≡ K_toy
+      → (exec : ExecT) (erun : ExecRun InputT)
+      → (hr : L3WitnessR erun)
+      → HOk erun B
+      → EnvLed erun exec B
+      → T1ConclusionR exec erun
+  theorem1_at_witness_toy_R H hk exec erun hr =
+    theorem1_at_witness_R (T1HypR_close H hk) exec erun hr
+
+  -- End-to-end connection with the fair replay layer: a fair MIR run of the
+  -- witness invocation satisfies the `K_toy` `Keep_BE` clauses and yields the
+  -- Theorem 1 R-conclusion.
+  abbrev pub theorem1_with_mir_keep_R :
+      (H : T1HypR_toy) → (hk : K ≡ K_toy)
+      → (exec : ExecT) (erun : ExecRun InputT)
+      → (hr : L3WitnessR erun)
+      → (world0 : World) (stInit : StackThread) (r : MIRRun p world0 hr.inv)
+      → Starts_B p hr.inv (live stInit world0)
+      → ((t : ℕ) → NotStackExhaustStep (r.step t))
+      → (it : Assumptions) → IsFair (may_block it) (runOfR T r)
+      → HOk erun B
+      → EnvLed erun exec B
+      → T1ConclusionR exec erun
+        × (rB : RunBE p w B hr.inv)
+          × (Runs_BE p w B hr.inv rB)
+          × NoStackFaultBE rB × NoStackAbortBE rB
+          × EndsAsK_E K_toy rB × EndsTotalE K_toy rB
+  theorem1_with_mir_keep_R H hk exec erun hr world0 stInit r hs nse it hfair hok hledger =
+    let concl : T1ConclusionR exec erun =
+      theorem1_at_witness_toy_R H hk exec erun hr hok hledger in
+    let rp : ResProof T w code K_toy Admitted B =
+      subst (λ K'. ResProof T w code K' Admitted B) hk H.resproof in
+    let rk = replay_has_res_fair_R T {p = p} {w = w} {code = code} {B = B}
+      {world0 = world0} {inv = hr.inv} {Admitted = Admitted}
+      H.in_toy rp r stInit hs nse it hfair hr.hinv in
+    (concl, rk.0, rk.1, rk.2, rk.3, rk.4, rk.5)
+
+-- ---- L3 instantiation of the R-theorem at the concrete L3 predicates.
+
+mod _ ⦃R : Resources⦄ (T : Table ℕ) where
+
+  abbrev HypL3R :
+      (Admitted : List Value → Type 0)
+      → (p : Program) → (w : FunctionId → ℕ) → (code : CodeTable)
+      → (K : Claim {0, 0}) → (B : ℕ) → (φ : FunctionId → ℕ) → (A : Assumptions)
+      → Type 3
+  HypL3R Admitted p w code K B φ A =
+    T1HypR T Input Exec p w code K B φ A Admitted
+      IsBuiltFrom_φ TableAgree Handshake_code Handshake_ok Side NoResidualAbort
+      SequentialSubset Requires EnvLedger FairNonKilled RunOf
+
+  abbrev pub HypToyL3R :
+      (Admitted : List Value → Type 0)
+      → (p : Program) → (w : FunctionId → ℕ) → (code : CodeTable)
+      → (B : ℕ) → (φ : FunctionId → ℕ) → (A : Assumptions)
+      → Type 3
+  HypToyL3R Admitted p w code B φ A =
+    T1HypR_toy T Input Exec p w code K_toy B φ A Admitted
+      IsBuiltFrom_φ TableAgree Handshake_code Handshake_ok Side NoResidualAbort
+      SequentialSubset Requires EnvLedger FairNonKilled RunOf
+
+  abbrev pub L3ModelL3R :
+      (Admitted : List Value → Type 0)
+      → (p : Program) → (w : FunctionId → ℕ) → (code : CodeTable)
+      → (K : Claim {0, 0}) → (B : ℕ) → (φ : FunctionId → ℕ) → (A : Assumptions)
+      → Type 0
+  L3ModelL3R Admitted p w code K B φ A =
+    L3ModelR T Input Exec p w code K B φ A Admitted
+      IsBuiltFrom_φ TableAgree Handshake_code Handshake_ok Side NoResidualAbort
+      SequentialSubset Requires EnvLedger FairNonKilled RunOf
+
+  abbrev pub ConclL3R :
+      (Admitted : List Value → Type 0)
+      → (p : Program) → (w : FunctionId → ℕ) → (code : CodeTable)
+      → (K : Claim {0, 0}) → (B : ℕ) → (φ : FunctionId → ℕ) → (A : Assumptions)
+      → (exec : Exec) → (erun : ExecRun Input) → Type 0
+  ConclL3R Admitted p w code K B φ A exec erun =
+    T1ConclusionR T Input Exec p w code K B φ A Admitted
+      IsBuiltFrom_φ TableAgree Handshake_code Handshake_ok Side NoResidualAbort
+      SequentialSubset Requires EnvLedger FairNonKilled RunOf exec erun
+
+  abbrev pub theorem1_l3_R :
+      (Admitted : List Value → Type 0)
+      → (p : Program) → (w : FunctionId → ℕ) → (code : CodeTable)
+      → (K : Claim {0, 0}) → (B : ℕ) → (φ : FunctionId → ℕ) → (A : Assumptions)
+      → (hseq : SequentialSubset p)
+      → (L3m : L3ModelL3R Admitted p w code K B φ A)
+      → (H : HypL3R Admitted p w code K B φ A)
+      → (x : Input) → (exec : Exec) → (erun : ExecRun Input)
+      → Requires x
+      → RunOf exec x erun
+      → FairNonKilled erun
+      → Handshake_ok erun B
+      → EnvLedger erun exec B
+      → ConclL3R Admitted p w code K B φ A exec erun
+  theorem1_l3_R Admitted p w code K B φ A hseq L3m H x exec erun hreq hrun hfair hok hledger =
+    theorem1_restricted_R T Input Exec p w code K B φ A Admitted
+      IsBuiltFrom_φ TableAgree Handshake_code Handshake_ok Side NoResidualAbort
+      SequentialSubset Requires EnvLedger FairNonKilled RunOf
+      (l2model_l3 {p = p} {w = w} {B = B} {φ = φ} hseq) L3m H
+      x exec erun hreq hrun hfair hok hledger
+
+  abbrev pub theorem1_l3_toy_R :
+      (Admitted : List Value → Type 0)
+      → (p : Program) → (w : FunctionId → ℕ) → (code : CodeTable)
+      → (B : ℕ) → (φ : FunctionId → ℕ) → (A : Assumptions)
+      → (hseq : SequentialSubset p)
+      → (L3m : L3ModelL3R Admitted p w code K_toy B φ A)
+      → (H : HypToyL3R Admitted p w code B φ A)
+      → (x : Input) → (exec : Exec) → (erun : ExecRun Input)
+      → Requires x
+      → RunOf exec x erun
+      → FairNonKilled erun
+      → Handshake_ok erun B
+      → EnvLedger erun exec B
+      → ConclL3R Admitted p w code K_toy B φ A exec erun
+  theorem1_l3_toy_R Admitted p w code B φ A hseq L3m H x exec erun hreq hrun hfair hok hledger =
+    theorem1_restricted_closed_R T Input Exec p w code K_toy B φ A Admitted
+      IsBuiltFrom_φ TableAgree Handshake_code Handshake_ok Side NoResidualAbort
+      SequentialSubset Requires EnvLedger FairNonKilled RunOf
+      (l2model_l3 {p = p} {w = w} {B = B} {φ = φ} hseq) L3m H (λ i. K_toy)
+      x exec erun hreq hrun hfair hok hledger
+
+  -- ---- Leaf instantiation: the concrete non-vacuous T1 conclusion.
+
+  abbrev leafRowToyw :
+      (args : List Value) (h : PortNilArgs args)
+      → ResRow T toy_w port_leafBody zero args
+  leafRowToyw args h = record {
+    need = zero;
+    body = λ n hn. d_ret {g = zero} n ret0v;
+  }
+
+  abbrev leafResProofToyw :
+      (B : ℕ) → 64 ≤ B → ResProof T toy_w port_leafBody K_toy PortNilArgs B
+  leafResProofToyw B hB = record {
+    entry_le = omega;
+    row = leafRowToyw;
+    entry_need = λ args h. omega;
+  }
+
+  abbrev pub leaf_keep_toyw_R :
+      (B : ℕ) → 64 ≤ B → Keep_BR PortNilArgs leafProgram toy_w K_toy B
+  leaf_keep_toyw_R B hB inv hinv r runs =
+    has_res T {p = leafProgram} {w = toy_w} {code = port_leafBody}
+      {Admitted = PortNilArgs} {B = B}
+      leafInToyC (leafResProofToyw B hB) inv hinv r runs
+
+  abbrev pub leafWitnessR :
+      L3WitnessR T Input Exec leafProgram toy_w port_leafBody K_toy 64 toy_w usual_assumptions
+        PortNilArgs IsBuiltFrom_φ TableAgree Handshake_code Handshake_ok Side NoResidualAbort
+        SequentialSubset Requires EnvLedger FairNonKilled RunOf leafErun
+  leafWitnessR = record {
+    inv = leafInvR;
+    hinv = leafRequiresR;
+    run = (leafWitness T).run;
+    runs = (leafWitness T).runs;
+    explains = λ o tr hends. (leafWitness T).explains.same_ending o tr hends;
+  }
+
+  abbrev pub leafHypR_toy_from :
+      ((exec : Exec) → IsBuiltFrom_φ leafProgram exec toy_w toy_w 64)
+      → ((exec : Exec) → Handshake_code exec 64)
+      → NoResidualAbort K_toy leafProgram
+      → T1HypR_toy T Input Exec leafProgram toy_w port_leafBody K_toy 64 toy_w usual_assumptions
+          PortNilArgs IsBuiltFrom_φ TableAgree Handshake_code Handshake_ok Side NoResidualAbort
+          SequentialSubset Requires EnvLedger FairNonKilled RunOf
+  leafHypR_toy_from hbuilt hhand hnr = record {
+    in_toy = leafInToyC;
+    resproof = leafResProofNil T;
+    is_built = hbuilt;
+    table_agree = leafTableAgree;
+    handshake_code = hhand;
+    sequential = leafSequential;
+    total = leafTotal;
+    no_residual = hnr;
+    side_w = leafSide;
+  }
+
+  abbrev pub theorem1_leaf_toy_R :
+      ((exec : Exec) → IsBuiltFrom_φ leafProgram exec toy_w toy_w 64)
+      → ((exec : Exec) → Handshake_code exec 64)
+      → NoResidualAbort K_toy leafProgram
+      → ConclL3R PortNilArgs leafProgram toy_w port_leafBody K_toy 64 toy_w usual_assumptions
+          leafExec leafErun
+  theorem1_leaf_toy_R hbuilt hhand hnr =
+    theorem1_at_witness_toy_R T Input Exec leafProgram toy_w port_leafBody K_toy 64 toy_w
+      usual_assumptions PortNilArgs IsBuiltFrom_φ TableAgree Handshake_code Handshake_ok Side
+      NoResidualAbort SequentialSubset Requires EnvLedger FairNonKilled RunOf
+      (leafHypR_toy_from hbuilt hhand hnr) (λ i. K_toy) leafExec leafErun leafWitnessR
+      leafHandshakeOk leafEnvLedger
+
+  abbrev pub leafT1CoreR_from :
+      NoResidualAbort K_toy leafProgram
+      → T1CoreR T Input Exec leafProgram toy_w port_leafBody K_toy 64 toy_w usual_assumptions
+          PortNilArgs IsBuiltFrom_φ TableAgree Handshake_code Handshake_ok Side NoResidualAbort
+          SequentialSubset Requires EnvLedger FairNonKilled RunOf
+  leafT1CoreR_from hnr = record {
+    in_toy = leafInToyC;
+    resproof = leafResProofNil T;
+    has_res = has_res_HasRes_R T {p = leafProgram} {w = toy_w} {code = port_leafBody}
+      {Admitted = PortNilArgs} {B = 64};
+    sequential = leafSequential;
+    total = leafTotal;
+    no_residual = hnr;
+  }
+
+  -- The strongest concrete leaf corollary: only `NoResidualAbort K_toy leafProgram`
+  -- remains as a hypothesis.
+  abbrev pub theorem1_leaf_toy_R_core :
+      NoResidualAbort K_toy leafProgram
+      → ConclL3R PortNilArgs leafProgram toy_w port_leafBody K_toy 64 toy_w usual_assumptions
+          leafExec leafErun
+  theorem1_leaf_toy_R_core hnr =
+    theorem1_at_witness_core_R T Input Exec leafProgram toy_w port_leafBody K_toy 64 toy_w
+      usual_assumptions PortNilArgs IsBuiltFrom_φ TableAgree Handshake_code Handshake_ok Side
+      NoResidualAbort SequentialSubset Requires EnvLedger FairNonKilled RunOf
+      (leafT1CoreR_from hnr) leafExec leafErun leafWitnessR leafHandshakeOk leafEnvLedger
+
+  abbrev pub leaf_concl_inv_R :
+      (hnr : NoResidualAbort K_toy leafProgram)
+      → (theorem1_leaf_toy_R_core hnr).inv ≡ leafInvR
+  leaf_concl_inv_R hnr = refl
+
+  abbrev pub leaf_concl_run_R :
+      (hnr : NoResidualAbort K_toy leafProgram)
+      → (theorem1_leaf_toy_R_core hnr).run ≡ leafRun
+  leaf_concl_run_R hnr = refl
+
+  abbrev pub theorem1_leaf_toy_R_from_L3 :
+      (L3m : L3ModelL3R PortNilArgs leafProgram toy_w port_leafBody K_toy 64 toy_w
+          usual_assumptions)
+      → (H : HypToyL3R PortNilArgs leafProgram toy_w port_leafBody 64 toy_w usual_assumptions)
+      → ConclL3R PortNilArgs leafProgram toy_w port_leafBody K_toy 64 toy_w usual_assumptions
+          leafExec leafErun
+  theorem1_leaf_toy_R_from_L3 L3m H =
+    theorem1_l3_toy_R PortNilArgs leafProgram toy_w port_leafBody 64 toy_w usual_assumptions
+      leafSequential L3m H leafInput leafExec leafErun leafRequires leafRunOf leafFairNonKilled
+      leafHandshakeOk leafEnvLedger
+
+-- ---- Witness layer for Keep_BR: below the frame budget `Keep_BR` is empty.
+
+abbrev not_keep_BR_of_fault_run :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    {Admitted : List Value → Type 0}
+    {st : StackThread} {world : World} {s' : StackThread}
+    {step0 : StackStep p w B (live st world) (stack_fault s')}
+    → RequiresToyR Admitted inv
+    → Starts_B p inv (live st world)
+    → (K : Claim {0, 0}) → Keep_BR Admitted p w K B → ⊥
+not_keep_BR_of_fault_run {p = p} {w = w} {B = B} {inv = inv} {Admitted = Admitted}
+    {st = st} {world = world} {s' = s'} {step0 = step0} hinv hs K keep =
+  let r = faultRun p w B inv st world s' step0 in
+  let runs = faultRun_runs {p = p} {w = w} {B = B} {inv = inv}
+    {st = st} {world = world} {s' = s'} {step0 = step0} hs in
+  (keep inv hinv r runs).0 (suc zero) s' refl
+
+abbrev pub witness_fails_keep_BR :
+    {p : Program} {B : ℕ} {st : StackThread} {world : World}
+    {Admitted : List Value → Type 0}
+    (hinv : RequiresToyR Admitted mainInv)
+    (hs : Starts_B p mainInv (live st world))
+    (hB : B < 64)
+    → (K : Claim {0, 0}) → Keep_BR Admitted p toy_w K B → ⊥
+witness_fails_keep_BR {p = p} {B = B} {st = st} {world = world} {Admitted = Admitted}
+    hinv hs hB K keep =
+  not_keep_BR_of_fault_run {p = p} {w = toy_w} {B = B} {inv = mainInv}
+    {Admitted = Admitted} {st = st} {world = world}
+    {s' = faultThread p toy_w st (callee_of zero) [] u8c}
+    {step0 = root_fault_of_starts {p = p} {B = B} {st = st} {world = world} hs hB}
+    hinv hs K keep
+
+abbrev pub witness_fails_keep_BR_leaf :
+    (B : ℕ) → B < 64 → (K : Claim {0, 0})
+    → Keep_BR PortNilArgs leafProgram toy_w K B → ⊥
+witness_fails_keep_BR_leaf B hB K keep =
+  witness_fails_keep_BR {p = leafProgram} {B = B} {st = st0} {world = worldEmpty}
+    {Admitted = PortNilArgs} leafRequiresR leafStarts hB K keep

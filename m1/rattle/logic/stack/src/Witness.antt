@@ -56,13 +56,13 @@ ret0vW = int u8 (pos zero)
 abbrev toyResult : Concrete
 toyResult = scalar (Ty.int u8)
 
-abbrev mainCallee : Callee
+abbrev pub mainCallee : Callee
 mainCallee = record { id = zero; generic_args = [] }
 
-abbrev mainInv : Invocation
+abbrev pub mainInv : Invocation
 mainInv = call mainCallee [] toyResult
 
-abbrev mainInv_toy : RequiresToy mainInv
+abbrev pub mainInv_toy : RequiresToy mainInv
 mainInv_toy = (refl, refl, tt, refl)
 
 -- The witness code table: main (and every toy id) is `reserve for_frame; ret 0`.
@@ -126,7 +126,7 @@ start_awake inv impossible {th = th} {world = world} eq = absurd (no_none_some e
 
 -- ---- (i) Root calls_fault.
 
-abbrev faultThread :
+abbrev pub faultThread :
     (p : Program) (w : FunctionId → ℕ) (st : StackThread)
     (callee : Callee) (args : List Value) (result : Concrete) → StackThread
 faultThread p w st callee args result = record {
@@ -191,7 +191,7 @@ root_calls_step {p = p} {w = w} {B = B} {callee = callee} {args = args} {result 
     (subst (λ th. StackStep p w B (live (record st { thread = th }) world)
         (live (callsThread p w st callee args result) world)) (sym hthread) base)
 
-abbrev root_fault_of_starts :
+abbrev pub root_fault_of_starts :
     {p : Program} {B : ℕ} {st : StackThread} {world : World}
     (hs : Starts_B p mainInv (live st world))
     (hB : B < 64)
@@ -221,7 +221,7 @@ faultStepB step0 zero = actual step0
 faultStepB step0 (suc zero) = stutter
 faultStepB step0 (suc (suc t)) = stutter
 
-abbrev faultRun :
+abbrev pub faultRun :
     (p : Program) (w : FunctionId → ℕ) (B : ℕ) (inv : Invocation)
     (st : StackThread) (world : World) (s' : StackThread)
     (step0 : StackStep p w B (live st world) (stack_fault s'))
@@ -258,7 +258,7 @@ abbrev faultRun_starts :
     → Starts_B p inv ((faultRun p w B inv st world s' step0).state zero)
 faultRun_starts hs = hs
 
-abbrev faultRun_runs :
+abbrev pub faultRun_runs :
     {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
     {st : StackThread} {world : World} {s' : StackThread}
     {step0 : StackStep p w B (live st world) (stack_fault s')}

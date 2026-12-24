@@ -29,7 +29,7 @@ from std.Path use ◌≡◌, sym, subst, ◌∙◌
 
 -- L2Model at the L3 definitions: `TableAgree` plus `main_defined` from
 -- `SequentialSubset` transfers `w zero ≤ B` to `φ zero ≤ B`.
-abbrev l2model_l3 :
+abbrev pub l2model_l3 :
     {p : Program} {w : FunctionId → ℕ} {B : ℕ}
     {φ : FunctionId → ℕ}
     → (hseq : SequentialSubset p)
