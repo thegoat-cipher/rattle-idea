@@ -1,0 +1,70 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- RQ1 M1 candidate: allowance as a pile of whole ghost cells.
+-- A budget of `n` is `n` distinct whole cells (names 0 .. n-1) each holding 0.
+-- Spending only weakens the pile (drops the highest cells); no trusted law can
+-- conjure the dropped cells back, so no free restore entailment exists.
+
+mod Allow {𝓁} where
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌-◌
+from RattleAssertions.Assertion {𝓁} use Assertion, Resources, upd, ◌∗◌, ◌⊢◌
+from RattleAssertions.Ghost {𝓁} use Table, each_below, variable
+from RattleAssertions.Shares use whole
+from RattleSep.Places.Runs {𝓁} use each_append, each_cut
+from RattleSpecs.Proofs.SepAssertion {𝓁} use along, second, unchanged, ◌⨾◌
+
+mod _ ⦃R : Resources⦄ where
+  -- The allowance of one thread: `n` distinct whole cells at names `0 .. n-1`.
+  abbrev pub Allow : Table ℕ → ℕ → Assertion
+  Allow T n = each_below n (λ i. variable T i whole zero)
+
+  -- Drop `w` cells from a pile of `m`. The recursion consumes the guard `w ≤ m`.
+  drop_cells : (P : ℕ → Assertion) (m w : ℕ)
+      → w ≤ m
+      → each_below m P ⊢ each_below (m - w) P
+  drop_cells P m zero le =
+    along (λ x. each_below x P) (omega)
+  drop_cells P zero (suc w) le = absurd (omega le)
+  drop_cells P (suc m) (suc w) le =
+    second (P m) ⨾ drop_cells P m w (omega le)
+      ⨾ along (λ x. each_below x P) (omega)
+
+  -- Spend `w` of an allowance `m`, guarded by `w ≤ m`. The term weakens the pile
+  -- from `m` cells to `m - w` cells by dropping the top `w` cells; there is no
+  -- strengthening law, so the converse (`Allow T (m - w) ⊢ upd (Allow T m)`) is
+  -- not derivable from the trusted primitive `change` (which only rewrites a cell's
+  -- value at its fixed name).
+  pub allow_spend :
+      (T : Table ℕ) {m w : ℕ}
+      → w ≤ m
+      → Allow T m ⊢ upd (Allow T (m - w))
+  allow_spend T {m} {w} le =
+    let P : ℕ → Assertion = λ i. variable T i whole zero in
+    drop_cells P m w le ⨾ unchanged
+
+  -- The top `w` cells of a budget whose active part is `k` (cells k .. k+w-1).
+  -- This is the caller's saved frame: it is produced by `allow_split`, kept across
+  -- the callee, and consumed by `allow_rejoin`; without holding it the higher cells
+  -- cannot be rebuilt.
+  abbrev pub Top : Table ℕ → ℕ → ℕ → Assertion
+  Top T k w = each_below w (λ j. variable T (k + j) whole zero)
+
+  -- Split `w` cells off the top of an allowance `m`, guarded by `w ≤ m`.
+  pub allow_split :
+      (T : Table ℕ) {m w : ℕ}
+      → w ≤ m
+      → Allow T m ⊢ upd (Allow T (m - w) ∗ Top T (m - w) w)
+  allow_split T {m} {w} le =
+    let P : ℕ → Assertion = λ i. variable T i whole zero in
+    along {x = m} {y = (m - w) + w} (λ n. each_below n P) (omega le)
+      ⨾ each_cut (m - w) w P
+      ⨾ unchanged
+
+  -- Rejoin a saved top slice `w` onto an active allowance `k`.
+  pub allow_rejoin :
+      (T : Table ℕ) {k w : ℕ}
+      → Allow T k ∗ Top T k w ⊢ Allow T (k + w)
+  allow_rejoin T {k} {w} =
+    let P : ℕ → Assertion = λ i. variable T i whole zero in
+    each_append k w P

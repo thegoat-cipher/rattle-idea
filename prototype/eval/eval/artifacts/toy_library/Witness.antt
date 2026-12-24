@@ -1,0 +1,625 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- RQ1 M1 witness (first-actions §2, mechanized): the toy "main is ret 0" program
+-- whose root frame weight F = toy_w 0 = 64 exceeds the budget B.
+--   (i)  from a root start state, the first actual StackStep is `calls_fault`,
+--        reaching `stack_fault` at time 1; a fair `RunB` does this and is a `Runs_B`.
+--   (ii) at B < 64 no `ResProof` exists (`entry_le` fails); at B >= 64 codeW has one,
+--        so the threshold is exactly F.
+--   (iii) explicit abort analogue: an abort-stack_overflow tree states `halts` to
+--        `halted (aborted stack_overflow)`, defeats `NoStackAbort`, and admits no `Res`.
+
+mod Witness {𝓁} where
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌<◌, ◌-◌
+from RattleAssertions.Assertion {𝓁} use Resources
+from RattleAssertions.Ghost {𝓁} use Table
+from RattleDenotation.Operations use Builtin, Call, Invocation, Op, abort, call, for_frame, reserve
+from RattleDenotation.Platform use Event
+from RattleDenotation.Program use Program, enter
+from RattleGuarantees.Guarantee use Claim
+from RattleIntegers.Integer use pos
+from RattleLanguage.Syntax use AbortKind, FunctionId, Ty, stack_overflow, u8
+from RattleLanguage.Types use Concrete, scalar
+from RattleLanguage.Value use Callee, Value, int
+from RattleMachine.History use empty_history
+from RattleMachine.Machine use
+    Outcome, State, aborted, ending, faulted, halted, is_asleep, running, start
+from RattleMachine.Statics use Placement, initial_memory
+from RattleMachine.Thread use Caller, Computation, Thread, at_node, new_thread
+from RattleMachine.World use World
+from RattleMemory.Memory use Memory
+from RattleMemory.Result use Result, done, impossible, undefined
+from RattleStack.ResJudge {𝓁} use
+    CodeTable, Res, ResProof, ResRow, d_call, d_choose, d_reserve, d_ret
+from RattleStack.StackMachine use
+    ActiveFrame, FairB, IsMove, Keep_B, Live, NoStackAbort, NoStackFault, RequiresToy, RunB, Runs_B,
+    StackState, StackStep, StackThread, Starts_B, StepB, ToyArgs, actual, calls, calls_fault, halts,
+    live, no_none_some, reserves, stack_fault, step_kind, stutter
+from RattleStack.Toy {𝓁} use
+    InToy, K_toy, ToyCode, ToyId, frame, node_tag, res_root, res_root_eq, ret0, tc_frame, tc_ret, toy_w
+from RattleTrees.Node use Node, choose, fin, op, ret, ◌⊕◌
+from RattleTrees.Proofs.Tree use root-node
+from RattleTrees.Tree use Tree, node, pure, root
+from std.Bool use Bool, false, true
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- Local copies of the toy shapes (so the witness does not depend on Toy's
+-- private cases).
+
+abbrev ret0vW : Value
+ret0vW = int u8 (pos zero)
+
+abbrev toyResult : Concrete
+toyResult = scalar (Ty.int u8)
+
+abbrev mainCallee : Callee
+mainCallee = record { id = zero; generic_args = [] }
+
+abbrev mainInv : Invocation
+mainInv = call mainCallee [] toyResult
+
+abbrev mainInv_toy : RequiresToy mainInv
+mainInv_toy = (refl, refl, tt, refl)
+
+-- The witness code table: main (and every toy id) is `reserve for_frame; ret 0`.
+abbrev codeW : CodeTable
+codeW _ _ = frame ret0
+
+abbrev codeW_toy : (g : FunctionId) (args : List Value) → ToyId g → ToyCode (codeW g args)
+codeW_toy g args _ = tc_frame tc_ret
+
+-- ---- Roots, starts and record eta.
+
+abbrev record_eta : {st : StackThread}
+    → record { thread = st.thread; frames = st.frames; used = st.used } ≡ st
+record_eta = refl
+
+abbrev first_thread : State → Option Thread
+first_thread (running (t ∷ rest) world) = some t
+first_thread (running [] world) = none
+first_thread (halted o tr) = none
+
+abbrev state_tag : State → ℕ
+state_tag (running t w) = zero
+state_tag (halted o tr) = suc zero
+
+abbrev some_is : {A : Type 0} → A → Option A → Type 0
+some_is x (some y) = x ≡ y
+some_is x none = ⊥
+
+abbrev some_inj : {A : Type 0} {x y : A} → some x ≡ some y → x ≡ y
+some_inj {x = x} p = subst (some_is x) p refl
+
+abbrev start_thread_eq :
+    (inv : Invocation) (r : Result Memory) {th : Thread} {world : World}
+    → start inv r ≡ some (running (th ∷ []) world)
+    → th ≡ new_thread inv
+start_thread_eq inv (done memory) {th = th} {world = world} eq =
+  sym (some_inj (ap first_thread (some_inj eq)))
+start_thread_eq inv undefined {th = th} {world = world} eq =
+  let hs : halted faulted [] ≡ running (th ∷ []) world = some_inj eq in
+  absurd (omega (ap state_tag hs))
+start_thread_eq inv impossible {th = th} {world = world} eq = absurd (no_none_some eq)
+
+abbrev state_awake : State → Bool
+state_awake (running _ w) = is_asleep w zero
+state_awake (halted _ _) = true
+
+abbrev start_awake :
+    (inv : Invocation) (r : Result Memory) {th : Thread} {world : World}
+    → start inv r ≡ some (running (th ∷ []) world)
+    → is_asleep world zero ≡ false
+start_awake inv (done memory) {th = th} {world = world} eq =
+  let hs : running [ new_thread inv ]
+        (record { memory = memory; history = empty_history; sleepers = []; trace = [] })
+      ≡ running (th ∷ []) world = some_inj eq in
+  let ha : false ≡ is_asleep world zero = ap state_awake hs in
+  sym ha
+start_awake inv undefined {th = th} {world = world} eq =
+  let hs : halted faulted [] ≡ running (th ∷ []) world = some_inj eq in
+  absurd (omega (ap state_tag hs))
+start_awake inv impossible {th = th} {world = world} eq = absurd (no_none_some eq)
+
+-- ---- (i) Root calls_fault.
+
+abbrev faultThread :
+    (p : Program) (w : FunctionId → ℕ) (st : StackThread)
+    (callee : Callee) (args : List Value) (result : Concrete) → StackThread
+faultThread p w st callee args result = record {
+  thread = at_node (root (enter p (call callee args result))) (pure ∷ []);
+  frames = (callee.id, w callee.id) ∷ st.frames;
+  used = st.used + w callee.id;
+}
+
+abbrev root_fault_step :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ}
+    {callee : Callee} {args : List Value} {result : Concrete}
+    {st : StackThread} {world : World}
+    (hthread : st.thread ≡ new_thread (call callee args result))
+    (hused : st.used ≡ zero)
+    (hover : B < w callee.id)
+    (hawake : is_asleep world zero ≡ false)
+    → StackStep p w B (live st world)
+        (stack_fault (faultThread p w st callee args result))
+root_fault_step {p = p} {w = w} {B = B} {callee = callee} {args = args} {result = result}
+    {st = st} {world = world} hthread hused hover hawake =
+  let over : B < st.used + w callee.id = omega (hused, hover) in
+  let base : StackStep p w B
+      (live (record st { thread = new_thread (call callee args result) }) world)
+      (stack_fault (faultThread p w st callee args result)) =
+    calls_fault {st = st} {world = world} callee args result pure [] over hawake in
+  let e : live (record st { thread = st.thread }) world ≡ live st world =
+    ap (λ s. live s world) record_eta in
+  subst (λ s. StackStep p w B s (stack_fault (faultThread p w st callee args result))) e
+    (subst (λ th. StackStep p w B (live (record st { thread = th }) world)
+        (stack_fault (faultThread p w st callee args result))) (sym hthread) base)
+
+-- Root `calls` step (used by the explicit-abort run).
+abbrev callsThread :
+    (p : Program) (w : FunctionId → ℕ) (st : StackThread)
+    (callee : Callee) (args : List Value) (result : Concrete) → StackThread
+callsThread p w st callee args result = record {
+  thread = at_node (root (enter p (call callee args result))) (pure ∷ []);
+  frames = (callee.id, w callee.id) ∷ st.frames;
+  used = st.used + w callee.id;
+}
+
+abbrev root_calls_step :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ}
+    {callee : Callee} {args : List Value} {result : Concrete}
+    {st : StackThread} {world : World}
+    (hthread : st.thread ≡ new_thread (call callee args result))
+    (hused : st.used ≡ zero)
+    (hle : w callee.id ≤ B)
+    (hawake : is_asleep world zero ≡ false)
+    → StackStep p w B (live st world)
+        (live (callsThread p w st callee args result) world)
+root_calls_step {p = p} {w = w} {B = B} {callee = callee} {args = args} {result = result}
+    {st = st} {world = world} hthread hused hle hawake =
+  let le : st.used + w callee.id ≤ B = omega (hused, hle) in
+  let base : StackStep p w B
+      (live (record st { thread = new_thread (call callee args result) }) world)
+      (live (callsThread p w st callee args result) world) =
+    calls {st = st} {world = world} callee args result pure [] le hawake in
+  let e : live (record st { thread = st.thread }) world ≡ live st world =
+    ap (λ s. live s world) record_eta in
+  subst (λ s. StackStep p w B s (live (callsThread p w st callee args result) world)) e
+    (subst (λ th. StackStep p w B (live (record st { thread = th }) world)
+        (live (callsThread p w st callee args result) world)) (sym hthread) base)
+
+abbrev root_fault_of_starts :
+    {p : Program} {B : ℕ} {st : StackThread} {world : World}
+    (hs : Starts_B p mainInv (live st world))
+    (hB : B < 64)
+    → StackStep p toy_w B (live st world)
+        (stack_fault (faultThread p toy_w st mainCallee [] toyResult))
+root_fault_of_starts {p = p} {B = B} {st = st} {world = world} hs hB =
+  let hthread : st.thread ≡ new_thread mainInv =
+    start_thread_eq mainInv (initial_memory p hs.0) hs.3 in
+  let hused : st.used ≡ zero = hs.2 in
+  let hawake : is_asleep world zero ≡ false = start_awake mainInv (initial_memory p hs.0) hs.3 in
+  root_fault_step {callee = mainCallee} {args = []} {result = toyResult}
+    hthread hused hB hawake
+
+-- ---- A run that faults at time 1 and stutters forever after.
+
+abbrev faultState : (st : StackThread) (world : World) (s' : StackThread) → ℕ → StackState
+faultState st world s' zero = live st world
+faultState st world s' (suc zero) = stack_fault s'
+faultState st world s' (suc (suc _)) = stack_fault s'
+
+abbrev faultStepB :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ}
+    {st : StackThread} {world : World} {s' : StackThread}
+    (step0 : StackStep p w B (live st world) (stack_fault s'))
+    → (t : ℕ) → StepB p w B (faultState st world s' t) (faultState st world s' (suc t))
+faultStepB step0 zero = actual step0
+faultStepB step0 (suc zero) = stutter
+faultStepB step0 (suc (suc t)) = stutter
+
+abbrev faultRun :
+    (p : Program) (w : FunctionId → ℕ) (B : ℕ) (inv : Invocation)
+    (st : StackThread) (world : World) (s' : StackThread)
+    (step0 : StackStep p w B (live st world) (stack_fault s'))
+    → RunB p w B inv
+faultRun p w B inv st world s' step0 = record {
+  state = faultState st world s';
+  step = faultStepB step0;
+}
+
+abbrev faultFair :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    {st : StackThread} {world : World} {s' : StackThread}
+    {step0 : StackStep p w B (live st world) (stack_fault s')}
+    → FairB (faultRun p w B inv st world s' step0)
+faultFair {p = p} {w = w} {B = B} {inv = inv} {st = st} {world = world} {s' = s'}
+    {step0 = step0} = record {
+  to_thread = λ now. elim now as
+      (λ k. (later : ℕ) × (k ≤ later)
+        × ((s : StackState) → (faultRun p w B inv st world s' step0).state later ≡ s
+            → Live s → IsMove ((faultRun p w B inv st world s' step0).step later))) [
+    | zero ↦ (zero, omega, λ s e hl. tt)
+    | suc zero ↦ (suc zero, omega, λ s e hl.
+        absurd (subst (λ x. Live x) (sym e) hl))
+    | suc (suc n) ↦ (suc (suc n), omega, λ s e hl.
+        absurd (subst (λ x. Live x) (sym e) hl))
+  ];
+}
+
+abbrev faultRun_starts :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    {st : StackThread} {world : World} {s' : StackThread}
+    {step0 : StackStep p w B (live st world) (stack_fault s')}
+    → Starts_B p inv (live st world)
+    → Starts_B p inv ((faultRun p w B inv st world s' step0).state zero)
+faultRun_starts hs = hs
+
+abbrev faultRun_runs :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    {st : StackThread} {world : World} {s' : StackThread}
+    {step0 : StackStep p w B (live st world) (stack_fault s')}
+    → Starts_B p inv (live st world)
+    → Runs_B p w B inv (faultRun p w B inv st world s' step0)
+faultRun_runs {p = p} {w = w} {B = B} {inv = inv} {st = st} {world = world}
+    {s' = s'} {step0 = step0} hs =
+  (faultRun_starts {p = p} {w = w} {B = B} {inv = inv} {st = st} {world = world}
+     {s' = s'} {step0 = step0} hs,
+   faultFair {p = p} {w = w} {B = B} {inv = inv} {st = st} {world = world}
+     {s' = s'} {step0 = step0})
+
+abbrev faultRun_faults :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    {st : StackThread} {world : World} {s' : StackThread}
+    {step0 : StackStep p w B (live st world) (stack_fault s')}
+    → (faultRun p w B inv st world s' step0).state (suc zero) ≡ stack_fault s'
+faultRun_faults = refl
+
+abbrev faultRun_no_stack_fault_impossible :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    {st : StackThread} {world : World} {s' : StackThread}
+    {step0 : StackStep p w B (live st world) (stack_fault s')}
+    → NoStackFault (faultRun p w B inv st world s' step0) → ⊥
+faultRun_no_stack_fault_impossible {s' = s'} nf = nf (suc zero) s' refl
+
+abbrev not_keep_B_of_fault_run :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    {st : StackThread} {world : World} {s' : StackThread}
+    {step0 : StackStep p w B (live st world) (stack_fault s')}
+    → RequiresToy inv
+    → Starts_B p inv (live st world)
+    → (K : Claim {0, 0}) → Keep_B p w K B → ⊥
+not_keep_B_of_fault_run {p = p} {w = w} {B = B} {inv = inv}
+    {st = st} {world = world} {s' = s'} {step0 = step0} hinv hs K keep =
+  let r = faultRun p w B inv st world s' step0 in
+  let runs = faultRun_runs {p = p} {w = w} {B = B} {inv = inv}
+    {st = st} {world = world} {s' = s'} {step0 = step0} hs in
+  (keep inv hinv r runs).0 (suc zero) s' refl
+
+-- ---- The concrete witness at B < 64.
+
+abbrev witness_step :
+    {p : Program} {B : ℕ} {st : StackThread} {world : World}
+    (hs : Starts_B p mainInv (live st world))
+    (hB : B < 64)
+    → StackStep p toy_w B (live st world)
+        (stack_fault (faultThread p toy_w st mainCallee [] toyResult))
+witness_step hs hB = root_fault_of_starts hs hB
+
+abbrev witness_run :
+    {p : Program} {B : ℕ} {st : StackThread} {world : World}
+    (hs : Starts_B p mainInv (live st world))
+    (hB : B < 64)
+    → RunB p toy_w B mainInv
+witness_run {p = p} {B = B} {st = st} {world = world} hs hB =
+  faultRun p toy_w B mainInv st world
+    (faultThread p toy_w st mainCallee [] toyResult)
+    (witness_step hs hB)
+
+abbrev witness_run_runs :
+    {p : Program} {B : ℕ} {st : StackThread} {world : World}
+    (hs : Starts_B p mainInv (live st world))
+    (hB : B < 64)
+    → Runs_B p toy_w B mainInv (witness_run hs hB)
+witness_run_runs {p = p} {B = B} {st = st} {world = world} hs hB =
+  faultRun_runs {p = p} {w = toy_w} {B = B} {inv = mainInv}
+    {st = st} {world = world} {s' = faultThread p toy_w st mainCallee [] toyResult}
+    {step0 = witness_step hs hB} hs
+
+abbrev witness_reaches_fault :
+    {p : Program} {B : ℕ} {st : StackThread} {world : World}
+    (hs : Starts_B p mainInv (live st world))
+    (hB : B < 64)
+    → (witness_run {p = p} {B = B} {st = st} {world = world} hs hB).state (suc zero)
+        ≡ stack_fault (faultThread p toy_w st mainCallee [] toyResult)
+witness_reaches_fault {p = p} {B = B} {st = st} {world = world} hs hB = refl
+
+abbrev witness_fails_keep_B :
+    {p : Program} {B : ℕ} {st : StackThread} {world : World}
+    (hs : Starts_B p mainInv (live st world))
+    (hB : B < 64)
+    → (K : Claim {0, 0}) → Keep_B p toy_w K B → ⊥
+witness_fails_keep_B {p = p} {B = B} {st = st} {world = world} hs hB K keep =
+  not_keep_B_of_fault_run {p = p} {w = toy_w} {B = B} {inv = mainInv}
+    {st = st} {world = world}
+    {s' = faultThread p toy_w st mainCallee [] toyResult}
+    {step0 = witness_step hs hB} mainInv_toy hs K keep
+
+-- ---- (iii) Explicit `abort stack_overflow` analogue.
+
+-- The tree `abort stack_overflow` (no continuation is reachable: its answer is `⊥`).
+abbrev abortTree : Tree (Op ⊕ Call) Value
+abortTree = node (op (inl (abort stack_overflow)) λ _. ret0)
+
+abbrev codeAbort : CodeTable
+codeAbort _ _ = abortTree
+
+abbrev abort_step :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ}
+    {st : StackThread} {world : World}
+    {next : ⊥ → Computation} {callers : List Caller}
+    (hthread : st.thread ≡ at_node (op (inl (abort stack_overflow)) next) callers)
+    (hawake : is_asleep world zero ≡ false)
+    → StackStep p w B (live st world)
+        (StackState.halted (aborted stack_overflow) world.trace)
+abort_step {p = p} {w = w} {B = B} {st = st} {world = world}
+    {next = next} {callers = callers} hthread hawake =
+  let srcThread : Thread = at_node (op (inl (abort stack_overflow)) next) callers in
+  let base : StackStep p w B
+      (live (record st { thread = srcThread }) world)
+      (StackState.halted (aborted stack_overflow) world.trace) =
+    halts {st = record st { thread = srcThread }} {world = world}
+      {outcome = aborted stack_overflow} refl hawake in
+  let e : live (record st { thread = st.thread }) world ≡ live st world =
+    ap (λ s. live s world) record_eta in
+  subst (λ s. StackStep p w B s (StackState.halted (aborted stack_overflow) world.trace)) e
+    (subst (λ th. StackStep p w B (live (record st { thread = th }) world)
+        (StackState.halted (aborted stack_overflow) world.trace)) (sym hthread) base)
+
+abbrev abortState : (st st1 : StackThread) (world : World) → ℕ → StackState
+abortState st st1 world zero = live st world
+abortState st st1 world (suc zero) = live st1 world
+abortState st st1 world (suc (suc n)) =
+  StackState.halted (aborted stack_overflow) world.trace
+
+abbrev abortStepB :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ}
+    {st st1 : StackThread} {world : World}
+    (step0 : StackStep p w B (live st world) (live st1 world))
+    (step1 : StackStep p w B (live st1 world)
+      (StackState.halted (aborted stack_overflow) world.trace))
+    → (t : ℕ) → StepB p w B (abortState st st1 world t) (abortState st st1 world (suc t))
+abortStepB step0 step1 zero = actual step0
+abortStepB step0 step1 (suc zero) = actual step1
+abortStepB step0 step1 (suc (suc n)) = stutter
+
+abbrev abortRun :
+    (p : Program) (w : FunctionId → ℕ) (B : ℕ) (inv : Invocation)
+    (st st1 : StackThread) (world : World)
+    (step0 : StackStep p w B (live st world) (live st1 world))
+    (step1 : StackStep p w B (live st1 world)
+      (StackState.halted (aborted stack_overflow) world.trace))
+    → RunB p w B inv
+abortRun p w B inv st st1 world step0 step1 = record {
+  state = abortState st st1 world;
+  step = abortStepB step0 step1;
+}
+
+abbrev abortFair :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    {st st1 : StackThread} {world : World}
+    {step0 : StackStep p w B (live st world) (live st1 world)}
+    {step1 : StackStep p w B (live st1 world)
+      (StackState.halted (aborted stack_overflow) world.trace)}
+    → FairB (abortRun p w B inv st st1 world step0 step1)
+abortFair {p = p} {w = w} {B = B} {inv = inv} {st = st} {st1 = st1} {world = world}
+    {step0 = step0} {step1 = step1} = record {
+  to_thread = λ now. elim now as
+      (λ k. (later : ℕ) × (k ≤ later)
+        × ((s : StackState) → (abortRun p w B inv st st1 world step0 step1).state later ≡ s
+            → Live s → IsMove ((abortRun p w B inv st st1 world step0 step1).step later))) [
+    | zero ↦ (zero, omega, λ s e hl. tt)
+    | suc zero ↦ (suc zero, omega, λ s e hl. tt)
+    | suc (suc n) ↦ (suc (suc n), omega, λ s e hl.
+        absurd (subst (λ x. Live x) (sym e) hl))
+  ];
+}
+
+abbrev abortRun_runs :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    {st st1 : StackThread} {world : World}
+    {step0 : StackStep p w B (live st world) (live st1 world)}
+    {step1 : StackStep p w B (live st1 world)
+      (StackState.halted (aborted stack_overflow) world.trace)}
+    → Starts_B p inv (live st world)
+    → Runs_B p w B inv (abortRun p w B inv st st1 world step0 step1)
+abortRun_runs {p = p} {w = w} {B = B} {inv = inv} {st = st} {st1 = st1} {world = world}
+    {step0 = step0} {step1 = step1} hs =
+  (hs, abortFair {p = p} {w = w} {B = B} {inv = inv} {st = st} {st1 = st1} {world = world}
+        {step0 = step0} {step1 = step1})
+
+abbrev abortRun_aborts :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    {st st1 : StackThread} {world : World}
+    {step0 : StackStep p w B (live st world) (live st1 world)}
+    {step1 : StackStep p w B (live st1 world)
+      (StackState.halted (aborted stack_overflow) world.trace)}
+    → (abortRun p w B inv st st1 world step0 step1).state (suc (suc zero))
+        ≡ StackState.halted (aborted stack_overflow) world.trace
+abortRun_aborts = refl
+
+-- The two-step root run: `calls` into `main`, then the explicit abort node halts.
+abbrev witness_abort_run :
+    {p : Program} {B : ℕ} {st : StackThread} {world : World}
+    (hs : Starts_B p mainInv (live st world))
+    (hB : 64 ≤ B)
+    (henter : enter p mainInv ≡ abortTree)
+    → RunB p toy_w B mainInv
+witness_abort_run {p = p} {B = B} {st = st} {world = world} hs hB henter =
+  let hthread : st.thread ≡ new_thread mainInv =
+    start_thread_eq mainInv (initial_memory p hs.0) hs.3 in
+  let hused : st.used ≡ zero = hs.2 in
+  let hawake : is_asleep world zero ≡ false =
+    start_awake mainInv (initial_memory p hs.0) hs.3 in
+  let step0 : StackStep p toy_w B (live st world)
+      (live (callsThread p toy_w st mainCallee [] toyResult) world) =
+    root_calls_step {callee = mainCallee} {args = []} {result = toyResult}
+      hthread hused hB hawake in
+  let abortSt : StackThread = callsThread p toy_w st mainCallee [] toyResult in
+  let hroot : at_node (root abortTree) (pure ∷ [])
+      ≡ at_node (op (inl (abort stack_overflow)) (λ _. ret0)) (pure ∷ []) =
+    ap (λ nd. at_node nd (pure ∷ []))
+      (root-node (op (inl (abort stack_overflow)) (λ _. ret0))) in
+  let hthread_abort : abortSt.thread
+      ≡ at_node (op (inl (abort stack_overflow)) (λ _. ret0)) (pure ∷ []) =
+    (ap (λ t. at_node (root t) (pure ∷ [])) henter) ∙ hroot in
+  let step1 : StackStep p toy_w B (live abortSt world)
+      (StackState.halted (aborted stack_overflow) world.trace) =
+    abort_step {st = abortSt} {world = world} {next = λ _. ret0} {callers = pure ∷ []}
+      hthread_abort hawake in
+  abortRun p toy_w B mainInv st abortSt world step0 step1
+
+abbrev witness_abort_runs :
+    {p : Program} {B : ℕ} {st : StackThread} {world : World}
+    (hs : Starts_B p mainInv (live st world))
+    (hB : 64 ≤ B)
+    (henter : enter p mainInv ≡ abortTree)
+    → Runs_B p toy_w B mainInv
+        (witness_abort_run {p = p} {B = B} {st = st} {world = world} hs hB henter)
+witness_abort_runs {p = p} {B = B} {st = st} {world = world} hs hB henter =
+  let hthread : st.thread ≡ new_thread mainInv =
+    start_thread_eq mainInv (initial_memory p hs.0) hs.3 in
+  let hused : st.used ≡ zero = hs.2 in
+  let hawake : is_asleep world zero ≡ false =
+    start_awake mainInv (initial_memory p hs.0) hs.3 in
+  let step0 : StackStep p toy_w B (live st world)
+      (live (callsThread p toy_w st mainCallee [] toyResult) world) =
+    root_calls_step {callee = mainCallee} {args = []} {result = toyResult}
+      hthread hused hB hawake in
+  let abortSt : StackThread = callsThread p toy_w st mainCallee [] toyResult in
+  let hroot : at_node (root abortTree) (pure ∷ [])
+      ≡ at_node (op (inl (abort stack_overflow)) (λ _. ret0)) (pure ∷ []) =
+    ap (λ nd. at_node nd (pure ∷ []))
+      (root-node (op (inl (abort stack_overflow)) (λ _. ret0))) in
+  let hthread_abort : abortSt.thread
+      ≡ at_node (op (inl (abort stack_overflow)) (λ _. ret0)) (pure ∷ []) =
+    (ap (λ t. at_node (root t) (pure ∷ [])) henter) ∙ hroot in
+  let step1 : StackStep p toy_w B (live abortSt world)
+      (StackState.halted (aborted stack_overflow) world.trace) =
+    abort_step {st = abortSt} {world = world} {next = λ _. ret0} {callers = pure ∷ []}
+      hthread_abort hawake in
+  abortRun_runs {p = p} {w = toy_w} {B = B} {inv = mainInv} {st = st} {st1 = abortSt}
+    {world = world} {step0 = step0} {step1 = step1} hs
+
+abbrev witness_abort_reaches :
+    {p : Program} {B : ℕ} {st : StackThread} {world : World}
+    (hs : Starts_B p mainInv (live st world))
+    (hB : 64 ≤ B)
+    (henter : enter p mainInv ≡ abortTree)
+    → (witness_abort_run {p = p} {B = B} {st = st} {world = world} hs hB henter).state
+        (suc (suc zero)) ≡ StackState.halted (aborted stack_overflow) world.trace
+witness_abort_reaches {p = p} {B = B} {st = st} {world = world} hs hB henter = refl
+
+abbrev witness_abort_fails_no_stack_abort :
+    {p : Program} {B : ℕ} {st : StackThread} {world : World}
+    (hs : Starts_B p mainInv (live st world))
+    (hB : 64 ≤ B)
+    (henter : enter p mainInv ≡ abortTree)
+    → NoStackAbort {p = p} {w = toy_w} {B = B} {inv = mainInv}
+        (witness_abort_run {p = p} {B = B} {st = st} {world = world} hs hB henter) → ⊥
+witness_abort_fails_no_stack_abort {p = p} {B = B} {st = st} {world = world} hs hB henter nsa =
+  nsa (suc (suc zero)) world.trace refl
+
+abbrev witness_abort_fails_keep_B :
+    {p : Program} {B : ℕ} {st : StackThread} {world : World}
+    (hs : Starts_B p mainInv (live st world))
+    (hB : 64 ≤ B)
+    (henter : enter p mainInv ≡ abortTree)
+    → (K : Claim {0, 0}) → Keep_B p toy_w K B → ⊥
+witness_abort_fails_keep_B {p = p} {B = B} {st = st} {world = world} hs hB henter K keep =
+  (keep mainInv mainInv_toy
+    (witness_abort_run {p = p} {B = B} {st = st} {world = world} hs hB henter)
+    (witness_abort_runs {p = p} {B = B} {st = st} {world = world} hs hB henter)).1
+    (suc (suc zero)) world.trace refl
+
+-- ---- (ii) No ResProof below F = 64; exactly one at B >= 64.
+
+mod _ ⦃R : Resources⦄ (T : Table ℕ) where
+
+  -- No `Res` derivation starts at an `abort` node.
+  abbrev builtin_tag : Builtin → ℕ
+  builtin_tag (abort _) = zero
+  builtin_tag (reserve _) = suc (suc zero)
+  builtin_tag _ = suc zero
+
+  abbrev node_btag : {X : Type 0} → Node (Op ⊕ Call) Value X → ℕ
+  node_btag (op (inl b) _) = builtin_tag b
+  node_btag _ = suc (suc (suc zero))
+
+  abbrev res_root_not_abort_imp :
+      {w : FunctionId → ℕ} {code : CodeTable} {g : FunctionId} {n : ℕ}
+      {t : Tree (Op ⊕ Call) Value} {kind : AbortKind}
+      {next : ⊥ → Tree (Op ⊕ Call) Value}
+      → (r : Res T w code g n t)
+      → res_root T r ≡ op (inl (abort kind)) next
+      → ⊥
+  res_root_not_abort_imp (d_ret m v) h = absurd (omega (ap (node_tag T) h))
+  res_root_not_abort_imp (d_reserve m room next0 ok) h =
+    absurd (omega (ap node_btag h))
+  res_root_not_abort_imp (d_choose m arity next0 branches) h =
+    absurd (omega (ap (node_tag T) h))
+  res_root_not_abort_imp (d_call m callee args result next0 le spend callee_ok then_ok) h =
+    absurd (omega (ap (node_tag T) h))
+
+  abbrev res_root_not_abort :
+      {w : FunctionId → ℕ} {code : CodeTable} {g : FunctionId} {n : ℕ}
+      {kind : AbortKind} {next : ⊥ → Tree (Op ⊕ Call) Value}
+      → (r : Res T w code g n (node (op (inl (abort kind)) next)))
+      → ⊥
+  res_root_not_abort {w = w} {code = code} {g = g} {n = n} {kind = kind} {next = next} r =
+    res_root_not_abort_imp {t = node (op (inl (abort kind)) next)} r
+      ((sym (res_root_eq T r)) ∙ root-node (op (inl (abort kind)) next))
+
+  abbrev no_resproof_abort :
+      (K : Claim {0, 0}) (B : ℕ) → ResProof T toy_w codeAbort K ToyArgs B → ⊥
+  no_resproof_abort K B rp =
+    let r : ResRow T toy_w codeAbort 0 [] = rp.row [] tt in
+    let body : Res T toy_w codeAbort 0 r.need (codeAbort 0 []) =
+      r.body r.need omega in
+    res_root_not_abort {kind = stack_overflow} {next = λ _. ret0} body
+
+  abbrev no_resproof_of_lt :
+      {w : FunctionId → ℕ} {code : CodeTable} {K : Claim {0, 0}}
+      {Admitted : List Value → Type 0} {B : ℕ}
+      → B < w zero → ResProof T w code K Admitted B → ⊥
+  no_resproof_of_lt {w = w} lt rp = omega (lt, rp.entry_le)
+
+  abbrev witness_no_resproof :
+      {B : ℕ} → B < 64
+      → (K : Claim {0, 0}) (code : CodeTable)
+      → ResProof T toy_w code K ToyArgs B → ⊥
+  witness_no_resproof {B = B} hB K code rp =
+    no_resproof_of_lt {w = toy_w} {code = code} {K = K} {Admitted = ToyArgs} {B = B} hB rp
+
+  abbrev codeW_resproof :
+      (K : Claim {0, 0}) (B : ℕ) → 64 ≤ B
+      → ResProof T toy_w codeW K ToyArgs B
+  codeW_resproof K B hB = record {
+    entry_le = hB;
+    row = λ args h. record {
+      need = zero;
+      body = λ n hneed. d_reserve {g = zero} n for_frame (λ _. ret0)
+        (d_ret {g = zero} n ret0vW);
+    };
+    entry_need = λ args h. omega;
+  }
+
+  -- Threshold exactness for codeW: ResProof exists iff 64 <= B.
+  abbrev codeW_resproof_iff :
+      (K : Claim {0, 0}) (B : ℕ)
+      → (64 ≤ B → ResProof T toy_w codeW K ToyArgs B)
+        × (ResProof T toy_w codeW K ToyArgs B → 64 ≤ B)
+  codeW_resproof_iff K B = (λ hB. codeW_resproof K B hB, λ rp. rp.entry_le)

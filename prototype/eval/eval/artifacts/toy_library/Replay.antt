@@ -1,0 +1,1364 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- RQ1 M1: extended decorated step repertoire and MIR -> decorated replay
+-- (Theorem 1 witness draft 2026-12-23, section (d)).
+
+mod Replay where
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌<◌, ◌-◌
+from Prim.Native.String use String
+from RattleDenotation.Operations use
+    Call, Invocation, Op, Request, RequestAnswer, abort, await_reply, call, for_frame, on_memory,
+    on_world, reserve, system_call
+from RattleDenotation.Platform use Event, OpenCall
+from RattleDenotation.Program use Program, enter
+from RattleGuarantees.Guarantee use Claim, MayEndAs
+from RattleIntegers.Integer use ℤ
+from RattleLanguage.MemoryOp use MemoryOp
+from RattleLanguage.Options use bind
+from RattleLanguage.Syntax use
+    AbortKind, FunctionId, heap_overflow, stack_overflow, table_overflow, type_overflow, user_abort
+from RattleLanguage.Types use Concrete
+from RattleLanguage.Value use BlockId, Callee, Value
+from RattleMachine.History use empty_history
+from RattleMachine.Machine use
+    Outcome, State, Step, StepBy, aborted, awaken, ending, faulted, halted, is_asleep, returned,
+    runs_out, running, start, stopped
+from RattleMachine.Statics use initial_memory
+from RattleMachine.Thread use Caller, Computation, Thread, ThreadStep, at_node, new_thread
+from RattleMachine.World use RequestChoice, World, perform, start_call
+from RattleMemory.Memory use Memory, ThreadId
+from RattleMemory.Result use Result, done, impossible, undefined
+from RattleMemory.ThreadLocals use cleanup
+from RattleStack.StackMachine use
+    ActiveFrame, Ends, FairB, Keep_B, Live, NoStackAbort, NoStackFault, RequiresToy, RunB,
+    Runs_B, StackState, StackStep, StackThread, Starts_B, StepB, erase, frame_sum, halted, live,
+    stack_fault, stack_new, used_eq
+from RattleStack.Toy {0} use callee_of, ret0, toy_w, u8c
+from RattleTrees.Node use Arity, Choice, Node, choose, fault, op, ret, ◌⊕◌
+from RattleTrees.Proofs.Tree use root-node
+from RattleTrees.Tree use Tree, node, pure, root
+from std.Bool use Bool, cond, false, not, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Logic use Lift, inl, inr
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, sym, ◌≡◌, ◌∙◌
+from native.List use get_elem?, length, set
+from native.Nat use suc_inj
+
+-- ---- The extended decorated step relation: the seven toy constructors wrapped as
+-- `old`, plus inert constructors for the remaining `StepBy` repertoire.  `StackStep`
+-- itself is left unchanged so the toy match/fuel layer stays untouched.
+
+pub data StackStepE (p : Program) (w : FunctionId → ℕ) (B : ℕ) : StackState → StackState → Type 0 where
+  old : {s s' : StackState} → StackStep p w B s s' → StackStepE p w B s s'
+  performs :
+      {st : StackThread} {world : World}
+      (request : Request) (next : RequestAnswer request → Computation) (callers : List Caller)
+      (choice : RequestChoice request) (answer : RequestAnswer request) (after : World)
+      (ok : perform p.declarations.target 0 request choice world ≡ done (answer, after))
+      (awake : is_asleep world 0 ≡ false)
+      → StackStepE p w B
+          (live (record st { thread = at_node (op (inl (on_world request)) next) callers }) world)
+          (live (record st { thread = at_node (root (next answer)) callers }) after)
+  violates :
+      {st : StackThread} {world : World}
+      (request : Request) (next : RequestAnswer request → Computation) (callers : List Caller)
+      (choice : RequestChoice request)
+      (bad : perform p.declarations.target 0 request choice world ≡ undefined)
+      (awake : is_asleep world 0 ≡ false)
+      → StackStepE p w B
+          (live (record st { thread = at_node (op (inl (on_world request)) next) callers }) world)
+          (halted faulted world.trace)
+  calls_platform :
+      {st : StackThread} {world : World}
+      (name : String) (operands : List Value) (next : ℤ → Computation) (callers : List Caller)
+      (junk : ℕ → ℕ) (it : OpenCall) (after : World)
+      (ok : start_call p.declarations.target 0 (p.system_calls name)
+              name operands junk world ≡ done (it, after))
+      (awake : is_asleep world 0 ≡ false)
+      → StackStepE p w B
+          (live (record st { thread = at_node (op (inl (system_call name operands)) next) callers }) world)
+          (cond it.row.exits
+            (halted stopped after.trace)
+            (live (record st {
+              thread = at_node (op (inl (on_world (await_reply it))) next) callers;
+            }) after))
+  misuses_platform :
+      {st : StackThread} {world : World}
+      (name : String) (operands : List Value) (next : ℤ → Computation) (callers : List Caller)
+      (junk : ℕ → ℕ)
+      (bad : start_call p.declarations.target 0 (p.system_calls name)
+              name operands junk world ≡ undefined)
+      (awake : is_asleep world 0 ≡ false)
+      → StackStepE p w B
+          (live (record st { thread = at_node (op (inl (system_call name operands)) next) callers }) world)
+          (halted faulted world.trace)
+  cleans_up :
+      {st : StackThread} {world : World}
+      (value : Value) (id : BlockId) (o : MemoryOp)
+      (ok : bind (get_elem? world.memory id) (cleanup 0 id) ≡ some o)
+      (awake : is_asleep world 0 ≡ false)
+      → StackStepE p w B
+          (live (record st { thread = at_node (ret value) [] }) world)
+          (live (record st {
+            thread = at_node (op (inl (on_memory o)) λ _. pure value) [];
+          }) world)
+  wakes_up :
+      {st : StackThread} {world : World} (id : ThreadId)
+      (asleep : is_asleep world id ≡ true)
+      → StackStepE p w B (live st world) (live st (awaken id world))
+  exhausts_any :
+      {st : StackThread} {world : World} {kind : AbortKind}
+      (h : runs_out st.thread ≡ some kind)
+      (awake : is_asleep world 0 ≡ false)
+      → StackStepE p w B (live st world) (halted (aborted kind) world.trace)
+
+pub data StepBE (p : Program) (w : FunctionId → ℕ) (B : ℕ) : StackState → StackState → Type 0 where
+  actualE : {a b : StackState} → StackStepE p w B a b → StepBE p w B a b
+  stutterE : {a : StackState} → StepBE p w B a a
+
+abbrev pub IsMoveE : {p : Program} → {w : FunctionId → ℕ} → {B : ℕ} → {a b : StackState}
+    → (step : StepBE p w B a b) → Type 0
+IsMoveE (actualE _) = Unit {0}
+IsMoveE stutterE = ⊥
+
+pub record RunBE (p : Program) (w : FunctionId → ℕ) (B : ℕ) (inv : Invocation) : Type 0 where
+  pub state : ℕ → StackState
+  pub step : (time : ℕ) → StepBE p w B (state time) (state (suc time))
+
+pub record FairBE {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    (r : RunBE p w B inv) : Type 0 where
+  pub to_thread :
+      (now : ℕ) → (later : ℕ) × (now ≤ later)
+      × ((s : StackState) → r.state later ≡ s → Live s → IsMoveE (r.step later))
+
+abbrev pub Runs_BE : (p : Program) → (w : FunctionId → ℕ) → (B : ℕ) → (inv : Invocation)
+    → RunBE p w B inv → Type 0
+Runs_BE p w B inv r = Starts_B p inv (r.state 0) × FairBE r
+
+abbrev pub EndsE : {p : Program} → {w : FunctionId → ℕ} → {B : ℕ} → {inv : Invocation}
+    → RunBE p w B inv → (outcome : Outcome) → (trace : List Event) → Type 0
+EndsE r outcome trace = (time : ℕ) × (r.state time ≡ halted outcome trace)
+
+abbrev pub Keep_BE : (p : Program) → (w : FunctionId → ℕ) → (K : Claim {0, 0}) → (B : ℕ) → Type 0
+Keep_BE p w K B =
+    (inv : Invocation) → RequiresToy inv
+  → (r : RunBE p w B inv) → Runs_BE p w B inv r
+  → ((time : ℕ) (st : StackThread) → ¬ (r.state time ≡ stack_fault st))
+  × ((time : ℕ) (trace : List Event) → ¬ (r.state time ≡ halted (aborted stack_overflow) trace))
+  × ((o : Outcome) (tr : List Event)
+      → EndsE r o tr → ¬ (o ≡ aborted stack_overflow) × ∥ MayEndAs K o tr ∥₁)
+  × ((it : RattleGuarantees.Guarantee.Assumptions) → K.total ≡ some it
+      → (o : Outcome) × (tr : List Event) × EndsE r o tr
+        × ¬ (o ≡ aborted stack_overflow) × ∥ MayEndAs K o tr ∥₁)
+
+-- ---- Frame mirror: used is the sum of the active frames, every frame's weight is
+-- the weight table's, and the frame count matches the thread's caller count.
+
+abbrev thread_callers : Thread → List Caller
+thread_callers (at_node node callers) = callers
+
+abbrev FrameWeights : (w : FunctionId → ℕ) → List ActiveFrame → Type 0
+FrameWeights w [] = Unit {0}
+FrameWeights w (fr ∷ rest) = (fr.1 ≡ w fr.0) × FrameWeights w rest
+
+abbrev pub FramesMirror : (w : FunctionId → ℕ) → StackThread → Type 0
+FramesMirror w st =
+    (st.used ≡ frame_sum st.frames)
+  × FrameWeights w st.frames
+  × (length st.frames ≡ length (thread_callers st.thread))
+
+abbrev pub FramesMirrorState : (w : FunctionId → ℕ) → StackState → Type 0
+FramesMirrorState w (live st world) = FramesMirror w st
+FramesMirrorState w (halted outcome trace) = Unit {0}
+FramesMirrorState w (stack_fault st) = FramesMirror w st
+
+-- ---- Step-level side predicates on trusted MIR steps.
+
+abbrev stepBy_not_stack_exhaust :
+    {p : Program} {threads : List Thread} {world : World} {me : ThreadId}
+    {before : Thread} {after : State}
+    → StepBy p threads world me before after → Type 0
+stepBy_not_stack_exhaust (StepBy.moves ts) = Unit {0}
+stepBy_not_stack_exhaust (StepBy.halts thread outcome h) = Unit {0}
+stepBy_not_stack_exhaust (StepBy.performs request next callers choice answer after ok) = Unit {0}
+stepBy_not_stack_exhaust (StepBy.violates request next callers choice bad) = Unit {0}
+stepBy_not_stack_exhaust (StepBy.calls_platform name operands next callers junk it after ok) = Unit {0}
+stepBy_not_stack_exhaust (StepBy.misuses_platform name operands next callers junk bad) = Unit {0}
+stepBy_not_stack_exhaust (StepBy.exhausts {kind = stack_overflow} thread h) = ⊥
+stepBy_not_stack_exhaust (StepBy.exhausts {kind = user_abort} thread h) = Unit {0}
+stepBy_not_stack_exhaust (StepBy.exhausts {kind = heap_overflow} thread h) = Unit {0}
+stepBy_not_stack_exhaust (StepBy.exhausts {kind = type_overflow} thread h) = Unit {0}
+stepBy_not_stack_exhaust (StepBy.exhausts {kind = table_overflow} thread h) = Unit {0}
+stepBy_not_stack_exhaust (StepBy.cleans_up value id o ok) = Unit {0}
+stepBy_not_stack_exhaust (StepBy.spawns invocation next callers) = Unit {0}
+stepBy_not_stack_exhaust (StepBy.spawn_fails invocation next callers) = Unit {0}
+
+abbrev pub NotStackExhaustStep :
+    {p : Program} {a b : State} → Step p a b → Type 0
+NotStackExhaustStep (Step.pauses state) = Unit {0}
+NotStackExhaustStep (Step.wakes_up threads world id asleep) = Unit {0}
+NotStackExhaustStep (Step.schedules threads world me thread slot awake by) =
+  stepBy_not_stack_exhaust by
+
+abbrev stepBy_no_spawn :
+    {p : Program} {threads : List Thread} {world : World} {me : ThreadId}
+    {before : Thread} {after : State}
+    → StepBy p threads world me before after → Type 0
+stepBy_no_spawn (StepBy.spawns invocation next callers) = ⊥
+stepBy_no_spawn (StepBy.spawn_fails invocation next callers) = ⊥
+stepBy_no_spawn _ = Unit {0}
+
+abbrev pub NoSpawnStep :
+    {p : Program} {a b : State} → Step p a b → Type 0
+NoSpawnStep (Step.pauses state) = Unit {0}
+NoSpawnStep (Step.wakes_up threads world id asleep) = Unit {0}
+NoSpawnStep (Step.schedules threads world me thread slot awake by) = stepBy_no_spawn by
+
+abbrev stepBy_call_fits :
+    (w : FunctionId → ℕ) → (B : ℕ) → (st : StackThread) →
+    {p : Program} {threads : List Thread} {world : World} {me : ThreadId}
+    {before : Thread} {after : State}
+    → StepBy p threads world me before after → Type 0
+stepBy_call_fits w B st (StepBy.moves (ThreadStep.calls (call callee arguments result) next callers)) =
+  st.used + w callee.id ≤ B
+stepBy_call_fits w B st _ = Unit {0}
+
+abbrev pub CallFits :
+    (w : FunctionId → ℕ) → (B : ℕ) → (st : StackThread) →
+    {p : Program} {a b : State} → Step p a b → Type 0
+CallFits w B st (Step.pauses state) = Unit {0}
+CallFits w B st (Step.wakes_up threads world id asleep) = Unit {0}
+CallFits w B st (Step.schedules threads world me thread slot awake by) =
+  stepBy_call_fits w B st by
+
+abbrev pub CallFitsState :
+    (w : FunctionId → ℕ) → (B : ℕ) →
+    (s : StackState) → {p : Program} {a b : State} → Step p a b → Type 0
+CallFitsState w B (live st world) step = CallFits w B st step
+CallFitsState w B (halted outcome trace) step = Unit {0}
+CallFitsState w B (stack_fault st) step = Unit {0}
+
+abbrev pub IsPauseStep : {p : Program} {a b : State} → Step p a b → Type 0
+IsPauseStep (Step.pauses state) = Unit {0}
+IsPauseStep _ = ⊥
+
+-- ---- A sequenced MIR run from an invocation at the fixed initial world.
+
+pub record MIRRun (p : Program) (world0 : World) (inv : Invocation) : Type 0 where
+  pub state : ℕ → State
+  pub step : (time : ℕ) → Step p (state time) (state (suc time))
+  pub starts : state zero ≡ running [ new_thread inv ] world0
+
+abbrev state_live : State → Type 0
+state_live (running threads world) = Unit {0}
+state_live (halted outcome trace) = ⊥
+
+pub record FairMIR {p : Program} {world0 : World} {inv : Invocation}
+    (r : MIRRun p world0 inv) : Type 0 where
+  pub to_thread :
+      (now : ℕ) → (later : ℕ) × (now ≤ later)
+      × ((a : State) → r.state later ≡ a → state_live a → ¬ IsPauseStep (r.step later))
+
+pub record ReplayResult
+    (p : Program) (w : FunctionId → ℕ) (B : ℕ) (a b : State)
+    (step : Step p a b) (s : StackState) : Type 0 where
+  pub next : StackState
+  pub erases : erase next ≡ some b
+  pub stepB : StepBE p w B s next
+  pub move_nonpause : IsMoveE stepB → ¬ IsPauseStep step
+  pub nonpause_move : ¬ IsPauseStep step → IsMoveE stepB
+  pub mirror : FramesMirrorState w next
+
+-- ---- Extended projection to the trusted MIR step (all constructors).
+
+abbrev some_is : {A : Type 0} → A → Option A → Type 0
+some_is x (some y) = x ≡ y
+some_is x none = ⊥
+
+abbrev some_inj : {A : Type 0} {x y : A} → some x ≡ some y → x ≡ y
+some_inj {x = x} p = subst (some_is x) p refl
+
+abbrev none_is : {A : Type 0} → Option A → Type 0
+none_is none = Unit {0}
+none_is (some _) = ⊥
+
+abbrev no_none_some : {A : Type 0} {x : A} → none ≡ some x → ⊥
+no_none_some {x = x} p = subst none_is p tt
+
+abbrev transport : {p : Program} {a a' b b' : State}
+    → a ≡ a' → b ≡ b' → Step p a' b' → Step p a b
+transport {p = p} {a = a} {a' = a'} {b = b} {b' = b'} pa pb st =
+  subst (λ x. Step p x b) (sym pa) (subst (λ y. Step p a' y) (sym pb) st)
+
+abbrev step_old : {p : Program} {w : FunctionId → ℕ} {B : ℕ} {s s' : StackState}
+    → StackStep p w B s s' → (a b : State) → erase s ≡ some a → erase s' ≡ some b
+    → Step p a b
+step_old {p = p} (StackStep.chooses {st = st} {world = world} {arity = arity} next callers choice awake)
+    a b eq_a eq_b =
+  let before : Thread = at_node (choose arity next) callers in
+  let after : Thread = at_node (root (next choice)) callers in
+  let base : Step p (running [ before ] world) (running [ after ] world) =
+    Step.schedules [ before ] world 0 before refl awake
+      (StepBy.moves (ThreadStep.chooses arity next callers choice)) in
+  transport (sym (some_inj eq_a)) (sym (some_inj eq_b)) base
+step_old {p = p} (StackStep.reserves {st = st} {world = world} room next callers awake)
+    a b eq_a eq_b =
+  let before : Thread = at_node (op (inl (reserve room)) next) callers in
+  let after : Thread = at_node (root (next tt)) callers in
+  let base : Step p (running [ before ] world) (running [ after ] world) =
+    Step.schedules [ before ] world 0 before refl awake
+      (StepBy.moves (ThreadStep.reserves room next callers)) in
+  transport (sym (some_inj eq_a)) (sym (some_inj eq_b)) base
+step_old {p = p} (StackStep.calls {st = st} {world = world} callee arguments result next callers le awake)
+    a b eq_a eq_b =
+  let before : Thread = at_node (op (inr (call callee arguments result)) next) callers in
+  let after : Thread = at_node (root (enter p (call callee arguments result))) (next ∷ callers) in
+  let base : Step p (running [ before ] world) (running [ after ] world) =
+    Step.schedules [ before ] world 0 before refl awake
+      (StepBy.moves (ThreadStep.calls (call callee arguments result) next callers)) in
+  transport (sym (some_inj eq_a)) (sym (some_inj eq_b)) base
+step_old (StackStep.calls_fault {st = st} {world = world} callee arguments result next callers over awake)
+    a b eq_a eq_b =
+  absurd (no_none_some eq_b)
+step_old {p = p} (StackStep.returns {st = st} {world = world} {value = value} {caller = caller}
+    {callers = callers} {fr = fr} {rest = rest} le awake) a b eq_a eq_b =
+  let before : Thread = at_node (ret value) (caller ∷ callers) in
+  let after : Thread = at_node (root (caller value)) callers in
+  let base : Step p (running [ before ] world) (running [ after ] world) =
+    Step.schedules [ before ] world 0 before refl awake
+      (StepBy.moves (ThreadStep.returns value caller callers)) in
+  transport (sym (some_inj eq_a)) (sym (some_inj eq_b)) base
+step_old {p = p} (StackStep.halts {st = st} {world = world} {outcome = outcome} h awake)
+    a b eq_a eq_b =
+  let base : Step p (running [ st.thread ] world) (halted outcome world.trace) =
+    Step.schedules [ st.thread ] world 0 st.thread refl awake
+      (StepBy.halts st.thread outcome h) in
+  transport (sym (some_inj eq_a)) (sym (some_inj eq_b)) base
+step_old {p = p} (StackStep.table_exhausts {st = st} {world = world} h awake)
+    a b eq_a eq_b =
+  let base : Step p (running [ st.thread ] world) (halted (aborted table_overflow) world.trace) =
+    Step.schedules [ st.thread ] world 0 st.thread refl awake
+      (StepBy.exhausts {kind = table_overflow} st.thread h) in
+  transport (sym (some_inj eq_a)) (sym (some_inj eq_b)) base
+
+abbrev erase_cond : (b : Bool) (s1 s2 : StackState) (a1 a2 : State)
+    → erase s1 ≡ some a1 → erase s2 ≡ some a2
+    → erase (cond b s1 s2) ≡ some (cond b a1 a2)
+erase_cond true s1 s2 a1 a2 h1 h2 = h1
+erase_cond false s1 s2 a1 a2 h1 h2 = h2
+
+abbrev project_stepE :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {s s' : StackState}
+    → StackStepE p w B s s' → (a b : State)
+    → erase s ≡ some a → erase s' ≡ some b
+    → Step p a b
+project_stepE {p = p} (StackStepE.old st) a b eq_a eq_b =
+  step_old st a b eq_a eq_b
+project_stepE {p = p}
+    (StackStepE.performs {st = st} {world = world}
+      request next callers choice answer after ok awake)
+    a b eq_a eq_b =
+  let before : Thread = at_node (op (inl (on_world request)) next) callers in
+  let afterThread : Thread = at_node (root (next answer)) callers in
+  let base : Step p (running [ before ] world) (running [ afterThread ] after) =
+    Step.schedules [ before ] world 0 before refl awake
+      (StepBy.performs request next callers choice answer after ok) in
+  transport (sym (some_inj eq_a)) (sym (some_inj eq_b)) base
+project_stepE {p = p}
+    (StackStepE.violates {st = st} {world = world}
+      request next callers choice bad awake)
+    a b eq_a eq_b =
+  let before : Thread = at_node (op (inl (on_world request)) next) callers in
+  let base : Step p (running [ before ] world) (halted faulted world.trace) =
+    Step.schedules [ before ] world 0 before refl awake
+      (StepBy.violates request next callers choice bad) in
+  transport (sym (some_inj eq_a)) (sym (some_inj eq_b)) base
+project_stepE {p = p}
+    (StackStepE.calls_platform {st = st} {world = world}
+      name operands next callers junk it after ok awake)
+    a b eq_a eq_b =
+  let before : Thread = at_node (op (inl (system_call name operands)) next) callers in
+  let awaitThread : Thread =
+    at_node (op (inl (on_world (await_reply it))) next) callers in
+  let base : Step p (running [ before ] world)
+      (cond it.row.exits (halted stopped after.trace) (running [ awaitThread ] after)) =
+    Step.schedules [ before ] world 0 before refl awake
+      (StepBy.calls_platform name operands next callers junk it after ok) in
+  let h_erase : erase (cond it.row.exits
+        (halted stopped after.trace)
+        (live (record st {
+          thread = at_node (op (inl (on_world (await_reply it))) next) callers;
+        }) after))
+      ≡ some (cond it.row.exits (halted stopped after.trace) (running [ awaitThread ] after)) =
+    erase_cond it.row.exits
+      (halted stopped after.trace)
+      (live (record st {
+        thread = at_node (op (inl (on_world (await_reply it))) next) callers;
+      }) after)
+      (halted stopped after.trace) (running [ awaitThread ] after) refl refl in
+  let h_eb : some (cond it.row.exits (halted stopped after.trace) (running [ awaitThread ] after))
+      ≡ some b = sym h_erase ∙ eq_b in
+  transport (sym (some_inj eq_a)) (sym (some_inj h_eb)) base
+project_stepE {p = p}
+    (StackStepE.misuses_platform {st = st} {world = world}
+      name operands next callers junk bad awake)
+    a b eq_a eq_b =
+  let before : Thread = at_node (op (inl (system_call name operands)) next) callers in
+  let base : Step p (running [ before ] world) (halted faulted world.trace) =
+    Step.schedules [ before ] world 0 before refl awake
+      (StepBy.misuses_platform name operands next callers junk bad) in
+  transport (sym (some_inj eq_a)) (sym (some_inj eq_b)) base
+project_stepE {p = p}
+    (StackStepE.cleans_up {st = st} {world = world} value id o ok awake)
+    a b eq_a eq_b =
+  let before : Thread = at_node (ret value) [] in
+  let afterThread : Thread =
+    at_node (op (inl (on_memory o)) λ _. pure value) [] in
+  let base : Step p (running [ before ] world) (running [ afterThread ] world) =
+    Step.schedules [ before ] world 0 before refl awake
+      (StepBy.cleans_up value id o ok) in
+  transport (sym (some_inj eq_a)) (sym (some_inj eq_b)) base
+project_stepE {p = p}
+    (StackStepE.wakes_up {st = st} {world = world} id asleep)
+    a b eq_a eq_b =
+  let base : Step p (running [ st.thread ] world) (running [ st.thread ] (awaken id world)) =
+    Step.wakes_up [ st.thread ] world id asleep in
+  transport (sym (some_inj eq_a)) (sym (some_inj eq_b)) base
+project_stepE {p = p}
+    (StackStepE.exhausts_any {st = st} {world = world} {kind = kind} h awake)
+    a b eq_a eq_b =
+  let base : Step p (running [ st.thread ] world) (halted (aborted kind) world.trace) =
+    Step.schedules [ st.thread ] world 0 st.thread refl awake
+      (StepBy.exhausts {kind = kind} st.thread h) in
+  transport (sym (some_inj eq_a)) (sym (some_inj eq_b)) base
+
+-- ---- Small equality helpers for erasure and the single-thread list.
+
+abbrev single_get : {A : Type 0} (x y : A) (me : ℕ)
+    → get_elem? [ x ] me ≡ some y → (me ≡ zero) × (x ≡ y)
+single_get x y zero h = (refl, some_inj h)
+single_get x y (suc k) h = absurd (no_none_some h)
+
+abbrev state_threads : State → List Thread
+state_threads (running threads world) = threads
+state_threads (halted outcome trace) = []
+
+abbrev state_world : (d : World) → State → World
+state_world d (running threads world) = world
+state_world d (halted outcome trace) = d
+
+abbrev running_threads_eq : {ts ts' : List Thread} {w w' : World}
+    → running ts w ≡ running ts' w' → ts ≡ ts'
+running_threads_eq h = ap state_threads h
+
+abbrev running_world_eq : {ts ts' : List Thread} {w w' : World}
+    → running ts w ≡ running ts' w' → w ≡ w'
+running_world_eq {ts = ts} {ts' = ts'} {w = w} {w' = w'} h =
+  ap (state_world w) h
+
+abbrev stack_of : Thread → List ActiveFrame → ℕ → StackThread
+stack_of th frames used = record { thread = th; frames = frames; used = used }
+
+abbrev set_single_eq : {A : Type 0} (x new : A) (threads : List A) (me : ℕ)
+    → [ x ] ≡ threads → me ≡ zero → set threads me new ≡ [ new ]
+set_single_eq x new threads me hts hme =
+  ap (λ k. set threads k new) hme ∙ ap (λ ts. set ts zero new) (sym hts)
+
+abbrev target_running_eq :
+    {th afterThread : Thread} {threads : List Thread} {me : ℕ} {w : World}
+    → [ th ] ≡ threads → me ≡ zero
+    → running (set threads me afterThread) w ≡ running [ afterThread ] w
+target_running_eq {th = th} {afterThread = afterThread} {threads = threads} {me = me} {w = w}
+    hts hme =
+  ap (λ ts. running ts w) (set_single_eq th afterThread threads me hts hme)
+
+abbrev mirror_cond : (w : FunctionId → ℕ) (b : Bool) (s1 s2 : StackState)
+    → FramesMirrorState w s1 → FramesMirrorState w s2
+    → FramesMirrorState w (cond b s1 s2)
+mirror_cond w true s1 s2 m1 m2 = m1
+mirror_cond w false s1 s2 m1 m2 = m2
+
+abbrev FramesMirror_thread :
+    {w : FunctionId → ℕ} {frames : List ActiveFrame} {used : ℕ} {th th' : Thread}
+    → FramesMirror w (stack_of th frames used)
+    → thread_callers th ≡ thread_callers th'
+    → FramesMirror w (stack_of th' frames used)
+FramesMirror_thread {w = w} {frames = frames} {used = used} {th = th} {th' = th'} fm hc =
+  let hused = fm.0 in
+  let hwt = fm.1 in
+  let hlen = fm.2 in
+  (hused, hwt, hlen ∙ ap length hc)
+
+abbrev FramesMirror_push :
+    {w : FunctionId → ℕ} {frames : List ActiveFrame} {used : ℕ}
+    {g : FunctionId} {th th' : Thread} {callers : List Caller} {next : Caller}
+    → FramesMirror w (stack_of th frames used)
+    → thread_callers th ≡ callers
+    → thread_callers th' ≡ next ∷ callers
+    → FramesMirror w (stack_of th' ((g, w g) ∷ frames) (used + w g))
+FramesMirror_push {w = w} {frames = frames} {used = used}
+    {g = g} {th = th} {th' = th'} {callers = callers} {next = next} fm hc htc =
+  let hused = fm.0 in
+  let hwt = fm.1 in
+  let hlen = fm.2 in
+  (omega (hused), (refl, hwt),
+   ap suc (hlen ∙ ap length hc) ∙ sym (ap length htc))
+
+abbrev FramesMirror_pop :
+    {w : FunctionId → ℕ} {fr : ActiveFrame} {rest : List ActiveFrame} {used : ℕ}
+    {th th' : Thread} {caller : Caller} {callers : List Caller}
+    → FramesMirror w (stack_of th (fr ∷ rest) used)
+    → fr.1 ≤ used
+    → thread_callers th ≡ caller ∷ callers
+    → thread_callers th' ≡ callers
+    → FramesMirror w (stack_of th' rest (used - fr.1))
+FramesMirror_pop {w = w} {fr = fr} {rest = rest} {used = used}
+    {th = th} {th' = th'} {caller = caller} {callers = callers} fm le hc htc =
+  let hused = fm.0 in
+  let hwt = fm.1 in
+  let hlen : length (fr ∷ rest) ≡ length (thread_callers th) = fm.2 in
+  let hsucc : suc (length rest) ≡ suc (length callers) = hlen ∙ ap length hc in
+  (omega (hused, le), hwt.1, suc_inj hsucc ∙ sym (ap length htc))
+
+abbrev mk_actual_result :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {a b : State} {step : Step p a b}
+    {s : StackState}
+    → (next : StackState) → erase next ≡ some b
+    → StackStepE p w B s next → FramesMirrorState w next
+    → (IsPauseStep step → ⊥)
+    → ReplayResult p w B a b step s
+mk_actual_result next erases stepE mirror not_pause = record {
+  next = next;
+  erases = erases;
+  stepB = actualE stepE;
+  move_nonpause = λ hm np. not_pause np;
+  nonpause_move = λ np. tt;
+  mirror = mirror;
+}
+
+abbrev choice_cond : {A : Type 0} (b : Bool) → A → A → A
+choice_cond true x y = x
+choice_cond false x y = y
+
+abbrev replay_returns :
+    (p : Program) → (w : FunctionId → ℕ) → (B : ℕ) →
+    (th : Thread) → (frames : List ActiveFrame) → (used : ℕ) →
+    (world : World) → (threads : List Thread) → (world0 : World) →
+    (me : ℕ) → (value : Value) → (caller : Caller) → (callers : List Caller) →
+    (slot : get_elem? threads me ≡ some (at_node (ret value) (caller ∷ callers))) →
+    (awake : is_asleep world0 me ≡ false) →
+    (hts : [ th ] ≡ threads) → (hw : world ≡ world0) →
+    (hthread : th ≡ at_node (ret value) (caller ∷ callers)) → (hme : me ≡ zero) →
+    (fm : FramesMirror w (stack_of th frames used)) →
+    ReplayResult p w B (running threads world0)
+      (running (set threads me (at_node (root (caller value)) callers)) world0)
+      (Step.schedules threads world0 me (at_node (ret value) (caller ∷ callers)) slot awake
+        (StepBy.moves (ThreadStep.returns value caller callers)))
+      (live (stack_of th frames used) world)
+replay_returns p w B th [] used world threads world0 me value caller callers slot awake hts hw hthread hme fm =
+  absurd (omega (fm.2 ∙ ap length (ap thread_callers hthread)))
+replay_returns p w B th (fr ∷ rest) used world threads world0 me value caller callers slot awake hts hw hthread hme fm =
+  let stX : StackThread = stack_of th (fr ∷ rest) used in
+  let afterThread : Thread = at_node (root (caller value)) callers in
+  let le : fr.1 ≤ used = omega (fm.0) in
+  let awake0 : is_asleep world0 0 ≡ false =
+    subst (λ k. is_asleep world0 k ≡ false) hme awake in
+  let base : StackStepE p w B
+      (live (record stX { thread = at_node (ret value) (caller ∷ callers) }) world0)
+      (live (record stX { thread = afterThread; frames = rest; used = used - fr.1 }) world0) =
+    StackStepE.old (StackStep.returns {st = stX} {world = world0}
+      {value = value} {caller = caller} {callers = callers} {fr = fr} {rest = rest} le awake0) in
+  let hsrc : live stX world
+      ≡ live (record stX { thread = at_node (ret value) (caller ∷ callers) }) world0 =
+    ap (λ t. live (record stX { thread = t }) world) hthread
+      ∙ ap (λ w'. live (record stX { thread = at_node (ret value) (caller ∷ callers) }) w') hw in
+  let next : StackState =
+    live (record stX { thread = afterThread; frames = rest; used = used - fr.1 }) world0 in
+  let stepE : StackStepE p w B (live stX world) next =
+    subst (λ x. StackStepE p w B x next) (sym hsrc) base in
+  let hb : running (set threads me afterThread) world0 ≡ running [ afterThread ] world0 =
+    target_running_eq {w = world0} hts hme in
+  let erases : erase next ≡ some (running (set threads me afterThread) world0) =
+    sym (ap some hb) in
+  let mirror : FramesMirrorState w next =
+    FramesMirror_pop {w = w} {fr = fr} {rest = rest} {used = used}
+      {th = th} {th' = afterThread} {caller = caller} {callers = callers}
+      fm le (ap thread_callers hthread) refl in
+  mk_actual_result next erases stepE mirror (λ np. np)
+
+abbrev replay_by :
+    (p : Program) → (w : FunctionId → ℕ) → (B : ℕ) →
+    (th : Thread) → (frames : List ActiveFrame) → (used : ℕ) →
+    (world : World) → (threads : List Thread) → (world0 : World) →
+    (me : ℕ) → (thread : Thread) →
+    (slot : get_elem? threads me ≡ some thread) →
+    (awake : is_asleep world0 me ≡ false) → (b : State) →
+    (by : StepBy p threads world0 me thread b) →
+    (nse : stepBy_not_stack_exhaust by) → (nsp : stepBy_no_spawn by) →
+    (cf : stepBy_call_fits w B (stack_of th frames used) by) →
+    (fm : FramesMirror w (stack_of th frames used)) →
+    (hts : [ th ] ≡ threads) → (hw : world ≡ world0) →
+    (hthread : th ≡ thread) → (hme : me ≡ zero) →
+    ReplayResult p w B (running threads world0) b
+      (Step.schedules threads world0 me thread slot awake by)
+      (live (stack_of th frames used) world)
+replay_by p w B th frames used world threads world0 me thread slot awake b
+    (StepBy.moves (ThreadStep.chooses arity next callers choice))
+    nse nsp cf fm hts hw hthread hme =
+  let stX : StackThread = stack_of th frames used in
+  let afterThread : Thread = at_node (root (next choice)) callers in
+  let awake0 : is_asleep world0 0 ≡ false =
+    subst (λ k. is_asleep world0 k ≡ false) hme awake in
+  let base : StackStepE p w B
+      (live (record stX { thread = at_node (choose arity next) callers }) world0)
+      (live (record stX { thread = afterThread }) world0) =
+    StackStepE.old (StackStep.chooses {st = stX} {world = world0} {arity = arity}
+      next callers choice awake0) in
+  let hsrc : live stX world
+      ≡ live (record stX { thread = at_node (choose arity next) callers }) world0 =
+    ap (λ t. live (record stX { thread = t }) world) hthread
+      ∙ ap (λ w'. live (record stX { thread = at_node (choose arity next) callers }) w') hw in
+  let next : StackState = live (record stX { thread = afterThread }) world0 in
+  let stepE : StackStepE p w B (live stX world) next =
+    subst (λ x. StackStepE p w B x next) (sym hsrc) base in
+  let hb : running (set threads me afterThread) world0 ≡ running [ afterThread ] world0 =
+    target_running_eq {w = world0} hts hme in
+  let erases : erase next ≡ some (running (set threads me afterThread) world0) =
+    sym (ap some hb) in
+  let mirror : FramesMirrorState w next =
+    FramesMirror_thread {w = w} {frames = frames} {used = used}
+      {th = th} {th' = afterThread} fm (ap thread_callers hthread) in
+  mk_actual_result next erases stepE mirror (λ np. np)
+replay_by p w B th frames used world threads world0 me thread slot awake b
+    (StepBy.moves (ThreadStep.reserves room next callers))
+    nse nsp cf fm hts hw hthread hme =
+  let stX : StackThread = stack_of th frames used in
+  let afterThread : Thread = at_node (root (next tt)) callers in
+  let awake0 : is_asleep world0 0 ≡ false =
+    subst (λ k. is_asleep world0 k ≡ false) hme awake in
+  let base : StackStepE p w B
+      (live (record stX { thread = at_node (op (inl (reserve room)) next) callers }) world0)
+      (live (record stX { thread = afterThread }) world0) =
+    StackStepE.old (StackStep.reserves {st = stX} {world = world0}
+      room next callers awake0) in
+  let hsrc : live stX world
+      ≡ live (record stX { thread = at_node (op (inl (reserve room)) next) callers }) world0 =
+    ap (λ t. live (record stX { thread = t }) world) hthread
+      ∙ ap (λ w'. live (record stX { thread = at_node (op (inl (reserve room)) next) callers }) w') hw in
+  let next : StackState = live (record stX { thread = afterThread }) world0 in
+  let stepE : StackStepE p w B (live stX world) next =
+    subst (λ x. StackStepE p w B x next) (sym hsrc) base in
+  let hb : running (set threads me afterThread) world0 ≡ running [ afterThread ] world0 =
+    target_running_eq {w = world0} hts hme in
+  let erases : erase next ≡ some (running (set threads me afterThread) world0) =
+    sym (ap some hb) in
+  let mirror : FramesMirrorState w next =
+    FramesMirror_thread {w = w} {frames = frames} {used = used}
+      {th = th} {th' = afterThread} fm (ap thread_callers hthread) in
+  mk_actual_result next erases stepE mirror (λ np. np)
+replay_by p w B th frames used world threads world0 me thread slot awake b
+    (StepBy.moves (ThreadStep.calls (call callee arguments result) nextCaller callers))
+    nse nsp cf fm hts hw hthread hme =
+  let stX : StackThread = stack_of th frames used in
+  let beforeThread : Thread = at_node (op (inr (call callee arguments result)) nextCaller) callers in
+  let afterThread : Thread =
+    at_node (root (enter p (call callee arguments result))) (nextCaller ∷ callers) in
+  let awake0 : is_asleep world0 0 ≡ false =
+    subst (λ k. is_asleep world0 k ≡ false) hme awake in
+  let le : used + w callee.id ≤ B = cf in
+  let base : StackStepE p w B
+      (live (record stX { thread = beforeThread }) world0)
+      (live (record stX {
+        thread = afterThread;
+        frames = (callee.id, w callee.id) ∷ frames;
+        used = used + w callee.id;
+      }) world0) =
+    StackStepE.old (StackStep.calls {st = stX} {world = world0}
+      callee arguments result nextCaller callers le awake0) in
+  let hsrc : live stX world ≡ live (record stX { thread = beforeThread }) world0 =
+    ap (λ t. live (record stX { thread = t }) world) hthread
+      ∙ ap (λ w'. live (record stX { thread = beforeThread }) w') hw in
+  let next : StackState =
+    live (record stX {
+      thread = afterThread;
+      frames = (callee.id, w callee.id) ∷ frames;
+      used = used + w callee.id;
+    }) world0 in
+  let stepE : StackStepE p w B (live stX world) next =
+    subst (λ x. StackStepE p w B x next) (sym hsrc) base in
+  let hb : running (set threads me afterThread) world0 ≡ running [ afterThread ] world0 =
+    target_running_eq {w = world0} hts hme in
+  let erases : erase next ≡ some (running (set threads me afterThread) world0) =
+    sym (ap some hb) in
+  let mirror : FramesMirrorState w next =
+    FramesMirror_push {w = w} {frames = frames} {used = used} {g = callee.id}
+      {th = th} {th' = afterThread} {callers = callers} {next = nextCaller}
+      fm (ap thread_callers hthread) refl in
+  mk_actual_result next erases stepE mirror (λ np. np)
+replay_by p w B th frames used world threads world0 me thread slot awake b
+    (StepBy.moves (ThreadStep.returns value caller callers))
+    nse nsp cf fm hts hw hthread hme =
+  replay_returns p w B th frames used world threads world0 me value caller callers
+    slot awake hts hw hthread hme fm
+replay_by p w B th frames used world threads world0 me thread slot awake b
+    (StepBy.halts haltThread outcome h)
+    nse nsp cf fm hts hw hthread hme =
+  let stX : StackThread = stack_of th frames used in
+  let awake0 : is_asleep world0 0 ≡ false =
+    subst (λ k. is_asleep world0 k ≡ false) hme awake in
+  let h1 : ending 0 haltThread ≡ some outcome =
+    subst (λ k. ending k haltThread ≡ some outcome) hme h in
+  let h2 : ending 0 th ≡ some outcome =
+    subst (λ t. ending 0 t ≡ some outcome) (sym hthread) h1 in
+  let base : StackStepE p w B (live stX world0) (halted outcome world0.trace) =
+    StackStepE.old (StackStep.halts {st = stX} {world = world0} {outcome = outcome} h2 awake0) in
+  let hsrc : live stX world ≡ live stX world0 = ap (λ w'. live stX w') hw in
+  let next : StackState = halted outcome world0.trace in
+  let stepE : StackStepE p w B (live stX world) next =
+    subst (λ x. StackStepE p w B x next) (sym hsrc) base in
+  mk_actual_result next refl stepE tt (λ np. np)
+replay_by p w B th frames used world threads world0 me thread slot awake b
+    (StepBy.performs request next callers choice answer after ok)
+    nse nsp cf fm hts hw hthread hme =
+  let stX : StackThread = stack_of th frames used in
+  let beforeThread : Thread = at_node (op (inl (on_world request)) next) callers in
+  let afterThread : Thread = at_node (root (next answer)) callers in
+  let awake0 : is_asleep world0 0 ≡ false =
+    subst (λ k. is_asleep world0 k ≡ false) hme awake in
+  let ok0 : perform p.declarations.target 0 request choice world0 ≡ done (answer, after) =
+    subst (λ k. perform p.declarations.target k request choice world0 ≡ done (answer, after)) hme ok in
+  let base : StackStepE p w B
+      (live (record stX { thread = beforeThread }) world0)
+      (live (record stX { thread = afterThread }) after) =
+    StackStepE.performs {st = stX} {world = world0}
+      request next callers choice answer after ok0 awake0 in
+  let hsrc : live stX world ≡ live (record stX { thread = beforeThread }) world0 =
+    ap (λ t. live (record stX { thread = t }) world) hthread
+      ∙ ap (λ w'. live (record stX { thread = beforeThread }) w') hw in
+  let nextStack : StackState = live (record stX { thread = afterThread }) after in
+  let stepE : StackStepE p w B (live stX world) nextStack =
+    subst (λ x. StackStepE p w B x nextStack) (sym hsrc) base in
+  let hb : running (set threads me afterThread) after ≡ running [ afterThread ] after =
+    target_running_eq {w = after} hts hme in
+  let erases : erase nextStack ≡ some (running (set threads me afterThread) after) =
+    sym (ap some hb) in
+  let mirror : FramesMirrorState w nextStack =
+    FramesMirror_thread {w = w} {frames = frames} {used = used}
+      {th = th} {th' = afterThread} fm (ap thread_callers hthread) in
+  mk_actual_result nextStack erases stepE mirror (λ np. np)
+replay_by p w B th frames used world threads world0 me thread slot awake b
+    (StepBy.violates request next callers choice bad)
+    nse nsp cf fm hts hw hthread hme =
+  let stX : StackThread = stack_of th frames used in
+  let beforeThread : Thread = at_node (op (inl (on_world request)) next) callers in
+  let awake0 : is_asleep world0 0 ≡ false =
+    subst (λ k. is_asleep world0 k ≡ false) hme awake in
+  let bad0 : perform p.declarations.target 0 request choice world0 ≡ undefined =
+    subst (λ k. perform p.declarations.target k request choice world0 ≡ undefined) hme bad in
+  let base : StackStepE p w B
+      (live (record stX { thread = beforeThread }) world0)
+      (halted faulted world0.trace) =
+    StackStepE.violates {st = stX} {world = world0}
+      request next callers choice bad0 awake0 in
+  let hsrc : live stX world ≡ live (record stX { thread = beforeThread }) world0 =
+    ap (λ t. live (record stX { thread = t }) world) hthread
+      ∙ ap (λ w'. live (record stX { thread = beforeThread }) w') hw in
+  let nextStack : StackState = halted faulted world0.trace in
+  let stepE : StackStepE p w B (live stX world) nextStack =
+    subst (λ x. StackStepE p w B x nextStack) (sym hsrc) base in
+  mk_actual_result nextStack refl stepE tt (λ np. np)
+replay_by p w B th frames used world threads world0 me thread slot awake b
+    (StepBy.calls_platform name operands next callers junk it after ok)
+    nse nsp cf fm hts hw hthread hme =
+  let stX : StackThread = stack_of th frames used in
+  let beforeThread : Thread = at_node (op (inl (system_call name operands)) next) callers in
+  let waitingThread : Thread = at_node (op (inl (on_world (await_reply it))) next) callers in
+  let awake0 : is_asleep world0 0 ≡ false =
+    subst (λ k. is_asleep world0 k ≡ false) hme awake in
+  let ok0 : start_call p.declarations.target 0 (p.system_calls name)
+        name operands junk world0 ≡ done (it, after) =
+    subst (λ k. start_call p.declarations.target k (p.system_calls name)
+        name operands junk world0 ≡ done (it, after)) hme ok in
+  let liveTarget : StackState = live (record stX { thread = waitingThread }) after in
+  let base : StackStepE p w B
+      (live (record stX { thread = beforeThread }) world0)
+      (cond it.row.exits (halted stopped after.trace) liveTarget) =
+    StackStepE.calls_platform {st = stX} {world = world0}
+      name operands next callers junk it after ok0 awake0 in
+  let hsrc : live stX world ≡ live (record stX { thread = beforeThread }) world0 =
+    ap (λ t. live (record stX { thread = t }) world) hthread
+      ∙ ap (λ w'. live (record stX { thread = beforeThread }) w') hw in
+  let nextStack : StackState = cond it.row.exits (halted stopped after.trace) liveTarget in
+  let stepE : StackStepE p w B (live stX world) nextStack =
+    subst (λ x. StackStepE p w B x nextStack) (sym hsrc) base in
+  let hset : set threads me waitingThread ≡ [ waitingThread ] =
+    set_single_eq th waitingThread threads me hts hme in
+  let hb : cond it.row.exits (halted stopped after.trace)
+        (running (set threads me waitingThread) after)
+      ≡ cond it.row.exits (halted stopped after.trace) (running [ waitingThread ] after) =
+    ap (λ ts. cond it.row.exits (halted stopped after.trace) (running ts after)) hset in
+  let h_erase : erase nextStack
+      ≡ some (cond it.row.exits (halted stopped after.trace) (running [ waitingThread ] after)) =
+    erase_cond it.row.exits (halted stopped after.trace) liveTarget
+      (halted stopped after.trace) (running [ waitingThread ] after) refl refl in
+  let erases : erase nextStack
+      ≡ some (cond it.row.exits (halted stopped after.trace)
+          (running (set threads me waitingThread) after)) =
+    h_erase ∙ sym (ap some hb) in
+  let m2 : FramesMirrorState w liveTarget =
+    FramesMirror_thread {w = w} {frames = frames} {used = used}
+      {th = th} {th' = waitingThread} fm (ap thread_callers hthread) in
+  let mirror : FramesMirrorState w nextStack =
+    mirror_cond w it.row.exits (halted stopped after.trace) liveTarget tt m2 in
+  mk_actual_result nextStack erases stepE mirror (λ np. np)
+replay_by p w B th frames used world threads world0 me thread slot awake b
+    (StepBy.misuses_platform name operands next callers junk bad)
+    nse nsp cf fm hts hw hthread hme =
+  let stX : StackThread = stack_of th frames used in
+  let beforeThread : Thread = at_node (op (inl (system_call name operands)) next) callers in
+  let awake0 : is_asleep world0 0 ≡ false =
+    subst (λ k. is_asleep world0 k ≡ false) hme awake in
+  let bad0 : start_call p.declarations.target 0 (p.system_calls name)
+        name operands junk world0 ≡ undefined =
+    subst (λ k. start_call p.declarations.target k (p.system_calls name)
+        name operands junk world0 ≡ undefined) hme bad in
+  let base : StackStepE p w B
+      (live (record stX { thread = beforeThread }) world0)
+      (halted faulted world0.trace) =
+    StackStepE.misuses_platform {st = stX} {world = world0}
+      name operands next callers junk bad0 awake0 in
+  let hsrc : live stX world ≡ live (record stX { thread = beforeThread }) world0 =
+    ap (λ t. live (record stX { thread = t }) world) hthread
+      ∙ ap (λ w'. live (record stX { thread = beforeThread }) w') hw in
+  let nextStack : StackState = halted faulted world0.trace in
+  let stepE : StackStepE p w B (live stX world) nextStack =
+    subst (λ x. StackStepE p w B x nextStack) (sym hsrc) base in
+  mk_actual_result nextStack refl stepE tt (λ np. np)
+replay_by p w B th frames used world threads world0 me thread slot awake b
+    (StepBy.exhausts {kind = stack_overflow} drain h)
+    nse nsp cf fm hts hw hthread hme =
+  absurd nse
+replay_by p w B th frames used world threads world0 me thread slot awake b
+    (StepBy.exhausts {kind = user_abort} drain h)
+    nse nsp cf fm hts hw hthread hme =
+  let stX : StackThread = stack_of th frames used in
+  let awake0 : is_asleep world0 0 ≡ false =
+    subst (λ k. is_asleep world0 k ≡ false) hme awake in
+  let h2 : runs_out th ≡ some user_abort = subst (λ t. runs_out t ≡ some user_abort) (sym hthread) h in
+  let base : StackStepE p w B (live stX world0) (halted (aborted user_abort) world0.trace) =
+    StackStepE.exhausts_any {st = stX} {world = world0} {kind = user_abort} h2 awake0 in
+  let hsrc : live stX world ≡ live stX world0 = ap (λ w'. live stX w') hw in
+  let nextStack : StackState = halted (aborted user_abort) world0.trace in
+  let stepE : StackStepE p w B (live stX world) nextStack =
+    subst (λ x. StackStepE p w B x nextStack) (sym hsrc) base in
+  mk_actual_result nextStack refl stepE tt (λ np. np)
+replay_by p w B th frames used world threads world0 me thread slot awake b
+    (StepBy.exhausts {kind = heap_overflow} drain h)
+    nse nsp cf fm hts hw hthread hme =
+  let stX : StackThread = stack_of th frames used in
+  let awake0 : is_asleep world0 0 ≡ false =
+    subst (λ k. is_asleep world0 k ≡ false) hme awake in
+  let h2 : runs_out th ≡ some heap_overflow = subst (λ t. runs_out t ≡ some heap_overflow) (sym hthread) h in
+  let base : StackStepE p w B (live stX world0) (halted (aborted heap_overflow) world0.trace) =
+    StackStepE.exhausts_any {st = stX} {world = world0} {kind = heap_overflow} h2 awake0 in
+  let hsrc : live stX world ≡ live stX world0 = ap (λ w'. live stX w') hw in
+  let nextStack : StackState = halted (aborted heap_overflow) world0.trace in
+  let stepE : StackStepE p w B (live stX world) nextStack =
+    subst (λ x. StackStepE p w B x nextStack) (sym hsrc) base in
+  mk_actual_result nextStack refl stepE tt (λ np. np)
+replay_by p w B th frames used world threads world0 me thread slot awake b
+    (StepBy.exhausts {kind = type_overflow} drain h)
+    nse nsp cf fm hts hw hthread hme =
+  let stX : StackThread = stack_of th frames used in
+  let awake0 : is_asleep world0 0 ≡ false =
+    subst (λ k. is_asleep world0 k ≡ false) hme awake in
+  let h2 : runs_out th ≡ some type_overflow = subst (λ t. runs_out t ≡ some type_overflow) (sym hthread) h in
+  let base : StackStepE p w B (live stX world0) (halted (aborted type_overflow) world0.trace) =
+    StackStepE.exhausts_any {st = stX} {world = world0} {kind = type_overflow} h2 awake0 in
+  let hsrc : live stX world ≡ live stX world0 = ap (λ w'. live stX w') hw in
+  let nextStack : StackState = halted (aborted type_overflow) world0.trace in
+  let stepE : StackStepE p w B (live stX world) nextStack =
+    subst (λ x. StackStepE p w B x nextStack) (sym hsrc) base in
+  mk_actual_result nextStack refl stepE tt (λ np. np)
+replay_by p w B th frames used world threads world0 me thread slot awake b
+    (StepBy.exhausts {kind = table_overflow} drain h)
+    nse nsp cf fm hts hw hthread hme =
+  let stX : StackThread = stack_of th frames used in
+  let awake0 : is_asleep world0 0 ≡ false =
+    subst (λ k. is_asleep world0 k ≡ false) hme awake in
+  let h2 : runs_out th ≡ some table_overflow = subst (λ t. runs_out t ≡ some table_overflow) (sym hthread) h in
+  let base : StackStepE p w B (live stX world0) (halted (aborted table_overflow) world0.trace) =
+    StackStepE.exhausts_any {st = stX} {world = world0} {kind = table_overflow} h2 awake0 in
+  let hsrc : live stX world ≡ live stX world0 = ap (λ w'. live stX w') hw in
+  let nextStack : StackState = halted (aborted table_overflow) world0.trace in
+  let stepE : StackStepE p w B (live stX world) nextStack =
+    subst (λ x. StackStepE p w B x nextStack) (sym hsrc) base in
+  mk_actual_result nextStack refl stepE tt (λ np. np)
+replay_by p w B th frames used world threads world0 me thread slot awake b
+    (StepBy.cleans_up value id o chosen)
+    nse nsp cf fm hts hw hthread hme =
+  let stX : StackThread = stack_of th frames used in
+  let beforeThread : Thread = at_node (ret value) [] in
+  let afterThread : Thread = at_node (op (inl (on_memory o)) λ _. pure value) [] in
+  let awake0 : is_asleep world0 0 ≡ false =
+    subst (λ k. is_asleep world0 k ≡ false) hme awake in
+  let chosen0 : bind (get_elem? world0.memory id) (cleanup 0 id) ≡ some o =
+    subst (λ k. bind (get_elem? world0.memory id) (cleanup k id) ≡ some o) hme chosen in
+  let base : StackStepE p w B
+      (live (record stX { thread = beforeThread }) world0)
+      (live (record stX { thread = afterThread }) world0) =
+    StackStepE.cleans_up {st = stX} {world = world0}
+      value id o chosen0 awake0 in
+  let hsrc : live stX world ≡ live (record stX { thread = beforeThread }) world0 =
+    ap (λ t. live (record stX { thread = t }) world) hthread
+      ∙ ap (λ w'. live (record stX { thread = beforeThread }) w') hw in
+  let nextStack : StackState = live (record stX { thread = afterThread }) world0 in
+  let stepE : StackStepE p w B (live stX world) nextStack =
+    subst (λ x. StackStepE p w B x nextStack) (sym hsrc) base in
+  let hb : running (set threads me afterThread) world0 ≡ running [ afterThread ] world0 =
+    target_running_eq {w = world0} hts hme in
+  let erases : erase nextStack ≡ some (running (set threads me afterThread) world0) =
+    sym (ap some hb) in
+  let mirror : FramesMirrorState w nextStack =
+    FramesMirror_thread {w = w} {frames = frames} {used = used}
+      {th = th} {th' = afterThread} fm (ap thread_callers hthread) in
+  mk_actual_result nextStack erases stepE mirror (λ np. np)
+replay_by p w B th frames used world threads world0 me thread slot awake b
+    (StepBy.spawns invocation next callers)
+    nse nsp cf fm hts hw hthread hme =
+  absurd nsp
+replay_by p w B th frames used world threads world0 me thread slot awake b
+    (StepBy.spawn_fails invocation next callers)
+    nse nsp cf fm hts hw hthread hme =
+  absurd nsp
+
+abbrev state_tag : State → ℕ
+state_tag (running threads world) = zero
+state_tag (halted outcome trace) = suc zero
+
+abbrev replay_step :
+    {p : Program} → {w : FunctionId → ℕ} → {B : ℕ}
+    → {s : StackState} → {a b : State}
+    → (eq : erase s ≡ some a)
+    → (step : Step p a b)
+    → NotStackExhaustStep step
+    → NoSpawnStep step
+    → CallFitsState w B s step
+    → FramesMirrorState w s
+    → ReplayResult p w B a b step s
+replay_step {p = p} {s = live st world} eq (Step.pauses state) nse nsp cf fm =
+  record {
+    next = live st world;
+    erases = eq;
+    stepB = stutterE;
+    move_nonpause = λ hm. absurd hm;
+    nonpause_move = λ np. absurd (np tt);
+    mirror = fm;
+  }
+replay_step {p = p} {w = w} {B = B} {s = live st world} eq
+    (Step.wakes_up threads world0 id asleep) nse nsp cf fm =
+  let h : running [ st.thread ] world ≡ running threads world0 = some_inj eq in
+  let hts : [ st.thread ] ≡ threads = running_threads_eq h in
+  let hw : world ≡ world0 = running_world_eq h in
+  let asleep0 : is_asleep world id ≡ true =
+    subst (λ x. is_asleep x id ≡ true) (sym hw) asleep in
+  let stepE : StackStepE p w B (live st world) (live st (awaken id world)) =
+    StackStepE.wakes_up {st = st} {world = world} id asleep0 in
+  let next : StackState = live st (awaken id world) in
+  let h1 : running threads (awaken id world0) ≡ running [ st.thread ] (awaken id world0) =
+    ap (λ ts. running ts (awaken id world0)) (sym hts) in
+  let h2 : running [ st.thread ] (awaken id world0) ≡ running [ st.thread ] (awaken id world) =
+    ap (λ x. running [ st.thread ] x) (sym (ap (awaken id) hw)) in
+  let hb : running threads (awaken id world0) ≡ running [ st.thread ] (awaken id world) =
+    h1 ∙ h2 in
+  let erases : erase next ≡ some (running threads (awaken id world0)) =
+    sym (ap some hb) in
+  mk_actual_result next erases stepE fm (λ np. np)
+replay_step {p = p} {w = w} {B = B} {s = live st world} {b = b} eq
+    (Step.schedules threads world0 me thread slot awake by) nse nsp cf fm =
+  let h : running [ st.thread ] world ≡ running threads world0 = some_inj eq in
+  let hts : [ st.thread ] ≡ threads = running_threads_eq h in
+  let hw : world ≡ world0 = running_world_eq h in
+  let slot' : get_elem? [ st.thread ] me ≡ some thread =
+    subst (λ ts. get_elem? ts me ≡ some thread) (sym hts) slot in
+  let got : (me ≡ zero) × (st.thread ≡ thread) = single_get st.thread thread me slot' in
+  let hme : me ≡ zero = got.0 in
+  let hthread : st.thread ≡ thread = got.1 in
+  replay_by p w B st.thread st.frames st.used world threads world0 me thread slot awake b by
+    nse nsp cf fm hts hw hthread hme
+replay_step {s = halted outcome trace} eq (Step.pauses state) nse nsp cf fm =
+  record {
+    next = halted outcome trace;
+    erases = eq;
+    stepB = stutterE;
+    move_nonpause = λ hm. absurd hm;
+    nonpause_move = λ np. absurd (np tt);
+    mirror = fm;
+  }
+replay_step {s = halted outcome trace} eq
+    (Step.wakes_up threads world0 id asleep) nse nsp cf fm =
+  absurd (omega (ap state_tag (some_inj eq)))
+replay_step {s = halted outcome trace} eq
+    (Step.schedules threads world0 me thread slot awake by) nse nsp cf fm =
+  absurd (omega (ap state_tag (some_inj eq)))
+replay_step {s = stack_fault st} eq step nse nsp cf fm =
+  absurd (no_none_some eq)
+
+-- ---- Initial frame mirror and start-thread inversion.
+
+abbrev first_thread : State → Option Thread
+first_thread (running (t ∷ rest) world) = some t
+first_thread (running [] world) = none
+first_thread (halted outcome trace) = none
+
+abbrev start_thread_eq :
+    (inv : Invocation) (r : Result Memory) {th : Thread} {world : World}
+    → start inv r ≡ some (running (th ∷ []) world)
+    → th ≡ new_thread inv
+start_thread_eq inv (done memory) {th = th} {world = world} eq =
+  let hs = some_inj eq in
+  let ht = ap (λ s. first_thread s) hs in
+  sym (some_inj ht)
+start_thread_eq inv undefined {th = th} {world = world} eq =
+  let hs : halted faulted [] ≡ running (th ∷ []) world = some_inj eq in
+  absurd (omega (ap state_tag hs))
+start_thread_eq inv impossible {th = th} {world = world} eq =
+  absurd (no_none_some eq)
+
+abbrev starts_frames_mirror :
+    {p : Program} {inv : Invocation} {st : StackThread} {world : World}
+    → (hs : Starts_B p inv (live st world)) → (w : FunctionId → ℕ)
+    → FramesMirror w st
+starts_frames_mirror {p = p} {inv = inv} {st = st} {world = world} hs w =
+  let hframes : st.frames ≡ [] = hs.1 in
+  let hused : st.used ≡ zero = hs.2 in
+  let hthread : st.thread ≡ new_thread inv =
+    start_thread_eq inv (initial_memory p hs.0) {th = st.thread} {world = world} hs.3 in
+  let husedEq : st.used ≡ frame_sum st.frames =
+    subst (λ fs. st.used ≡ frame_sum fs) (sym hframes) hused in
+  let hweights : FrameWeights w st.frames =
+    subst (FrameWeights w) (sym hframes) tt in
+  let hlen : length st.frames ≡ length (thread_callers st.thread) =
+    ap length hframes ∙ sym (ap length (ap thread_callers hthread)) in
+  (husedEq, hweights, hlen)
+
+abbrev live_mirror_state : (s : StackState) (a : State) → erase s ≡ some a → Live s
+    → state_live a
+live_mirror_state (live st world) a eq hlive =
+  subst state_live (some_inj eq) tt
+live_mirror_state (halted outcome trace) a eq hlive = absurd hlive
+live_mirror_state (stack_fault st) a eq hlive = absurd (no_none_some eq)
+
+abbrev pub CallFitsRun :
+    (w : FunctionId → ℕ) → (B : ℕ) →
+    {p : Program} → {world0 : World} → {inv : Invocation}
+    → MIRRun p world0 inv → Type 0
+CallFitsRun w B {p = p} r =
+    (t : ℕ) → (s : StackState) → erase s ≡ some (r.state t)
+  → FramesMirrorState w s → CallFitsState w B s (r.step t)
+
+abbrev replay_node :
+    (p : Program) → (w : FunctionId → ℕ) → (B : ℕ) →
+    (world0 : World) → (inv : Invocation) → (r : MIRRun p world0 inv) →
+    (st0 : StackThread) →
+    (eq0 : erase (live st0 world0) ≡ some (r.state zero)) →
+    (fm0 : FramesMirrorState w (live st0 world0)) →
+    (nse : (t : ℕ) → NotStackExhaustStep (r.step t)) →
+    (nsp : (t : ℕ) → NoSpawnStep (r.step t)) →
+    (cf : CallFitsRun w B r) →
+    (t : ℕ) → (s : StackState) × (erase s ≡ some (r.state t)) × FramesMirrorState w s
+replay_node p w B world0 inv r st0 eq0 fm0 nse nsp cf zero =
+  (live st0 world0, eq0, fm0)
+replay_node p w B world0 inv r st0 eq0 fm0 nse nsp cf (suc t) =
+  let node = replay_node p w B world0 inv r st0 eq0 fm0 nse nsp cf t in
+  let res = replay_step node.1 (r.step t) (nse t) (nsp t)
+      (cf t node.0 node.1 node.2) node.2 in
+  (res.next, res.erases, res.mirror)
+
+abbrev replay_transition :
+    (p : Program) → (w : FunctionId → ℕ) → (B : ℕ) →
+    (world0 : World) → (inv : Invocation) → (r : MIRRun p world0 inv) →
+    (st0 : StackThread) →
+    (eq0 : erase (live st0 world0) ≡ some (r.state zero)) →
+    (fm0 : FramesMirrorState w (live st0 world0)) →
+    (nse : (t : ℕ) → NotStackExhaustStep (r.step t)) →
+    (nsp : (t : ℕ) → NoSpawnStep (r.step t)) →
+    (cf : CallFitsRun w B r) →
+    (t : ℕ) →
+    ReplayResult p w B (r.state t) (r.state (suc t)) (r.step t)
+      ((replay_node p w B world0 inv r st0 eq0 fm0 nse nsp cf t).0)
+replay_transition p w B world0 inv r st0 eq0 fm0 nse nsp cf t =
+  let node = replay_node p w B world0 inv r st0 eq0 fm0 nse nsp cf t in
+  replay_step node.1 (r.step t) (nse t) (nsp t)
+    (cf t node.0 node.1 node.2) node.2
+
+abbrev pub replay_run :
+    {p : Program} → {w : FunctionId → ℕ} → {B : ℕ}
+    → {world0 : World} → {inv : Invocation}
+    → (r : MIRRun p world0 inv)
+    → (st0 : StackThread)
+    → (hs : Starts_B p inv (live st0 world0))
+    → (nse : (t : ℕ) → NotStackExhaustStep (r.step t))
+    → (nsp : (t : ℕ) → NoSpawnStep (r.step t))
+    → (cf : CallFitsRun w B r)
+    → (fair : FairMIR r)
+    → (rB : RunBE p w B inv) × (Runs_BE p w B inv rB)
+      × ((t : ℕ) → erase (rB.state t) ≡ some (r.state t))
+      × ((t : ℕ) → ¬ IsPauseStep (r.step t) → IsMoveE (rB.step t))
+      × (FairMIR r → FairBE rB)
+replay_run {p = p} {w = w} {B = B} {world0 = world0} {inv = inv}
+    r st0 hs nse nsp cf fair =
+  let hthread0 : st0.thread ≡ new_thread inv =
+    start_thread_eq inv (initial_memory p hs.0) {th = st0.thread} {world = world0} hs.3 in
+  let hA : running [ st0.thread ] world0 ≡ running [ new_thread inv ] world0 =
+    ap (λ t. running [ t ] world0) hthread0 in
+  let hB : running [ new_thread inv ] world0 ≡ r.state zero = sym r.starts in
+  let eq0 : erase (live st0 world0) ≡ some (r.state zero) = ap some (hA ∙ hB) in
+  let fm0 : FramesMirrorState w (live st0 world0) =
+    starts_frames_mirror {p = p} {inv = inv} {st = st0} {world = world0} hs w in
+  let rB : RunBE p w B inv = record {
+    state = λ t. (replay_node p w B world0 inv r st0 eq0 fm0 nse nsp cf t).0;
+    step = λ t. (replay_transition p w B world0 inv r st0 eq0 fm0 nse nsp cf t).stepB;
+  } in
+  let erases : (t : ℕ) → erase (rB.state t) ≡ some (r.state t) =
+    λ t. (replay_node p w B world0 inv r st0 eq0 fm0 nse nsp cf t).1 in
+  let moves : (t : ℕ) → ¬ IsPauseStep (r.step t) → IsMoveE (rB.step t) =
+    λ t np. (replay_transition p w B world0 inv r st0 eq0 fm0 nse nsp cf t).nonpause_move np in
+  let mk_fair : FairMIR r → FairBE rB = λ f. record {
+    to_thread = λ now.
+      let o = f.to_thread now in
+      (o.0, o.1, λ s e hl.
+        let eqT : erase (rB.state o.0) ≡ some (r.state o.0) = erases o.0 in
+        let liveNode : Live (rB.state o.0) = subst Live (sym e) hl in
+        let liveMIR : state_live (r.state o.0) =
+          live_mirror_state (rB.state o.0) (r.state o.0) eqT liveNode in
+        let np : ¬ IsPauseStep (r.step o.0) = o.2 (r.state o.0) refl liveMIR in
+        moves o.0 np);
+  } in
+  let runs : Runs_BE p w B inv rB = (hs, mk_fair fair) in
+  (rB, runs, erases, moves, mk_fair)
+
+-- ---- Start awake.
+
+abbrev state_awake : State → Bool
+state_awake (running threads world) = is_asleep world zero
+state_awake (halted outcome trace) = true
+
+abbrev start_awake :
+    (inv : Invocation) (r : Result Memory) {th : Thread} {world : World}
+    → start inv r ≡ some (running (th ∷ []) world)
+    → is_asleep world zero ≡ false
+start_awake inv (done memory) {th = th} {world = world} eq =
+  let hs : running [ new_thread inv ]
+        (record { memory = memory; history = empty_history; sleepers = []; trace = [] })
+      ≡ running (th ∷ []) world = some_inj eq in
+  let ha : false ≡ is_asleep world zero = ap state_awake hs in
+  sym ha
+start_awake inv undefined {th = th} {world = world} eq =
+  let hs : halted faulted [] ≡ running (th ∷ []) world = some_inj eq in
+  absurd (omega (ap state_tag hs))
+start_awake inv impossible {th = th} {world = world} eq = absurd (no_none_some eq)
+
+abbrev starts_awake :
+    {p : Program} {inv : Invocation} {st : StackThread} {world : World}
+    → Starts_B p inv (live st world) → is_asleep world 0 ≡ false
+starts_awake {p = p} {inv = inv} {st = st} {world = world} hs =
+  start_awake inv (initial_memory p hs.0) {th = st.thread} {world = world} hs.3
+
+-- ---- Acceptance tests: rejected steps.
+
+abbrev for_frame_thread : Thread
+for_frame_thread = at_node (op (inl (reserve for_frame)) λ _. ret0) []
+
+abbrev for_frame_step :
+    (p : Program) (world : World) (awake : is_asleep world 0 ≡ false)
+    → Step p (running [ for_frame_thread ] world)
+        (halted (aborted stack_overflow) world.trace)
+for_frame_step p world awake =
+  Step.schedules [ for_frame_thread ] world 0 for_frame_thread refl awake
+    (StepBy.exhausts {kind = stack_overflow} for_frame_thread refl)
+
+abbrev for_frame_exhaust_rejected :
+    {p : Program} {world : World} (awake : is_asleep world 0 ≡ false)
+    → NotStackExhaustStep (for_frame_step p world awake) → ⊥
+for_frame_exhaust_rejected awake nse = absurd nse
+
+abbrev call_over_budget_rejected :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {st : StackThread} {world : World}
+    {callee : Callee} {args : List Value} {result : Concrete}
+    {nextCaller : Caller} {callers : List Caller}
+    (awake : is_asleep world 0 ≡ false)
+    (over : B < st.used + w callee.id)
+    → CallFitsState w B (live st world) {p = p}
+        (Step.schedules
+          [ at_node (op (inr (call callee args result)) nextCaller) callers ]
+          world 0
+          (at_node (op (inr (call callee args result)) nextCaller) callers)
+          refl awake
+          (StepBy.moves (ThreadStep.calls (call callee args result) nextCaller callers)))
+      → ⊥
+call_over_budget_rejected awake over cf = omega (over, cf)
+
+-- ---- Small concrete replay example: start, call main into an abort tree, halt.
+
+abbrev sampleMainCallee : Callee
+sampleMainCallee = callee_of 0
+
+abbrev sampleMainInv : Invocation
+sampleMainInv = call sampleMainCallee [] u8c
+
+abbrev sampleAbortTree : Tree (Op ⊕ Call) Value
+sampleAbortTree = node (op (inl (abort stack_overflow)) λ _. ret0)
+
+abbrev sampleState : (p : Program) → (world0 : World) → ℕ → State
+sampleState p world0 zero = running [ new_thread sampleMainInv ] world0
+sampleState p world0 (suc zero) =
+  running [ at_node (root (enter p sampleMainInv)) (pure ∷ []) ] world0
+sampleState p world0 (suc (suc n)) = halted (aborted stack_overflow) world0.trace
+
+abbrev sampleStep :
+    (p : Program) → (world0 : World) → (awake : is_asleep world0 0 ≡ false)
+    → (henter : enter p sampleMainInv ≡ sampleAbortTree)
+    → (t : ℕ) → Step p (sampleState p world0 t) (sampleState p world0 (suc t))
+sampleStep p world0 awake henter zero =
+  Step.schedules [ new_thread sampleMainInv ] world0 0 (new_thread sampleMainInv) refl awake
+    (StepBy.moves (ThreadStep.calls sampleMainInv pure []))
+sampleStep p world0 awake henter (suc zero) =
+  let thread : Thread = at_node (root (enter p sampleMainInv)) (pure ∷ []) in
+  let hroot : root (enter p sampleMainInv) ≡ op (inl (abort stack_overflow)) (λ _. ret0) =
+    ap root henter ∙ root-node (op (inl (abort stack_overflow)) (λ _. ret0)) in
+  let hthread : thread ≡ at_node (op (inl (abort stack_overflow)) (λ _. ret0)) (pure ∷ []) =
+    ap (λ nd. at_node nd (pure ∷ [])) hroot in
+  let hbase : ending 0 (at_node (op (inl (abort stack_overflow)) (λ _. ret0)) (pure ∷ []))
+        ≡ some (aborted stack_overflow) = refl in
+  let h : ending 0 thread ≡ some (aborted stack_overflow) =
+    subst (λ t. ending 0 t ≡ some (aborted stack_overflow)) (sym hthread) hbase in
+  Step.schedules [ thread ] world0 0 thread refl awake
+    (StepBy.halts thread (aborted stack_overflow) h)
+sampleStep p world0 awake henter (suc (suc n)) =
+  Step.pauses (halted (aborted stack_overflow) world0.trace)
+
+abbrev sampleRun :
+    (p : Program) → (world0 : World) → (awake : is_asleep world0 0 ≡ false)
+    → (henter : enter p sampleMainInv ≡ sampleAbortTree)
+    → MIRRun p world0 sampleMainInv
+sampleRun p world0 awake henter = record {
+  state = sampleState p world0;
+  step = sampleStep p world0 awake henter;
+  starts = refl;
+}
+
+abbrev sample_nse :
+    (p : Program) → (world0 : World) → (awake : is_asleep world0 0 ≡ false)
+    → (henter : enter p sampleMainInv ≡ sampleAbortTree)
+    → (t : ℕ) → NotStackExhaustStep ((sampleRun p world0 awake henter).step t)
+sample_nse p world0 awake henter zero = tt
+sample_nse p world0 awake henter (suc zero) = tt
+sample_nse p world0 awake henter (suc (suc n)) = tt
+
+abbrev sample_nsp :
+    (p : Program) → (world0 : World) → (awake : is_asleep world0 0 ≡ false)
+    → (henter : enter p sampleMainInv ≡ sampleAbortTree)
+    → (t : ℕ) → NoSpawnStep ((sampleRun p world0 awake henter).step t)
+sample_nsp p world0 awake henter zero = tt
+sample_nsp p world0 awake henter (suc zero) = tt
+sample_nsp p world0 awake henter (suc (suc n)) = tt
+
+abbrev sampleFair :
+    (p : Program) → (world0 : World) → (awake : is_asleep world0 0 ≡ false)
+    → (henter : enter p sampleMainInv ≡ sampleAbortTree)
+    → FairMIR (sampleRun p world0 awake henter)
+sampleFair p world0 awake henter = record {
+  to_thread = λ now.
+    (suc (suc now), omega, λ a e hl.
+      absurd (subst (λ x. state_live x) (sym e) hl));
+}
+
+abbrev length_zero_nil : (fs : List ActiveFrame) → length fs ≡ zero → fs ≡ []
+length_zero_nil [] h = refl
+length_zero_nil (fr ∷ rest) h = absurd (omega h)
+
+abbrev sample_fits_zero :
+    (p : Program) → (world0 : World) → (awake : is_asleep world0 0 ≡ false)
+    → (henter : enter p sampleMainInv ≡ sampleAbortTree)
+    → (s : StackState)
+    → erase s ≡ some ((sampleRun p world0 awake henter).state zero)
+    → FramesMirrorState toy_w s
+    → CallFitsState toy_w 64 s ((sampleRun p world0 awake henter).step zero)
+sample_fits_zero p world0 awake henter (live st world) eq fm =
+  let h : running [ st.thread ] world ≡ running [ new_thread sampleMainInv ] world0 =
+    some_inj eq in
+  let hts : [ st.thread ] ≡ [ new_thread sampleMainInv ] = running_threads_eq h in
+  let hget : some st.thread ≡ some (new_thread sampleMainInv) =
+    ap (λ ts. get_elem? ts zero) hts in
+  let hthread : st.thread ≡ new_thread sampleMainInv = some_inj hget in
+  let htc : thread_callers st.thread ≡ [] = ap thread_callers hthread in
+  let hlen0 : length st.frames ≡ zero = fm.2 ∙ ap length htc in
+  let hframes : st.frames ≡ [] = length_zero_nil st.frames hlen0 in
+  let hused0 : st.used ≡ zero =
+    subst (λ fs. st.used ≡ frame_sum fs) hframes fm.0 in
+  omega (hused0)
+sample_fits_zero p world0 awake henter (halted outcome trace) eq fm = tt
+sample_fits_zero p world0 awake henter (stack_fault st) eq fm = tt
+
+abbrev sample_cf :
+    (p : Program) → (world0 : World) → (awake : is_asleep world0 0 ≡ false)
+    → (henter : enter p sampleMainInv ≡ sampleAbortTree)
+    → CallFitsRun toy_w 64 (sampleRun p world0 awake henter)
+sample_cf p world0 awake henter zero s eq fm =
+  sample_fits_zero p world0 awake henter s eq fm
+sample_cf p world0 awake henter (suc zero) (live st world) eq fm = tt
+sample_cf p world0 awake henter (suc zero) (halted outcome trace) eq fm = tt
+sample_cf p world0 awake henter (suc zero) (stack_fault st) eq fm = tt
+sample_cf p world0 awake henter (suc (suc n)) (live st world) eq fm = tt
+sample_cf p world0 awake henter (suc (suc n)) (halted outcome trace) eq fm = tt
+sample_cf p world0 awake henter (suc (suc n)) (stack_fault st) eq fm = tt
+
+abbrev small_replay_example :
+    {p : Program} → {world0 : World}
+    → (henter : enter p sampleMainInv ≡ sampleAbortTree)
+    → (hs : Starts_B p sampleMainInv (live (stack_new sampleMainInv) world0))
+    → (rB : RunBE p toy_w 64 sampleMainInv)
+      × (Runs_BE p toy_w 64 sampleMainInv rB)
+      × ((t : ℕ) → erase (rB.state t) ≡ some
+          ((sampleRun p world0
+            (starts_awake {p = p} {inv = sampleMainInv} {st = stack_new sampleMainInv}
+              {world = world0} hs) henter).state t))
+      × ((t : ℕ) → ¬ IsPauseStep ((sampleRun p world0
+            (starts_awake {p = p} {inv = sampleMainInv} {st = stack_new sampleMainInv}
+              {world = world0} hs) henter).step t)
+          → IsMoveE (rB.step t))
+      × (FairMIR (sampleRun p world0
+            (starts_awake {p = p} {inv = sampleMainInv} {st = stack_new sampleMainInv}
+              {world = world0} hs) henter) → FairBE rB)
+small_replay_example {p = p} {world0 = world0} henter hs =
+  let awake : is_asleep world0 0 ≡ false =
+    starts_awake {p = p} {inv = sampleMainInv} {st = stack_new sampleMainInv} {world = world0} hs in
+  replay_run {p = p} {w = toy_w} {B = 64} {world0 = world0} {inv = sampleMainInv}
+    (sampleRun p world0 awake henter)
+    (stack_new sampleMainInv) hs
+    (sample_nse p world0 awake henter)
+    (sample_nsp p world0 awake henter)
+    (sample_cf p world0 awake henter)
+    (sampleFair p world0 awake henter)
+
+abbrev p0_replay_of_run :
+    {p : Program} → {world0 : World}
+    → (r : MIRRun p world0 sampleMainInv)
+    → (st0 : StackThread)
+    → Starts_B p sampleMainInv (live st0 world0)
+    → ((t : ℕ) → NotStackExhaustStep (r.step t))
+    → ((t : ℕ) → NoSpawnStep (r.step t))
+    → CallFitsRun toy_w 64 r
+    → FairMIR r
+    → (rB : RunBE p toy_w 64 sampleMainInv)
+      × (Runs_BE p toy_w 64 sampleMainInv rB)
+      × ((t : ℕ) → erase (rB.state t) ≡ some (r.state t))
+      × ((t : ℕ) → ¬ IsPauseStep (r.step t) → IsMoveE (rB.step t))
+      × (FairMIR r → FairBE rB)
+p0_replay_of_run {p = p} r st0 hs nse nsp cf fair =
+  replay_run {p = p} {w = toy_w} {B = 64} r st0 hs nse nsp cf fair
+

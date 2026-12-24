@@ -1,0 +1,372 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- RQ1 M1: L3 executable-side predicates and runtime-handshake accounting.
+--
+-- The predicates in `Theorem1.antt` were section parameters.  This module gives
+-- concrete toy definitions (records with explicit fields) for as many of them as
+-- can be stated without inventing a full executable semantics; the remaining
+-- fields are named premises of a checked record.  All names are in `mod L3`.
+
+mod L3 where
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌<◌, ◌-◌
+from Prim.Native.String use String
+from RattleDenotation.Operations use Invocation
+from RattleDenotation.Platform use Event, calls_in
+from RattleDenotation.Program use Program
+from RattleGuarantees.Guarantee use Claim, Assumptions, MayEndAs, main_call
+from RattleLanguage.Syntax use
+    AbortKind, Arms, Body, Function, FunctionId, Intrinsic, Rvalue, Statement, VectorOp,
+    all_ones_if, arm, assign, block, cond, each_lane, heap_overflow, intrinsic, loop, otherwise,
+    seq, skip, spawn, switch, table_overflow, type_overflow, user_abort, vector, with_storage,
+    with_witness
+from RattleLanguage.Value use Value
+from RattleMachine.Machine use
+    MayEnd, MayHaveTrace, Outcome, aborted, faulted, returned, stopped
+from RattleStack.Check use Cert, In, Instr, Valid
+from RattleStack.Theorem1 use ExecRun
+from native.List use get_elem?
+from std.Bool use Bool, false, not, true, ◌&&◌, ◌||◌
+from std.List use List, [], ◌∷◌
+from std.Logic use ◌↔◌, ◌⊎◌
+from std.Option use none, some
+from std.Path use ◌≡◌
+
+-- ---- Input bundle: values plus the launch/handshake facts and run flags.
+--
+-- `main_entry_rsp = S0 - 8` where `handshake_rsp = S0` is `rsp` at the
+-- handshake point after `claim_stack` and before `Call main` (the thunk's
+-- `Sub rsp,8` is undone before the tail jump into verified `main`).
+--
+-- `x_rt` is `X_rt`: runtime stack use above `r15` other than the 16-byte entry
+-- sequence.  `E_rt^A = 16 + x_rt` is the above-`r15` quantity; `reserve` is
+-- below `r15` and is counted exactly once in form B.
+
+pub record Input : Type 0 where
+  pub values : List Value
+  pub handshake_rsp : ℕ
+  pub claimed_bottom : ℕ
+  pub reserve : ℕ
+  pub x_rt : ℕ
+  pub signal_envelope : ℕ
+  pub fair : Bool
+  pub killed : Bool
+
+abbrev pub r15 : (x : Input) → ℕ
+r15 x = x.claimed_bottom + x.reserve
+
+abbrev pub main_entry_rsp : (x : Input) → ℕ
+main_entry_rsp x = x.handshake_rsp - 8
+
+abbrev pub entry_bytes : ℕ
+entry_bytes = 16
+
+abbrev pub E_rt_A : (x : Input) → ℕ
+E_rt_A x = entry_bytes + x.x_rt
+
+abbrev pub E_rt_B : (x : Input) → ℕ
+E_rt_B x = x.reserve + E_rt_A x
+
+abbrev pub threshold_A : (x : Input) (B : ℕ) → ℕ
+threshold_A x B = B + E_rt_A x + x.signal_envelope
+
+abbrev pub threshold_B : (x : Input) (B : ℕ) → ℕ
+threshold_B x B = B + E_rt_B x + x.signal_envelope
+
+-- Form A: from S0, room above r15.  `reserve` is already excluded by `r15`.
+abbrev pub RoomA : (x : Input) (B : ℕ) → Type 0
+RoomA x B = threshold_A x B + r15 x ≤ x.handshake_rsp
+
+-- Form B: from C = claimed_bottom, the form emitted by `check_room`.
+-- `reserve` appears once, inside `E_rt_B`.
+abbrev pub RoomB : (x : Input) (B : ℕ) → Type 0
+RoomB x B = threshold_B x B + x.claimed_bottom ≤ x.handshake_rsp
+
+-- The two forms are the same inequality; reserve is not counted twice.
+abbrev pub room_A_to_B :
+    (x : Input) (B : ℕ) → RoomA x B → RoomB x B
+room_A_to_B x B h = omega (h)
+
+abbrev pub room_B_to_A :
+    (x : Input) (B : ℕ) → RoomB x B → RoomA x B
+room_B_to_A x B h = omega (h)
+
+abbrev pub room_equiv : (x : Input) (B : ℕ) → RoomA x B ↔ RoomB x B
+room_equiv x B = (room_A_to_B x B, room_B_to_A x B)
+
+-- ---- Preamble byte-level shapes and `Exec`.
+
+pub data PreambleInstr : Type 0 where
+  p_claim_stack : PreambleInstr
+  p_check_room : (threshold fail_status : ℕ) → PreambleInstr
+  p_exit_group : (status : ℕ) → PreambleInstr
+  p_record_settings : PreambleInstr
+  p_run_main : PreambleInstr
+
+pub record Exec : Type 0 where
+  pub program : Program
+  pub code : FunctionId → List Instr
+  pub table : List FunctionId
+  pub cert : Cert
+  pub preamble : List PreambleInstr
+  pub reserve : ℕ
+  pub entry_bytes : ℕ
+  pub x_rt : ℕ
+  pub signal_envelope : ℕ
+  pub budget : ℕ
+  pub fail_status : ℕ
+
+-- Code-side handshake: the preamble contains the claim, the room check with
+-- threshold `B + E_rt^A + E_sig`, the exit-125 refusal path, and the check is
+-- after `claim_stack` and before `record_settings`/`run_main`.
+pub record Handshake_code (exec : Exec) (B : ℕ) : Type 0 where
+  pub threshold : ℕ
+  pub threshold_eq : threshold ≡ B + (exec.entry_bytes + exec.x_rt) + exec.signal_envelope
+  pub budget_eq : B ≡ exec.budget
+  pub entry_bytes_eq : exec.entry_bytes ≡ 16
+  pub fail_status : ℕ
+  pub fail_status_eq : fail_status ≡ 125
+  pub claim_at : ℕ
+  pub claim_ok : get_elem? exec.preamble claim_at ≡ some p_claim_stack
+  pub check_at : ℕ
+  pub check_ok :
+      get_elem? exec.preamble check_at ≡ some (p_check_room threshold fail_status)
+  pub exit_at : ℕ
+  pub exit_ok : get_elem? exec.preamble exit_at ≡ some (p_exit_group fail_status)
+  pub settings_at : ℕ
+  pub settings_ok : get_elem? exec.preamble settings_at ≡ some p_record_settings
+  pub main_at : ℕ
+  pub main_ok : get_elem? exec.preamble main_at ≡ some p_run_main
+  pub check_after_claim : claim_at < check_at
+  pub check_before_settings : check_at < settings_at
+  pub settings_before_main : settings_at < main_at
+
+-- Launch-side handshake premise, evaluated at the actual handshake point.
+pub record Handshake_ok (erun : ExecRun {0} Input) (B : ℕ) : Type 0 where
+  pub entry_split : 8 ≤ erun.input.handshake_rsp
+  pub room : RoomA erun.input B
+
+-- From the launch premise, form B (what the emitted code compares) holds.
+abbrev pub handshake_form_b :
+    {erun : ExecRun {0} Input} {B : ℕ} → Handshake_ok erun B → RoomB erun.input B
+handshake_form_b {erun = erun} {B = B} h = room_A_to_B erun.input B h.room
+
+abbrev pub main_entry_plus_8 :
+    (x : Input) → 8 ≤ x.handshake_rsp → main_entry_rsp x + 8 ≡ x.handshake_rsp
+main_entry_plus_8 x h = omega (h)
+
+-- Verified main entry (`S0 - 8`) keeps `B + E_sig + 8 + X_rt` above r15.
+-- The extra 8 is the slack from keeping ENTRY_BYTES = 16 in the handshake.
+abbrev pub main_entry_slack :
+    {erun : ExecRun {0} Input} {B : ℕ}
+    → Handshake_ok erun B
+    → B + 8 + erun.input.x_rt + erun.input.signal_envelope + r15 erun.input
+        ≤ main_entry_rsp erun.input
+main_entry_slack {erun = erun} h = omega (h.room, h.entry_split)
+
+-- ---- Build relation, table agreement, side condition, toy input contract.
+
+-- Whole-program agreement: every defined function of `p` has the same weight
+-- in the symbolic table `w` and the certificate table `φ`.  This is stronger
+-- than equality only on reachable ids and needs no denotation traversal.
+abbrev pub TableAgree :
+    (φ : FunctionId → ℕ) (w : FunctionId → ℕ) (p : Program) → Type 0
+TableAgree φ w p =
+    (g : FunctionId) → (f : Function) → p.functions g ≡ some f → φ g ≡ w g
+
+-- The executable is built from `p` with certificate table `φ` and budget `B`:
+-- the toy checker accepts the decoded code, `φ` is the certificate table, the
+-- table agrees with the logic's `w`, the handshake code is present, and every
+-- indirect target in the certificate table is a function of `p`.
+pub record IsBuiltFrom_φ (p : Program) (exec : Exec)
+    (w : FunctionId → ℕ) (φ : FunctionId → ℕ) (B : ℕ) : Type 0 where
+  pub program_eq : exec.program ≡ p
+  pub valid : Valid exec.code exec.table exec.cert
+  pub phi_is_cert : exec.cert.φ ≡ φ
+  pub table_agree : TableAgree φ w p
+  pub handshake : Handshake_code exec B
+  pub cover :
+      (g : FunctionId) → In g exec.table
+      → (f : Function) × (p.functions g ≡ some f)
+
+-- Toy contract on inputs: `main` takes no arguments.
+abbrev pub Requires : Input → Type 0
+Requires x = x.values ≡ []
+
+-- Symbolic side condition over an input and the parameters `w`, `B`.
+pub record Side (w : FunctionId → ℕ) (B : ℕ) (x : Input) : Type 0 where
+  pub admitted : Requires x
+  pub main_fits : w zero ≤ B
+
+abbrev pub side_requires :
+    {w : FunctionId → ℕ} {B : ℕ} {x : Input} → Side w B x → Requires x
+side_requires s = s.admitted
+
+abbrev pub side_budget :
+    {w : FunctionId → ℕ} {B : ℕ} {x : Input} → Side w B x → w zero ≤ B
+side_budget s = s.main_fits
+
+-- ---- Sequential subset: pure, spawn-free, statically known MIR bodies.
+
+abbrev SpawnFreeRvalue : Rvalue → Bool
+SpawnFreeRvalue (intrinsic spawn _) = false
+SpawnFreeRvalue _ = true
+
+abbrev SpawnFreeVector : VectorOp → Bool
+SpawnFreeVector (each_lane rv) = SpawnFreeRvalue rv
+SpawnFreeVector (all_ones_if rv) = SpawnFreeRvalue rv
+SpawnFreeVector _ = true
+
+abbrev mutual
+  SpawnFreeBody : Body → Bool
+  SpawnFreeBody skip = true
+  SpawnFreeBody (seq s rest) = SpawnFreeStmt s && SpawnFreeBody rest
+
+  SpawnFreeStmt : Statement → Bool
+  SpawnFreeStmt (assign _ rv) = SpawnFreeRvalue rv
+  SpawnFreeStmt (vector _ vo) = SpawnFreeVector vo
+  SpawnFreeStmt (with_storage _ _ body) = SpawnFreeBody body
+  SpawnFreeStmt (with_witness _ _ _ _ body) = SpawnFreeBody body
+  SpawnFreeStmt (cond _ on_true on_false) =
+      SpawnFreeBody on_true && SpawnFreeBody on_false
+  SpawnFreeStmt (switch _ arms) = SpawnFreeArms arms
+  SpawnFreeStmt (block body) = SpawnFreeBody body
+  SpawnFreeStmt (loop body) = SpawnFreeBody body
+  SpawnFreeStmt _ = true
+
+  SpawnFreeArms : Arms → Bool
+  SpawnFreeArms (arm _ body rest) = SpawnFreeBody body && SpawnFreeArms rest
+  SpawnFreeArms (otherwise body) = SpawnFreeBody body
+
+abbrev pub SpawnFreeProgram : Program → Type 0
+SpawnFreeProgram p =
+    (g : FunctionId) (f : Function) → p.functions g ≡ some f → SpawnFreeBody f.body ≡ true
+
+pub record SequentialSubset (p : Program) : Type 0 where
+  pub main_defined : (f : Function) × (p.functions zero ≡ some f)
+  pub spawn_free : SpawnFreeProgram p
+  pub no_system_calls : (name : String) → p.system_calls name ≡ none
+  pub no_statics : p.statics ≡ []
+
+-- ---- Run / environment / fairness predicates over the toy executable run.
+
+pub record RunOf (exec : Exec) (x : Input) (erun : ExecRun {0} Input) : Type 0 where
+  pub same_input : erun.input ≡ x
+  pub main_run : MayEnd exec.program (main_call zero) erun.outcome erun.trace
+
+-- Environment/resource ledger: the run's room accounting matches the image and
+-- the verified build's fixed constants (reserve 4112, entry_bytes 16).
+pub record EnvLedger (erun : ExecRun {0} Input) (exec : Exec) (B : ℕ) : Type 0 where
+  pub reserve_eq : erun.input.reserve ≡ exec.reserve
+  pub reserve_is_4112 : exec.reserve ≡ 4112
+  pub x_rt_eq : erun.input.x_rt ≡ exec.x_rt
+  pub signal_eq : erun.input.signal_envelope ≡ exec.signal_envelope
+  pub entry_bytes_eq : exec.entry_bytes ≡ 16
+  pub budget_eq : B ≡ exec.budget
+
+-- Fair and not killed by an external fatal signal.  In the three-field
+-- `ExecRun`, the scheduler/kill facts are carried by the `Input` bundle.
+pub record FairNonKilled (erun : ExecRun {0} Input) : Type 0 where
+  pub fair : erun.input.fair ≡ true
+  pub not_killed : erun.input.killed ≡ false
+
+-- ---- Residual abort predicate and per-channel ledger.
+
+abbrev pub AbortEnds : (p : Program) → Invocation → AbortKind → Type 0
+AbortEnds p inv kind = (tr : List Event) × MayEnd p inv (aborted kind) tr
+
+abbrev pub Admits : Invocation → Type 0
+Admits inv = inv ≡ main_call zero
+
+-- The semantic predicate of `no-residual-abort-design-2026-12-23.md`:
+-- no admitted main run ends in a residual non-stack abort; `user_abort` is
+-- forbidden when the claim does not permit panics.  `stack_overflow` is
+-- deliberately excluded (the stack judgment closes it).
+abbrev pub NoResidualAbort : (K : Claim {0, 0}) → Program → Type 0
+NoResidualAbort K p =
+    (inv : Invocation) → Admits inv →
+        ¬ AbortEnds p inv heap_overflow
+      × ¬ AbortEnds p inv table_overflow
+      × ¬ AbortEnds p inv type_overflow
+      × ((K.may_panic ≡ false) → ¬ AbortEnds p inv user_abort)
+
+abbrev pub no_residual_heap :
+    {K : Claim {0, 0}} {p : Program} {inv : Invocation}
+    → Admits inv → NoResidualAbort K p → ¬ AbortEnds p inv heap_overflow
+no_residual_heap hadm h = (h _ hadm).0
+
+abbrev pub no_residual_table :
+    {K : Claim {0, 0}} {p : Program} {inv : Invocation}
+    → Admits inv → NoResidualAbort K p → ¬ AbortEnds p inv table_overflow
+no_residual_table hadm h = (h _ hadm).1
+
+abbrev pub no_residual_type :
+    {K : Claim {0, 0}} {p : Program} {inv : Invocation}
+    → Admits inv → NoResidualAbort K p → ¬ AbortEnds p inv type_overflow
+no_residual_type hadm h = (h _ hadm).2
+
+abbrev pub no_residual_user :
+    {K : Claim {0, 0}} {p : Program} {inv : Invocation}
+    → (K.may_panic ≡ false) → Admits inv → NoResidualAbort K p
+    → ¬ AbortEnds p inv user_abort
+no_residual_user hp hadm h = (h _ hadm).3 hp
+
+pub data ResidualStatus : Type 0 where
+  rs_not_reachable : ResidualStatus
+  rs_open : ResidualStatus
+  rs_open_when_may_panic : ResidualStatus
+  rs_closed_by_theorem : ResidualStatus
+
+-- Per-program residual ledger (schema of no-residual-abort-design §4).
+pub record ResidualLedger : Type 0 where
+  pub heap : ResidualStatus
+  pub table : ResidualStatus
+  pub type_status : ResidualStatus
+  pub user : ResidualStatus
+  pub may_panic : Bool
+
+abbrev pub ChannelClosed : ResidualStatus → Type 0
+ChannelClosed rs_not_reachable = Unit {0}
+ChannelClosed rs_closed_by_theorem = Unit {0}
+ChannelClosed _ = ⊥
+
+-- Semantic ledger condition corresponding to `NoResidualAbort`.
+abbrev pub ResidualLedgerOK : ResidualLedger → Type 0
+ResidualLedgerOK L =
+    ChannelClosed L.heap
+  × ChannelClosed L.table
+  × ChannelClosed L.type_status
+  × ((L.may_panic ≡ false) → ChannelClosed L.user)
+
+-- The stricter manifest flag: `no_residual_abort = true` only if all four
+-- channels (including `user_abort`) are closed.  This implies the semantic
+-- ledger condition below.  (`OPEN_WHEN_MAY_PANIC` is still semantically
+-- permitted when `may_panic = true`, but is not recorded as `no_residual_abort`.)
+abbrev pub ManifestNoResidual : ResidualLedger → Type 0
+ManifestNoResidual L =
+    ChannelClosed L.heap
+  × ChannelClosed L.table
+  × ChannelClosed L.type_status
+  × ChannelClosed L.user
+
+abbrev pub manifest_no_residual_ok :
+    (L : ResidualLedger) → ManifestNoResidual L → ResidualLedgerOK L
+manifest_no_residual_ok L h = (h.0, h.1, h.2, λ _. h.3)
+
+-- ---- Claim-meeting predicate.
+
+-- The claim K is met by the image with budget B: handshake code present, no
+-- residual abort, `always` holds on every possible trace and `ends_well` maps
+-- every possible main ending to `MayEndAs K`.  (The `MeetsClaim` launch/host
+-- quantifier lives in the L3 composition theorem; the toy record keeps the
+-- claim-facing clauses concrete.)
+pub record MeetsClaim_φ (p : Program) (main : FunctionId) (K : Claim {0, 0})
+    (B : ℕ) (exec : Exec) : Type 0 where
+  pub handshake : Handshake_code exec B
+  pub no_residual : NoResidualAbort K p
+  pub always_ok :
+      (tr : List Event) → MayHaveTrace p (main_call main) tr
+      → K.always (calls_in tr)
+  pub ends_well :
+      (o : Outcome) (tr : List Event) → MayEnd p (main_call main) o tr
+      → MayEndAs K o tr

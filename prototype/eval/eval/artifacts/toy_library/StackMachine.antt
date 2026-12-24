@@ -1,0 +1,702 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- RQ1 M1: the instrumented MIR stack semantics. This is a new layer over the trusted
+-- RattleMachine; nothing under logic/semantics or logic/triples is edited.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌<◌, ◌-◌
+from Prim.Native.String use String
+from RattleDenotation.Operations use Call, Invocation, Op, Room, call, reserve, for_frame, for_scope, for_tables
+from RattleDenotation.Platform use Event
+from RattleDenotation.Program use Program, enter
+from RattleGuarantees.Guarantee use Claim, MayEndAs
+from RattleIntegers.Integer use pos
+from RattleLanguage.Syntax use FunctionId, Ty, stack_overflow, table_overflow, u8
+from RattleLanguage.Types use Concrete, scalar
+from RattleLanguage.Value use Value, Callee, int
+from RattleMachine.Machine use
+    Outcome, State, Step, StepBy, aborted, ending, halted, is_asleep, returned, runs_out, running,
+    start, trace_of
+from RattleMachine.Statics use Placement, initial_memory
+from RattleMachine.Thread use Caller, Computation, Thread, ThreadStep, at_node, new_thread
+from RattleMachine.World use World
+from RattleMemory.Memory use ThreadId
+from RattleTrees.Node use Arity, Choice, Node, choose, fault, op, ret, ◌⊕◌
+from RattleTrees.Tree use Tree, pure, root
+from std.Bool use Bool, cond, false, not, true, ◌&&◌, ◌||◌
+from std.List use List, [], ◌∷◌
+from std.Logic use Lift, inl, inr, ◌⊎◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, sym, ◌≡◌
+
+-- One active function invocation, with the weight the logic charges for it.
+-- (A pair: the id, and the frame weight.)
+abbrev pub ActiveFrame : Type 0
+ActiveFrame = (id : FunctionId) × ℕ
+
+-- A token's total frame weight.
+abbrev pub frame_sum : List ActiveFrame → ℕ
+frame_sum [] = zero
+frame_sum (fr ∷ rest) = fr.1 + frame_sum rest
+
+pub record StackThread : Type 0 where
+  pub thread : Thread
+  pub frames : List ActiveFrame
+  pub used : ℕ
+
+abbrev pub used_eq : StackThread → Type 0
+used_eq st = st.used ≡ frame_sum st.frames
+
+abbrev pub stack_new : (inv : Invocation) → StackThread
+stack_new inv = record { thread = new_thread inv; frames = []; used = zero }
+
+-- A decorated state. `stack_fault` is terminal and is not a MIR outcome.
+pub data StackState : Type 0 where
+  live : StackThread → World → StackState
+  halted : Outcome → List Event → StackState
+  stack_fault : StackThread → StackState
+
+-- The stack-decorated step relation. It mirrors the reachable cases of StepBy for one thread,
+-- with capacity at the call and no capacity-based exhaust at the four stack sites.
+pub data StackStep (p : Program) (w : FunctionId → ℕ) (B : ℕ) : StackState → StackState → Type 0 where
+  chooses :
+      {st : StackThread} {world : World} {arity : Arity}
+      (next : Choice arity → Computation) (callers : List Caller) (choice : Choice arity)
+      (awake : is_asleep world 0 ≡ false)
+      → StackStep p w B
+          (live (record st { thread = at_node (choose arity next) callers }) world)
+          (live (record st { thread = at_node (root (next choice)) callers }) world)
+  reserves :
+      {st : StackThread} {world : World}
+      (room : Room) (next : Unit {0} → Computation) (callers : List Caller)
+      (awake : is_asleep world 0 ≡ false)
+      → StackStep p w B
+          (live (record st { thread = at_node (op (inl (reserve room)) next) callers }) world)
+          (live (record st { thread = at_node (root (next tt)) callers }) world)
+  calls :
+      {st : StackThread} {world : World}
+      (callee : Callee) (arguments : List Value) (result : Concrete)
+      (next : Caller) (callers : List Caller)
+      (le : st.used + w callee.id ≤ B)
+      (awake : is_asleep world 0 ≡ false)
+      → StackStep p w B
+          (live (record st {
+              thread = at_node (op (inr (call callee arguments result)) next) callers;
+            }) world)
+          (live (record st {
+              thread = at_node (root (enter p (call callee arguments result))) (next ∷ callers);
+              frames = (callee.id, w callee.id) ∷ st.frames;
+              used = st.used + w callee.id;
+            }) world)
+  calls_fault :
+      {st : StackThread} {world : World}
+      (callee : Callee) (arguments : List Value) (result : Concrete)
+      (next : Caller) (callers : List Caller)
+      (over : B < st.used + w callee.id)
+      (awake : is_asleep world 0 ≡ false)
+      → StackStep p w B
+          (live (record st {
+              thread = at_node (op (inr (call callee arguments result)) next) callers;
+            }) world)
+          (stack_fault (record st {
+              thread = at_node (root (enter p (call callee arguments result))) (next ∷ callers);
+              frames = (callee.id, w callee.id) ∷ st.frames;
+              used = st.used + w callee.id;
+            }))
+  returns :
+      {st : StackThread} {world : World}
+      {value : Value} {caller : Caller} {callers : List Caller}
+      {fr : ActiveFrame} {rest : List ActiveFrame}
+      (le : fr.1 ≤ st.used)
+      (awake : is_asleep world 0 ≡ false)
+      → StackStep p w B
+          (live (record st {
+              thread = at_node (ret value) (caller ∷ callers);
+              frames = fr ∷ rest;
+            }) world)
+          (live (record st {
+              thread = at_node (root (caller value)) callers;
+              frames = rest;
+              used = st.used - fr.1;
+            }) world)
+  halts :
+      {st : StackThread} {world : World} {outcome : Outcome}
+      (h : ending 0 st.thread ≡ some outcome)
+      (awake : is_asleep world 0 ≡ false)
+      → StackStep p w B (live st world) (halted outcome world.trace)
+  table_exhausts :
+      {st : StackThread} {world : World}
+      (h : runs_out st.thread ≡ some table_overflow)
+      (awake : is_asleep world 0 ≡ false)
+      → StackStep p w B (live st world) (halted (aborted table_overflow) world.trace)
+
+-- Erase the decoration. Stack faults have no MIR state, so erasure is partial.
+abbrev pub erase : StackState → Option State
+erase (live st world) = some (running [ st.thread ] world)
+erase (halted outcome trace) = some (halted outcome trace)
+erase (stack_fault _) = none
+
+-- Option constructors are injective, and none is not some.
+some_is : {A : Type 0} → A → Option A → Type 0
+some_is x (some y) = x ≡ y
+some_is x none = ⊥
+
+some_inj : {A : Type 0} {x y : A} → some x ≡ some y → x ≡ y
+unfolding some_is
+some_inj {x = x} p = subst (some_is x) p refl
+
+none_is : {A : Type 0} → Option A → Type 0
+none_is none = Unit {0}
+none_is (some _) = ⊥
+
+abbrev pub no_none_some : {A : Type 0} {x : A} → none ≡ some x → ⊥
+unfolding none_is
+no_none_some {x = x} p = subst none_is p tt
+
+-- Transport a MIR step along the equalities that un-erase its endpoints.
+transport : {p : Program} {a a' b b' : State}
+    → a ≡ a' → b ≡ b' → Step p a' b' → Step p a b
+transport {p = p} {a = a} {a' = a'} {b = b} {b' = b'} pa pb st =
+  subst (λ x. Step p x b) (sym pa) (subst (λ y. Step p a' y) (sym pb) st)
+
+-- Projection of one decorated step to a trusted MIR step.
+project_step :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {s s' : StackState}
+    → StackStep p w B s s' → (a b : State)
+    → erase s ≡ some a → erase s' ≡ some b
+    → Step p a b
+project_step {p = p}
+    (chooses {st = st} {world = world} {arity = arity} next callers choice awake)
+    a b eq_a eq_b =
+  let before : Thread = at_node (choose arity next) callers in
+  let after : Thread = at_node (root (next choice)) callers in
+  let base : Step p (running [ before ] world) (running [ after ] world) =
+    Step.schedules [ before ] world 0 before refl awake
+      (StepBy.moves (ThreadStep.chooses arity next callers choice)) in
+  transport (some_inj (sym eq_a)) (some_inj (sym eq_b)) base
+project_step {p = p}
+    (reserves {st = st} {world = world} room next callers awake)
+    a b eq_a eq_b =
+  let before : Thread = at_node (op (inl (reserve room)) next) callers in
+  let after : Thread = at_node (root (next tt)) callers in
+  let base : Step p (running [ before ] world) (running [ after ] world) =
+    Step.schedules [ before ] world 0 before refl awake
+      (StepBy.moves (ThreadStep.reserves room next callers)) in
+  transport (some_inj (sym eq_a)) (some_inj (sym eq_b)) base
+project_step {p = p}
+    (calls {st = st} {world = world} callee arguments result next callers le awake)
+    a b eq_a eq_b =
+  let before : Thread = at_node (op (inr (call callee arguments result)) next) callers in
+  let after : Thread = at_node (root (enter p (call callee arguments result))) (next ∷ callers) in
+  let base : Step p (running [ before ] world) (running [ after ] world) =
+    Step.schedules [ before ] world 0 before refl awake
+      (StepBy.moves (ThreadStep.calls (call callee arguments result) next callers)) in
+  transport (some_inj (sym eq_a)) (some_inj (sym eq_b)) base
+project_step {p = p}
+    (calls_fault {st = st} {world = world} callee arguments result next callers over awake)
+    a b eq_a eq_b =
+  absurd (no_none_some eq_b)
+project_step {p = p}
+    (returns {st = st} {world = world} {value = value} {caller = caller} {callers = callers}
+      {fr = fr} {rest = rest} le awake)
+    a b eq_a eq_b =
+  let before : Thread = at_node (ret value) (caller ∷ callers) in
+  let after : Thread = at_node (root (caller value)) callers in
+  let base : Step p (running [ before ] world) (running [ after ] world) =
+    Step.schedules [ before ] world 0 before refl awake
+      (StepBy.moves (ThreadStep.returns value caller callers)) in
+  transport (some_inj (sym eq_a)) (some_inj (sym eq_b)) base
+project_step {p = p}
+    (halts {st = st} {world = world} {outcome = outcome} h awake)
+    a b eq_a eq_b =
+  let base : Step p (running [ st.thread ] world) (halted outcome world.trace) =
+    Step.schedules [ st.thread ] world 0 st.thread refl awake
+      (StepBy.halts st.thread outcome h) in
+  transport (some_inj (sym eq_a)) (some_inj (sym eq_b)) base
+project_step {p = p}
+    (table_exhausts {st = st} {world = world} h awake)
+    a b eq_a eq_b =
+  let base : Step p (running [ st.thread ] world) (halted (aborted table_overflow) world.trace) =
+    Step.schedules [ st.thread ] world 0 st.thread refl awake
+      (StepBy.exhausts {kind = table_overflow} st.thread h) in
+  transport (some_inj (sym eq_a)) (some_inj (sym eq_b)) base
+
+-- A step of a decorated run: a real step or a pause.
+pub data StepB (p : Program) (w : FunctionId → ℕ) (B : ℕ) : StackState → StackState → Type 0 where
+  actual : {a b : StackState} → StackStep p w B a b → StepB p w B a b
+  stutter : {a : StackState} → StepB p w B a a
+
+abbrev pub IsMove : {p : Program} → {w : FunctionId → ℕ} → {B : ℕ} → {a b : StackState}
+    → (step : StepB p w B a b) → Type 0
+IsMove (actual _) = Unit {0}
+IsMove stutter = ⊥
+
+-- ---- Root-step inversion: from `new_thread inv`, only the two call steps are possible.
+
+abbrev pub node_shape : Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value) → ℕ
+node_shape (ret _) = zero
+node_shape fault = suc zero
+node_shape (choose _ _) = suc (suc zero)
+node_shape (op (inl _) _) = suc (suc (suc zero))
+node_shape (op (inr _) _) = suc (suc (suc (suc zero)))
+
+abbrev pub thread_shape : Thread → ℕ
+thread_shape (at_node node _) = node_shape node
+
+abbrev pub step_kind :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {s s' : StackState}
+    → StackStep p w B s s' → ℕ
+step_kind (chooses _ _ _ _) = zero
+step_kind (reserves _ _ _ _) = suc zero
+step_kind (calls _ _ _ _ _ _ _) = suc (suc zero)
+step_kind (calls_fault _ _ _ _ _ _ _) = suc (suc (suc zero))
+step_kind (returns _ _) = suc (suc (suc (suc zero)))
+step_kind (halts _ _) = suc (suc (suc (suc (suc zero))))
+step_kind (table_exhausts _ _) = suc (suc (suc (suc (suc (suc zero)))))
+
+abbrev pub thread_node : Thread → Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value)
+thread_node (at_node node callers) = node
+
+abbrev pub node_call_id : Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value) → FunctionId
+node_call_id (op (inr (call callee arguments result)) next) = callee.id
+node_call_id _ = zero
+
+abbrev pub step_head :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {s s' : StackState}
+    → StackStep p w B s s' → Option (FunctionId × ℕ)
+step_head {w = w} (calls callee arguments result next callers le awake) =
+  some (callee.id, w callee.id)
+step_head {w = w} (calls_fault callee arguments result next callers over awake) =
+  some (callee.id, w callee.id)
+step_head _ = none
+
+abbrev pub head_frame : (w : FunctionId → ℕ) (g : FunctionId) → FunctionId × ℕ
+head_frame w g = (g, w g)
+
+abbrev pub head_pair_eq : {w : FunctionId → ℕ} {g : FunctionId}
+    → g ≡ zero → some (head_frame w g) ≡ some (head_frame w zero)
+head_pair_eq {w = w} hg =
+  subst (λ x. some (head_frame w x) ≡ some (head_frame w zero)) (sym hg) refl
+
+abbrev pub root_step_kind :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ}
+    {inv : Invocation} {st : StackThread} {world : World} {s' : StackState}
+    (hthread : st.thread ≡ new_thread inv)
+    (step : StackStep p w B (live st world) s')
+    → (step_kind step ≡ suc (suc zero))
+      ⊎ (step_kind step ≡ suc (suc (suc zero)))
+root_step_kind hthread (chooses next callers choice awake) =
+  absurd (omega (ap thread_shape hthread))
+root_step_kind hthread (reserves room next callers awake) =
+  absurd (omega (ap thread_shape hthread))
+root_step_kind hthread (calls callee arguments result next callers le awake) =
+  inl refl
+root_step_kind hthread (calls_fault callee arguments result next callers over awake) =
+  inr refl
+root_step_kind hthread (returns le awake) =
+  absurd (omega (ap thread_shape hthread))
+root_step_kind {inv = inv} hthread (halts {outcome = outcome} h awake) =
+  absurd (no_none_some (subst (λ t. ending zero t ≡ some outcome) hthread h))
+root_step_kind {inv = inv} hthread (table_exhausts h awake) =
+  absurd (no_none_some (subst (λ t. runs_out t ≡ some table_overflow) hthread h))
+
+abbrev pub root_step_head :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ}
+    {callee0 : Callee} {args0 : List Value} {result0 : Concrete}
+    {st : StackThread} {world : World} {s' : StackState}
+    (hid : callee0.id ≡ zero)
+    (hthread : st.thread ≡ new_thread (call callee0 args0 result0))
+    (step : StackStep p w B (live st world) s')
+    → step_head step ≡ some (head_frame w zero)
+root_step_head {w = w} {callee0 = callee0} hid hthread
+    (chooses next callers choice awake) =
+  absurd (omega (ap thread_shape hthread))
+root_step_head {w = w} {callee0 = callee0} hid hthread
+    (reserves room next callers awake) =
+  absurd (omega (ap thread_shape hthread))
+root_step_head {w = w} {callee0 = callee0} hid hthread
+    (calls callee arguments result next callers le awake) =
+  let hc : callee.id ≡ callee0.id =
+    ap (λ t. node_call_id (thread_node t)) hthread in
+  let hcz : callee.id ≡ zero = subst (λ x. callee.id ≡ x) hid hc in
+  head_pair_eq {w = w} hcz
+root_step_head {w = w} {callee0 = callee0} hid hthread
+    (calls_fault callee arguments result next callers over awake) =
+  let hc : callee.id ≡ callee0.id =
+    ap (λ t. node_call_id (thread_node t)) hthread in
+  let hcz : callee.id ≡ zero = subst (λ x. callee.id ≡ x) hid hc in
+  head_pair_eq {w = w} hcz
+root_step_head {w = w} {callee0 = callee0} hid hthread (returns le awake) =
+  absurd (omega (ap thread_shape hthread))
+root_step_head {w = w} {callee0 = callee0} hid hthread
+    (halts {outcome = outcome} h awake) =
+  absurd (no_none_some
+    (subst (λ t. ending zero t ≡ some outcome) hthread h))
+root_step_head {w = w} {callee0 = callee0} hid hthread
+    (table_exhausts h awake) =
+  absurd (no_none_some
+    (subst (λ t. runs_out t ≡ some table_overflow) hthread h))
+
+-- The root fault step is excluded by exactly the `entry_le` budget: at the root the
+-- accumulated use is zero and main's id is zero, so `B < used + w id` contradicts it.
+abbrev pub root_fault_guard :
+    {B : ℕ} {w : FunctionId → ℕ} {used : ℕ} {g : FunctionId}
+    (hused : used ≡ zero) (hg : g ≡ zero) (hentry : w zero ≤ B)
+    → B < used + w g → ⊥
+root_fault_guard {B = B} {w = w} {g = g} hused hg hentry over =
+  let hentry' : w g ≤ B = subst (λ x. w x ≤ B) (sym hg) hentry in
+  let over' : B < zero + w g = subst (λ u. B < u + w g) hused over in
+  omega (hentry', over')
+
+-- Conversely, `entry_le` is the guard of the root `calls` step.
+abbrev pub root_calls_guard :
+    {B : ℕ} {w : FunctionId → ℕ} {used : ℕ} {g : FunctionId}
+    (hused : used ≡ zero) (hg : g ≡ zero) (hentry : w zero ≤ B)
+    → used + w g ≤ B
+root_calls_guard {B = B} {w = w} {used = used} {g = g} hused hg hentry =
+  let hentry' : w g ≤ B = subst (λ x. w x ≤ B) (sym hg) hentry in
+  omega (hused, hentry')
+
+-- With the entry budget, the root step is the `calls` step, never `calls_fault`.
+abbrev pub root_step_calls :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ}
+    {callee0 : Callee} {args0 : List Value} {result0 : Concrete}
+    {st : StackThread} {world : World} {s' : StackState}
+    (hid : callee0.id ≡ zero)
+    (hused : st.used ≡ zero)
+    (hentry : w zero ≤ B)
+    (hthread : st.thread ≡ new_thread (call callee0 args0 result0))
+    (step : StackStep p w B (live st world) s')
+    → step_kind step ≡ suc (suc zero)
+root_step_calls {w = w} {B = B} {callee0 = callee0} hid hused hentry hthread
+    (chooses next callers choice awake) =
+  absurd (omega (ap thread_shape hthread))
+root_step_calls {w = w} {B = B} {callee0 = callee0} hid hused hentry hthread
+    (reserves room next callers awake) =
+  absurd (omega (ap thread_shape hthread))
+root_step_calls {w = w} {B = B} {callee0 = callee0} hid hused hentry hthread
+    (calls callee arguments result next callers le awake) = refl
+root_step_calls {w = w} {B = B} {callee0 = callee0} hid hused hentry hthread
+    (calls_fault callee arguments result next callers over awake) =
+  let hc : callee.id ≡ callee0.id =
+    ap (λ t. node_call_id (thread_node t)) hthread in
+  let hcz : callee.id ≡ zero = subst (λ x. callee.id ≡ x) hid hc in
+  absurd (root_fault_guard {w = w} hused hcz hentry over)
+root_step_calls {w = w} {B = B} {callee0 = callee0} hid hused hentry hthread
+    (returns le awake) =
+  absurd (omega (ap thread_shape hthread))
+root_step_calls {w = w} {B = B} {callee0 = callee0} hid hused hentry hthread
+    (halts {outcome = outcome} h awake) =
+  absurd (no_none_some
+    (subst (λ t. ending zero t ≡ some outcome) hthread h))
+root_step_calls {w = w} {B = B} {callee0 = callee0} hid hused hentry hthread
+    (table_exhausts h awake) =
+  absurd (no_none_some
+    (subst (λ t. runs_out t ≡ some table_overflow) hthread h))
+
+-- A sequenced decorated run from an invocation.
+pub record RunB (p : Program) (w : FunctionId → ℕ) (B : ℕ) (inv : Invocation) : Type 0 where
+  pub state : ℕ → StackState
+  pub step : (time : ℕ) → StepB p w B (state time) (state (suc time))
+
+-- Whether a state is still running.
+abbrev pub Live : StackState → Type 0
+Live (live _ _) = Unit {0}
+Live _ = ⊥
+
+-- Single-thread fairness: a live thread gets a later turn. The toy has no sleepers, no
+-- assumed-returning calls, and no writes in the decorated subset.
+pub record FairB {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    (r : RunB p w B inv) : Type 0 where
+  pub to_thread :
+      (now : ℕ) → (later : ℕ) × (now ≤ later)
+      × ((s : StackState) → r.state later ≡ s → Live s → IsMove (r.step later))
+
+abbrev pub Starts_B : (p : Program) → (inv : Invocation) → StackState → Type 0
+Starts_B p inv (live st world) =
+    (placement : Placement p.declarations.target)
+  × (st.frames ≡ [])
+  × (st.used ≡ zero)
+  × (start inv (initial_memory p placement) ≡ some (running [ st.thread ] world))
+Starts_B _ _ _ = ⊥
+
+-- A fair decorated run from a start state.
+abbrev pub Runs_B : (p : Program) → (w : FunctionId → ℕ) → (B : ℕ) → (inv : Invocation)
+    → RunB p w B inv → Type 0
+Runs_B p w B inv r = Starts_B p inv (r.state 0) × FairB r
+
+abbrev pub NoStackFault : {p : Program} → {w : FunctionId → ℕ} → {B : ℕ} → {inv : Invocation}
+    → (r : RunB p w B inv) → Type 0
+NoStackFault r = (time : ℕ) (st : StackThread) → ¬ (r.state time ≡ stack_fault st)
+
+abbrev pub NoStackAbort : {p : Program} → {w : FunctionId → ℕ} → {B : ℕ} → {inv : Invocation}
+    → (r : RunB p w B inv) → Type 0
+NoStackAbort r = (time : ℕ) (trace : List Event) → ¬ (r.state time ≡ halted (aborted stack_overflow) trace)
+
+abbrev pub Ends : {p : Program} → {w : FunctionId → ℕ} → {B : ℕ} → {inv : Invocation}
+    → RunB p w B inv → (outcome : Outcome) → (trace : List Event) → Type 0
+Ends r outcome trace = (time : ℕ) × (r.state time ≡ halted outcome trace)
+
+-- The admitted root argument lists: empty, or one `u8` value below 256.
+abbrev pub ToyArgs : List Value → Type 0
+ToyArgs [] = Unit {0}
+ToyArgs (v ∷ []) = (x : ℕ) × (x < 256) × (v ≡ int u8 (pos x))
+ToyArgs _ = ⊥
+
+-- The toy precondition, on the invocation itself: `main` (id 0), no generic arguments,
+-- an admitted argument list, and a `u8` result. The old free `args'` parameter is gone;
+-- `Keep_B` now reads the arguments from the invocation it quantifies.
+abbrev pub RequiresToy : Invocation → Type 0
+RequiresToy (call callee arguments result) =
+    (callee.id ≡ 0) × (callee.generic_args ≡ [])
+  × ToyArgs arguments
+  × (result ≡ scalar (Ty.int u8))
+
+abbrev pub invocation_arguments : Invocation → List Value
+invocation_arguments (call callee arguments result) = arguments
+
+-- The argument component of `RequiresToy`, as a usable projection.
+abbrev pub requiresToy_args :
+    (inv : Invocation) → RequiresToy inv → ToyArgs (invocation_arguments inv)
+requiresToy_args (call callee arguments result) h = h.2
+
+-- The semantic guarantee of the stack-bounded logic, for the toy.
+abbrev pub Keep_B : (p : Program) → (w : FunctionId → ℕ) → (K : Claim {0, 0}) → (B : ℕ) → Type 0
+Keep_B p w K B =
+    (inv : Invocation) → RequiresToy inv
+  → (r : RunB p w B inv) → Runs_B p w B inv r
+  → NoStackFault r
+  × NoStackAbort r
+  × ((o : Outcome) (tr : List Event)
+      → Ends r o tr → ¬ (o ≡ aborted stack_overflow) × ∥ MayEndAs K o tr ∥₁)
+  × ((it : RattleGuarantees.Guarantee.Assumptions) → K.total ≡ some it
+      → (o : Outcome) × (tr : List Event) × Ends r o tr
+        × ¬ (o ≡ aborted stack_overflow) × ∥ MayEndAs K o tr ∥₁)
+
+-- ---- Credit invariant: `used` is exactly the sum of the active frame weights.
+
+abbrev pub used_eq_start : {inv : Invocation} → used_eq (stack_new inv)
+used_eq_start = refl
+
+abbrev pub used_eq_push :
+    {w : FunctionId → ℕ} {st : StackThread} {g : FunctionId}
+    → used_eq st
+    → used_eq (record st { frames = (g, w g) ∷ st.frames;
+                           used = st.used + w g })
+used_eq_push {w = w} h = omega (h)
+
+abbrev pub used_eq_restore :
+    {st : StackThread} {fr : ActiveFrame} {rest : List ActiveFrame}
+    → used_eq st → st.frames ≡ fr ∷ rest → fr.1 ≤ st.used
+    → used_eq (record st { frames = rest; used = st.used - fr.1 })
+used_eq_restore {st = st} h hf le =
+  let h' = subst (λ xs. st.used ≡ frame_sum xs) hf h in
+  omega (h', le)
+
+abbrev pub used_eq_push_at :
+    {w : FunctionId → ℕ} {used : ℕ} {frames : List ActiveFrame} {g : FunctionId}
+    → used ≡ frame_sum frames
+    → used + w g ≡ frame_sum ((g, w g) ∷ frames)
+used_eq_push_at {w = w} h = omega (h)
+
+abbrev pub used_eq_restore_at :
+    {used : ℕ} {frames : List ActiveFrame} {fr : ActiveFrame} {rest : List ActiveFrame}
+    → used ≡ frame_sum frames → frames ≡ fr ∷ rest → fr.1 ≤ used
+    → used - fr.1 ≡ frame_sum rest
+used_eq_restore_at {used = used} h hf le =
+  let h' = subst (λ xs. used ≡ frame_sum xs) hf h in
+  omega (h', le)
+
+abbrev pub stack_used_eq : StackState → Type 0
+stack_used_eq (live st world) = used_eq st
+stack_used_eq (halted outcome trace) = Unit {0}
+stack_used_eq (stack_fault st) = used_eq st
+
+abbrev pub used_eq_step :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {s s' : StackState}
+    → StackStep p w B s s' → stack_used_eq s → stack_used_eq s'
+used_eq_step (chooses next callers choice awake) h = h
+used_eq_step (reserves room next callers awake) h = h
+used_eq_step {w = w} (calls callee arguments result next callers le awake) h =
+  used_eq_push_at {w = w} {g = callee.id} h
+used_eq_step {w = w} (calls_fault callee arguments result next callers over awake) h =
+  used_eq_push_at {w = w} {g = callee.id} h
+used_eq_step (returns {fr = fr} {rest = rest} le awake) h =
+  used_eq_restore_at {fr = fr} {rest = rest} h refl le
+used_eq_step (halts h awake) hu = tt
+used_eq_step (table_exhausts h awake) hu = tt
+
+-- ---- The live-use bound: every live state reached from a state with `used ≤ B`
+-- stays within `B`. The two credit invariants (`stack_used_eq` and `used_le_B`) are
+-- preserved together by every `StackStep`, including the fault step (where the bound
+-- is vacuous).
+
+abbrev pub used_le_B : (B : ℕ) → StackState → Type 0
+used_le_B B (live st world) = st.used ≤ B
+used_le_B B (halted outcome trace) = Unit {0}
+used_le_B B (stack_fault st) = Unit {0}
+
+abbrev pub used_le_B_step :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {s s' : StackState}
+    → StackStep p w B s s' → used_le_B B s → used_le_B B s'
+used_le_B_step (chooses next callers choice awake) h = h
+used_le_B_step (reserves room next callers awake) h = h
+used_le_B_step (calls callee arguments result next callers le awake) h = omega (le)
+used_le_B_step (calls_fault callee arguments result next callers over awake) h = tt
+used_le_B_step (returns {fr = fr} le awake) h = omega (h)
+used_le_B_step (halts h awake) hu = tt
+used_le_B_step (table_exhausts h awake) hu = tt
+
+abbrev pub stack_good : (w : FunctionId → ℕ) → (B : ℕ) → StackState → Type 0
+stack_good w B s = stack_used_eq s × used_le_B B s
+
+abbrev pub stack_good_step :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {s s' : StackState}
+    → StackStep p w B s s' → stack_good w B s → stack_good w B s'
+stack_good_step {w = w} {B = B} step (heq , hle) =
+  (used_eq_step {w = w} step heq, used_le_B_step step hle)
+
+abbrev pub used_le_B_stepB :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {s s' : StackState}
+    → StepB p w B s s' → used_le_B B s → used_le_B B s'
+used_le_B_stepB (actual step) h = used_le_B_step step h
+used_le_B_stepB stutter h = h
+
+abbrev pub stack_good_stepB :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {s s' : StackState}
+    → StepB p w B s s' → stack_good w B s → stack_good w B s'
+stack_good_stepB (actual step) h = stack_good_step step h
+stack_good_stepB stutter h = h
+
+abbrev pub starts_used_le :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    → (r : RunB p w B inv) → Starts_B p inv (r.state zero)
+    → used_le_B B (r.state zero)
+starts_used_le {p = p} {B = B} {inv = inv} r hs =
+  elim (r.state zero) as (λ s. Starts_B p inv s → used_le_B B s) [
+  | live st world ↦ λ h. omega (h.2)
+  | halted outcome trace ↦ λ h. absurd h
+  | stack_fault st ↦ λ h. absurd h
+  ] hs
+
+abbrev pub starts_stack_good_live :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    {st : StackThread} {world : World}
+    → Starts_B p inv (live st world) → stack_good w B (live st world)
+starts_stack_good_live {w = w} {st = st} h =
+  let hue : st.used ≡ frame_sum st.frames =
+    subst (λ k. st.used ≡ k) (sym (ap frame_sum h.1)) h.2 in
+  (hue, omega (h.2))
+
+abbrev pub run_good :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    → (r : RunB p w B inv) → (t : ℕ)
+    → stack_good w B (r.state zero) → stack_good w B (r.state t)
+run_good r zero h = h
+run_good r (suc t) h = stack_good_stepB (r.step t) (run_good r t h)
+
+abbrev pub run_used_le :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    → (r : RunB p w B inv) → (t : ℕ)
+    → used_le_B B (r.state zero) → used_le_B B (r.state t)
+run_used_le r zero h = h
+run_used_le r (suc t) h = used_le_B_stepB (r.step t) (run_used_le r t h)
+
+abbrev pub starts_good :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    → (r : RunB p w B inv) → Starts_B p inv (r.state zero)
+    → stack_good w B (r.state zero)
+starts_good {p = p} {w = w} {B = B} {inv = inv} r hs =
+  elim (r.state zero) as (λ s. Starts_B p inv s → stack_good w B s) [
+  | live st world ↦ λ h. starts_stack_good_live {p = p} {w = w} {B = B} {inv = inv} h
+  | halted outcome trace ↦ λ h. absurd h
+  | stack_fault st ↦ λ h. absurd h
+  ] hs
+
+abbrev pub run_good_of_starts :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    → (r : RunB p w B inv) → Runs_B p w B inv r → (t : ℕ)
+    → stack_good w B (r.state t)
+run_good_of_starts r runs t = run_good r t (starts_good r runs.0)
+
+abbrev pub run_used_eq_of_starts :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    → (r : RunB p w B inv) → Runs_B p w B inv r → (t : ℕ)
+    → stack_used_eq (r.state t)
+run_used_eq_of_starts r runs t = (run_good_of_starts r runs t).0
+
+abbrev pub run_used_le_of_starts :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    → (r : RunB p w B inv) → Runs_B p w B inv r → (t : ℕ)
+    → used_le_B B (r.state t)
+run_used_le_of_starts r runs t = (run_good_of_starts r runs t).1
+
+abbrev pub run_live_used_le :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    → (r : RunB p w B inv) → Runs_B p w B inv r → (t : ℕ) (st : StackThread) (world : World)
+    → r.state t ≡ live st world → st.used ≤ B
+run_live_used_le {B = B} r runs t st world e =
+  subst (λ s. used_le_B B s) e (run_used_le_of_starts r runs t)
+
+abbrev pub run_live_used_eq :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    → (r : RunB p w B inv) → Runs_B p w B inv r → (t : ℕ) (st : StackThread) (world : World)
+    → r.state t ≡ live st world → used_eq st
+run_live_used_eq r runs t st world e =
+  subst (λ s. stack_used_eq s) e (run_used_eq_of_starts r runs t)
+
+
+-- ---- Projection of a stack-fault-free decorated run to a trusted MIR run.
+
+abbrev erased_some :
+    (s : StackState)
+    → ((st : StackThread) → s ≡ stack_fault st → ⊥)
+    → (a : State) × (erase s ≡ some a)
+erased_some (live st world) na = (running [ st.thread ] world, refl)
+erased_some (halted outcome trace) na = (halted outcome trace, refl)
+erased_some (stack_fault st) na = absurd (na st refl)
+
+abbrev erased_same :
+    (s : StackState)
+    (h1 h2 : (st : StackThread) → s ≡ stack_fault st → ⊥)
+    → (erased_some s h1).0 ≡ (erased_some s h2).0
+erased_same (live st world) h1 h2 = refl
+erased_same (halted outcome trace) h1 h2 = refl
+erased_same (stack_fault st) h1 h2 = absurd (h1 st refl)
+
+abbrev ErasedAt :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    → (r : RunB p w B inv) → NoStackFault r → (t : ℕ) → State
+ErasedAt r nf t = (erased_some (r.state t) (nf t)).0
+
+abbrev stepB_erased :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {s s' : StackState}
+    → (sb : StepB p w B s s')
+    → (nf_s : (st : StackThread) → s ≡ stack_fault st → ⊥)
+    → (nf_s' : (st : StackThread) → s' ≡ stack_fault st → ⊥)
+    → Step p (erased_some s nf_s).0 (erased_some s' nf_s').0
+stepB_erased {p = p} {s = s} {s' = s'} (actual st) nf_s nf_s' =
+  let es = erased_some s nf_s in
+  let es' = erased_some s' nf_s' in
+  project_step st es.0 es'.0 es.1 es'.1
+stepB_erased {p = p} {s = s} {s' = s'} stutter nf_s nf_s' =
+  let c = (erased_some s nf_s).0 in
+  let eq : c ≡ (erased_some s' nf_s').0 = erased_same s nf_s nf_s' in
+  subst (λ x. Step p c x) eq (Step.pauses c)
+
+pub record ErasedRun (p : Program) : Type 0 where
+  pub state : ℕ → State
+  pub step : (time : ℕ) → Step p (state time) (state (suc time))
+
+abbrev project_run :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    → (r : RunB p w B inv) → NoStackFault r → ErasedRun p
+project_run r nf = record {
+  state = λ t. ErasedAt r nf t;
+  step = λ t. stepB_erased (r.step t) (nf t) (nf (suc t));
+}
+
+abbrev project_run_of_runs :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    → (r : RunB p w B inv) → Runs_B p w B inv r → NoStackFault r → ErasedRun p
+project_run_of_runs r runs nf = project_run r nf

@@ -1,0 +1,132 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- RQ1 M1: instantiate Theorem 1's section parameters with the concrete L3
+-- definitions (level 0, matching `L3.ExecRun {0} Input`).
+
+mod Theorem1L3 where
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌<◌, ◌-◌
+from RattleAssertions.Assertion {0} use Resources
+from RattleAssertions.Ghost {0} use Table
+from RattleDenotation.Operations use Invocation, call
+from RattleDenotation.Program use Program
+from RattleGuarantees.Guarantee use Claim, Assumptions, MayEndAs
+from RattleLanguage.Syntax use FunctionId, stack_overflow
+from RattleMachine.Machine use Outcome, aborted
+from RattleStack.ResJudge {0} use CodeTable, ResProof
+from RattleStack.StackMachine use
+    Keep_B, RequiresToy, RunB, Runs_B, ToyArgs
+from RattleStack.Toy {0} use HasRes, InToy, K_toy, toy_w
+from RattleStack.L3 use
+    EnvLedger, Exec, FairNonKilled, Handshake_code, Handshake_ok, Input, IsBuiltFrom_φ,
+    NoResidualAbort, Requires, RunOf, SequentialSubset, Side, TableAgree
+from RattleStack.Theorem1 use
+    Explains, ExecRun, L2Model, L3Model, L3Witness, T1Conclusion, T1Guarantee, T1Hyp,
+    T1Hyp_close, T1Hyp_toy, Theorem1Statement, theorem1_restricted, theorem1_restricted_closed
+from std.Option use none, some
+from std.Path use ◌≡◌, sym, subst, ◌∙◌
+
+-- L2Model at the L3 definitions: `TableAgree` plus `main_defined` from
+-- `SequentialSubset` transfers `w zero ≤ B` to `φ zero ≤ B`.
+abbrev l2model_l3 :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ}
+    {φ : FunctionId → ℕ}
+    → (hseq : SequentialSubset p)
+    → (exec : Exec) (x : Input)
+    → Requires x
+    → IsBuiltFrom_φ p exec w φ B
+    → TableAgree φ w p
+    → Handshake_code exec B
+    → Side w B x
+    → Side φ B x
+l2model_l3 {p = p} {w = w} {B = B} {φ = φ} hseq exec x hreq hbuilt hagree hcode hsidew =
+  let md = hseq.main_defined in
+  let f = md.0 in
+  let hpf : p.functions zero ≡ some f = md.1 in
+  let hphi : φ zero ≡ w zero = hagree zero f hpf in
+  let hfit : φ zero ≤ B = subst (λ n. n ≤ B) (sym hphi) hsidew.main_fits in
+  record { admitted = hsidew.admitted; main_fits = hfit; }
+
+mod _ ⦃R : Resources⦄ (T : Table ℕ) where
+
+  abbrev HypL3 :
+      (p : Program) → (w : FunctionId → ℕ) → (code : CodeTable)
+      → (K : Claim {0, 0}) → (B : ℕ) → (φ : FunctionId → ℕ) → (A : Assumptions)
+      → Type 3
+  HypL3 p w code K B φ A =
+    T1Hyp {0} ⦃R = R⦄ T Input Exec p w code K B φ A
+      IsBuiltFrom_φ TableAgree Handshake_code Handshake_ok Side NoResidualAbort
+      SequentialSubset Requires EnvLedger FairNonKilled RunOf
+
+  abbrev HypToyL3 :
+      (p : Program) → (w : FunctionId → ℕ) → (code : CodeTable)
+      → (K : Claim {0, 0}) → (B : ℕ) → (φ : FunctionId → ℕ) → (A : Assumptions)
+      → Type 3
+  HypToyL3 p w code K B φ A =
+    T1Hyp_toy {0} ⦃R = R⦄ T Input Exec p w code K B φ A
+      IsBuiltFrom_φ TableAgree Handshake_code Handshake_ok Side NoResidualAbort
+      SequentialSubset Requires EnvLedger FairNonKilled RunOf
+
+  abbrev L3ModelL3 :
+      (p : Program) → (w : FunctionId → ℕ) → (code : CodeTable)
+      → (K : Claim {0, 0}) → (B : ℕ) → (φ : FunctionId → ℕ) → (A : Assumptions)
+      → Type 0
+  L3ModelL3 p w code K B φ A =
+    L3Model {0} ⦃R = R⦄ T Input Exec p w code K B φ A
+      IsBuiltFrom_φ TableAgree Handshake_code Handshake_ok Side NoResidualAbort
+      SequentialSubset Requires EnvLedger FairNonKilled RunOf
+
+  abbrev ConclL3 :
+      (p : Program) → (w : FunctionId → ℕ) → (code : CodeTable)
+      → (K : Claim {0, 0}) → (B : ℕ) → (φ : FunctionId → ℕ) → (A : Assumptions)
+      → (exec : Exec) → (erun : ExecRun {0} Input) → Type 0
+  ConclL3 p w code K B φ A exec erun =
+    T1Conclusion {0} ⦃R = R⦄ T Input Exec p w code K B φ A
+      IsBuiltFrom_φ TableAgree Handshake_code Handshake_ok Side NoResidualAbort
+      SequentialSubset Requires EnvLedger FairNonKilled RunOf exec erun
+
+  -- Theorem 1 with the section predicates set to the L3 definitions.  The
+  -- L2 model lemma is derived (`l2model_l3`); L3Model and the hypothesis
+  -- record remain premises.
+  abbrev theorem1_l3 :
+      (p : Program) → (w : FunctionId → ℕ) → (code : CodeTable)
+      → (K : Claim {0, 0}) → (B : ℕ) → (φ : FunctionId → ℕ) → (A : Assumptions)
+      → (hseq : SequentialSubset p)
+      → (L3m : L3ModelL3 p w code K B φ A)
+      → (H : HypL3 p w code K B φ A)
+      → (x : Input) → (exec : Exec) → (erun : ExecRun {0} Input)
+      → Requires x
+      → RunOf exec x erun
+      → FairNonKilled erun
+      → Handshake_ok erun B
+      → EnvLedger erun exec B
+      → ConclL3 p w code K B φ A exec erun
+  theorem1_l3 p w code K B φ A hseq L3m H x exec erun hreq hrun hfair hok hledger =
+    theorem1_restricted {0} ⦃R = R⦄ T Input Exec p w code K B φ A
+      IsBuiltFrom_φ TableAgree Handshake_code Handshake_ok Side NoResidualAbort
+      SequentialSubset Requires EnvLedger FairNonKilled RunOf
+      (l2model_l3 {p = p} {w = w} {B = B} {φ = φ} hseq) L3m H
+      x exec erun hreq hrun hfair hok hledger
+
+  -- Closed corollary for `K_toy`: `has_res` is derived by `has_res_HasRes`
+  -- (`T1Hyp_close`) and the L2 model lemma is `l2model_l3`.
+  abbrev theorem1_l3_toy :
+      (p : Program) → (w : FunctionId → ℕ) → (code : CodeTable)
+      → (B : ℕ) → (φ : FunctionId → ℕ) → (A : Assumptions)
+      → (hseq : SequentialSubset p)
+      → (L3m : L3ModelL3 p w code K_toy B φ A)
+      → (H : HypToyL3 p w code K_toy B φ A)
+      → (x : Input) → (exec : Exec) → (erun : ExecRun {0} Input)
+      → Requires x
+      → RunOf exec x erun
+      → FairNonKilled erun
+      → Handshake_ok erun B
+      → EnvLedger erun exec B
+      → ConclL3 p w code K_toy B φ A exec erun
+  theorem1_l3_toy p w code B φ A hseq L3m H x exec erun hreq hrun hfair hok hledger =
+    theorem1_restricted_closed {0} ⦃R = R⦄ T Input Exec p w code K_toy B φ A
+      IsBuiltFrom_φ TableAgree Handshake_code Handshake_ok Side NoResidualAbort
+      SequentialSubset Requires EnvLedger FairNonKilled RunOf
+      (l2model_l3 {p = p} {w = w} {B = B} {φ = φ} hseq) L3m H (λ i. K_toy)
+      x exec erun hreq hrun hfair hok hledger

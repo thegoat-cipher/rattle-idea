@@ -1,0 +1,232 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- RQ1 M1: closed corollaries wiring HasRes, Replay, and the L3 definitions
+-- into the restricted Theorem 1 statement.
+
+mod Theorem1Closed {𝓁} where
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌<◌, ◌-◌
+from Prim.Native.String use String
+from RattleAssertions.Assertion {𝓁} use Resources
+from RattleAssertions.Ghost {𝓁} use Table
+from RattleDenotation.Operations use Invocation, call, for_frame
+from RattleDenotation.Platform use Event
+from RattleDenotation.Program use Program
+from RattleGuarantees.Guarantee use Claim, Assumptions, MayEndAs
+from RattleLanguage.Syntax use
+    AbortKind, FunctionId, heap_overflow, stack_overflow, table_overflow, type_overflow, user_abort
+from RattleMachine.Machine use Outcome, aborted, halted
+from RattleMachine.World use World
+from RattleStack.Replay use
+    CallFitsRun, EndsE, FairBE, FairMIR, IsMoveE, Keep_BE, MIRRun, NoSpawnStep,
+    NotStackExhaustStep, RunBE, Runs_BE, StepBE, StackStepE, actualE, calls_platform,
+    cleans_up, exhausts_any, misuses_platform, old, performs, replay_run, stutterE, violates,
+    wakes_up
+from RattleStack.ResJudge {𝓁} use CodeTable, ResProof
+from RattleStack.StackMachine use
+    Ends, FairB, IsMove, Keep_B, NoStackAbort, NoStackFault, RequiresToy, RunB, Runs_B,
+    StackState, StackThread, Starts_B, StepB, ToyArgs, actual, halted, live, stack_fault, stutter
+from RattleStack.Theorem1 use theorem1_restricted
+from RattleStack.Toy {𝓁} use HasRes, InToy, K_toy, toy_w
+from RattleStack.HasRes {𝓁} use has_res_HasRes
+from std.List use List
+from std.Option use Option, some
+from std.Path use ◌≡◌, sym, subst, ◌∙◌
+
+-- ---- Replay / Keep_BE composition.
+
+abbrev NoStackFaultBE :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    → RunBE p w B inv → Type 0
+NoStackFaultBE r = (time : ℕ) (st : StackThread) → ¬ (r.state time ≡ stack_fault st)
+
+abbrev NoStackAbortBE :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    → RunBE p w B inv → Type 0
+NoStackAbortBE r =
+    (time : ℕ) (trace : List Event) → ¬ (r.state time ≡ halted (aborted stack_overflow) trace)
+
+abbrev EndsAsK_E :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    → (K : Claim {0, 0}) → RunBE p w B inv → Type 0
+EndsAsK_E K r =
+    (o : Outcome) (tr : List Event)
+    → EndsE r o tr → ¬ (o ≡ aborted stack_overflow) × ∥ MayEndAs K o tr ∥₁
+
+abbrev EndsTotalE :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    → (K : Claim {0, 0}) → RunBE p w B inv → Type 0
+EndsTotalE K r =
+    (it : Assumptions) → K.total ≡ some it
+    → (o : Outcome) × (tr : List Event) × EndsE r o tr
+      × ¬ (o ≡ aborted stack_overflow) × ∥ MayEndAs K o tr ∥₁
+
+-- A MIR run satisfying the replay hypotheses yields a decorated extended run
+-- with `Runs_BE`; a `Keep_BE` guarantee for the same `w`, `B`, `K` applies to
+-- that run and gives the four `Keep_BE` clauses.
+abbrev replay_keep_BE :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {world0 : World}
+    {inv : Invocation} {K : Claim {0, 0}}
+    → (r : MIRRun p world0 inv) → (st0 : StackThread)
+    → Starts_B p inv (live st0 world0)
+    → ((t : ℕ) → NotStackExhaustStep (r.step t))
+    → ((t : ℕ) → NoSpawnStep (r.step t))
+    → CallFitsRun w B r
+    → FairMIR r
+    → RequiresToy inv
+    → Keep_BE p w K B
+    → (rB : RunBE p w B inv)
+      × (Runs_BE p w B inv rB)
+      × NoStackFaultBE rB
+      × NoStackAbortBE rB
+      × EndsAsK_E K rB
+      × EndsTotalE K rB
+replay_keep_BE {p = p} {w = w} {B = B} {world0 = world0} {inv = inv} {K = K}
+    r st0 hs nse nsp cf fair hreq hkeep =
+  let rr = replay_run {p = p} {w = w} {B = B} {world0 = world0} {inv = inv}
+    r st0 hs nse nsp cf fair in
+  let rB : RunBE p w B inv = rr.0 in
+  let runs : Runs_BE p w B inv rB = rr.1 in
+  let k = hkeep inv hreq rB runs in
+  (rB, runs, k.0, k.1, k.2, k.3)
+
+-- ---- Old-only extended steps: the exact bridge from `Keep_B` (for `RunB`) to
+-- the `RunBE` produced by `replay_run`.  `OldStepE` holds for `old` only;
+-- `OldStepBE` holds for `stutterE` and `actualE (old _)`.
+
+abbrev OldStepE :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {s s' : StackState}
+    → StackStepE p w B s s' → Type 0
+OldStepE (old _) = Unit {0}
+OldStepE (performs _ _ _ _ _ _ _ _) = ⊥
+OldStepE (violates _ _ _ _ _ _) = ⊥
+OldStepE (calls_platform _ _ _ _ _ _ _ _ _) = ⊥
+OldStepE (misuses_platform _ _ _ _ _ _ _) = ⊥
+OldStepE (cleans_up _ _ _ _ _) = ⊥
+OldStepE (wakes_up _ _) = ⊥
+OldStepE (exhausts_any _ _) = ⊥
+
+abbrev OldStepBE :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {s s' : StackState}
+    → StepBE p w B s s' → Type 0
+OldStepBE stutterE = Unit {0}
+OldStepBE (actualE e) = OldStepE e
+
+abbrev old_to_stepB :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {s s' : StackState}
+    → (e : StepBE p w B s s') → OldStepBE e → StepB p w B s s'
+old_to_stepB stutterE tt = stutter
+old_to_stepB (actualE (old h)) tt = actual h
+old_to_stepB (actualE (performs _ _ _ _ _ _ _ _)) x = absurd x
+old_to_stepB (actualE (violates _ _ _ _ _ _)) x = absurd x
+old_to_stepB (actualE (calls_platform _ _ _ _ _ _ _ _ _)) x = absurd x
+old_to_stepB (actualE (misuses_platform _ _ _ _ _ _ _)) x = absurd x
+old_to_stepB (actualE (cleans_up _ _ _ _ _)) x = absurd x
+old_to_stepB (actualE (wakes_up _ _)) x = absurd x
+old_to_stepB (actualE (exhausts_any _ _)) x = absurd x
+
+abbrev old_is_move :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {s s' : StackState}
+    → (e : StepBE p w B s s') → (hold : OldStepBE e)
+    → IsMoveE e → IsMove (old_to_stepB e hold)
+old_is_move stutterE tt p = p
+old_is_move (actualE (old h)) tt p = tt
+old_is_move (actualE (performs _ _ _ _ _ _ _ _)) x p = absurd x
+old_is_move (actualE (violates _ _ _ _ _ _)) x p = absurd x
+old_is_move (actualE (calls_platform _ _ _ _ _ _ _ _ _)) x p = absurd x
+old_is_move (actualE (misuses_platform _ _ _ _ _ _ _)) x p = absurd x
+old_is_move (actualE (cleans_up _ _ _ _ _)) x p = absurd x
+old_is_move (actualE (wakes_up _ _)) x p = absurd x
+old_is_move (actualE (exhausts_any _ _)) x p = absurd x
+
+abbrev old_runB :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    → (r : RunBE p w B inv)
+    → ((t : ℕ) → OldStepBE (r.step t))
+    → RunB p w B inv
+old_runB r oldh = record {
+    state = r.state;
+    step = λ t. old_to_stepB (r.step t) (oldh t);
+  }
+
+abbrev old_runs_B :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    → (r : RunBE p w B inv)
+    → (h : (t : ℕ) → OldStepBE (r.step t))
+    → Runs_BE p w B inv r
+    → Runs_B p w B inv (old_runB r h)
+old_runs_B r h (hs, hf) =
+  let hfb : FairB (old_runB r h) = record {
+    to_thread = λ now.
+      let o = hf.to_thread now in
+      (o.0, o.1, λ s eq hl. old_is_move (r.step o.0) (h o.0) (o.2 s eq hl));
+  } in
+  (hs, hfb)
+
+abbrev old_keep_BE :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation} {K : Claim {0, 0}}
+    → (r : RunBE p w B inv)
+    → ((t : ℕ) → OldStepBE (r.step t))
+    → (hreq : RequiresToy inv)
+    → (runsE : Runs_BE p w B inv r)
+    → Keep_B p w K B
+    → NoStackFaultBE r × NoStackAbortBE r × EndsAsK_E K r × EndsTotalE K r
+old_keep_BE {p = p} {w = w} {B = B} {inv = inv} {K = K} r h hreq runsE hkeep =
+  let rb : RunB p w B inv = old_runB r h in
+  let runsB : Runs_B p w B inv rb = old_runs_B r h runsE in
+  let k = hkeep inv hreq rb runsB in
+  (k.0, k.1, k.2, k.3)
+
+-- ---- HasRes for K_toy applied to an old-only replayed run.
+
+mod _ ⦃R : Resources⦄ (T : Table ℕ) where
+
+  abbrev has_res_old_keep_BE :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+      {inv : Invocation}
+      → (hin : InToy p code)
+      → (rp : ResProof T w code K_toy ToyArgs B)
+      → (r : RunBE p w B inv)
+      → ((t : ℕ) → OldStepBE (r.step t))
+      → (hreq : RequiresToy inv)
+      → (runsE : Runs_BE p w B inv r)
+      → NoStackFaultBE r × NoStackAbortBE r
+        × EndsAsK_E K_toy r × EndsTotalE K_toy r
+  has_res_old_keep_BE {p = p} {w = w} {code = code} {B = B} {inv = inv}
+      hin rp r h hreq runsE =
+    let hr : HasRes T p w code K_toy B = has_res_HasRes T {B = B} in
+    let hkeep : Keep_B p w K_toy B = hr hin rp in
+    old_keep_BE {p = p} {w = w} {B = B} {inv = inv} {K = K_toy}
+      r h hreq runsE hkeep
+
+  abbrev replay_has_res_old :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+      {world0 : World} {inv : Invocation}
+      → (hin : InToy p code)
+      → (rp : ResProof T w code K_toy ToyArgs B)
+      → (r : MIRRun p world0 inv) → (st0 : StackThread)
+      → Starts_B p inv (live st0 world0)
+      → ((t : ℕ) → NotStackExhaustStep (r.step t))
+      → ((t : ℕ) → NoSpawnStep (r.step t))
+      → CallFitsRun w B r
+      → FairMIR r
+      → (hreq : RequiresToy inv)
+      → (oldh : (rB : RunBE p w B inv) → (runs : Runs_BE p w B inv rB)
+                  → (t : ℕ) → OldStepBE (rB.step t))
+      → (rB : RunBE p w B inv)
+        × (Runs_BE p w B inv rB)
+        × NoStackFaultBE rB
+        × NoStackAbortBE rB
+        × EndsAsK_E K_toy rB
+        × EndsTotalE K_toy rB
+  replay_has_res_old {p = p} {w = w} {code = code} {B = B}
+      {world0 = world0} {inv = inv}
+      hin rp r st0 hs nse nsp cf fair hreq oldh =
+    let rr = replay_run {p = p} {w = w} {B = B} {world0 = world0} {inv = inv}
+      r st0 hs nse nsp cf fair in
+    let rB : RunBE p w B inv = rr.0 in
+    let runs : Runs_BE p w B inv rB = rr.1 in
+    let k = has_res_old_keep_BE {p = p} {w = w} {code = code} {B = B} {inv = inv}
+      hin rp rB (oldh rB runs) hreq runs in
+    (rB, runs, k.0, k.1, k.2, k.3)

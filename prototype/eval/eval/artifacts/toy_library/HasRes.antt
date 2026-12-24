@@ -1,0 +1,1055 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- RQ1 M1: closing HasRes for the toy (O2, O5, O6, O7).
+
+mod HasRes {𝓁} where
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌<◌, ◌-◌, max, Fin
+from native.Nat use
+    le-max_left, le-max_right, le_antisymm, le_of_suc-le-suc, zero-lt-suc, le_refl,
+    le_of_eq, eq-or-lt_of_le, le_step, le_trans
+from native.Bridge use le_prop
+from std.HLevel use Σ_prop_path
+from RattleAssertions.Assertion {𝓁} use Resources, upd, ◌∗◌, ◌⊢◌
+from RattleAssertions.Ghost {𝓁} use Table
+from RattleDenotation.Operations use Builtin, Call, Invocation, Op, Room, call, for_frame, reserve
+from RattleDenotation.Platform use Event
+from RattleDenotation.Program use Program, enter
+from RattleGuarantees.Guarantee use Claim, MayEndAs, Assumptions, usual_assumptions
+from RattleIntegers.Integer use pos
+from RattleLanguage.Syntax use
+    AbortKind, FunctionId, Ty, heap_overflow, stack_overflow, table_overflow, type_overflow, u8,
+    user_abort
+from RattleLanguage.Types use Concrete, scalar
+from RattleLanguage.Value use Callee, Value, int
+from RattleMachine.Machine use
+    Outcome, State, aborted, ending, faulted, halted, returned, running, start, stopped, runs_out
+from RattleMachine.Statics use initial_memory
+from RattleMachine.Thread use Caller, Computation, Thread, at_node, new_thread
+from RattleMachine.World use World
+from RattleMemory.Memory use Memory
+from RattleMemory.Result use Result, done, impossible, undefined
+from RattleStack.Allow {𝓁} use Allow, Top, allow_split, allow_rejoin, allow_spend
+from RattleStack.ResJudge {𝓁} use
+    CodeTable, Res, ResProof, ResRow, d_call, d_choose, d_reserve, d_ret
+from RattleStack.StackMachine use
+    ActiveFrame, Ends, FairB, IsMove, Keep_B, Live, NoStackAbort, NoStackFault, RequiresToy,
+    RunB, Runs_B, StackState, StackStep, StackThread, Starts_B, StepB, ToyArgs, actual,
+    calls, calls_fault, chooses, halts, halted, live, no_none_some, reserves, returns,
+    root_calls_guard, stack_fault, stutter, table_exhausts, step_kind, step_head, head_frame
+from RattleStack.Toy {𝓁} use
+    ToyId, ToyCode, tc_ret, tc_frame, tc_choose0, tc_choose1, tc_call, InToy,
+    ResMatch, rm_ret, rm_reserve, rm_choose, rm_call, ResCtx, rc_nil, rc_cons,
+    LiveMatch, lm, MatchState, resmatch_of_res, toy_w, K_toy, ret0v, u8c, ret0, frame,
+    call_tree, callee_of, loop_step, loop1, loop2, loop3, p3_at, p3_next,
+    codeP0, codeP1, codeP2, codeP3, P0, P1, P2, P3, HasRes, node_tag, start_thread_eq,
+    no_stack_fault, no_stack_abort
+from RattleTrees.Node use Arity, Choice, Node, choose, fault, fin, op, ret, ω, ◌⊕◌
+from RattleTrees.Proofs.Tree use root-node
+from RattleTrees.Tree use Tree, node, pure, root
+from std.Bool use Bool, false, true
+from std.List use List, [], ◌∷◌
+from std.Logic use Lift, inl, inr, ◌⊎◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, sym, ◌≡◌, ◌∙◌, PathP, coe-coe, to_path_p
+
+mod _ ⦃R : Resources⦄ (T : Table ℕ) where
+
+  -- ---- O2: the toy-derivation predicate.
+
+  abbrev ToyRes : {w : FunctionId → ℕ} {code : CodeTable} {g : FunctionId} {n : ℕ}
+      {t : Tree (Op ⊕ Call) Value} → Res T w code g n t → Type 0
+  ToyRes (d_ret n v) = v ≡ ret0v
+  ToyRes (d_reserve n room next ok) = (room ≡ for_frame) × ToyRes ok
+  ToyRes (d_choose n arity next branches) =
+      ((arity ≡ fin 0) ⊎ (arity ≡ fin 1)) × ((c : Choice arity) → ToyRes (branches c))
+  ToyRes (d_call n callee args result next le spend callee_ok then_ok) =
+      ToyId callee.id × (callee.generic_args ≡ []) × (result ≡ u8c)
+      × ToyRes callee_ok × ToyRes (then_ok ret0v)
+
+  -- The root node of a toy code tree, as a `Node` (so matching against `ResMatch`
+  -- never has to unify through `Tree.node`).
+  abbrev toycode_root :
+      {t : Tree (Op ⊕ Call) Value} → ToyCode t
+      → Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value)
+  toycode_root tc_ret = ret ret0v
+  toycode_root (tc_frame {t = t0} tc0) = op (inl (reserve for_frame)) (λ _. t0)
+  toycode_root (tc_choose0 {t = t0} tc0) = choose (fin 0) (λ _. t0)
+  toycode_root (tc_choose1 {next = next} tcs) = choose (fin 1) next
+  toycode_root (tc_call {g = g} {args = args} {t = t0} toyid tc0) =
+      op (inr (call (callee_of g) args u8c)) (λ _. t0)
+
+  abbrev toycode_root_eq :
+      {t : Tree (Op ⊕ Call) Value} (tc : ToyCode t) → root t ≡ toycode_root tc
+  toycode_root_eq tc_ret = root-node (ret ret0v)
+  toycode_root_eq (tc_frame {t = t0} tc0) =
+      root-node (op (inl (reserve for_frame)) (λ _. t0))
+  toycode_root_eq (tc_choose0 {t = t0} tc0) =
+      root-node (choose (fin 0) (λ _. t0))
+  toycode_root_eq (tc_choose1 {next = next} tcs) =
+      root-node (choose (fin 1) next)
+  toycode_root_eq (tc_call {g = g} {args = args} {t = t0} toyid tc0) =
+      root-node (op (inr (call (callee_of g) args u8c)) (λ _. t0))
+
+  -- Projections out of `Node` and the operation sum, for injectivity of constructors.
+  abbrev node_ret_arg : Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value) → Value
+  node_ret_arg (ret v) = v
+  node_ret_arg _ = ret0v
+
+  abbrev node_op : Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value) → Builtin ⊎ Invocation
+  node_op (op o _) = o
+  node_op _ = inl (reserve for_frame)
+
+  abbrev retN : (v : Value) → Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value)
+  retN v = ret v
+
+  abbrev opN : (o : Builtin ⊎ Invocation)
+      → (f : (Op ⊕ Call).Answer o → Tree (Op ⊕ Call) Value)
+      → Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value)
+  opN o f = op o f
+
+  abbrev chooseN : (a : Arity) → (f : Choice a → Tree (Op ⊕ Call) Value)
+      → Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value)
+  chooseN a f = choose a f
+
+  abbrev node_reserve_next :
+      Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value) → (Unit {0} → Tree (Op ⊕ Call) Value)
+  node_reserve_next (op (inl (reserve _)) f) = f
+  node_reserve_next _ = λ _. ret0
+
+  abbrev node_call_next :
+      Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value) → (Value → Tree (Op ⊕ Call) Value)
+  node_call_next (op (inr (call _ _ _)) f) = f
+  node_call_next _ = λ _. ret0
+
+  abbrev node_choose_arity : Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value) → Arity
+  node_choose_arity (choose a _) = a
+  node_choose_arity _ = fin 0
+
+  abbrev node_choose_next_at :
+      (nd : Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value))
+      → Choice (node_choose_arity nd) → Tree (Op ⊕ Call) Value
+  node_choose_next_at (choose a f) = f
+  node_choose_next_at _ = λ _. ret0
+
+  abbrev sum_builtin : Builtin ⊎ Invocation → Builtin
+  sum_builtin (inl b) = b
+  sum_builtin (inr _) = reserve for_frame
+
+  abbrev sum_invocation : Builtin ⊎ Invocation → Invocation
+  sum_invocation (inl _) = call (callee_of zero) [] u8c
+  sum_invocation (inr inv) = inv
+
+  abbrev sum_tag : Builtin ⊎ Invocation → ℕ
+  sum_tag (inl _) = zero
+  sum_tag (inr _) = suc zero
+
+  abbrev builtin_reserve_room : Builtin → Room
+  builtin_reserve_room (reserve r) = r
+  builtin_reserve_room _ = for_frame
+
+  abbrev call_callee : Invocation → Callee
+  call_callee (call callee args result) = callee
+
+  abbrev call_args : Invocation → List Value
+  call_args (call callee args result) = args
+
+  abbrev call_result : Invocation → Concrete
+  call_result (call callee args result) = result
+
+  abbrev choose_eq :
+      {a a' : Arity} {f : Choice a → Tree (Op ⊕ Call) Value}
+      {f' : Choice a' → Tree (Op ⊕ Call) Value}
+      → (h : chooseN a f ≡ chooseN a' f')
+      → (e : a ≡ a') × ((c : Choice a') → f (coe 1 0 (i. Choice (e i)) c) ≡ f' c)
+  choose_eq {a = a} {a' = a'} {f = f} {f' = f'} h =
+    let e : a ≡ a' = ap node_choose_arity h in
+    let p : PathP (λ i. Choice (e i) → Tree (Op ⊕ Call) Value) f f' =
+      λ i. node_choose_next_at (h i) in
+    (e, λ c.
+      let c0 : Choice a = coe 1 0 (i. Choice (e i)) c in
+      let q0 : coe 0 1 (i. Choice (e i)) c0 ≡ c =
+        coe-coe (λ i. Choice (e i)) 1 0 1 c in
+      let q : PathP (λ i. Choice (e i)) c0 c =
+        to_path_p (λ i. Choice (e i)) q0 in
+      λ i. p i (q i))
+
+  abbrev toycode_root_ret :
+      {t : Tree (Op ⊕ Call) Value} (tc : ToyCode t) {v : Value}
+      → toycode_root tc ≡ retN v → v ≡ ret0v
+  toycode_root_ret tc_ret h = sym (ap node_ret_arg h)
+  toycode_root_ret (tc_frame {t = t0} tc0) h = absurd (omega (ap (node_tag T) h))
+  toycode_root_ret (tc_choose0 {t = t0} tc0) h = absurd (omega (ap (node_tag T) h))
+  toycode_root_ret (tc_choose1 {next = next} tcs) h = absurd (omega (ap (node_tag T) h))
+  toycode_root_ret (tc_call {g = g} {args = args} {t = t0} toyid tc0) h =
+    absurd (omega (ap (node_tag T) h))
+
+  abbrev toycode_root_reserve :
+      {t : Tree (Op ⊕ Call) Value} (tc : ToyCode t) {room : Room}
+      {next : Unit {0} → Tree (Op ⊕ Call) Value}
+      → toycode_root tc ≡ opN (inl (reserve room)) next
+      → (room ≡ for_frame) × ToyCode (next tt)
+  toycode_root_reserve tc_ret h = absurd (omega (ap (node_tag T) h))
+  toycode_root_reserve (tc_frame {t = t0} tc0) {room = room} {next = next} h =
+    let e_op : inl (reserve for_frame) ≡ inl (reserve room) = ap node_op h in
+    let e_b : reserve for_frame ≡ reserve room = ap sum_builtin e_op in
+    let e_room : for_frame ≡ room = ap builtin_reserve_room e_b in
+    let e_next : (λ _. t0) ≡ next = ap node_reserve_next h in
+    let e_t : t0 ≡ next tt = ap (λ f. f tt) e_next in
+    (sym e_room, subst (λ x. ToyCode x) e_t tc0)
+  toycode_root_reserve (tc_choose0 {t = t0} tc0) h = absurd (omega (ap (node_tag T) h))
+  toycode_root_reserve (tc_choose1 {next = next} tcs) h = absurd (omega (ap (node_tag T) h))
+  toycode_root_reserve (tc_call {g = g} {args = args} {t = t0} toyid tc0) h =
+    absurd (omega (ap sum_tag (ap node_op h)))
+
+  abbrev toycode_root_choose :
+      {t : Tree (Op ⊕ Call) Value} (tc : ToyCode t) {arity : Arity}
+      {next : Choice arity → Tree (Op ⊕ Call) Value}
+      → toycode_root tc ≡ chooseN arity next
+      → ((arity ≡ fin 0) ⊎ (arity ≡ fin 1)) × ((c : Choice arity) → ToyCode (next c))
+  toycode_root_choose tc_ret h = absurd (omega (ap (node_tag T) h))
+  toycode_root_choose (tc_frame {t = t0} tc0) h = absurd (omega (ap (node_tag T) h))
+  toycode_root_choose (tc_choose0 {t = t0} tc0) {arity = arity} h =
+    let ce = choose_eq h in
+    let e : fin 0 ≡ arity = ce.0 in
+    (inl (sym e), λ c. subst (λ x. ToyCode x) (ce.1 c) tc0)
+  toycode_root_choose (tc_choose1 {next = next0} tcs) {arity = arity} h =
+    let ce = choose_eq h in
+    let e : fin 1 ≡ arity = ce.0 in
+    (inr (sym e), λ c.
+      subst (λ x. ToyCode x) (ce.1 c) (tcs (coe 1 0 (i. Choice (e i)) c)))
+  toycode_root_choose (tc_call {g = g} {args = args} {t = t0} toyid tc0) h =
+    absurd (omega (ap (node_tag T) h))
+
+  abbrev toycode_root_call :
+      {t : Tree (Op ⊕ Call) Value} (tc : ToyCode t)
+      {callee : Callee} {args : List Value} {result : Concrete}
+      {next : Value → Tree (Op ⊕ Call) Value}
+      → toycode_root tc ≡ opN (inr (call callee args result)) next
+      → (g : FunctionId) × ToyId g × (callee.id ≡ g) × (callee.generic_args ≡ [])
+        × (result ≡ u8c) × ToyCode (next ret0v)
+  toycode_root_call tc_ret h = absurd (omega (ap (node_tag T) h))
+  toycode_root_call (tc_frame {t = t0} tc0) h = absurd (omega (ap (node_tag T) h))
+  toycode_root_call (tc_choose0 {t = t0} tc0) h = absurd (omega (ap (node_tag T) h))
+  toycode_root_call (tc_choose1 {next = next} tcs) h = absurd (omega (ap (node_tag T) h))
+  toycode_root_call (tc_call {g = g} {args = args0} {t = t0} toyid tc0)
+      {callee = callee} {args = args} {result = result} {next = next} h =
+    let e_op : inr (call (callee_of g) args0 u8c) ≡ inr (call callee args result) =
+      ap node_op h in
+    let e_call : call (callee_of g) args0 u8c ≡ call callee args result =
+      ap sum_invocation e_op in
+    let e_callee : callee_of g ≡ callee = ap call_callee e_call in
+    let e_res : u8c ≡ result = ap call_result e_call in
+    let e_next : (λ _. t0) ≡ next = ap node_call_next h in
+    let e_t : t0 ≡ next ret0v = ap (λ f. f ret0v) e_next in
+    (g, toyid, sym (ap (λ c. c.id) e_callee), sym (ap (λ c. c.generic_args) e_callee),
+     sym e_res, subst (λ x. ToyCode x) e_t tc0)
+
+  abbrev toy_res_of_toycode :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable}
+      → (hin : InToy p code)
+      → {g : FunctionId} {n : ℕ} {t : Tree (Op ⊕ Call) Value}
+      → (tc : ToyCode t) → (r : Res T w code g n t) → ToyRes r
+  toy_res_of_toycode {w = w} {code = code} hin tc (d_ret n v) =
+    let h : toycode_root tc ≡ retN v =
+      sym (toycode_root_eq tc) ∙ root-node (retN v) in
+    toycode_root_ret tc h
+  toy_res_of_toycode {w = w} {code = code} hin tc (d_reserve n room next ok) =
+    let h : toycode_root tc ≡ opN (inl (reserve room)) next =
+      sym (toycode_root_eq tc) ∙ root-node (opN (inl (reserve room)) next) in
+    let r = toycode_root_reserve tc h in
+    (r.0, toy_res_of_toycode {w = w} {code = code} hin r.1 ok)
+  toy_res_of_toycode {w = w} {code = code} hin tc (d_choose n arity next branches) =
+    let h : toycode_root tc ≡ chooseN arity next =
+      sym (toycode_root_eq tc) ∙ root-node (chooseN arity next) in
+    let r = toycode_root_choose tc h in
+    (r.0, λ c. toy_res_of_toycode {w = w} {code = code} hin (r.1 c) (branches c))
+  toy_res_of_toycode {w = w} {code = code} hin tc
+      (d_call n callee args result next le spend callee_ok then_ok) =
+    let h : toycode_root tc ≡ opN (inr (call callee args result)) next =
+      sym (toycode_root_eq tc) ∙ root-node (opN (inr (call callee args result)) next) in
+    let r = toycode_root_call tc h in
+    let g : FunctionId = r.0 in
+    let toyid : ToyId g = r.1 in
+    let hid : callee.id ≡ g = r.2 in
+    let hgen : callee.generic_args ≡ [] = r.3 in
+    let hres : result ≡ u8c = r.4 in
+    let tc_then : ToyCode (next ret0v) = r.5 in
+    let tc_callee : ToyCode (code callee.id args) =
+      subst (λ x. ToyCode (code x args)) (sym hid) (hin.code_toy g args toyid) in
+    (subst (λ x. ToyId x) (sym hid) toyid, hgen, hres,
+     toy_res_of_toycode {w = w} {code = code} hin tc_callee callee_ok,
+     toy_res_of_toycode {w = w} {code = code} hin tc_then (then_ok ret0v))
+
+  -- ---- O5: fuel from the toy derivation.
+
+  abbrev fin_val_path : {n : ℕ} {i j : Fin n} → i.0 ≡ j.0 → i ≡ j
+  fin_val_path {n = n} {i = i} {j = j} p =
+    Σ_prop_path (λ (k : ℕ). le_prop {n = suc k} {m = n}) {u = i} {v = j} p
+
+  abbrev fin_embed : (n : ℕ) → Fin (suc n) → Fin (suc (suc n))
+  fin_embed n i = (i.0, le_step i.1)
+
+  abbrev fin_last : (n : ℕ) → Fin (suc (suc n))
+  fin_last n = (suc n, le_refl (suc (suc n)))
+
+  abbrev max_fin : (n : ℕ) → (Fin (suc n) → ℕ) → ℕ
+  max_fin zero f = f (zero, zero-lt-suc zero)
+  max_fin (suc n) f = max (max_fin n (λ i. f (fin_embed n i))) (f (fin_last n))
+
+  abbrev bound_ge_fin : (n : ℕ) (f : Fin (suc n) → ℕ) (c : Fin (suc n))
+      → f c ≤ max_fin n f
+  bound_ge_fin zero f c =
+    let h0 : c.0 ≡ zero = le_antisymm (le_of_suc-le-suc c.1) (omega) in
+    let hc : c ≡ (zero, zero-lt-suc zero) = fin_val_path h0 in
+    le_of_eq (ap f hc)
+  bound_ge_fin (suc n) f c =
+    let hle : c.0 ≤ suc n = le_of_suc-le-suc c.1 in
+    elim (eq-or-lt_of_le hle) [
+    | inl e ↦
+      let hc : c ≡ fin_last n = fin_val_path e in
+      le_trans (le_of_eq (ap f hc))
+        (le-max_right (max_fin n (λ i. f (fin_embed n i))) (f (fin_last n)))
+    | inr lt ↦
+      let c' : Fin (suc n) = (c.0, lt) in
+      let hc : c ≡ fin_embed n c' = fin_val_path refl in
+      le_trans (le_of_eq (ap f hc))
+        (le_trans (bound_ge_fin n (λ i. f (fin_embed n i)) c')
+          (le-max_left (max_fin n (λ i. f (fin_embed n i))) (f (fin_last n))))
+    ]
+
+  abbrev bound : (arity : Arity) → (Choice arity → ℕ) → ℕ
+  bound (fin n) f = max_fin n f
+  bound ω f = zero
+
+  abbrev bound_ge :
+      (arity : Arity) → ((arity ≡ fin 0) ⊎ (arity ≡ fin 1))
+      → (f : Choice arity → ℕ) (c : Choice arity) → f c ≤ bound arity f
+  bound_ge arity h f c =
+    elim h [
+    | inl e ↦
+      subst (λ a. (f : Choice a → ℕ) (c : Choice a) → f c ≤ bound a f) (sym e)
+        (λ f c. bound_ge_fin 0 f c) f c
+    | inr e ↦
+      subst (λ a. (f : Choice a → ℕ) (c : Choice a) → f c ≤ bound a f) (sym e)
+        (λ f c. bound_ge_fin 1 f c) f c
+    ]
+
+  abbrev theight : {w : FunctionId → ℕ} {code : CodeTable} {g : FunctionId} {n : ℕ}
+      {t : Tree (Op ⊕ Call) Value} → Res T w code g n t → ℕ
+  theight (d_ret n v) = suc zero
+  theight (d_reserve n room next ok) = suc (theight ok)
+  theight (d_choose n arity next branches) =
+      suc (bound arity (λ c. theight (branches c)))
+  theight (d_call n callee args result next le spend callee_ok then_ok) =
+      suc (theight callee_ok + theight (then_ok ret0v))
+
+  pub data ToyCtx (w : FunctionId → ℕ) (code : CodeTable) :
+      (n : ℕ) → (callers : List Caller) → (frames : List ActiveFrame) → Type (𝓁 + 2) where
+    tc_nil : {n : ℕ} → ToyCtx w code n [] []
+    tc_cons :
+        {n n' : ℕ} {g : FunctionId} {callee : Callee}
+        {next : Value → Tree (Op ⊕ Call) Value}
+        (then_ok : (v : Value) → Res T w code g n (next v))
+        (tr : ToyRes (then_ok ret0v))
+        (hn : n' + w callee.id ≡ n)
+        {callers : List Caller} {frames : List ActiveFrame}
+        (rest : ToyCtx w code n callers frames)
+        → ToyCtx w code n' (next ∷ callers) ((callee.id, w callee.id) ∷ frames)
+
+  pub data LiveToy (w : FunctionId → ℕ) (code : CodeTable) (B : ℕ) :
+      (th : Thread) → (frames : List ActiveFrame) → (used : ℕ) → Type (𝓁 + 2) where
+    lt :
+        {node : Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value)}
+        {callers : List Caller} {frames : List ActiveFrame} {used : ℕ}
+        {g : FunctionId} {n : ℕ} {t : Tree (Op ⊕ Call) Value}
+        (r : Res T w code g n t)
+        (rm : ResMatch T w code node r)
+        (ctx : ToyCtx w code n callers frames)
+        (credit : used + n ≡ B)
+        (tr : ToyRes r)
+        → LiveToy w code B (at_node node callers) frames used
+
+  abbrev pub ToyState : (w : FunctionId → ℕ) → (code : CodeTable) → (B : ℕ)
+      → StackState → Type (𝓁 + 2)
+  ToyState w code B (live st world) = LiveToy w code B st.thread st.frames st.used
+  ToyState w code B (halted o tr) = Unit {𝓁 + 2}
+  ToyState w code B (stack_fault st) = Lift {0, 𝓁 + 2} ⊥
+
+  abbrev ctx_fuel : {w : FunctionId → ℕ} {code : CodeTable} {n : ℕ}
+      {callers : List Caller} {frames : List ActiveFrame}
+      → ToyCtx w code n callers frames → ℕ
+  ctx_fuel tc_nil = zero
+  ctx_fuel (tc_cons then_ok tr hn rest) = theight (then_ok ret0v) + ctx_fuel rest
+
+  abbrev pub toy_fuel : {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+      → (s : StackState) → ToyState w code B s → ℕ
+  toy_fuel (live st world) (lt r rm ctx credit tr) = theight r + ctx_fuel ctx
+  toy_fuel (halted o tr) _ = zero
+  toy_fuel (stack_fault st) _ = zero
+
+  abbrev step_toy_enter :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+      (henter : (callee : Callee) (args : List Value) (result : Concrete)
+          → enter p (call callee args result) ≡ code callee.id args)
+      {s s' : StackState}
+      → (step : StackStep p w B s s')
+      → (ts : ToyState w code B s)
+      → (ts' : ToyState w code B s') × (Live s' → toy_fuel s' ts' < toy_fuel s ts)
+  step_toy_enter {w = w} {code = code} {B = B} henter
+      (chooses {arity = arity} next callers choice awake)
+      (lt r (rm_choose {branches = branches}) ctx credit trr) =
+    let tr' : ToyRes (branches choice) = trr.1 choice in
+    let rm' : ResMatch T w code (root (next choice)) (branches choice) =
+      resmatch_of_res T w code (branches choice) in
+    let ts' : LiveToy w code B (at_node (root (next choice)) callers) _ _ =
+      lt (branches choice) rm' ctx credit tr' in
+    (ts', λ hlive. omega (bound_ge arity trr.0 (λ c. theight (branches c)) choice))
+  step_toy_enter {w = w} {code = code} {B = B} henter
+      (reserves room next callers awake)
+      (lt r (rm_reserve {ok = ok}) ctx credit trr) =
+    let tr' : ToyRes ok = trr.1 in
+    let rm' : ResMatch T w code (root (next tt)) ok = resmatch_of_res T w code ok in
+    (lt ok rm' ctx credit tr', λ hlive. omega)
+  step_toy_enter {p = p} {w = w} {code = code} {B = B} henter
+      (calls {st = st} callee arguments result next callers le0 awake)
+      (lt {n = n} r (rm_call {le = le1} {spend = spend} {callee_ok = callee_ok} {then_ok = then_ok}) ctx credit trr) =
+    let e : enter p (call callee arguments result) ≡ code callee.id arguments =
+      henter callee arguments result in
+    let rm0 : ResMatch T w code (root (code callee.id arguments)) callee_ok =
+      resmatch_of_res T w code callee_ok in
+    let rm1 : ResMatch T w code (root (enter p (call callee arguments result))) callee_ok =
+      subst (λ x. ResMatch T w code x callee_ok) (sym (ap root e)) rm0 in
+    let ctx' : ToyCtx w code (n - w callee.id) (next ∷ callers)
+          ((callee.id, w callee.id) ∷ st.frames) =
+      tc_cons {callee = callee} then_ok trr.4 (omega (le1)) ctx in
+    let tr' : ToyRes callee_ok = trr.3 in
+    (lt callee_ok rm1 ctx' (omega (credit, le1)) tr', λ hlive. omega)
+  step_toy_enter {w = w} {code = code} {B = B} henter
+      (calls_fault callee arguments result next callers over awake)
+      (lt r (rm_call {le = le1} {callee_ok = callee_ok} {then_ok = then_ok}) ctx credit trr) =
+    (record { lower = omega (credit, le1, over) }, λ hlive. absurd hlive)
+  step_toy_enter {w = w} {code = code} {B = B} henter
+      (returns {value = value} {caller = caller} {callers = callers} {fr = fr} {rest = rest} le awake)
+      (lt r rm_ret
+        (tc_cons {n = n_parent} {g = g_parent} {callee = callee0} {next = next0}
+          then_ok tr_then hn restctx) credit trr) =
+    let tr' : ToyRes (then_ok value) =
+      subst (λ v. ToyRes (then_ok v)) (sym trr) tr_then in
+    let e_fuel : theight (then_ok value) ≡ theight (then_ok ret0v) =
+      ap (λ v. theight (then_ok v)) trr in
+    let rm' : ResMatch T w code (root (next0 value)) (then_ok value) =
+      resmatch_of_res T w code (then_ok value) in
+    (lt (then_ok value) rm' restctx (omega (credit, hn, le)) tr',
+     λ hlive.
+       subst (λ k. k + ctx_fuel restctx < suc zero + (theight (then_ok ret0v) + ctx_fuel restctx))
+         (sym e_fuel) (omega))
+  step_toy_enter {w = w} {code = code} {B = B} henter (halts h awake) ts =
+    (tt, λ hlive. absurd hlive)
+  step_toy_enter {w = w} {code = code} {B = B} henter (table_exhausts h awake) ts =
+    (tt, λ hlive. absurd hlive)
+
+  abbrev stepB_toy :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+      (henter : (callee : Callee) (args : List Value) (result : Concrete)
+          → enter p (call callee args result) ≡ code callee.id args)
+      {s s' : StackState}
+      → (sb : StepB p w B s s')
+      → (ts : ToyState w code B s)
+      → (ts' : ToyState w code B s') × (Live s' → toy_fuel s' ts' ≤ toy_fuel s ts)
+  stepB_toy henter (actual step) ts =
+    let r = step_toy_enter henter step ts in
+    (r.0, λ hlive. omega (r.1 hlive))
+  stepB_toy henter stutter ts = (ts, λ hlive. omega)
+
+  abbrev toy_step_le :
+      {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ} {s : StackState}
+      → (s' : StackState) → {m : ℕ}
+      → (ts : ToyState w code B s)
+      → (sr : (ts' : ToyState w code B s') × (Live s' → toy_fuel s' ts' ≤ toy_fuel s ts))
+      → toy_fuel s ts ≤ m
+      → (ts' : ToyState w code B s') × (toy_fuel s' ts' ≤ m)
+  toy_step_le (live st world) ts (ts' , hdec) h = (ts', omega (hdec tt, h))
+  toy_step_le (halted o tr) ts (ts' , hdec) h = (ts', omega)
+  toy_step_le (stack_fault st) ts (ts' , hdec) h = (ts', omega)
+
+  abbrev run_toy :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ} {inv : Invocation}
+      (henter : (callee : Callee) (args : List Value) (result : Concrete)
+          → enter p (call callee args result) ≡ code callee.id args)
+      → (r : RunB p w B inv)
+      → (ts0 : ToyState w code B (r.state zero))
+      → (t : ℕ) → (ts : ToyState w code B (r.state t))
+        × (toy_fuel (r.state t) ts ≤ toy_fuel (r.state zero) ts0)
+  run_toy henter r ts0 zero = (ts0, omega)
+  run_toy henter r ts0 (suc t) =
+    let prev = run_toy henter r ts0 t in
+    let sr = stepB_toy henter (r.step t) prev.0 in
+    toy_step_le (r.state (suc t)) prev.0 sr prev.1
+
+  abbrev IsStutter : {p : Program} {w : FunctionId → ℕ} {B : ℕ} {a b : StackState}
+      → StepB p w B a b → Type 0
+  IsStutter (actual _) = ⊥
+  IsStutter stutter = Unit {0}
+
+  abbrev move_not_stutter : {p : Program} {w : FunctionId → ℕ} {B : ℕ} {a b : StackState}
+      → (sb : StepB p w B a b) → IsMove sb → IsStutter sb → ⊥
+  move_not_stutter (actual _) hm hs = hs
+  move_not_stutter stutter hm hs = hm
+
+  abbrev nadd : ℕ → ℕ → ℕ
+  nadd t zero = t
+  nadd t (suc k) = suc (nadd t k)
+
+  abbrev nadd_suc_left : (t k : ℕ) → nadd (suc t) k ≡ suc (nadd t k)
+  nadd_suc_left t zero = refl
+  nadd_suc_left t (suc k) = ap suc (nadd_suc_left t k)
+
+  abbrev nadd_ge : (t k : ℕ) → t ≤ nadd t k
+  nadd_ge t zero = omega
+  nadd_ge t (suc k) = omega (nadd_ge t k)
+
+  abbrev nadd_plus : (t k : ℕ) → nadd t k ≡ t + k
+  nadd_plus t zero = omega
+  nadd_plus t (suc k) = omega (nadd_plus t k)
+
+  abbrev nadd_zero : (k : ℕ) → nadd zero k ≡ k
+  nadd_zero zero = refl
+  nadd_zero (suc k) = ap suc (nadd_zero k)
+
+  abbrev stepB_split :
+      {p : Program} {w : FunctionId → ℕ} {B : ℕ} {s s' : StackState}
+      → (sb : StepB p w B s s') → IsMove sb ⊎ IsStutter sb
+  stepB_split (actual st) = inl tt
+  stepB_split stutter = inr tt
+
+  abbrev scan_offset :
+      {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+      {r : RunB p w B inv}
+      → (t d : ℕ)
+      → IsMove (r.step (nadd t d))
+      → (k : ℕ) × (k ≤ d) × IsMove (r.step (nadd t k))
+  scan_offset t zero hmove = (zero, omega, hmove)
+  scan_offset {p = p} {w = w} {B = B} {inv = inv} {r = r} t (suc d0) hmove =
+    elim (stepB_split (r.step t)) [
+    | inl hm_t ↦ (zero, omega, hm_t)
+    | inr eq ↦
+      let hm2 : IsMove (r.step (nadd (suc t) d0)) =
+        subst (λ x. IsMove (r.step x)) (sym (nadd_suc_left t d0)) hmove in
+      let res = scan_offset {p = p} {w = w} {B = B} {inv = inv} {r = r} (suc t) d0 hm2 in
+      let e2 : nadd (suc t) res.0 ≡ nadd t (suc res.0) = nadd_suc_left t res.0 in
+      (suc res.0, omega (res.1), subst (λ x. IsMove (r.step x)) e2 res.2)
+    ]
+
+  abbrev stepB_stutter_eq :
+      {p : Program} {w : FunctionId → ℕ} {B : ℕ} {s s' : StackState}
+      → (sb : StepB p w B s s') → IsStutter sb → s' ≡ s
+  stepB_stutter_eq stutter h = refl
+  stepB_stutter_eq (actual st) h = absurd h
+
+  abbrev stutter_prefix_eq :
+      {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+      {r : RunB p w B inv}
+      → (t k : ℕ)
+      → ((j : ℕ) → j < k → IsStutter (r.step (nadd t j)))
+      → r.state (nadd t k) ≡ r.state t
+  stutter_prefix_eq t zero h = refl
+  stutter_prefix_eq {p = p} {w = w} {B = B} {inv = inv} {r = r} t (suc k) h =
+    let e1 : r.state (suc (nadd t k)) ≡ r.state (nadd t k) =
+      stepB_stutter_eq (r.step (nadd t k)) (h k (omega)) in
+    let e2 : r.state (nadd t k) ≡ r.state t =
+      stutter_prefix_eq {p = p} {w = w} {B = B} {inv = inv} {r = r} t k (λ j hj. h j (omega hj)) in
+    e1 ∙ e2
+
+  abbrev scan_first :
+      {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+      {r : RunB p w B inv}
+      → (t d : ℕ)
+      → IsMove (r.step (nadd t d))
+      → (k : ℕ) × (k ≤ d) × IsMove (r.step (nadd t k))
+        × ((j : ℕ) → j < k → IsStutter (r.step (nadd t j)))
+  scan_first t zero hmove = (zero, omega, hmove, λ j hj. absurd (omega hj))
+  scan_first {p = p} {w = w} {B = B} {inv = inv} {r = r} t (suc d0) hmove =
+    elim (stepB_split (r.step (nadd t zero))) [
+    | inl hm_t ↦ (zero, omega, hm_t, λ j hj. absurd (omega hj))
+    | inr hst ↦
+      let e : nadd (suc t) d0 ≡ nadd t (suc d0) = nadd_suc_left t d0 in
+      let hm2 : IsMove (r.step (nadd (suc t) d0)) =
+        subst (λ x. IsMove (r.step x)) (sym e) hmove in
+      let res = scan_first {p = p} {w = w} {B = B} {inv = inv} {r = r} (suc t) d0 hm2 in
+      let e2 : nadd (suc t) res.0 ≡ nadd t (suc res.0) = nadd_suc_left t res.0 in
+      let hk : IsMove (r.step (nadd t (suc res.0))) =
+        subst (λ x. IsMove (r.step x)) e2 res.2 in
+      let hpre : (j : ℕ) → j < suc res.0 → IsStutter (r.step (nadd t j)) =
+        λ j hj. elim j as (λ j. j < suc res.0 → IsStutter (r.step (nadd t j))) [
+        | zero ↦ λ _. hst
+        | suc j0 ↦ λ hj0. subst (λ x. IsStutter (r.step x)) (nadd_suc_left t j0)
+            (res.3 j0 (omega hj0))
+        ] hj in
+      (suc res.0, omega (res.1), hk, hpre)
+    ]
+
+  abbrev first_move_to_dead :
+      {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+      {r : RunB p w B inv}
+      → (t d : ℕ) → (hlive : Live (r.state t)) → ¬ Live (r.state (nadd t d))
+      → (k : ℕ) × (k ≤ d) × IsMove (r.step (nadd t k))
+        × ((j : ℕ) → j < k → IsStutter (r.step (nadd t j)))
+  first_move_to_dead t zero hlive nl = absurd (nl hlive)
+  first_move_to_dead {p = p} {w = w} {B = B} {inv = inv} {r = r} t (suc d0) hlive nl =
+    elim (stepB_split (r.step (nadd t zero))) [
+    | inl hm_t ↦ (zero, omega, hm_t, λ j hj. absurd (omega hj))
+    | inr hst ↦
+      let e : nadd (suc t) d0 ≡ suc (nadd t d0) = nadd_suc_left t d0 in
+      let nl' : ¬ Live (r.state (nadd (suc t) d0)) =
+        subst (λ x. ¬ Live (r.state x)) (sym e) nl in
+      let hst_eq : r.state (suc t) ≡ r.state t =
+        stepB_stutter_eq (r.step t) hst in
+      let live' : Live (r.state (suc t)) =
+        subst (λ s. Live s) (sym hst_eq) hlive in
+      let res = first_move_to_dead {p = p} {w = w} {B = B} {inv = inv} {r = r}
+        (suc t) d0 live' nl' in
+      let e2 : nadd (suc t) res.0 ≡ nadd t (suc res.0) = nadd_suc_left t res.0 in
+      let hk : IsMove (r.step (nadd t (suc res.0))) =
+        subst (λ x. IsMove (r.step x)) e2 res.2 in
+      let hpre : (j : ℕ) → j < suc res.0 → IsStutter (r.step (nadd t j)) =
+        λ j hj. elim j as (λ j. j < suc res.0 → IsStutter (r.step (nadd t j))) [
+        | zero ↦ λ _. hst
+        | suc j0 ↦ λ hj0. subst (λ x. IsStutter (r.step x)) (nadd_suc_left t j0)
+            (res.3 j0 (omega hj0))
+        ] hj in
+      (suc res.0, omega (res.1), hk, hpre)
+    ]
+
+  abbrev live_or_not : (s : StackState) → Live s ⊎ (¬ Live s)
+  live_or_not (live st world) = inl tt
+  live_or_not (halted o tr) = inr (λ h. h)
+  live_or_not (stack_fault st) = inr (λ h. h)
+
+  abbrev theight_pos : {w : FunctionId → ℕ} {code : CodeTable} {g : FunctionId} {n : ℕ}
+      {t : Tree (Op ⊕ Call) Value} (r : Res T w code g n t) → 1 ≤ theight r
+  theight_pos (d_ret n v) = omega
+  theight_pos (d_reserve n room next ok) = omega
+  theight_pos (d_choose n arity next branches) = omega
+  theight_pos (d_call n callee args result next le spend callee_ok then_ok) = omega
+
+  abbrev live_toy_pos :
+      {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+      → (s : StackState) → (ts : ToyState w code B s) → Live s → 1 ≤ toy_fuel s ts
+  live_toy_pos (live st world) (lt r rm ctx credit tr) h = omega (theight_pos r)
+  live_toy_pos (halted o tr) ts h = absurd h
+  live_toy_pos (stack_fault st) ts h = absurd h
+
+  abbrev run_toy_from :
+      {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation} {code : CodeTable}
+      {r : RunB p w B inv}
+      (henter : (callee : Callee) (args : List Value) (result : Concrete)
+          → enter p (call callee args result) ≡ code callee.id args)
+      → (t : ℕ) → (ts : ToyState w code B (r.state t))
+      → (k : ℕ) → (ts' : ToyState w code B (r.state (nadd t k)))
+        × (toy_fuel (r.state (nadd t k)) ts' ≤ toy_fuel (r.state t) ts)
+  run_toy_from henter t ts zero = (ts, omega)
+  run_toy_from {p = p} {w = w} {B = B} {inv = inv} {code = code} {r = r} henter t ts (suc k) =
+    let prev = run_toy_from {p = p} {w = w} {B = B} {inv = inv} {code = code} {r = r} henter t ts k in
+    let sr = stepB_toy {p = p} {w = w} {code = code} {B = B} henter (r.step (nadd t k)) prev.0 in
+    toy_step_le {w = w} {code = code} {B = B} (r.state (nadd t (suc k))) prev.0 sr prev.1
+
+  abbrev step_move_toy :
+      {p : Program} {w : FunctionId → ℕ} {B : ℕ} {code : CodeTable}
+      (henter : (callee : Callee) (args : List Value) (result : Concrete)
+          → enter p (call callee args result) ≡ code callee.id args)
+      → (s s' : StackState)
+      → (sb : StepB p w B s s') → IsMove sb → Live s'
+      → (ts : ToyState w code B s)
+      → (ts' : ToyState w code B s') × (toy_fuel s' ts' < toy_fuel s ts)
+  step_move_toy henter s s' (actual st) hm hlive ts =
+    let r0 = step_toy_enter henter st ts in
+    (r0.0, r0.1 hlive)
+  step_move_toy henter s s' stutter hm hlive ts = absurd hm
+
+  abbrev terminates_from_toy :
+      {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation} {code : CodeTable}
+      {r : RunB p w B inv}
+      (henter : (callee : Callee) (args : List Value) (result : Concrete)
+          → enter p (call callee args result) ≡ code callee.id args)
+      (hf : FairB r)
+      → (m : ℕ) → (t : ℕ) → (ts : ToyState w code B (r.state t))
+      → toy_fuel (r.state t) ts ≤ m
+      → (u : ℕ) × (t ≤ u) × ¬ Live (r.state u)
+  terminates_from_toy {r = r} henter hf zero t ts hle =
+    elim (live_or_not (r.state t)) [
+    | inl l ↦ absurd (omega (live_toy_pos (r.state t) ts l, hle))
+    | inr nl ↦ (t, omega, nl)
+    ]
+  terminates_from_toy {p = p} {w = w} {B = B} {inv = inv} {code = code} {r = r}
+      henter hf (suc m) t ts hle =
+    elim (live_or_not (r.state t)) [
+    | inr nl ↦ (t, omega, nl)
+    | inl l ↦
+      let o = hf.to_thread t in
+      elim (live_or_not (r.state o.0)) [
+      | inr nl_later ↦ (o.0, o.1, nl_later)
+      | inl l_later ↦
+        let hmove : IsMove (r.step o.0) = o.2 (r.state o.0) refl l_later in
+        let d : ℕ = o.0 - t in
+        let e : nadd t d ≡ o.0 = omega (nadd_plus t d, o.1) in
+        let hm : IsMove (r.step (nadd t d)) =
+          subst (λ x. IsMove (r.step x)) (sym e) hmove in
+        let res = scan_offset {p = p} {w = w} {B = B} {inv = inv} {r = r} t d hm in
+        let k : ℕ = res.0 in
+        let hmove_k : IsMove (r.step (nadd t k)) = res.2 in
+        let rf = run_toy_from {p = p} {w = w} {B = B} {inv = inv} {code = code} {r = r} henter t ts k in
+        let tsu : ToyState w code B (r.state (nadd t k)) = rf.0 in
+        let hle_tsu : toy_fuel (r.state (nadd t k)) tsu ≤ toy_fuel (r.state t) ts = rf.1 in
+        elim (live_or_not (r.state (suc (nadd t k)))) [
+        | inr nl_next ↦ (suc (nadd t k), omega (nadd_ge t k), nl_next)
+        | inl l_next ↦
+          let sr = step_move_toy {p = p} {w = w} {B = B} {code = code} henter
+            (r.state (nadd t k)) (r.state (suc (nadd t k)))
+            (r.step (nadd t k)) hmove_k l_next tsu in
+          let hbound : toy_fuel (r.state (suc (nadd t k))) sr.0 ≤ m =
+            omega (sr.1, hle_tsu, hle) in
+          let rec = terminates_from_toy {p = p} {w = w} {B = B} {inv = inv} {code = code} {r = r}
+            henter hf m (suc (nadd t k)) sr.0 hbound in
+          (rec.0, omega (nadd_ge t k, rec.1), rec.2)
+        ]
+      ]
+    ]
+
+  abbrev run_terminates_toy_state :
+      {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation} {code : CodeTable}
+      {r : RunB p w B inv}
+      (henter : (callee : Callee) (args : List Value) (result : Concrete)
+          → enter p (call callee args result) ≡ code callee.id args)
+      (hf : FairB r)
+      → (ts0 : ToyState w code B (r.state zero))
+      → (t : ℕ) × ¬ Live (r.state t)
+  run_terminates_toy_state {p = p} {w = w} {B = B} {inv = inv} {code = code} {r = r}
+      henter hf ts0 =
+    let rec = terminates_from_toy {p = p} {w = w} {B = B} {inv = inv} {code = code} {r = r}
+      henter hf (toy_fuel (r.state zero) ts0) zero ts0 omega in
+    (rec.0, rec.2)
+
+  -- ---- Root toy state from `ResProof` + `InToy`.
+
+  abbrev root_lt :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+      {st : StackThread}
+      → (hin : InToy p code)
+      → (rp : ResProof T w code K_toy ToyArgs B)
+      → (it : Invocation) → RequiresToy it
+      → st.thread ≡ new_thread it
+      → st.frames ≡ []
+      → st.used ≡ zero
+      → LiveToy w code B st.thread st.frames st.used
+  root_lt {w = w} {code = code} {B = B} {st = st} hin rp
+      (call callee arguments result) hinv hthread hframes hused =
+    let hid : callee.id ≡ zero = hinv.0 in
+    let hgen : callee.generic_args ≡ [] = hinv.1 in
+    let hargs : ToyArgs arguments = hinv.2 in
+    let hres : result ≡ u8c = hinv.3 in
+    let le : w callee.id ≤ B = subst (λ x. w x ≤ B) (sym hid) rp.entry_le in
+    let spend = allow_split T {m = B} {w = w callee.id} le in
+    let row : ResRow T w code zero arguments = rp.row arguments hargs in
+    let hn : row.need ≤ B - w callee.id =
+      subst (λ x. row.need ≤ B - w x) (sym hid) (rp.entry_need arguments hargs) in
+    let body0 : Res T w code zero (B - w callee.id) (code zero arguments) =
+      row.body (B - w callee.id) hn in
+    let body1 : Res T w code callee.id (B - w callee.id) (code callee.id arguments) =
+      subst (λ x. Res T w code x (B - w callee.id) (code x arguments)) (sym hid) body0 in
+    let then_ok : (v : Value) → Res T w code zero B (pure v) =
+      λ v. d_ret {g = zero} B v in
+    let rroot : Res T w code zero B (node (op (inr (call callee arguments result)) pure)) =
+      d_call {g = zero} B callee arguments result pure le spend body1 then_ok in
+    let rm : ResMatch T w code (op (inr (call callee arguments result)) pure) rroot =
+      rm_call {callee = callee} {args = arguments} {result = result} {next = pure}
+        {le = le} {spend = spend} {callee_ok = body1} {then_ok = then_ok} in
+    let ctx : ToyCtx w code B [] [] = tc_nil {n = B} in
+    let credit : zero + B ≡ B = omega in
+    let tc_body : ToyCode (code callee.id arguments) =
+      subst (λ x. ToyCode (code x arguments)) (sym hid)
+        (hin.code_toy zero arguments (inl refl)) in
+    let tr_body : ToyRes body1 =
+      toy_res_of_toycode {w = w} {code = code} hin tc_body body1 in
+    let tr_then : ToyRes (then_ok ret0v) = refl in
+    let tr_root : ToyRes rroot =
+      (subst (λ x. ToyId x) (sym hid) (inl refl), hgen, hres, tr_body, tr_then) in
+    let lt0 : LiveToy w code B (at_node (op (inr (call callee arguments result)) pure) []) [] zero =
+      lt rroot rm ctx credit tr_root in
+    let lt1 : LiveToy w code B st.thread [] zero =
+      subst (λ th. LiveToy w code B th [] zero) (sym hthread) lt0 in
+    let lt2 : LiveToy w code B st.thread st.frames zero =
+      subst (λ fs. LiveToy w code B st.thread fs zero) (sym hframes) lt1 in
+    subst (λ u. LiveToy w code B st.thread st.frames u) (sym hused) lt2
+
+  abbrev starts_toy :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+      → (hin : InToy p code) → (rp : ResProof T w code K_toy ToyArgs B)
+      → (inv : Invocation) → RequiresToy inv
+      → (r : RunB p w B inv) → Starts_B p inv (r.state zero)
+      → ToyState w code B (r.state zero)
+  starts_toy {p = p} {w = w} {code = code} {B = B} hin rp inv hinv r hs =
+    elim (r.state zero) as (λ s. Starts_B p inv s → ToyState w code B s) [
+    | live st world ↦ λ h.
+      let hthread : st.thread ≡ new_thread inv =
+        start_thread_eq T inv (initial_memory p h.0) {th = st.thread} {world = world} h.3 in
+      root_lt {p = p} {w = w} {code = code} {B = B} {st = st} hin rp inv hinv hthread h.1 h.2
+    | halted o tr ↦ λ h. absurd h
+    | stack_fault st ↦ λ h. absurd h
+    ] hs
+
+  abbrev run_terminates_toy2 :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+      → (hin : InToy p code) → (rp : ResProof T w code K_toy ToyArgs B)
+      → (inv : Invocation) → RequiresToy inv
+      → (r : RunB p w B inv) → Runs_B p w B inv r
+      → (t : ℕ) × ¬ Live (r.state t)
+  run_terminates_toy2 {p = p} {w = w} {code = code} {B = B} hin rp inv hinv r runs =
+    let henter = λ (callee : Callee) (args : List Value) (result : Concrete).
+      hin.enter_all callee args result in
+    let ts0 : ToyState w code B (r.state zero) =
+      starts_toy {p = p} {w = w} {code = code} {B = B} hin rp inv hinv r runs.0 in
+    run_terminates_toy_state {p = p} {w = w} {B = B} {inv = inv} {code = code} {r = r}
+      henter runs.1 ts0
+
+  abbrev stackstate_halts :
+      (s : StackState) → ¬ Live s
+      → ((st : StackThread) → s ≡ stack_fault st → ⊥)
+      → (o : Outcome) × (tr : List Event) × (s ≡ halted o tr)
+  stackstate_halts (live st world) h nf = absurd (h tt)
+  stackstate_halts (halted o tr) h nf = (o, tr, refl)
+  stackstate_halts (stack_fault st) h nf = absurd (nf st refl)
+
+  abbrev ends_exists_toy2 :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+      → (hin : InToy p code) → (rp : ResProof T w code K_toy ToyArgs B)
+      → (inv : Invocation) → RequiresToy inv
+      → (r : RunB p w B inv) → Runs_B p w B inv r → NoStackFault r
+      → (o : Outcome) × (tr : List Event) × Ends r o tr
+  ends_exists_toy2 {p = p} {w = w} {code = code} {B = B} hin rp inv hinv r runs nf =
+    let term = run_terminates_toy2 {p = p} {w = w} {code = code} {B = B} hin rp inv hinv r runs in
+    let h = stackstate_halts (r.state term.0) term.1 (nf term.0) in
+    (h.0, h.1, (term.0, h.2))
+
+  -- ---- O6: ending classification.
+
+  abbrev some_is : {A : Type 0} → A → Option A → Type 0
+  some_is x (some y) = x ≡ y
+  some_is x none = ⊥
+
+  abbrev some_inj : {A : Type 0} {x y : A} → some x ≡ some y → x ≡ y
+  some_inj {x = x} p = subst (some_is x) p refl
+
+  abbrev abort_tag : AbortKind → ℕ
+  abort_tag user_abort = zero
+  abort_tag stack_overflow = suc zero
+  abort_tag heap_overflow = suc (suc zero)
+  abort_tag type_overflow = suc (suc (suc zero))
+  abort_tag table_overflow = suc (suc (suc (suc zero)))
+
+  abbrev outcome_abort_tag : Outcome → ℕ
+  outcome_abort_tag (aborted k) = abort_tag k
+  outcome_abort_tag _ = zero
+
+  abbrev outcome_tag : Outcome → ℕ
+  outcome_tag (returned v) = zero
+  outcome_tag stopped = suc zero
+  outcome_tag (aborted k) = suc (suc zero)
+  outcome_tag faulted = suc (suc (suc zero))
+
+  abbrev ne_table_stack : ¬ (aborted table_overflow ≡ aborted stack_overflow)
+  ne_table_stack eq = omega (ap outcome_abort_tag eq)
+
+  abbrev may_end_as_ret0 :
+      (trace : List Event) → ∥ MayEndAs K_toy (returned ret0v) trace ∥₁
+  may_end_as_ret0 trace = ∣ (zero, omega, refl, refl) ∣₁
+
+  abbrev may_end_as_table :
+      (trace : List Event) → ∥ MayEndAs K_toy (aborted table_overflow) trace ∥₁
+  may_end_as_table trace = ∣ tt ∣₁
+
+  abbrev ending_clause_ret0 :
+      {o : Outcome} {trace : List Event}
+      → o ≡ returned ret0v
+      → ¬ (o ≡ aborted stack_overflow) × ∥ MayEndAs K_toy o trace ∥₁
+  ending_clause_ret0 {o = o} {trace = trace} e =
+    (λ eq. omega (ap outcome_tag e, ap outcome_tag eq, ap outcome_abort_tag eq),
+     subst (λ x. ∥ MayEndAs K_toy x trace ∥₁) (sym e) (may_end_as_ret0 trace))
+
+  abbrev ending_clause_table :
+      {o : Outcome} {trace : List Event}
+      → o ≡ aborted table_overflow
+      → ¬ (o ≡ aborted stack_overflow) × ∥ MayEndAs K_toy o trace ∥₁
+  ending_clause_table {o = o} {trace = trace} e =
+    (λ eq. omega (ap outcome_abort_tag e, ap outcome_abort_tag eq),
+     subst (λ x. ∥ MayEndAs K_toy x trace ∥₁) (sym e) (may_end_as_table trace))
+
+  abbrev ending_ret_toy :
+      (v : Value) (callers : List Caller) (o : Outcome) (tr : List Event)
+      → v ≡ ret0v
+      → ending zero (at_node (ret v) callers) ≡ some o
+      → ¬ (o ≡ aborted stack_overflow) × ∥ MayEndAs K_toy o tr ∥₁
+  ending_ret_toy v [] o tr hv h =
+    let ho : o ≡ returned v = sym (some_inj h) in
+    ending_clause_ret0 {o = o} {trace = tr} (ho ∙ ap returned hv)
+  ending_ret_toy v (c ∷ cs) o tr hv h = absurd (no_none_some h)
+
+  abbrev halts_toy :
+      {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+      {st : StackThread} {o : Outcome} {tr : List Event}
+      → LiveToy w code B st.thread st.frames st.used
+      → ending zero st.thread ≡ some o
+      → ¬ (o ≡ aborted stack_overflow) × ∥ MayEndAs K_toy o tr ∥₁
+  halts_toy {o = o} {tr = tr} (lt {callers = callers} r0 (rm_ret {v = v}) ctx credit tr0) h =
+    ending_ret_toy v callers o tr tr0 h
+  halts_toy {o = o} {tr = tr} (lt r0 (rm_reserve {room = room} {next = next}) ctx credit tr0) h =
+    absurd (no_none_some h)
+  halts_toy {o = o} {tr = tr} (lt r0 (rm_choose {arity = arity} {next = next}) ctx credit tr0) h =
+    absurd (no_none_some h)
+  halts_toy {o = o} {tr = tr}
+      (lt r0 (rm_call {callee = callee} {args = args} {result = result} {next = next}) ctx credit tr0) h =
+    absurd (no_none_some h)
+
+  abbrev stack_tag : StackState → ℕ
+  stack_tag (live st world) = zero
+  stack_tag (halted o tr) = suc zero
+  stack_tag (stack_fault st) = suc (suc zero)
+
+  abbrev halted_outcome : StackState → Outcome
+  halted_outcome (halted o tr) = o
+  halted_outcome _ = returned ret0v
+
+  abbrev halted_trace : StackState → List Event
+  halted_trace (halted o tr) = tr
+  halted_trace _ = []
+
+  abbrev ending_step :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+      (henter : (callee : Callee) (args : List Value) (result : Concrete)
+          → enter p (call callee args result) ≡ code callee.id args)
+      → (inv : Invocation) → RequiresToy inv
+      → (r : RunB p w B inv) → Runs_B p w B inv r
+      → (ts0 : ToyState w code B (r.state zero))
+      → (t0 : ℕ)
+      → {s : StackState} → (hs : s ≡ r.state t0)
+      → (s' : StackState) → (step : StackStep p w B s s')
+      → (o : Outcome) (tr : List Event)
+      → s' ≡ halted o tr
+      → ¬ (o ≡ aborted stack_overflow) × ∥ MayEndAs K_toy o tr ∥₁
+  ending_step henter inv hinv r runs ts0 t0 hs s' (chooses next callers choice awake) o tr e =
+    absurd (omega (ap stack_tag e))
+  ending_step henter inv hinv r runs ts0 t0 hs s' (reserves room next callers awake) o tr e =
+    absurd (omega (ap stack_tag e))
+  ending_step henter inv hinv r runs ts0 t0 hs s' (calls callee arguments result next callers le awake) o tr e =
+    absurd (omega (ap stack_tag e))
+  ending_step henter inv hinv r runs ts0 t0 hs s' (calls_fault callee arguments result next callers over awake) o tr e =
+    absurd (omega (ap stack_tag e))
+  ending_step henter inv hinv r runs ts0 t0 hs s' (returns le awake) o tr e =
+    absurd (omega (ap stack_tag e))
+  ending_step {w = w} {code = code} {B = B} henter inv hinv r runs ts0 t0 {s = s} hs s'
+      (halts {st = st} {world = world} {outcome = outcome} h awake) o tr e =
+    let ts_prev : ToyState w code B (live st world) =
+      subst (λ x. ToyState w code B x) (sym hs) (run_toy henter r ts0 t0).0 in
+    let e_o : outcome ≡ o = ap halted_outcome e in
+    let e_tr : world.trace ≡ tr = ap halted_trace e in
+    let hres = halts_toy {w = w} {code = code} {B = B} ts_prev h in
+    (λ eq. hres.0 (e_o ∙ eq),
+     subst (λ y. ∥ MayEndAs K_toy o y ∥₁) e_tr
+       (subst (λ x. ∥ MayEndAs K_toy x world.trace ∥₁) e_o hres.1))
+  ending_step {w = w} {code = code} {B = B} henter inv hinv r runs ts0 t0 {s = s} hs s'
+      (table_exhausts {st = st} {world = world} h awake) o tr e =
+    let e_o : aborted table_overflow ≡ o = ap halted_outcome e in
+    let e_tr : world.trace ≡ tr = ap halted_trace e in
+    let hres = ending_clause_table {o = aborted table_overflow} {trace = world.trace} refl in
+    (λ eq. hres.0 (e_o ∙ eq),
+     subst (λ y. ∥ MayEndAs K_toy o y ∥₁) e_tr
+       (subst (λ x. ∥ MayEndAs K_toy x world.trace ∥₁) e_o hres.1))
+
+  abbrev ending_stepB :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+      (henter : (callee : Callee) (args : List Value) (result : Concrete)
+          → enter p (call callee args result) ≡ code callee.id args)
+      → (inv : Invocation) → RequiresToy inv
+      → (r : RunB p w B inv) → Runs_B p w B inv r
+      → (ts0 : ToyState w code B (r.state zero))
+      → (t0 : ℕ)
+      → {s s' : StackState} → (sb : StepB p w B s s')
+      → (hs : s ≡ r.state t0) → (hs' : s' ≡ r.state (suc t0))
+      → (o : Outcome) (tr : List Event)
+      → s' ≡ halted o tr
+      → ((r.state t0 ≡ halted o tr) → ¬ (o ≡ aborted stack_overflow) × ∥ MayEndAs K_toy o tr ∥₁)
+      → ¬ (o ≡ aborted stack_overflow) × ∥ MayEndAs K_toy o tr ∥₁
+  ending_stepB {p = p} {w = w} {code = code} {B = B} henter inv hinv r runs ts0 t0
+      stutter hs hs' o tr e k =
+    k (sym hs ∙ e)
+  ending_stepB {p = p} {w = w} {code = code} {B = B} henter inv hinv r runs ts0 t0
+      (actual step) hs hs' o tr e k =
+    let step' : StackStep p w B _ (r.state (suc t0)) =
+      subst (λ x. StackStep p w B _ x) hs' step in
+    ending_step {p = p} {w = w} {code = code} {B = B} henter inv hinv r runs ts0 t0
+      hs (r.state (suc t0)) step' o tr (sym hs' ∙ e)
+
+  abbrev ending_toy_at :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+      (henter : (callee : Callee) (args : List Value) (result : Concrete)
+          → enter p (call callee args result) ≡ code callee.id args)
+      → (inv : Invocation) → RequiresToy inv
+      → (r : RunB p w B inv) → Runs_B p w B inv r
+      → (ts0 : ToyState w code B (r.state zero))
+      → (t : ℕ) → (o : Outcome) (tr : List Event)
+      → r.state t ≡ halted o tr
+      → ¬ (o ≡ aborted stack_overflow) × ∥ MayEndAs K_toy o tr ∥₁
+  ending_toy_at {p = p} henter inv hinv r runs ts0 zero o tr e =
+    absurd (subst (λ s. Starts_B p inv s) e runs.0)
+  ending_toy_at {p = p} {w = w} {code = code} {B = B} henter inv hinv r runs ts0 (suc t0) o tr e =
+    ending_stepB {p = p} {w = w} {code = code} {B = B} henter inv hinv r runs ts0 t0
+      (r.step t0) refl refl o tr e
+      (λ e'. ending_toy_at {p = p} {w = w} {code = code} {B = B} henter inv hinv r runs ts0
+        t0 o tr e')
+
+  abbrev ending_toy :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+      → (hin : InToy p code) → (rp : ResProof T w code K_toy ToyArgs B)
+      → (inv : Invocation) → RequiresToy inv
+      → (r : RunB p w B inv) → Runs_B p w B inv r
+      → (o : Outcome) (tr : List Event) → Ends r o tr
+      → ¬ (o ≡ aborted stack_overflow) × ∥ MayEndAs K_toy o tr ∥₁
+  ending_toy {p = p} {w = w} {code = code} {B = B} hin rp inv hinv r runs o tr ends =
+    let henter = λ (callee : Callee) (args : List Value) (result : Concrete).
+      hin.enter_all callee args result in
+    let ts0 : ToyState w code B (r.state zero) =
+      starts_toy {p = p} {w = w} {code = code} {B = B} hin rp inv hinv r runs.0 in
+    ending_toy_at {p = p} {w = w} {code = code} {B = B} henter inv hinv r runs ts0
+      ends.0 o tr ends.1
+
+  -- ---- O7: assembly of `Keep_B` and `has_res` for `K_toy`.
+
+  abbrev has_res_toy :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+      → InToy p code → ResProof T w code K_toy ToyArgs B → Keep_B p w K_toy B
+  has_res_toy {p = p} {w = w} {code = code} {B = B} hin rp inv hinv r runs =
+    let nf : NoStackFault r = no_stack_fault T hin rp hinv r runs.0 in
+    let na : NoStackAbort r = no_stack_abort T hin rp hinv r runs.0 in
+    let all_end : (o : Outcome) (tr : List Event) → Ends r o tr
+        → ¬ (o ≡ aborted stack_overflow) × ∥ MayEndAs K_toy o tr ∥₁ =
+      λ o tr ends.
+        ending_toy {p = p} {w = w} {code = code} {B = B} hin rp inv hinv r runs o tr ends in
+    let total : (it : Assumptions) → K_toy.total ≡ some it
+        → (o : Outcome) × (tr : List Event) × Ends r o tr
+          × ¬ (o ≡ aborted stack_overflow) × ∥ MayEndAs K_toy o tr ∥₁ =
+      λ it htot.
+        let e = ends_exists_toy2 {p = p} {w = w} {code = code} {B = B} hin rp inv hinv r runs nf in
+        let cl = ending_toy {p = p} {w = w} {code = code} {B = B} hin rp inv hinv r runs e.0 e.1 e.2 in
+        (e.0, e.1, e.2, cl.0, cl.1) in
+    (nf, na, all_end, total)
+
+  abbrev has_res :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+      → InToy p code → ResProof T w code K_toy ToyArgs B → Keep_B p w K_toy B
+  has_res = has_res_toy
+
+  abbrev pub has_res_HasRes :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+      → HasRes T p w code K_toy B
+  has_res_HasRes = has_res
+

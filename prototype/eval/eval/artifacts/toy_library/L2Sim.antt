@@ -1,0 +1,739 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- RQ1 M1/L2: absolute-page coverage and the `valid_sound -> Keep_B` bridge.
+
+mod L2Sim {𝓁} where
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌*◌, ◌≤◌, ◌<◌, ◌-◌, ◌/◌
+from native.Nat use
+    le_antisymm, le_trans, lt_trans, lt_of_not-le, lt-mul-div-succ, mul_comm,
+    div-lt_iff_lt-mul, suc_inj, suc-ne-zero, suc-add, add-zero, add-suc, zero-add
+from native.Decide use dec_le
+from RattleAssertions.Assertion {𝓁} use Resources
+from RattleAssertions.Ghost {𝓁} use Table
+from RattleDenotation.Operations use Invocation
+from RattleDenotation.Platform use Event
+from RattleDenotation.Program use Program
+from RattleGuarantees.Guarantee use Claim
+from RattleLanguage.Syntax use FunctionId, stack_overflow
+from RattleMachine.Machine use aborted
+from RattleStack.Check use
+    In, here, there, Cert, Instr, Valid, ToyRun, ToyState, ToyCaller, ProbeWitness,
+    ToyStep, ToyMove, toy_live, toy_fault, toy_move, toy_stop,
+    t_nop, t_push, t_pop, t_sub, t_add, t_touch,
+    t_call_direct_ok, t_call_direct_fault, t_call_indirect_ok, t_call_indirect_fault,
+    t_jmp, t_jcc_fall, t_jcc_take, t_ret,
+    nop, push, pop, sub, add, touch, call_direct, call_indirect, jmp, jcc, ret
+from RattleStack.ResJudge {𝓁} use CodeTable, ResProof
+from RattleStack.StackMachine use
+    Live, NoStackAbort, NoStackFault, RequiresToy, RunB, Runs_B, StackState, StackThread,
+    ToyArgs, halted, stack_fault
+from RattleStack.Toy {𝓁} use InToy, keep_no_faults
+from native.List use get_elem?, length, take, length-take_of_le
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- Absolute-page coverage.
+-- `PageOf x` is the 4096-byte page index of an absolute depth `x`. `omega` does not
+-- reason about division, so monotonicity is proved from `lt-mul-div-succ` and
+-- `div-lt_iff_lt-mul`.
+
+abbrev PageOf : ℕ → ℕ
+PageOf x = x / 4096
+
+abbrev page_mono_lt : {a b : ℕ} → a < b → PageOf a ≤ PageOf b
+page_mono_lt {a = a} {b = b} h =
+  let hlt : b < (PageOf b + 1) * 4096 =
+    subst (λ z. b < z) (mul_comm 4096 (PageOf b + 1))
+      (lt-mul-div-succ b {b = 4096} (omega)) in
+  let hab : a < (PageOf b + 1) * 4096 = lt_trans h hlt in
+  let hq : PageOf a < PageOf b + 1 =
+    (div-lt_iff_lt-mul {k = 4096} {x = a} {y = PageOf b + 1} (omega)).1 hab in
+  omega (hq)
+
+abbrev page_mono_le : {a b : ℕ} → a ≤ b → PageOf a ≤ PageOf b
+page_mono_le {a = a} {b = b} h =
+  elim (dec_le (suc a) b) [
+  | yes hlt ↦ page_mono_lt (omega (hlt))
+  | no hnle ↦
+      let hle : b ≤ a = omega (h, lt_of_not-le hnle) in
+      let heq : a ≡ b = le_antisymm h hle in
+      subst (λ z. PageOf a ≤ PageOf z) heq (omega)
+  ]
+
+abbrev last_from : (k : ℕ) → List ℕ → ℕ
+last_from k [] = k
+last_from k (m ∷ rest) = last_from m rest
+
+abbrev last : List ℕ → ℕ
+last [] = zero
+last (k ∷ rest) = last_from k rest
+
+abbrev PageStepsOK : (d prev : ℕ) → List ℕ → Type 0
+PageStepsOK d prev [] = Unit {0}
+PageStepsOK d prev (k ∷ rest) =
+    (prev < k)
+  × (PageOf (d + k) ≤ PageOf (d + prev) + 1)
+  × PageStepsOK d k rest
+
+abbrev PageGapsOK : (d imm : ℕ) → (ks : List ℕ) → Type 0
+PageGapsOK d imm [] = ⊥
+PageGapsOK d imm (k ∷ rest) =
+    (PageOf (d + k) ≤ PageOf d + 1)
+  × PageStepsOK d k rest
+  × (PageOf (d + imm) ≤ PageOf (d + last (k ∷ rest)))
+
+-- Walk the strict-increase / at-most-one-page steps from a touch page at or below
+-- `target` to the last touch page at or above `target`; the first touch reaching
+-- `target` exists because pages rise by at most one per step.
+abbrev page_hit_from :
+    (d target k : ℕ) (rest : List ℕ)
+    → PageOf (d + k) ≤ target
+    → PageStepsOK d k rest
+    → target ≤ PageOf (d + last_from k rest)
+    → (j : ℕ) × In j (k ∷ rest) × PageOf (d + j) ≡ target
+page_hit_from d target k [] hle hs hend =
+  (k, here refl, sym (le_antisymm hend hle))
+page_hit_from d target k (k' ∷ rest) hle hs hend =
+  elim (dec_le (suc (PageOf (d + k))) target) [
+  | yes hlt ↦
+      let hle' : PageOf (d + k') ≤ target =
+        le_trans hs.1 (omega (hlt)) in
+      let r = page_hit_from d target k' rest hle' hs.2 hend in
+      (r.0, there r.1, r.2)
+  | no hnle ↦
+      let hge : target ≤ PageOf (d + k) = omega (lt_of_not-le hnle) in
+      (k, here refl, sym (le_antisymm hge hle))
+  ]
+
+abbrev pages_covered_abs :
+    (d imm : ℕ) (ks : List ℕ) → PageGapsOK d imm ks
+    → (x : ℕ) → d < x → x ≤ d + imm
+    → PageOf d < PageOf x → PageOf x ≤ PageOf (d + last ks)
+    → (k : ℕ) × In k ks × PageOf (d + k) ≡ PageOf x
+pages_covered_abs d imm [] h x hdx hximm hpd hpx = absurd h
+pages_covered_abs d imm (k ∷ rest) h x hdx hximm hpd hpx =
+  let hfirst : PageOf (d + k) ≤ PageOf d + 1 = h.0 in
+  let hsteps : PageStepsOK d k rest = h.1 in
+  let hend : PageOf (d + imm) ≤ PageOf (d + last (k ∷ rest)) = h.2 in
+  let hfirstx : PageOf (d + k) ≤ PageOf x = le_trans hfirst (omega (hpd)) in
+  page_hit_from d (PageOf x) k rest hfirstx hsteps hpx
+
+-- ---- The `valid_sound -> Keep_B` bridge.
+
+-- `RattleStack.Check` keeps `ToyLive`, `ToyFaulted`, `toy_depth`, `toy_fn` and
+-- `NoCallFault` private; the same definitions are restated here on the public `ToyState`
+-- constructors (definitionally identical to the unfolded forms in `Check.antt`).
+abbrev ToyLive : ToyState → Type 0
+ToyLive (toy_live _ _ _ _ _) = Unit {0}
+ToyLive (toy_fault _ _ _ _ _) = ⊥
+
+abbrev ToyFaulted : ToyState → Type 0
+ToyFaulted (toy_live _ _ _ _ _) = ⊥
+ToyFaulted (toy_fault _ _ _ _ _) = Unit {0}
+
+abbrev toy_depth : ToyState → ℕ
+toy_depth (toy_live _ _ d _ _) = d
+toy_depth (toy_fault _ _ d _ _) = d
+
+abbrev toy_fn : ToyState → FunctionId
+toy_fn (toy_live f _ _ _ _) = f
+toy_fn (toy_fault f _ _ _ _) = f
+
+abbrev NoCallFault :
+    {codeL : FunctionId → List Instr} {table : List FunctionId}
+    {cert : Cert} {B : ℕ} → (r : ToyRun codeL table cert B) → Type 0
+NoCallFault r = (t : ℕ) → ToyFaulted (r.state t) → ⊥
+
+-- (B1) Table agreement: the L2 certificate's frame weights equal the logic's `w`.
+abbrev pub PhiAgree : (w : FunctionId → ℕ) → (cert : Cert) → Type 0
+PhiAgree w cert = (g : FunctionId) → cert.φ g ≡ w g
+
+-- (B2) A simulation witness between the decorated stack run `rB` and the toy L2 run
+-- `rT`. `R` relates states at each time; `live` preserves liveness; `fault` turns a
+-- stack fault into a toy fault (the direction used to transfer `NoCallFault` to
+-- `NoStackFault`); `fault_back` is the converse (a toy fault comes from a stack fault);
+-- `abort` excludes a stack overflow abort at a related state; `depth` is the P1
+-- depth transfer `toy_depth ≤ φ`.
+pub record L2Sim (p : Program) (w : FunctionId → ℕ) (B : ℕ) (inv : Invocation)
+    (codeL : FunctionId → List Instr) (table : List FunctionId) (cert : Cert)
+    (rB : RunB p w B inv) (rT : ToyRun codeL table cert B) : Type 1 where
+  pub R : (t : ℕ) → StackState → ToyState → Type 0
+  pub start : R zero (rB.state zero) (rT.state zero)
+  pub at : (t : ℕ) → R t (rB.state t) (rT.state t)
+  pub live :
+      (t : ℕ) (s : StackState) (st : ToyState)
+      → R t s st → Live s → ToyLive st
+  pub fault :
+      (t : ℕ) (s : StackState) (st : ToyState)
+      → R t s st → (th : StackThread) → s ≡ stack_fault th → ToyFaulted st
+  pub fault_back :
+      (t : ℕ) (s : StackState) (st : ToyState)
+      → R t s st → ToyFaulted st → (th : StackThread) × (s ≡ stack_fault th)
+  pub abort :
+      (t : ℕ) (trace : List Event) (st : ToyState)
+      → R t (halted (aborted stack_overflow) trace) st → ⊥
+  pub depth :
+      (t : ℕ) (s : StackState) (st : ToyState)
+      → R t s st → Live s → ToyLive st
+      → toy_depth st ≤ cert.φ (toy_fn st)
+
+-- (B3) The missing no-call-fault premise, named. It is not implied by `Valid`
+-- (`Check.valid_sound_faulted_run` gives a `Valid` certificate and a run that faults).
+abbrev pub ValidNoCallFault :
+    (codeL : FunctionId → List Instr) → (table : List FunctionId)
+    → (cert : Cert) → (B : ℕ) → (r : ToyRun codeL table cert B) → Type 0
+ValidNoCallFault codeL table cert B r = NoCallFault r
+
+-- The first-conjunct transfer, consuming `L2Sim` alone: a related stack fault at time
+-- `t` is a toy fault at `t`, so `NoCallFault rT` rules out every stack fault of `rB`.
+abbrev pub l2sim_no_call_fault_to_no_stack_fault :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    {codeL : FunctionId → List Instr} {table : List FunctionId} {cert : Cert}
+    {rB : RunB p w B inv} {rT : ToyRun codeL table cert B}
+    → L2Sim p w B inv codeL table cert rB rT
+    → NoCallFault rT → NoStackFault rB
+l2sim_no_call_fault_to_no_stack_fault {rB = rB} {rT = rT} sim ncf t st hst =
+  ncf t (sim.fault t (rB.state t) (rT.state t) (sim.at t) st hst)
+
+-- `ValidNoCallFault` is the named version of `NoCallFault`.
+abbrev pub valid_no_call_fault_elim :
+    {codeL : FunctionId → List Instr} {table : List FunctionId}
+    {cert : Cert} {B : ℕ} {r : ToyRun codeL table cert B}
+    → ValidNoCallFault codeL table cert B r → NoCallFault r
+valid_no_call_fault_elim h = h
+
+mod _ ⦃R : Resources⦄ (T : Table ℕ) where
+
+  -- (B4) Transfer: with `Valid`, weight agreement, the toy program relation and the
+  -- simulation, `NoCallFault rT` yields `NoStackFault rB`; independently the tree-level
+  -- `keep_no_faults` supplies `NoStackFault rB × NoStackAbort rB` from `InToy`/`ResProof`.
+  abbrev pub valid_sound_to_no_stack_fault :
+      (p : Program) (w : FunctionId → ℕ) (code : CodeTable)
+      (codeL : FunctionId → List Instr) (table : List FunctionId) (cert : Cert)
+      (K : Claim {0, 0}) (B : ℕ)
+      → Valid codeL table cert
+      → PhiAgree w cert
+      → InToy p code
+      → ResProof T w code K ToyArgs B
+      → (inv : Invocation) → RequiresToy inv
+      → (rB : RunB p w B inv) → (rT : ToyRun codeL table cert B)
+      → Runs_B p w B inv rB
+      → L2Sim p w B inv codeL table cert rB rT
+      → (NoCallFault rT → NoStackFault rB)
+      × (NoStackFault rB × NoStackAbort rB)
+  valid_sound_to_no_stack_fault p w code codeL table cert K B v agree hin rp inv hinv rB rT runs sim =
+    (l2sim_no_call_fault_to_no_stack_fault sim,
+     keep_no_faults T hin rp inv hinv rB runs)
+
+abbrev AvoidsOneL : Instr → (q pc : ℕ) → Type 0
+AvoidsOneL (jmp p) q pc = (q ≤ p) → (p ≤ pc) → ⊥
+AvoidsOneL (jcc p) q pc = (q ≤ p) → (p ≤ pc) → ⊥
+AvoidsOneL _ q pc = Unit {0}
+
+abbrev AvoidsL : List Instr → (q pc : ℕ) → Type 0
+AvoidsL [] q pc = Unit {0}
+AvoidsL (i ∷ rest) q pc = AvoidsOneL i q pc × AvoidsL rest q pc
+
+-- ---- Path-level probe history (optional).
+
+abbrev some_is : {A : Type 0} → A → Option A → Type 0
+some_is x (some y) = x ≡ y
+some_is x none = ⊥
+
+abbrev some_inj : {A : Type 0} {x y : A} → some x ≡ some y → x ≡ y
+some_inj {x = x} p = subst (some_is x) p refl
+
+abbrev none_is : {A : Type 0} → Option A → Type 0
+none_is none = Unit {0}
+none_is (some _) = ⊥
+
+abbrev no_none_some : {A : Type 0} {x : A} → none ≡ some x → ⊥
+no_none_some {x = x} p = subst none_is p tt
+
+abbrev toy_pc : ToyState → ℕ
+toy_pc (toy_live _ p _ _ _) = p
+toy_pc (toy_fault _ p _ _ _) = p
+
+abbrev toy_used : ToyState → ℕ
+toy_used (toy_live _ _ _ u _) = u
+toy_used (toy_fault _ _ _ u _) = u
+
+abbrev toy_callers : ToyState → List ToyCaller
+toy_callers (toy_live _ _ _ _ cs) = cs
+toy_callers (toy_fault _ _ _ _ cs) = cs
+
+abbrev toy_live_congr :
+    {f0 f : FunctionId} {p0 p d0 d u0 u : ℕ} {c0 c : List ToyCaller}
+    → f0 ≡ f → p0 ≡ p → d0 ≡ d → u0 ≡ u → c0 ≡ c
+    → toy_live f0 p0 d0 u0 c0 ≡ toy_live f p d u c
+toy_live_congr {p0 = p0} {p = p} {d0 = d0} {d = d} {u0 = u0} {u = u}
+    {c0 = c0} {c = c} ef ep ed eu ec =
+  ap (λ z. toy_live z p0 d0 u0 c0) ef
+  ∙ ap (λ z. toy_live _ z d0 u0 c0) ep
+  ∙ ap (λ z. toy_live _ _ z u0 c0) ed
+  ∙ ap (λ z. toy_live _ _ _ z c0) eu
+  ∙ ap (λ z. toy_live _ _ _ _ z) ec
+
+abbrev toy_live_not_fault : {s : ToyState} → ToyLive s → ToyFaulted s → ⊥
+toy_live_not_fault {s = toy_live f p d u cs} live hf = hf
+toy_live_not_fault {s = toy_fault f p d u cs} live hf = absurd live
+
+abbrev NonTouch : Instr → Type 0
+NonTouch (touch k) = ⊥
+NonTouch _ = Unit {0}
+
+abbrev non_touch_eq : {i : Instr} {k : ℕ} → NonTouch i → i ≡ touch k → ⊥
+non_touch_eq {i = i} nt e = subst (λ x. NonTouch x) e nt
+
+abbrev get_elem_same :
+    {code : FunctionId → List Instr} {f0 f : FunctionId} {p0 p : ℕ} {i : Instr}
+    → f0 ≡ f → p0 ≡ p
+    → get_elem? (code f0) p0 ≡ some i
+    → (k : ℕ) → get_elem? (code f) p ≡ some (touch k)
+    → i ≡ touch k
+get_elem_same {code = code} {f0 = f0} {f = f} {p0 = p0} {p = p} {i = i} ef ep at k htouch =
+  let a : get_elem? (code f) p0 ≡ some i =
+    subst (λ z. get_elem? (code z) p0 ≡ some i) ef at in
+  let b : get_elem? (code f) p ≡ some i =
+    subst (λ z. get_elem? (code f) z ≡ some i) ep a in
+  some_inj (sym b ∙ htouch)
+
+abbrev non_touch_conflict :
+    {code : FunctionId → List Instr} {f0 f : FunctionId} {p0 p : ℕ}
+    {i : Instr} {k : ℕ}
+    → f0 ≡ f → p0 ≡ p
+    → get_elem? (code f0) p0 ≡ some i
+    → NonTouch i
+    → get_elem? (code f) p ≡ some (touch k)
+    → ⊥
+non_touch_conflict {code = code} ef ep at nt hcode =
+  non_touch_eq nt (get_elem_same {code = code} ef ep at _ hcode)
+
+abbrev avoids_jmp_target :
+    (code : List Instr) (q pc s p : ℕ)
+    → AvoidsL code q pc
+    → get_elem? code s ≡ some (jmp p)
+    → q ≤ p → p ≤ pc → ⊥
+avoids_jmp_target [] q pc s p hav gat h1 h2 = no_none_some gat
+avoids_jmp_target (i ∷ rest) q pc zero p hav gat h1 h2 =
+  let e : i ≡ jmp p = some_inj gat in
+  subst (λ x. AvoidsOneL x q pc) e hav.0 h1 h2
+avoids_jmp_target (i ∷ rest) q pc (suc s) p hav gat h1 h2 =
+  avoids_jmp_target rest q pc s p hav.1 gat h1 h2
+
+abbrev avoids_jcc_target :
+    (code : List Instr) (q pc s p : ℕ)
+    → AvoidsL code q pc
+    → get_elem? code s ≡ some (jcc p)
+    → q ≤ p → p ≤ pc → ⊥
+avoids_jcc_target [] q pc s p hav gat h1 h2 = no_none_some gat
+avoids_jcc_target (i ∷ rest) q pc zero p hav gat h1 h2 =
+  let e : i ≡ jcc p = some_inj gat in
+  subst (λ x. AvoidsOneL x q pc) e hav.0 h1 h2
+avoids_jcc_target (i ∷ rest) q pc (suc s) p hav gat h1 h2 =
+  avoids_jcc_target rest q pc s p hav.1 gat h1 h2
+
+abbrev IsCallInstr : Instr → Type 0
+IsCallInstr (call_direct g) = Unit {0}
+IsCallInstr (call_indirect site) = Unit {0}
+IsCallInstr _ = ⊥
+
+abbrev CallerFrom : (code : FunctionId → List Instr) → (c : ToyCaller) → Type 0
+CallerFrom code c =
+    (p : ℕ) × (c.pc ≡ suc p)
+  × (i : Instr) × (get_elem? (code c.fn) p ≡ some i) × IsCallInstr i
+
+abbrev CallersFrom : (code : FunctionId → List Instr) → List ToyCaller → Type 0
+CallersFrom code [] = Unit {0}
+CallersFrom code (c ∷ cs) = CallerFrom code c × CallersFrom code cs
+
+abbrev callers_step :
+    {code : FunctionId → List Instr} {table : List FunctionId}
+    {cert : Cert} {B : ℕ} {res : Option FunctionId} {s s' : ToyState}
+    → ToyStep code table cert B res s s'
+    → CallersFrom code (toy_callers s) → CallersFrom code (toy_callers s')
+callers_step (t_nop at) h = h
+callers_step (t_push at) h = h
+callers_step (t_pop at le) h = h
+callers_step (t_sub {imm = imm} at) h = h
+callers_step (t_add {imm = imm} at le) h = h
+callers_step (t_touch {k = k} at) h = h
+callers_step
+    (t_call_direct_ok {f = f} {pc = pc} {d = d} {used = used} {cs = cs} {g = g} at le) h =
+  ((pc, refl, call_direct g, at, tt), h)
+callers_step
+    (t_call_direct_fault {f = f} {pc = pc} {d = d} {used = used} {cs = cs} {g = g} at over) h =
+  ((pc, refl, call_direct g, at, tt), h)
+callers_step
+    (t_call_indirect_ok {f = f} {pc = pc} {d = d} {used = used} {cs = cs}
+      {site = site} {g = g} at ig le) h =
+  ((pc, refl, call_indirect site, at, tt), h)
+callers_step
+    (t_call_indirect_fault {f = f} {pc = pc} {d = d} {used = used} {cs = cs}
+      {site = site} {g = g} at ig over) h =
+  ((pc, refl, call_indirect site, at, tt), h)
+callers_step (t_jmp {target = target} at) h = h
+callers_step (t_jcc_fall {target = target} at) h = h
+callers_step (t_jcc_take {target = target} at) h = h
+callers_step (t_ret at) h = h.1
+
+abbrev callers_move :
+    {code : FunctionId → List Instr} {table : List FunctionId}
+    {cert : Cert} {B : ℕ} {res : Option FunctionId} {s s' : ToyState}
+    → ToyMove code table cert B res s s'
+    → CallersFrom code (toy_callers s) → CallersFrom code (toy_callers s')
+callers_move (toy_move st) h = callers_step st h
+callers_move (toy_stop hf) h = h
+
+abbrev callers_at :
+    {code : FunctionId → List Instr} {table : List FunctionId}
+    {cert : Cert} {B : ℕ} (r : ToyRun code table cert B) (t : ℕ)
+    → CallersFrom code (toy_callers (r.state t))
+callers_at {code = code} r zero =
+  subst (λ z. CallersFrom code (toy_callers z)) (sym r.starts) tt
+callers_at r (suc t) = callers_move (r.step t) (callers_at r t)
+
+abbrev touch_prev_step :
+    {code : FunctionId → List Instr} {table : List FunctionId}
+    {cert : Cert} {B : ℕ} {res : Option FunctionId} {s s' : ToyState}
+    → ToyStep code table cert B res s s'
+    → (f : FunctionId) (pc0 d used : ℕ) (cs : List ToyCaller) (k q : ℕ)
+    → get_elem? (code f) pc0 ≡ some (touch k)
+    → AvoidsL (code f) q (suc pc0)
+    → q ≤ suc pc0
+    → s' ≡ toy_live f (suc pc0) d used cs
+    → CallersFrom code (toy_callers s)
+    → s ≡ toy_live f pc0 d used cs
+touch_prev_step {code = code} (t_nop {f = f0} {pc = pc} {d = d0} {used = u0} {cs = cs0} at)
+    f pc0 d used cs k q hcode hav hq hstate hcallers =
+  let ef : f0 ≡ f = ap toy_fn hstate in
+  let ep : pc ≡ pc0 = suc_inj (ap toy_pc hstate) in
+  absurd (non_touch_conflict {code = code} ef ep at tt hcode)
+touch_prev_step {code = code} (t_push {f = f0} {pc = pc} {d = d0} {used = u0} {cs = cs0} at)
+    f pc0 d used cs k q hcode hav hq hstate hcallers =
+  let ef : f0 ≡ f = ap toy_fn hstate in
+  let ep : pc ≡ pc0 = suc_inj (ap toy_pc hstate) in
+  absurd (non_touch_conflict {code = code} ef ep at tt hcode)
+touch_prev_step {code = code} (t_pop {f = f0} {pc = pc} {d = d0} {used = u0} {cs = cs0} at le)
+    f pc0 d used cs k q hcode hav hq hstate hcallers =
+  let ef : f0 ≡ f = ap toy_fn hstate in
+  let ep : pc ≡ pc0 = suc_inj (ap toy_pc hstate) in
+  absurd (non_touch_conflict {code = code} ef ep at tt hcode)
+touch_prev_step {code = code}
+    (t_sub {f = f0} {pc = pc} {d = d0} {used = u0} {cs = cs0} {imm = imm} at)
+    f pc0 d used cs k q hcode hav hq hstate hcallers =
+  let ef : f0 ≡ f = ap toy_fn hstate in
+  let ep : pc ≡ pc0 = suc_inj (ap toy_pc hstate) in
+  absurd (non_touch_conflict {code = code} ef ep at tt hcode)
+touch_prev_step {code = code}
+    (t_add {f = f0} {pc = pc} {d = d0} {used = u0} {cs = cs0} {imm = imm} at le)
+    f pc0 d used cs k q hcode hav hq hstate hcallers =
+  let ef : f0 ≡ f = ap toy_fn hstate in
+  let ep : pc ≡ pc0 = suc_inj (ap toy_pc hstate) in
+  absurd (non_touch_conflict {code = code} ef ep at tt hcode)
+touch_prev_step (t_touch {f = f0} {pc = pc} {d = d0} {used = u0} {cs = cs0} {k = k0} at)
+    f pc0 d used cs k q hcode hav hq hstate hcallers =
+  let ef : f0 ≡ f = ap toy_fn hstate in
+  let epc : pc ≡ pc0 = suc_inj (ap toy_pc hstate) in
+  let ed : d0 ≡ d = ap toy_depth hstate in
+  let eu : u0 ≡ used = ap toy_used hstate in
+  let ec : cs0 ≡ cs = ap toy_callers hstate in
+  toy_live_congr ef epc ed eu ec
+touch_prev_step
+    (t_call_direct_ok {f = f0} {pc = pc} {d = d0} {used = u0} {cs = cs0} {g = g} at le)
+    f pc0 d used cs k q hcode hav hq hstate hcallers =
+  absurd (suc-ne-zero pc0 (sym (ap toy_pc hstate)))
+touch_prev_step
+    (t_call_direct_fault {f = f0} {pc = pc} {d = d0} {used = u0} {cs = cs0} {g = g} at over)
+    f pc0 d used cs k q hcode hav hq hstate hcallers =
+  absurd (suc-ne-zero pc0 (sym (ap toy_pc hstate)))
+touch_prev_step
+    (t_call_indirect_ok {f = f0} {pc = pc} {d = d0} {used = u0} {cs = cs0}
+      {site = site} {g = g} at ig le)
+    f pc0 d used cs k q hcode hav hq hstate hcallers =
+  absurd (suc-ne-zero pc0 (sym (ap toy_pc hstate)))
+touch_prev_step
+    (t_call_indirect_fault {f = f0} {pc = pc} {d = d0} {used = u0} {cs = cs0}
+      {site = site} {g = g} at ig over)
+    f pc0 d used cs k q hcode hav hq hstate hcallers =
+  absurd (suc-ne-zero pc0 (sym (ap toy_pc hstate)))
+touch_prev_step {code = code}
+    (t_jmp {f = f0} {pc = pc} {d = d0} {used = u0} {cs = cs0} {target = target} at)
+    f pc0 d used cs k q hcode hav hq hstate hcallers =
+  let ef : f0 ≡ f = ap toy_fn hstate in
+  let hp : target ≡ suc pc0 = ap toy_pc hstate in
+  let a1 : get_elem? (code f) pc ≡ some (jmp target) =
+    subst (λ z. get_elem? (code z) pc ≡ some (jmp target)) ef at in
+  let a2 : get_elem? (code f) pc ≡ some (jmp (suc pc0)) =
+    subst (λ z. get_elem? (code f) pc ≡ some (jmp z)) hp a1 in
+  absurd (avoids_jmp_target (code f) q (suc pc0) pc (suc pc0) hav a2 hq (omega))
+touch_prev_step {code = code}
+    (t_jcc_fall {f = f0} {pc = pc} {d = d0} {used = u0} {cs = cs0} {target = target} at)
+    f pc0 d used cs k q hcode hav hq hstate hcallers =
+  let ef : f0 ≡ f = ap toy_fn hstate in
+  let ep : pc ≡ pc0 = suc_inj (ap toy_pc hstate) in
+  absurd (non_touch_conflict {code = code} ef ep at tt hcode)
+touch_prev_step {code = code}
+    (t_jcc_take {f = f0} {pc = pc} {d = d0} {used = u0} {cs = cs0} {target = target} at)
+    f pc0 d used cs k q hcode hav hq hstate hcallers =
+  let ef : f0 ≡ f = ap toy_fn hstate in
+  let hp : target ≡ suc pc0 = ap toy_pc hstate in
+  let a1 : get_elem? (code f) pc ≡ some (jcc target) =
+    subst (λ z. get_elem? (code z) pc ≡ some (jcc target)) ef at in
+  let a2 : get_elem? (code f) pc ≡ some (jcc (suc pc0)) =
+    subst (λ z. get_elem? (code f) pc ≡ some (jcc z)) hp a1 in
+  absurd (avoids_jcc_target (code f) q (suc pc0) pc (suc pc0) hav a2 hq (omega))
+touch_prev_step {code = code}
+    (t_ret {f = f0} {pc = pc} {d = d0} {used = u0} {caller = caller} {cs = cs0} at)
+    f pc0 d used cs k q hcode hav hq hstate hcallers =
+  let ef : caller.fn ≡ f = ap toy_fn hstate in
+  let epc : caller.pc ≡ suc pc0 = ap toy_pc hstate in
+  let p0 : ℕ = hcallers.0.0 in
+  let hpc : caller.pc ≡ suc p0 = hcallers.0.1 in
+  let i0 : Instr = hcallers.0.2 in
+  let hat : get_elem? (code caller.fn) p0 ≡ some i0 = hcallers.0.3 in
+  let hic : IsCallInstr i0 = hcallers.0.4 in
+  let ep : p0 ≡ pc0 = suc_inj (sym hpc ∙ epc) in
+  let a1 : get_elem? (code f) p0 ≡ some i0 =
+    subst (λ z. get_elem? (code z) p0 ≡ some i0) ef hat in
+  let a2 : get_elem? (code f) pc0 ≡ some i0 =
+    subst (λ z. get_elem? (code f) z ≡ some i0) ep a1 in
+  let e : i0 ≡ touch k = some_inj (sym a2 ∙ hcode) in
+  absurd (subst (λ z. IsCallInstr z) e hic)
+
+abbrev move_prev_touch :
+    {code : FunctionId → List Instr} {table : List FunctionId}
+    {cert : Cert} {B : ℕ} {res : Option FunctionId} {s s' : ToyState}
+    → (m : ToyMove code table cert B res s s')
+    → (f : FunctionId) (pc0 d used : ℕ) (cs : List ToyCaller) (k q : ℕ)
+    → get_elem? (code f) pc0 ≡ some (touch k)
+    → AvoidsL (code f) q (suc pc0)
+    → q ≤ suc pc0
+    → s' ≡ toy_live f (suc pc0) d used cs
+    → CallersFrom code (toy_callers s)
+    → s ≡ toy_live f pc0 d used cs
+move_prev_touch (toy_move st) f pc0 d used cs k q hcode hav hq hstate hcallers =
+  touch_prev_step st f pc0 d used cs k q hcode hav hq hstate hcallers
+move_prev_touch (toy_stop hf) f pc0 d used cs k q hcode hav hq hstate hcallers =
+  absurd (toy_live_not_fault (subst (λ z. ToyLive z) (sym hstate) tt) hf)
+
+abbrev probe_prev_touch :
+    {code : FunctionId → List Instr} {table : List FunctionId}
+    {cert : Cert} {B : ℕ} (r : ToyRun code table cert B) (t : ℕ)
+    (f : FunctionId) (pc0 d used : ℕ) (cs : List ToyCaller) (k q : ℕ)
+    → get_elem? (code f) pc0 ≡ some (touch k)
+    → AvoidsL (code f) q (suc pc0)
+    → q ≤ suc pc0
+    → r.state (suc t) ≡ toy_live f (suc pc0) d used cs
+    → r.state t ≡ toy_live f pc0 d used cs
+probe_prev_touch {code = code} r t f pc0 d used cs k q hcode hav hq hstate =
+  move_prev_touch (r.step t) f pc0 d used cs k q hcode hav hq hstate (callers_at r t)
+
+-- `Avoids` is downward closed in the upper bound.
+abbrev avoids_one_le :
+    (i : Instr) {q pc p : ℕ}
+    → AvoidsOneL i q pc → p ≤ pc → AvoidsOneL i q p
+avoids_one_le (jmp x) h hle = λ hq hx. h hq (le_trans hx hle)
+avoids_one_le (jcc x) h hle = λ hq hx. h hq (le_trans hx hle)
+avoids_one_le nop h hle = tt
+avoids_one_le push h hle = tt
+avoids_one_le pop h hle = tt
+avoids_one_le (sub imm) h hle = tt
+avoids_one_le (add imm) h hle = tt
+avoids_one_le (touch k) h hle = tt
+avoids_one_le (call_direct g) h hle = tt
+avoids_one_le (call_indirect site) h hle = tt
+avoids_one_le ret h hle = tt
+
+abbrev avoids_le :
+    (code : List Instr) (q pc p : ℕ)
+    → AvoidsL code q pc → p ≤ pc → AvoidsL code q p
+avoids_le [] q pc p h hle = tt
+avoids_le (i ∷ rest) q pc p h hle =
+  (avoids_one_le i h.0 hle, avoids_le rest q pc p h.1 hle)
+
+-- A local copy of Check's `TouchSeq`, definitionally equal for abbreviation unfolding.
+abbrev TouchSeqL : (cert : Cert) (f : FunctionId) (d : ℕ)
+    → List Instr → ℕ → List ℕ → Type 0
+TouchSeqL cert f d code start [] = Unit {0}
+TouchSeqL cert f d code start (k ∷ rest) =
+    (get_elem? code start ≡ some (touch k))
+  × (cert.δ f start ≡ some d)
+  × TouchSeqL cert f d code (suc start) rest
+
+abbrev touchseq_take :
+    {cert : Cert} {f : FunctionId} {d : ℕ} {code : List Instr}
+    {start : ℕ} {ks : List ℕ}
+    → (j : ℕ) → TouchSeqL cert f d code start ks
+    → TouchSeqL cert f d code start (take j ks)
+touchseq_take zero hts = tt
+touchseq_take {ks = []} (suc j) hts = tt
+touchseq_take {cert = cert} {f = f} {d = d} {code = code} {start = start}
+    {ks = k ∷ rest} (suc j) (ak, dk, tail) =
+  (ak, dk,
+   touchseq_take {cert = cert} {f = f} {d = d} {code = code}
+     {start = suc start} j tail)
+
+abbrev touchseq_at :
+    {cert : Cert} {f : FunctionId} {d : ℕ} {code : List Instr}
+    {start : ℕ} {ks : List ℕ}
+    → (i : ℕ) → TouchSeqL cert f d code start ks → i < length ks
+    → (k : ℕ) × (get_elem? ks i ≡ some k)
+      × (get_elem? code (start + i) ≡ some (touch k))
+      × (cert.δ f (start + i) ≡ some d)
+touchseq_at {ks = []} i h hi = absurd (omega hi)
+touchseq_at {cert = cert} {f = f} {d = d} {code = code} {start = start}
+    {ks = k0 ∷ rest} zero (ak, dk, tail) hi =
+  let e : start + zero ≡ start = add-zero start in
+  (k0, refl,
+   subst (λ z. get_elem? code z ≡ some (touch k0)) (sym e) ak,
+   subst (λ z. cert.δ f z ≡ some d) (sym e) dk)
+touchseq_at {cert = cert} {f = f} {d = d} {code = code} {start = start}
+    {ks = k0 ∷ rest} (suc i) (ak, dk, tail) hi =
+  let r = touchseq_at {cert = cert} {f = f} {d = d} {code = code}
+    {start = suc start} i tail (omega hi) in
+  let eq : start + suc i ≡ suc start + i = add-suc start i ∙ sym (suc-add start i) in
+  (r.0, r.1,
+   subst (λ z. get_elem? code z ≡ some (touch r.0)) (sym eq) r.2,
+   subst (λ z. cert.δ f z ≡ some d) (sym eq) r.3)
+
+-- Backward history along a probe touch sequence: from a live state at the end of
+-- the sequence (`t`, position `q + length ks`, depth `d`), every earlier state
+-- `t0 + i` (`i < length ks`) is live at position `q + i` and depth `d`.
+abbrev probe_history_from_seq :
+    {code : FunctionId → List Instr} {table : List FunctionId}
+    {cert : Cert} {B : ℕ} (r : ToyRun code table cert B)
+    → (t : ℕ) (f : FunctionId) (q d used : ℕ) (cs : List ToyCaller) (ks : List ℕ)
+    → TouchSeqL cert f d (code f) q ks
+    → AvoidsL (code f) q (q + length ks)
+    → r.state t ≡ toy_live f (q + length ks) d used cs
+    → (t0 : ℕ) × (t0 + length ks ≡ t)
+      × ((i : ℕ) → i < length ks
+          → r.state (t0 + i) ≡ toy_live f (q + i) d used cs)
+probe_history_from_seq {code = code} r zero f q d used cs ks hts hav hstate =
+  let h : toy_live zero zero zero zero [] ≡ toy_live f (q + length ks) d used cs =
+    sym r.starts ∙ hstate in
+  let epc : zero ≡ q + length ks = ap toy_pc h in
+  let len0 : length ks ≡ zero = omega (epc) in
+  (zero,
+   zero-add (length ks) ∙ len0,
+   λ i hi. absurd (omega (hi, len0)))
+probe_history_from_seq r (suc t') f q d used cs [] hts hav hstate =
+  (suc t', add-zero (suc t'), λ i hi. absurd (omega hi))
+probe_history_from_seq {code = code} {table = table} {cert = cert} {B = B}
+    r (suc t') f q d used cs (k0 ∷ rest) hts hav hstate =
+  let hlast = touchseq_at {cert = cert} {f = f} {d = d} {code = code f}
+    {start = q} {ks = k0 ∷ rest} (length rest) hts (omega) in
+  let kL : ℕ = hlast.0 in
+  let hcode_last : get_elem? (code f) (q + length rest) ≡ some (touch kL) =
+    hlast.2 in
+  let hpceq : q + length (k0 ∷ rest) ≡ suc (q + length rest) =
+    add-suc q (length rest) in
+  let hstate_suc : r.state (suc t') ≡ toy_live f (suc (q + length rest)) d used cs =
+    subst (λ z. r.state (suc t') ≡ toy_live f z d used cs) hpceq hstate in
+  let hav' : AvoidsL (code f) q (suc (q + length rest)) =
+    subst (λ z. AvoidsL (code f) q z) hpceq hav in
+  let hprev : r.state t' ≡ toy_live f (q + length rest) d used cs =
+    probe_prev_touch {code = code} r t' f (q + length rest) d used cs kL q
+      hcode_last hav' (omega) hstate_suc in
+  let hts_take : TouchSeqL cert f d (code f) q (take (length rest) (k0 ∷ rest)) =
+    touchseq_take {cert = cert} {f = f} {d = d} {code = code f} {start = q}
+      {ks = k0 ∷ rest} (length rest) hts in
+  let len_take : length (take (length rest) (k0 ∷ rest)) ≡ length rest =
+    length-take_of_le (length rest) (k0 ∷ rest) (omega) in
+  let hstate_take :
+      r.state t' ≡ toy_live f (q + length (take (length rest) (k0 ∷ rest))) d used cs =
+    subst (λ z. r.state t' ≡ toy_live f z d used cs)
+      (sym (ap (λ z. q + z) len_take)) hprev in
+  let hav_take :
+      AvoidsL (code f) q (q + length (take (length rest) (k0 ∷ rest))) =
+    avoids_le (code f) q (q + length (k0 ∷ rest))
+      (q + length (take (length rest) (k0 ∷ rest))) hav
+      (omega (len_take)) in
+  let ih = probe_history_from_seq {code = code} {table = table} {cert = cert} {B = B}
+    r t' f q d used cs (take (length rest) (k0 ∷ rest)) hts_take hav_take hstate_take in
+  let t0 : ℕ = ih.0 in
+  let heq0 : t0 + length (take (length rest) (k0 ∷ rest)) ≡ t' = ih.1 in
+  let hst = ih.2 in
+  let hks : length (k0 ∷ rest) ≡ suc (length (take (length rest) (k0 ∷ rest))) =
+    ap suc (sym len_take) in
+  (t0,
+   ap (λ z. t0 + z) hks ∙ add-suc t0 (length (take (length rest) (k0 ∷ rest)))
+     ∙ ap suc heq0,
+   λ i hi.
+     elim (dec_le (suc i) (length rest)) [
+     | yes hlt ↦
+         let hi_take : i < length (take (length rest) (k0 ∷ rest)) =
+           subst (λ z. suc i ≤ z) (sym len_take) hlt in
+         hst i hi_take
+     | no hnle ↦
+         let ieq : i ≡ length rest = omega (hnle, hi) in
+         let h_t : t0 + i ≡ t' =
+           ap (λ z. t0 + z) ieq
+           ∙ ap (λ z. t0 + z) (sym len_take)
+           ∙ heq0 in
+         let h_pc : q + i ≡ q + length rest = ap (λ z. q + z) ieq in
+         let hp1 : r.state t' ≡ toy_live f (q + i) d used cs =
+           subst (λ z. r.state t' ≡ toy_live f z d used cs) (sym h_pc) hprev in
+         subst (λ z. r.state z ≡ toy_live f (q + i) d used cs) (sym h_t) hp1
+     ])
+
+-- (B5) Path-level probe execution: every live state at a witnessed large `sub imm`
+-- has a start time `t0` such that `t0 + length ks = t`, and for every index `i < length ks`
+-- the state at `t0 + i` is live at `(f, q + i)` with depth `d` and its instruction is
+-- the `i`-th touch `touch k` of the witness (`get_elem? w.ks i = some k`).
+abbrev ProbeSequenceRun :
+    (code : FunctionId → List Instr) → (table : List FunctionId)
+    → (cert : Cert) → (B : ℕ) → (r : ToyRun code table cert B) → Type 0
+ProbeSequenceRun code table cert B r =
+    (t : ℕ) (f : FunctionId) (pc imm d used : ℕ) (cs : List ToyCaller)
+    → r.state t ≡ toy_live f pc d used cs
+    → get_elem? (code f) pc ≡ some (sub imm)
+    → 4096 ≤ imm
+    → cert.δ f pc ≡ some d
+    → (w : ProbeWitness cert f pc imm d (code f))
+    → (t0 : ℕ) × (t0 + length w.ks ≡ t)
+      × ((i : ℕ) (k : ℕ) → i < length w.ks → get_elem? w.ks i ≡ some k
+          → ToyLive (r.state (t0 + i))
+            × (toy_fn (r.state (t0 + i)) ≡ f)
+            × (toy_pc (r.state (t0 + i)) ≡ pc - length w.ks + i)
+            × (toy_depth (r.state (t0 + i)) ≡ d)
+            × (get_elem? (code f) (pc - length w.ks + i) ≡ some (touch k)))
+
+abbrev probe_sequence_run :
+    {code : FunctionId → List Instr} {table : List FunctionId}
+    {cert : Cert} {B : ℕ} (r : ToyRun code table cert B)
+    → ProbeSequenceRun code table cert B r
+probe_sequence_run {code = code} {table = table} {cert = cert} {B = B}
+    r t f pc imm d used cs hstate hsub himm hδ w =
+  let q : ℕ = pc - length w.ks in
+  let hts : TouchSeqL cert f d (code f) q w.ks = w.touches in
+  let hq_add : q + length w.ks ≡ pc = omega (w.fits) in
+  let hstate_q : r.state t ≡ toy_live f (q + length w.ks) d used cs =
+    subst (λ z. r.state t ≡ toy_live f z d used cs) (sym hq_add) hstate in
+  let hav0 : AvoidsL (code f) q pc = w.avoids in
+  let hav : AvoidsL (code f) q (q + length w.ks) =
+    subst (λ z. AvoidsL (code f) q z) (sym hq_add) hav0 in
+  let ih = probe_history_from_seq {code = code} {table = table} {cert = cert} {B = B}
+    r t f q d used cs w.ks hts hav hstate_q in
+  let t0 : ℕ = ih.0 in
+  let heq : t0 + length w.ks ≡ t = ih.1 in
+  let hst = ih.2 in
+  (t0, heq,
+   λ i k hi hks.
+     let st_eq : r.state (t0 + i) ≡ toy_live f (q + i) d used cs = hst i hi in
+     let at = touchseq_at {cert = cert} {f = f} {d = d} {code = code f}
+       {start = q} {ks = w.ks} i hts hi in
+     let k' : ℕ = at.0 in
+     let hks' : get_elem? w.ks i ≡ some k' = at.1 in
+     let hcode' : get_elem? (code f) (q + i) ≡ some (touch k') = at.2 in
+     let e : k' ≡ k = some_inj (sym hks' ∙ hks) in
+     let hcode : get_elem? (code f) (q + i) ≡ some (touch k) =
+       subst (λ z. get_elem? (code f) (q + i) ≡ some (touch z)) e hcode' in
+     (subst (λ z. ToyLive z) (sym st_eq) tt,
+      ap toy_fn st_eq,
+      ap toy_pc st_eq,
+      ap toy_depth st_eq,
+      hcode))

@@ -1,0 +1,268 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- RQ1 M1 restricted Theorem 1 statement (kill-gate item 5).
+--
+-- The executable-side predicates and the L2/L3 model lemmas are NAMED PARAMETERS
+-- (section variables); nothing here pretends to prove them.  `T1Hyp` is the
+-- hypothesis record; `T1Guarantee` is the top-level guarantee shape; the theorem
+-- `theorem1_restricted` composes them.
+--
+-- Assumed (section parameters / T1Hyp fields):
+--   InToy p code, ResProof T w code K ToyArgs B, HasRes p w code K B
+--   (the last two encode the open O2/O5/O6/O7 content of `has_res`),
+--   IsBuiltFrom_φ, TableAgree, Handshake_code, Handshake_ok, Side,
+--   NoResidualAbort, SequentialSubset, Requires, EnvLedger, FairNonKilled,
+--   RunOf, and the two named model lemmas L2Model and L3Model.
+-- Derived inside `theorem1_restricted`:
+--   the matching decorated run `r` and `Runs_B` (via L3_replay),
+--   `NoStackFault r × NoStackAbort r` (via the checked `has_res_no_faults`),
+--   `MayEndAs`/`not aborted stack_overflow` for the executable run and the total
+--   ending witness (via `Keep_B` from the `HasRes` hypothesis + `Explains`).
+
+mod Theorem1 {𝓁} where
+from Prim.Native.Nat use suc, zero, ℕ, ◌≤◌, ◌<◌, ◌+◌, ◌-◌
+from RattleAssertions.Assertion {𝓁} use Resources
+from RattleAssertions.Ghost {𝓁} use Table
+from RattleDenotation.Operations use Call, Invocation, call
+from RattleDenotation.Platform use Event
+from RattleDenotation.Program use Program
+from RattleGuarantees.Guarantee use Claim, Assumptions, MayEndAs
+from RattleLanguage.Syntax use FunctionId, stack_overflow
+from RattleLanguage.Value use Value
+from RattleMachine.Machine use Outcome, aborted
+from RattleStack.ResJudge {𝓁} use CodeTable, ResProof, ResRow
+from RattleStack.StackMachine use
+    Ends, Keep_B, NoStackAbort, NoStackFault, RequiresToy, RunB, Runs_B, ToyArgs
+from RattleStack.HasRes {𝓁} use has_res_HasRes
+from RattleStack.Toy {𝓁} use InToy, HasRes, HasResNoFaults, has_res_no_faults, K_toy
+from std.List use List
+from std.Option use Option, none, some
+from std.Path use ◌≡◌, sym, subst, ◌∙◌
+
+-- The carrier of one executable-side run: input, outcome, trace.  Fairness and
+-- non-killedness are named predicates over it.
+pub record ExecRun (Inputs : Type 0) : Type 0 where
+  pub input : Inputs
+  pub outcome : Outcome
+  pub trace : List Event
+
+mod _ ⦃R : Resources⦄ (T : Table ℕ)
+    (Inputs : Type 0) (Exec : Type 0)
+    (p : Program) (w : FunctionId → ℕ) (code : CodeTable) (K : Claim {0, 0}) (B : ℕ)
+    (φ : FunctionId → ℕ) (A : Assumptions)
+    (IsBuiltFrom_φ : Program → Exec → (FunctionId → ℕ) → (FunctionId → ℕ) → ℕ → Type 0)
+    (TableAgree : (FunctionId → ℕ) → (FunctionId → ℕ) → Program → Type 0)
+    (Handshake_code : Exec → ℕ → Type 0)
+    (Handshake_ok : ExecRun Inputs → ℕ → Type 0)
+    (Side : (FunctionId → ℕ) → ℕ → Inputs → Type 0)
+    (NoResidualAbort : Claim {0, 0} → Program → Type 0)
+    (SequentialSubset : Program → Type 0)
+    (Requires : Inputs → Type 0)
+    (EnvLedger : ExecRun Inputs → Exec → ℕ → Type 0)
+    (FairNonKilled : ExecRun Inputs → Type 0)
+    (RunOf : Exec → Inputs → ExecRun Inputs → Type 0)
+    where
+
+  -- The L3 explanation relation: the executable run has the same ending as `r`.
+  pub record Explains (erun : ExecRun Inputs) (inv : Invocation) (r : RunB p w B inv)
+      : Type 0 where
+    pub same_ending :
+        (o : Outcome) (tr : List Event)
+        → Ends r o tr → (erun.outcome ≡ o) × (erun.trace ≡ tr)
+
+  -- L2 model lemma, named parameter: the certificate/agreement bridge turns the
+  -- symbolic side condition and the built image into the concrete side condition.
+  abbrev pub L2Model : Type 0
+  L2Model =
+      (exec : Exec) (x : Inputs)
+      → Requires x
+      → IsBuiltFrom_φ p exec w φ B
+      → TableAgree φ w p
+      → Handshake_code exec B
+      → Side w B x
+      → Side φ B x
+
+  -- The matching decorated run with its root precondition and explanation.
+  pub record L3Witness (erun : ExecRun Inputs) : Type 0 where
+    pub inv : Invocation
+    pub hinv : RequiresToy inv
+    pub run : RunB p w B inv
+    pub runs : Runs_B p w B inv run
+    pub explains : Explains erun inv run
+
+  -- L3 model lemma, named parameter (the missing MIR -> decorated replay plus the
+  -- executable/MIR correspondence): every fair non-killed executable run is
+  -- explained by a decorated `Runs_B` run of the root invocation.
+  abbrev pub L3Model : Type 0
+  L3Model =
+      (x : Inputs) (exec : Exec) (erun : ExecRun Inputs)
+      → Requires x
+      → RunOf exec x erun
+      → FairNonKilled erun
+      → Handshake_ok erun B
+      → EnvLedger erun exec B
+      → IsBuiltFrom_φ p exec w φ B
+      → TableAgree φ w p
+      → Handshake_code exec B
+      → Side w B x
+      → Side φ B x
+      → SequentialSubset p
+      → L3Witness erun
+
+  -- The hypothesis record of the restricted theorem.
+  pub record T1Hyp : Type (𝓁 + 3) where
+    pub in_toy : InToy p code
+    pub resproof : ResProof T w code K ToyArgs B
+    pub has_res : HasRes T p w code K B
+    pub is_built : (exec : Exec) → IsBuiltFrom_φ p exec w φ B
+    pub table_agree : TableAgree φ w p
+    pub handshake_code : (exec : Exec) → Handshake_code exec B
+    pub sequential : SequentialSubset p
+    pub total : K.total ≡ some A
+    pub no_residual : NoResidualAbort K p
+    pub side_w : (x : Inputs) → Requires x → Side w B x
+
+  -- Same hypotheses as `T1Hyp`, with the `has_res` field derived from the
+  -- checked `HasRes.has_res_HasRes` for `K_toy` (restricted to `K ≡ K_toy`).
+  pub record T1Hyp_toy : Type (𝓁 + 3) where
+    pub in_toy : InToy p code
+    pub resproof : ResProof T w code K ToyArgs B
+    pub is_built : (exec : Exec) → IsBuiltFrom_φ p exec w φ B
+    pub table_agree : TableAgree φ w p
+    pub handshake_code : (exec : Exec) → Handshake_code exec B
+    pub sequential : SequentialSubset p
+    pub total : K.total ≡ some A
+    pub no_residual : NoResidualAbort K p
+    pub side_w : (x : Inputs) → Requires x → Side w B x
+
+  abbrev pub T1Hyp_close : (H : T1Hyp_toy) → K ≡ K_toy → T1Hyp
+  T1Hyp_close H hk = record {
+    in_toy = H.in_toy;
+    resproof = H.resproof;
+    has_res = subst (λ K'. HasRes T p w code K' B) (sym hk) (has_res_HasRes T {B = B});
+    is_built = H.is_built;
+    table_agree = H.table_agree;
+    handshake_code = H.handshake_code;
+    sequential = H.sequential;
+    total = H.total;
+    no_residual = H.no_residual;
+    side_w = H.side_w;
+  }
+
+  -- No hypothesis record exists below the root frame weight: `ResProof.entry_le`.
+  abbrev T1Hyp_no_res_below : T1Hyp → B < w zero → ⊥
+  T1Hyp_no_res_below H lt = omega (lt, H.resproof.entry_le)
+
+  -- Derived from the hypotheses by the checked `has_res_no_faults` (O4):
+  abbrev T1Hyp_no_faults : T1Hyp → HasResNoFaults T p w code K B
+  T1Hyp_no_faults H = λ hin rp inv hinv r runs.
+    has_res_no_faults T hin rp inv hinv r runs
+
+  -- The top-level guarantee shape for one executable run and its matching
+  -- decorated run.
+  abbrev pub T1Guarantee : (exec : Exec) (erun : ExecRun Inputs)
+      (inv : Invocation) (r : RunB p w B inv) → Type 0
+  T1Guarantee exec erun inv r =
+      SequentialSubset p
+    × (K.total ≡ some A)
+    × NoResidualAbort K p
+    × Handshake_ok erun B
+    × EnvLedger erun exec B
+    × RequiresToy inv
+    × Runs_B p w B inv r
+    × Explains erun inv r
+    × NoStackFault r
+    × NoStackAbort r
+    × (¬ (erun.outcome ≡ aborted stack_overflow))
+    × ∥ MayEndAs K erun.outcome erun.trace ∥₁
+    × ((o : Outcome) × (tr : List Event) × Ends r o tr
+        × (¬ (o ≡ aborted stack_overflow)) × ∥ MayEndAs K o tr ∥₁)
+
+  -- The final package: the matching decorated run and its guarantee.
+  pub record T1Conclusion (exec : Exec) (erun : ExecRun Inputs) : Type 0 where
+    pub inv : Invocation
+    pub run : RunB p w B inv
+    pub guarantee : T1Guarantee exec erun inv run
+
+  -- The restricted Theorem 1 statement (type).
+  abbrev pub Theorem1Statement : Type (𝓁 + 3)
+  Theorem1Statement =
+      (H : T1Hyp)
+      → (x : Inputs) (exec : Exec) (erun : ExecRun Inputs)
+      → Requires x
+      → RunOf exec x erun
+      → FairNonKilled erun
+      → Handshake_ok erun B
+      → EnvLedger erun exec B
+      → T1Conclusion exec erun
+
+  -- The theorem, with the model lemmas as parameters.
+  abbrev pub theorem1_restricted :
+      (L2 : L2Model) (L3 : L3Model) → Theorem1Statement
+  theorem1_restricted L2 L3 H x exec erun hreq hrun hfair hok hledger =
+    let hin : InToy p code = H.in_toy in
+    let rp : ResProof T w code K ToyArgs B = H.resproof in
+    let hbuilt : IsBuiltFrom_φ p exec w φ B = H.is_built exec in
+    let hcode : Handshake_code exec B = H.handshake_code exec in
+    let hagree : TableAgree φ w p = H.table_agree in
+    let hseq : SequentialSubset p = H.sequential in
+    let hsidew : Side w B x = H.side_w x hreq in
+    let hsidep : Side φ B x = L2 exec x hreq hbuilt hagree hcode hsidew in
+    let hr : L3Witness erun =
+      L3 x exec erun hreq hrun hfair hok hledger hbuilt hagree hcode hsidew hsidep hseq in
+    let inv : Invocation = hr.inv in
+    let hinv : RequiresToy inv = hr.hinv in
+    let r : RunB p w B inv = hr.run in
+    let runs : Runs_B p w B inv r = hr.runs in
+    let expl : Explains erun inv r = hr.explains in
+    let nfp : NoStackFault r × NoStackAbort r =
+      has_res_no_faults T hin rp inv hinv r runs in
+    let keep : Keep_B p w K B = H.has_res hin rp in
+    let kapp = keep inv hinv r runs in
+    let tot : (o : Outcome) × (tr : List Event) × Ends r o tr
+        × (¬ (o ≡ aborted stack_overflow)) × ∥ MayEndAs K o tr ∥₁ =
+      kapp.3 A H.total in
+    let o : Outcome = tot.0 in
+    let tr : List Event = tot.1 in
+    let ends : Ends r o tr = tot.2 in
+    let ne : ¬ (o ≡ aborted stack_overflow) = tot.3 in
+    let may : ∥ MayEndAs K o tr ∥₁ = tot.4 in
+    let same : (erun.outcome ≡ o) × (erun.trace ≡ tr) =
+      expl.same_ending o tr ends in
+    let erun_ne : ¬ (erun.outcome ≡ aborted stack_overflow) =
+      λ eq. ne ((sym same.0) ∙ eq) in
+    let erun_may : ∥ MayEndAs K erun.outcome erun.trace ∥₁ =
+      subst (λ t. ∥ MayEndAs K erun.outcome t ∥₁) (sym same.1)
+        (subst (λ out. ∥ MayEndAs K out tr ∥₁) (sym same.0) may) in
+    record {
+      inv = inv;
+      run = r;
+      guarantee = (hseq, H.total, H.no_residual, hok, hledger, hinv, runs, expl,
+                   nfp.0, nfp.1, erun_ne, erun_may, (o, tr, ends, ne, may));
+    }
+
+  -- Closed corollary for `K_toy`: the `has_res` field comes from `has_res_HasRes`
+  -- instead of being assumed.  `K ≡ K_toy` identifies the section claim.
+  abbrev pub theorem1_restricted_closed :
+      (L2 : L2Model) (L3 : L3Model)
+      → (H : T1Hyp_toy) → K ≡ K_toy
+      → (x : Inputs) (exec : Exec) (erun : ExecRun Inputs)
+      → Requires x
+      → RunOf exec x erun
+      → FairNonKilled erun
+      → Handshake_ok erun B
+      → EnvLedger erun exec B
+      → T1Conclusion exec erun
+  theorem1_restricted_closed L2 L3 H hk =
+    theorem1_restricted L2 L3 (T1Hyp_close H hk)
+
+  -- A corollary isolating the checked no-fault/no-abort derivation:
+  -- `T1Hyp` yields the `has_res_no_faults` conclusion without using `HasRes`.
+  abbrev theorem1_no_faults :
+      (H : T1Hyp)
+      → (inv : Invocation) → (hinv : RequiresToy inv)
+      → (r : RunB p w B inv) → (runs : Runs_B p w B inv r)
+      → NoStackFault r × NoStackAbort r
+  theorem1_no_faults H inv hinv r runs =
+    has_res_no_faults T H.in_toy H.resproof inv hinv r runs

@@ -1,0 +1,33 @@
+id	test_methods	expected_tokens	description
+A1	test_A1_patch_sub_rsp_imm8,test_A1b_patch_sub_rsp_imm32_to_0x2000	reject:hash_mismatch;reject:interval_inconsistent;reject:hash_mismatch;reject:interval_inconsistent	Patch sub rsp imm8/imm32 in .text; old cert hash_mismatch, rehashed cert interval_inconsistent
+A2	test_A2_patch_direct_call_target	reject:hash_mismatch;reject:target_unknown	Patch a direct call rel32 target to another entry; old cert hash_mismatch, rehashed target_unknown
+A3	test_A3_explicit_probe_deleted	reject:probe_missing;reject:probe_order;reject:probe_unexpected	Delete probe witness / corrupt touch_pcs / present explicit cert under claim policy
+A4	test_A4_insert_nop_and_shift_pcs	reject:hash_mismatch;reject:missing_pc;reject:missing_pc	Insert nop and shift pcs: byte change hash_mismatch; rehashed cert missing_pc; cert-only pc shift missing_pc
+A5	test_A5_swap_frame_bounds	reject:frame_bound;accept	Swap frame_bound of two functions (one under-approximated): reject frame_bound; unswapped accepts
+A6	test_A6_certificate_from_another_build	reject:hash_mismatch	Certificate from another build (optimized main variant)
+A7	test_A7_truncated_elf	reject:elf_bounds;reject:hash_mismatch;reject:elf_bounds;reject:hash_mismatch	Truncate ELF at 50% and 90%: rebound cert elf_bounds; old cert hash_mismatch
+A8	test_A8_jmp_into_middle_of_instruction	reject:decode_mid	Jmp into the middle of an instruction in the same function
+A9	test_A9_irelative	reject:ifunc	ELF with R_X86_64_IRELATIVE relocation
+A10	test_A10_init_array	reject:init_code	ELF with non-empty DT_INIT_ARRAY constructor metadata
+A11	test_A11_writable_text	reject:writable_text;reject:writable_text	ELF with PF_W|PF_X segment and with DT_TEXTREL
+A12	test_A12_icf_alias	accept;accept	ICF alias: two FuncCert ids at one entry; register-indirect targets [2] accepted (closure is L2.dyn/Cover)
+A13	test_A13_stripped_symbols	accept	Stripped/garbage section header fields ignored; V uses program headers only
+A14	test_A14_huge_targets_array_resource_limit	reject:resource_limit	Oversized targets array above cap (65,537 entries; 10^6 follows same path)
+A15	test_A15_lo_plus_minus_one	reject:interval_inconsistent;reject:interval_inconsistent	Change pcs[k].lo by +1 then -1 at a straight-line pc
+A16	test_A16_targets_empty	reject:indirect_empty;reject:indirect_empty	targets [] and missing targets at call rax
+A17	test_A17_target_omitted_closure	accept;reject:target_closure;accept	Memory-indirect call: target list ok accepts; omit true target rejects target_closure; sole true target accepts
+A18	test_A18_frame_bound_47	reject:frame_bound	Change frame_bound from 48 to 47 (call slot 40+8)
+A19	test_A19_add_rsp_over_restore	reject:hash_mismatch;reject:rsp_underflow	Patch add rsp,0x20 -> 0x21: old cert hash_mismatch; rehashed rsp_underflow
+A20	test_A20_ret_at_depth_8	reject:ret_offset	ret with claimed lo=hi=8 (non-restored rsp)
+A21	test_A21_misaligned_call_depth_32	reject:align	call at depth 32 (misaligned, 32 mod 16 = 0)
+A22	test_A22_red_zone_with_call	reject:red_zone_call	mov [rsp-16],rax red-zone store followed by call
+A23	test_A23_makeroom_window	reject:window_exceeded	lea rsp,[rsp-0x2000] before cmp rsp,r15 MakeRoom shape; window > reserve
+A24	test_A24_plain_drop_explicit_missing	accept;reject:probe_missing	sub rsp,0x1000 unprobed: claim policy accepts; explicit policy rejects probe_missing
+A25	test_A25_probe_non_monotone_and_gap	reject:probe_order;reject:probe_gap	Probes ks=[4096,4095] non-monotone; ks=[2048,6200] gap
+A26	test_A26_jmp_into_probe_sequence	reject:probe_predecessor	jmp from pc0 to a touch inside an explicit probe sequence
+A27	test_A27_budget_mutations	reject:budget_mismatch;reject:budget_mismatch;reject:budget_mismatch;reject:budget_mismatch;reject:budget_mismatch	reserve=0; threshold+1; E_rt=15; threshold overflow >=2^63; B_root > MAX_B
+A28	test_A28_rbp_unknown_after_pop	reject:fp_unknown	[rbp+0x10] access after pop rbp made rbp Top
+A29	test_A29_sub_rsp_rax_no_dynamic	reject:unsupported_rsp	sub rsp,rax with no dynamic entry
+A30	test_A30_noncanonical_json	reject:noncanonical;reject:noncanonical;reject:noncanonical;reject:malformed;reject:malformed;reject:malformed;reject:malformed	Non-canonical JSON: extra space, trailing newline, key order; malformed: scientific, leading zero, duplicate key, null
+A31	test_A31_data_byte_changed_outside_code	reject:hash_mismatch	One data byte changed outside code; whole-file image sha256 differs
+A32	test_A32_old_cert_on_opt_image	reject:hash_mismatch;reject:decode_overrun|extra_pc|missing_pc|decode;accept	Old cert on -O3-style image: hash_mismatch; rehashed old cert pc/region mismatch; fresh analyzer cert accepts

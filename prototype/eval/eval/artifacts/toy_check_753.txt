@@ -1,0 +1,24 @@
+# Captured AnTT check output for the 753-declaration / 15-module toy RattleStack library.
+# Source: D:\rq1-work\work-thm1wire, command:
+#   powershell -NoProfile -File D:\rq1-work\check-stack.ps1 -Tree D:\rq1-work\work-thm1wire
+# The harness does NOT invoke antt/antt.exe; it parses this captured output only.
+# Exit code: 0. Checked at: 2026-12-24 (commit ba8b7c2 per research/thm1-wire-2026-12-24.md).
+True
+logic\stack\src\Allow.antt: 6 declaration(s) admitted, 0 rejected, 0 with holes
+logic\stack\src\Check.antt: 111 declaration(s) admitted, 0 rejected, 0 with holes
+logic\stack\src\ResJudge.antt: 4 declaration(s) admitted, 0 rejected, 0 with holes
+logic\stack\src\StackMachine.antt: 72 declaration(s) admitted, 0 rejected, 0 with holes
+logic\stack\src\Toy.antt: 124 declaration(s) admitted, 0 rejected, 0 with holes
+logic\stack\src\HasRes.antt: 89 declaration(s) admitted, 0 rejected, 0 with holes
+logic\stack\src\L2Sim.antt: 54 declaration(s) admitted, 0 rejected, 0 with holes
+logic\stack\src\Theorem1.antt: 16 declaration(s) admitted, 0 rejected, 0 with holes
+logic\stack\src\L3.antt: 50 declaration(s) admitted, 0 rejected, 0 with holes
+logic\stack\src\Lib.antt: 0 declaration(s) admitted, 0 rejected, 0 with holes
+logic\stack\src\Replay.antt: 79 declaration(s) admitted, 0 rejected, 0 with holes
+logic\stack\src\Term.antt: 70 declaration(s) admitted, 0 rejected, 0 with holes
+logic\stack\src\Theorem1Closed.antt: 14 declaration(s) admitted, 0 rejected, 0 with holes
+logic\stack\src\Theorem1L3.antt: 7 declaration(s) admitted, 0 rejected, 0 with holes
+logic\stack\src\Witness.antt: 57 declaration(s) admitted, 0 rejected, 0 with holes
+logic\stack\antt-project.json: library `RattleStack`: 15 module(s), 753 declaration(s) admitted, 0 not, with 180 module(s) of its dependencies (180 elaborated); native code enabled (nat, char, string: "native-extensions" in the project file): it answered in the checks of 3058 kernel item(s) of this library or of what it reaches
+logic\stack\antt-project.json: 1 library checked together: 15 module(s), 753 declaration(s) admitted, 0 not, in 8.41 s
+antt-cap: peak process 16358.1 MB, peak job 16358.1 MB, cap 16.0 GB

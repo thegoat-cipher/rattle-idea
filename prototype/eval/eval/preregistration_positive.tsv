@@ -1,0 +1,17 @@
+id	test_method	expected_tokens	description
+P1	test_P1_base_fixture_accepts	accept	Base 4-function fixture (main->f->indirect g, plus f44) accepts with phi {0:32,1:48,2:8,3:44}
+P2	test_P2_worked_example_bytes_and_hand_calculation	none	Design section 1.7 worked example: f 38 bytes, entry 0x401100, phi(f)=48; field assertions only
+P3	test_P3_alias_two_ids_one_entry_accepts	accept	ICF alias ids 2 and 4 at one entry with targets [2,4] accepts
+P4	test_P4_red_zone_without_call_accepts	accept	Red-zone store without a call accepted when phi=32 covers it
+P5	test_P5_probe_explicit_one_touch_accepts	accept	Explicit probe with one touch at 4096 accepted
+P6	test_P6_probe_explicit_two_touches_accepts	accept	Explicit probe with touches at 2048 and 4096 accepted
+P7	test_P7_plain_drop_accepted_under_claim_policy	accept	Plain sub rsp,4096 accepted under claim policy (no probes)
+P8	test_P8_inserted_nop_reanalyzed_accepts	accept	Inserted nop at f entry; fresh certificate accepts
+P9	test_P9_opt_variant_reanalyzed_accepts	accept	Optimized main variant reanalyzed accepts
+P10	test_P10_memcall_pointer_slot_accepts	accept	Memory-indirect pointer-slot call accepts with phi(main)=16
+P11	test_P11_sections_ignored_accepts	accept	Garbage section header fields ignored; accepts
+P12	test_P12_budget_corrected_arithmetic_accepts	accept;accept;accept;accept	Corrected budget arithmetic: E_rt>=16, threshold=B_root+E_rt+E_sig, reserve=4112 (4 combos)
+P13	test_P13_bracketed_rbp_tracking_and_pop_rbp	accept	Hand-built rbp_lo/rbp_hi claims and pop rbp -> Top accepted
+P14	test_P14_dynamic_scope_hull_accepts	accept	Stage-L1 dynamic site with rodata_const witness accepted
+P15	test_P15_conditional_branch_intra_and_jump_table	accept;accept;reject:indirect_empty	Jcc intra edges and intra-function jump table; empty targets rejects indirect_empty
+P16	test_P16_explicit_probe_witness_wrong_order_paths	reject:probe_order;reject:probe_unexpected;reject:probe_order	Explicit probe witness wrong-order/rejection paths
