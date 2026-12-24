@@ -1,0 +1,177 @@
+# STACK-BOUNDED-style manifest (generated; toy M1 library)
+manifest_version: 0
+stage: M1-toy-L3
+generated_by: prototype/manifest/gen_manifest.py
+generated: true
+claim_scope: >-
+  static declaration/typecheck manifest only; it does not claim the real RQ1
+  theorem, an ELF checker, or a runtime handshake proof.
+library:
+  name: RattleStack
+  source_root: logic/stack/src
+  check_command: >-
+    powershell -NoProfile -File D:\rq1-work\check-stack.ps1 -Tree D:\rq1-work\work-l3
+  log_used: True
+  total_admitted: 507
+  modules_declared: 9
+  modules:
+    Allow:
+      file: logic/stack/src/Allow.antt
+      admitted: 6
+      rejected: 0
+      holes: 0
+      declaration_names_scanned: 2
+    Check:
+      file: logic/stack/src/Check.antt
+      admitted: 111
+      rejected: 0
+      holes: 0
+      declaration_names_scanned: 90
+    L3:
+      file: logic/stack/src/L3.antt
+      admitted: 50
+      rejected: 0
+      holes: 0
+      declaration_names_scanned: 50
+      declarations: [Input, r15, main_entry_rsp, entry_bytes, E_rt_A, E_rt_B, threshold_A, threshold_B, RoomA, RoomB, room_A_to_B, room_B_to_A, room_equiv, PreambleInstr, Exec, Handshake_code, Handshake_ok, handshake_form_b, main_entry_plus_8, main_entry_slack, TableAgree, IsBuiltFrom_φ, Requires, Side, side_requires, side_budget, SpawnFreeRvalue, SpawnFreeVector, SpawnFreeBody, SpawnFreeStmt, SpawnFreeArms, SpawnFreeProgram, SequentialSubset, RunOf, EnvLedger, FairNonKilled, AbortEnds, Admits, NoResidualAbort, no_residual_heap, no_residual_table, no_residual_type, no_residual_user, ResidualStatus, ResidualLedger, ChannelClosed, ResidualLedgerOK, ManifestNoResidual, manifest_no_residual_ok, MeetsClaim_φ]
+    ResJudge:
+      file: logic/stack/src/ResJudge.antt
+      admitted: 4
+      rejected: 0
+      holes: 0
+      declaration_names_scanned: 4
+    StackMachine:
+      file: logic/stack/src/StackMachine.antt
+      admitted: 72
+      rejected: 0
+      holes: 0
+      declaration_names_scanned: 67
+    Term:
+      file: logic/stack/src/Term.antt
+      admitted: 70
+      rejected: 0
+      holes: 0
+      declaration_names_scanned: 70
+    Theorem1:
+      file: logic/stack/src/Theorem1.antt
+      admitted: 13
+      rejected: 0
+      holes: 0
+      declaration_names_scanned: 13
+    Toy:
+      file: logic/stack/src/Toy.antt
+      admitted: 124
+      rejected: 0
+      holes: 0
+      declaration_names_scanned: 124
+    Witness:
+      file: logic/stack/src/Witness.antt
+      admitted: 57
+      rejected: 0
+      holes: 0
+      declaration_names_scanned: 57
+integrity:
+  antt_cr_bom_issues: []
+  forbidden_declaration_tokens: []
+  forbidden_tokens_absent: True
+checked:
+  admitted_total: 507
+  note: every declaration in the library is checked by antt; this is not a proof of the open assumptions.
+assumed:
+  - name: Theorem1.L2Model
+    why: section parameter: certificate/agreement bridge Side w B x -> Side phi B x
+  - name: Theorem1.L3Model
+    why: section parameter: fair non-killed run -> L3Witness (MIR replay + Explains)
+  - name: Theorem1.T1Hyp.in_toy
+    why: hypothesis: InToy p code; no concrete toy Program constructed
+  - name: Theorem1.T1Hyp.resproof
+    why: hypothesis: ResProof T w code K ToyArgs B
+  - name: Theorem1.T1Hyp.has_res
+    why: hypothesis: HasRes; O2/O5/O6/O7 remain open
+  - name: Theorem1.T1Hyp.is_built
+    why: hypothesis: forall exec, IsBuiltFrom_phi p exec w phi B
+  - name: Theorem1.T1Hyp.table_agree
+    why: hypothesis: TableAgree phi w p
+  - name: Theorem1.T1Hyp.handshake_code
+    why: hypothesis: forall exec, Handshake_code exec B
+  - name: Theorem1.T1Hyp.sequential
+    why: hypothesis: SequentialSubset p
+  - name: Theorem1.T1Hyp.total
+    why: hypothesis: K.total = some A
+  - name: Theorem1.T1Hyp.no_residual
+    why: hypothesis: NoResidualAbort K p
+  - name: Theorem1.T1Hyp.side_w
+    why: hypothesis: forall x, Requires x -> Side w B x
+  - name: Theorem1.Explains.same_ending
+    why: record field: executable ending/trace agrees with decorated run ending
+  - name: L3.Exec.preamble/fields
+    why: Exec record fields are explicit data; no concrete ELF image is populated
+  - name: L3.Handshake_code
+    why: checked record fields; no inhabitant/ELF decoder is built
+  - name: L3.Handshake_ok
+    why: launch premise record over Input; room is an explicit hypothesis
+  - name: L3.IsBuiltFrom_phi
+    why: record packing Valid + phi = cert.phi + TableAgree + Handshake_code + Cover
+  - name: L3.MeetsClaim_phi
+    why: record of claim-facing clauses; launch/host quantifier remains outside
+  - name: L3.RunOf.main_run
+    why: field: MayEnd exec.program (main_call 0) erun.outcome erun.trace
+  - name: L3.EnvLedger
+    why: record equating run room fields to Exec constants (reserve 4112, entry 16)
+  - name: L3.FairNonKilled
+    why: run flags fair/killed are carried by Input bundle, not a scheduler model
+  - name: L3.Requires
+    why: toy input contract: main takes no arguments (values = [])
+  - name: L3.Side
+    why: explicit record: Requires x and w 0 <= B
+  - name: L3.SequentialSubset
+    why: record: main defined, syntactic spawn scanner, no system calls, no statics
+l3_status:
+  concrete_definitions_and_proofs:
+    - name: L3.r15 / main_entry_rsp / entry_bytes
+      status: concrete arithmetic; main_entry_rsp = S0 - 8
+    - name: L3.E_rt_A / E_rt_B
+      status: concrete: E_rt^A = 16 + X_rt; E_rt^B = reserve + E_rt^A (reserve counted once)
+    - name: L3.RoomA / RoomB
+      status: concrete handshake inequalities; room_equiv/room_A_to_B/room_B_to_A proved
+    - name: L3.PreambleInstr / L3.Exec
+      status: concrete toy executable and preamble instruction shapes
+    - name: L3.Handshake_code
+      status: concrete code-side record: positions, threshold, exit 125, check placement
+    - name: L3.Handshake_ok
+      status: concrete launch-side record: RoomA + 8 <= handshake_rsp
+    - name: L3.handshake_form_b / main_entry_slack
+      status: proved lemmas from Handshake_ok
+    - name: L3.TableAgree
+      status: concrete whole-program agreement on every defined FunctionId of p
+    - name: L3.IsBuiltFrom_phi
+      status: concrete record over Check.Valid, Cert.phi, TableAgree, Handshake_code, cover
+    - name: L3.Requires / L3.Side
+      status: concrete toy input contract and side-condition record
+    - name: L3.SpawnFreeRvalue/Vector/Body/Stmt/Arms
+      status: concrete Bool scanners over MIR statements/trees
+    - name: L3.SequentialSubset
+      status: concrete record using SpawnFreeProgram + no_system_calls + no_statics
+    - name: L3.RunOf / L3.EnvLedger / L3.FairNonKilled
+      status: concrete records over ExecRun Input and Exec
+    - name: L3.AbortEnds / L3.Admits / L3.NoResidualAbort
+      status: concrete semantic predicate per no-residual-abort design
+    - name: L3.ResidualStatus / ResidualLedger / ResidualLedgerOK / ManifestNoResidual
+      status: concrete residual ledger schema
+    - name: L3.MeetsClaim_phi
+      status: concrete record linking MayHaveTrace, MayEndAs, NoResidualAbort, Handshake_code
+residual_channels:
+  - kind: stack_overflow
+    status: OPEN_PENDING_HAS_RES
+  - kind: heap_overflow
+    status: OPEN
+  - kind: table_overflow
+    status: OPEN
+  - kind: type_overflow
+    status: OPEN
+  - kind: user_abort
+    status: OPEN_WHEN_MAY_PANIC
+  - kind: external_fatal_signal
+    status: MEETSCLAIM_ONLY
+  - kind: thread_spawn
+    status: OUT_OF_SCOPE

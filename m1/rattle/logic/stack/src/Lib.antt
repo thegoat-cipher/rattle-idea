@@ -5,6 +5,7 @@
 
 pub mod Allow
 pub mod Check
+pub mod L3
 pub mod ResJudge
 pub mod StackMachine
 pub mod Term

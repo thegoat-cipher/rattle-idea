@@ -1,0 +1,19 @@
+logic\stack\src\Allow.antt: 6 declaration(s) admitted, 0 rejected, 0 with holes
+logic\stack\src\Check.antt: 111 declaration(s) admitted, 0 rejected, 0 with holes
+logic\stack\src\ResJudge.antt:10:26: warning: 13 names that this file's `use` lines bring in are used by nothing in it: `suc`, `zero`, `◌+◌` and 10 more: take them off those lines (`antt check logic\stack\src\ResJudge.antt` says where)
+logic\stack\src\ResJudge.antt: 4 declaration(s) admitted, 0 rejected, 0 with holes
+logic\stack\src\StackMachine.antt:8:29: warning: 15 names that this file's `use` lines bring in are used by nothing in it: `String`, `for_frame`, `for_scope` and 12 more: take them off those lines (`antt check logic\stack\src\StackMachine.antt` says where)
+logic\stack\src\StackMachine.antt: 72 declaration(s) admitted, 0 rejected, 0 with holes
+logic\stack\src\Toy.antt:23:55: warning: 4 names that this file's `use` lines bring in are used by nothing in it: `is_asleep`, `Live`, `Bool` and 1 more: take them off those lines (`antt check logic\stack\src\Toy.antt` says where)
+logic\stack\src\Toy.antt: 124 declaration(s) admitted, 0 rejected, 0 with holes
+logic\stack\src\Theorem1.antt:24:26: warning: 10 names that this file's `use` lines bring in are used by nothing in it: `suc`, `◌≤◌`, `◌+◌` and 7 more: take them off those lines (`antt check logic\stack\src\Theorem1.antt` says where)
+logic\stack\src\Theorem1.antt: 13 declaration(s) admitted, 0 rejected, 0 with holes
+logic\stack\src\L3.antt:12:26: warning: 10 names that this file's `use` lines bring in are used by nothing in it: `suc`, `Assumptions`, `Intrinsic` and 7 more: take them off those lines (`antt check logic\stack\src\L3.antt` says where)
+logic\stack\src\L3.antt: 50 declaration(s) admitted, 0 rejected, 0 with holes
+logic\stack\src\Lib.antt: 0 declaration(s) admitted, 0 rejected, 0 with holes
+logic\stack\src\Term.antt:10:92: warning: 48 names that this file's `use` lines bring in are used by nothing in it: `for_tables`, `calls_in`, `pos` and 45 more: take them off those lines (`antt check logic\stack\src\Term.antt` says where)
+logic\stack\src\Term.antt: 70 declaration(s) admitted, 0 rejected, 0 with holes
+logic\stack\src\Witness.antt:14:55: warning: 14 names that this file's `use` lines bring in are used by nothing in it: `◌-◌`, `Event`, `Outcome` and 11 more: take them off those lines (`antt check logic\stack\src\Witness.antt` says where)
+logic\stack\src\Witness.antt: 57 declaration(s) admitted, 0 rejected, 0 with holes
+logic\stack\antt-project.json: library `RattleStack`: 10 module(s), 507 declaration(s) admitted, 0 not, with 180 module(s) of its dependencies (180 elaborated); native code enabled (nat, char, string: "native-extensions" in the project file): it answered in the checks of 2825 kernel item(s) of this library or of what it reaches
+logic\stack\antt-project.json: 1 library checked together: 10 module(s), 507 declaration(s) admitted, 0 not, in 7.94 s
