@@ -5,6 +5,7 @@
 
 pub mod Allow
 pub mod Check
+pub mod HasRes
 pub mod L2Sim
 pub mod L3
 pub mod Replay
