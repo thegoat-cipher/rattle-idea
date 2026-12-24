@@ -124,6 +124,26 @@ abbrev pub IsMoveE : {p : Program} → {w : FunctionId → ℕ} → {B : ℕ} �
 IsMoveE (actualE _) = Unit {0}
 IsMoveE stutterE = ⊥
 
+-- Old-only extended steps: `OldStepE` holds for `old` only; `OldStepBE` holds for
+-- `stutterE` and `actualE (old _)`.
+abbrev pub OldStepE :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {s s' : StackState}
+    → StackStepE p w B s s' → Type 0
+OldStepE (old _) = Unit {0}
+OldStepE (performs _ _ _ _ _ _ _ _) = ⊥
+OldStepE (violates _ _ _ _ _ _) = ⊥
+OldStepE (calls_platform _ _ _ _ _ _ _ _ _) = ⊥
+OldStepE (misuses_platform _ _ _ _ _ _ _) = ⊥
+OldStepE (cleans_up _ _ _ _ _) = ⊥
+OldStepE (wakes_up _ _) = ⊥
+OldStepE (exhausts_any _ _) = ⊥
+
+abbrev pub OldStepBE :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {s s' : StackState}
+    → StepBE p w B s s' → Type 0
+OldStepBE stutterE = Unit {0}
+OldStepBE (actualE e) = OldStepE e
+
 pub record RunBE (p : Program) (w : FunctionId → ℕ) (B : ℕ) (inv : Invocation) : Type 0 where
   pub state : ℕ → StackState
   pub step : (time : ℕ) → StepBE p w B (state time) (state (suc time))
@@ -252,7 +272,7 @@ pub record MIRRun (p : Program) (world0 : World) (inv : Invocation) : Type 0 whe
   pub step : (time : ℕ) → Step p (state time) (state (suc time))
   pub starts : state zero ≡ running [ new_thread inv ] world0
 
-abbrev state_live : State → Type 0
+abbrev pub state_live : State → Type 0
 state_live (running threads world) = Unit {0}
 state_live (halted outcome trace) = ⊥
 
@@ -939,7 +959,7 @@ abbrev state_tag : State → ℕ
 state_tag (running threads world) = zero
 state_tag (halted outcome trace) = suc zero
 
-abbrev replay_step :
+abbrev pub replay_step :
     {p : Program} → {w : FunctionId → ℕ} → {B : ℕ}
     → {s : StackState} → {a b : State}
     → (eq : erase s ≡ some a)
@@ -1007,6 +1027,126 @@ replay_step {s = halted outcome trace} eq
 replay_step {s = stack_fault st} eq step nse nsp cf fm =
   absurd (no_none_some eq)
 
+-- ---- Old-only MIR steps and old-only replay.
+
+abbrev pub OldBy :
+    {p : Program} {threads : List Thread} {world : World} {me : ThreadId}
+    {before : Thread} {after : State}
+    → StepBy p threads world me before after → Type 0
+OldBy (StepBy.moves (ThreadStep.chooses arity next callers choice)) = Unit {0}
+OldBy (StepBy.moves (ThreadStep.reserves room next callers)) = Unit {0}
+OldBy (StepBy.moves (ThreadStep.calls invocation next callers)) = Unit {0}
+OldBy (StepBy.moves (ThreadStep.returns value caller callers)) = Unit {0}
+OldBy (StepBy.halts thread outcome h) = Unit {0}
+OldBy (StepBy.performs request next callers choice answer after ok) = ⊥
+OldBy (StepBy.violates request next callers choice bad) = ⊥
+OldBy (StepBy.calls_platform name operands next callers junk it after ok) = ⊥
+OldBy (StepBy.misuses_platform name operands next callers junk bad) = ⊥
+OldBy (StepBy.exhausts {kind = kind} thread h) = ⊥
+OldBy (StepBy.cleans_up value id o chosen) = ⊥
+OldBy (StepBy.spawns invocation next callers) = ⊥
+OldBy (StepBy.spawn_fails invocation next callers) = ⊥
+
+abbrev pub OldMIRStep : {p : Program} {a b : State} → Step p a b → Type 0
+OldMIRStep (Step.pauses state) = Unit {0}
+OldMIRStep (Step.wakes_up threads world id asleep) = ⊥
+OldMIRStep (Step.schedules threads world me thread slot awake by) = OldBy by
+
+abbrev replay_by_old :
+    (p : Program) → (w : FunctionId → ℕ) → (B : ℕ) →
+    (th : Thread) → (frames : List ActiveFrame) → (used : ℕ) →
+    (world : World) → (threads : List Thread) → (world0 : World) →
+    (me : ℕ) → (thread : Thread) →
+    (slot : get_elem? threads me ≡ some thread) →
+    (awake : is_asleep world0 me ≡ false) → (b : State) →
+    (by : StepBy p threads world0 me thread b) →
+    (nse : stepBy_not_stack_exhaust by) → (nsp : stepBy_no_spawn by) →
+    (cf : stepBy_call_fits w B (stack_of th frames used) by) →
+    (fm : FramesMirror w (stack_of th frames used)) →
+    (hts : [ th ] ≡ threads) → (hw : world ≡ world0) →
+    (hthread : th ≡ thread) → (hme : me ≡ zero) →
+    OldBy by →
+    OldStepBE (replay_by p w B th frames used world threads world0 me thread slot awake b by
+      nse nsp cf fm hts hw hthread hme).stepB
+replay_by_old p w B th frames used world threads world0 me thread slot awake b
+    (StepBy.moves (ThreadStep.chooses arity next callers choice))
+    nse nsp cf fm hts hw hthread hme oldm = tt
+replay_by_old p w B th frames used world threads world0 me thread slot awake b
+    (StepBy.moves (ThreadStep.reserves room next callers))
+    nse nsp cf fm hts hw hthread hme oldm = tt
+replay_by_old p w B th frames used world threads world0 me thread slot awake b
+    (StepBy.moves (ThreadStep.calls (call callee arguments result) nextCaller callers))
+    nse nsp cf fm hts hw hthread hme oldm = tt
+replay_by_old p w B th [] used world threads world0 me thread slot awake b
+    (StepBy.moves (ThreadStep.returns value caller callers))
+    nse nsp cf fm hts hw hthread hme oldm =
+  absurd (omega (fm.2 ∙ ap length (ap thread_callers hthread)))
+replay_by_old p w B th (fr ∷ rest) used world threads world0 me thread slot awake b
+    (StepBy.moves (ThreadStep.returns value caller callers))
+    nse nsp cf fm hts hw hthread hme oldm = tt
+replay_by_old p w B th frames used world threads world0 me thread slot awake b
+    (StepBy.halts haltThread outcome h)
+    nse nsp cf fm hts hw hthread hme oldm = tt
+replay_by_old p w B th frames used world threads world0 me thread slot awake b
+    (StepBy.performs request next callers choice answer after ok)
+    nse nsp cf fm hts hw hthread hme oldm = absurd oldm
+replay_by_old p w B th frames used world threads world0 me thread slot awake b
+    (StepBy.violates request next callers choice bad)
+    nse nsp cf fm hts hw hthread hme oldm = absurd oldm
+replay_by_old p w B th frames used world threads world0 me thread slot awake b
+    (StepBy.calls_platform name operands next callers junk it after ok)
+    nse nsp cf fm hts hw hthread hme oldm = absurd oldm
+replay_by_old p w B th frames used world threads world0 me thread slot awake b
+    (StepBy.misuses_platform name operands next callers junk bad)
+    nse nsp cf fm hts hw hthread hme oldm = absurd oldm
+replay_by_old p w B th frames used world threads world0 me thread slot awake b
+    (StepBy.exhausts {kind = kind} drain h)
+    nse nsp cf fm hts hw hthread hme oldm = absurd oldm
+replay_by_old p w B th frames used world threads world0 me thread slot awake b
+    (StepBy.cleans_up value id o chosen)
+    nse nsp cf fm hts hw hthread hme oldm = absurd oldm
+replay_by_old p w B th frames used world threads world0 me thread slot awake b
+    (StepBy.spawns invocation next callers)
+    nse nsp cf fm hts hw hthread hme oldm = absurd oldm
+replay_by_old p w B th frames used world threads world0 me thread slot awake b
+    (StepBy.spawn_fails invocation next callers)
+    nse nsp cf fm hts hw hthread hme oldm = absurd oldm
+
+abbrev pub replay_step_old :
+    {p : Program} → {w : FunctionId → ℕ} → {B : ℕ}
+    → {s : StackState} → {a b : State}
+    → (eq : erase s ≡ some a)
+    → (step : Step p a b)
+    → (nse : NotStackExhaustStep step)
+    → (nsp : NoSpawnStep step)
+    → (cf : CallFitsState w B s step)
+    → (fm : FramesMirrorState w s)
+    → OldMIRStep step
+    → OldStepBE (replay_step eq step nse nsp cf fm).stepB
+replay_step_old {s = live st world} eq (Step.pauses state) nse nsp cf fm oldm = tt
+replay_step_old {s = live st world} eq (Step.wakes_up threads world0 id asleep) nse nsp cf fm oldm =
+  absurd oldm
+replay_step_old {p = p} {w = w} {B = B} {s = live st world} {b = b} eq
+    (Step.schedules threads world0 me thread slot awake by) nse nsp cf fm oldm =
+  let h : running [ st.thread ] world ≡ running threads world0 = some_inj eq in
+  let hts : [ st.thread ] ≡ threads = running_threads_eq h in
+  let hw : world ≡ world0 = running_world_eq h in
+  let slot' : get_elem? [ st.thread ] me ≡ some thread =
+    subst (λ ts. get_elem? ts me ≡ some thread) (sym hts) slot in
+  let got : (me ≡ zero) × (st.thread ≡ thread) = single_get st.thread thread me slot' in
+  let hme : me ≡ zero = got.0 in
+  let hthread : st.thread ≡ thread = got.1 in
+  replay_by_old p w B st.thread st.frames st.used world threads world0 me thread slot awake b
+    by nse nsp cf fm hts hw hthread hme oldm
+replay_step_old {s = halted outcome trace} eq (Step.pauses state) nse nsp cf fm oldm = tt
+replay_step_old {s = halted outcome trace} eq (Step.wakes_up threads world0 id asleep) nse nsp cf fm oldm =
+  absurd oldm
+replay_step_old {s = halted outcome trace} eq
+    (Step.schedules threads world0 me thread slot awake by) nse nsp cf fm oldm =
+  absurd (omega (ap state_tag (some_inj eq)))
+replay_step_old {s = stack_fault st} eq step nse nsp cf fm oldm =
+  absurd (no_none_some eq)
+
 -- ---- Initial frame mirror and start-thread inversion.
 
 abbrev first_thread : State → Option Thread
@@ -1028,7 +1168,7 @@ start_thread_eq inv undefined {th = th} {world = world} eq =
 start_thread_eq inv impossible {th = th} {world = world} eq =
   absurd (no_none_some eq)
 
-abbrev starts_frames_mirror :
+abbrev pub starts_frames_mirror :
     {p : Program} {inv : Invocation} {st : StackThread} {world : World}
     → (hs : Starts_B p inv (live st world)) → (w : FunctionId → ℕ)
     → FramesMirror w st

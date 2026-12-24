@@ -20,9 +20,9 @@ from RattleMachine.Machine use Outcome, aborted, halted
 from RattleMachine.World use World
 from RattleStack.Replay use
     CallFitsRun, EndsE, FairBE, FairMIR, IsMoveE, Keep_BE, MIRRun, NoSpawnStep,
-    NotStackExhaustStep, RunBE, Runs_BE, StepBE, StackStepE, actualE, calls_platform,
-    cleans_up, exhausts_any, misuses_platform, old, performs, replay_run, stutterE, violates,
-    wakes_up
+    NotStackExhaustStep, OldStepBE, OldStepE, RunBE, Runs_BE, StepBE, StackStepE, actualE,
+    calls_platform, cleans_up, exhausts_any, misuses_platform, old, performs, replay_run,
+    stutterE, violates, wakes_up
 from RattleStack.ResJudge {𝓁} use CodeTable, ResProof
 from RattleStack.StackMachine use
     Ends, FairB, IsMove, Keep_B, NoStackAbort, NoStackFault, RequiresToy, RunB, Runs_B,
@@ -36,25 +36,25 @@ from std.Path use ◌≡◌, sym, subst, ◌∙◌
 
 -- ---- Replay / Keep_BE composition.
 
-abbrev NoStackFaultBE :
+abbrev pub NoStackFaultBE :
     {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
     → RunBE p w B inv → Type 0
 NoStackFaultBE r = (time : ℕ) (st : StackThread) → ¬ (r.state time ≡ stack_fault st)
 
-abbrev NoStackAbortBE :
+abbrev pub NoStackAbortBE :
     {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
     → RunBE p w B inv → Type 0
 NoStackAbortBE r =
     (time : ℕ) (trace : List Event) → ¬ (r.state time ≡ halted (aborted stack_overflow) trace)
 
-abbrev EndsAsK_E :
+abbrev pub EndsAsK_E :
     {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
     → (K : Claim {0, 0}) → RunBE p w B inv → Type 0
 EndsAsK_E K r =
     (o : Outcome) (tr : List Event)
     → EndsE r o tr → ¬ (o ≡ aborted stack_overflow) × ∥ MayEndAs K o tr ∥₁
 
-abbrev EndsTotalE :
+abbrev pub EndsTotalE :
     {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
     → (K : Claim {0, 0}) → RunBE p w B inv → Type 0
 EndsTotalE K r =
@@ -92,28 +92,9 @@ replay_keep_BE {p = p} {w = w} {B = B} {world0 = world0} {inv = inv} {K = K}
   (rB, runs, k.0, k.1, k.2, k.3)
 
 -- ---- Old-only extended steps: the exact bridge from `Keep_B` (for `RunB`) to
--- the `RunBE` produced by `replay_run`.  `OldStepE` holds for `old` only;
--- `OldStepBE` holds for `stutterE` and `actualE (old _)`.
+-- the `RunBE` produced by `replay_run`.  `OldStepE`/`OldStepBE` live in Replay.
 
-abbrev OldStepE :
-    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {s s' : StackState}
-    → StackStepE p w B s s' → Type 0
-OldStepE (old _) = Unit {0}
-OldStepE (performs _ _ _ _ _ _ _ _) = ⊥
-OldStepE (violates _ _ _ _ _ _) = ⊥
-OldStepE (calls_platform _ _ _ _ _ _ _ _ _) = ⊥
-OldStepE (misuses_platform _ _ _ _ _ _ _) = ⊥
-OldStepE (cleans_up _ _ _ _ _) = ⊥
-OldStepE (wakes_up _ _) = ⊥
-OldStepE (exhausts_any _ _) = ⊥
-
-abbrev OldStepBE :
-    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {s s' : StackState}
-    → StepBE p w B s s' → Type 0
-OldStepBE stutterE = Unit {0}
-OldStepBE (actualE e) = OldStepE e
-
-abbrev old_to_stepB :
+abbrev pub old_to_stepB :
     {p : Program} {w : FunctionId → ℕ} {B : ℕ} {s s' : StackState}
     → (e : StepBE p w B s s') → OldStepBE e → StepB p w B s s'
 old_to_stepB stutterE tt = stutter
@@ -126,7 +107,7 @@ old_to_stepB (actualE (cleans_up _ _ _ _ _)) x = absurd x
 old_to_stepB (actualE (wakes_up _ _)) x = absurd x
 old_to_stepB (actualE (exhausts_any _ _)) x = absurd x
 
-abbrev old_is_move :
+abbrev pub old_is_move :
     {p : Program} {w : FunctionId → ℕ} {B : ℕ} {s s' : StackState}
     → (e : StepBE p w B s s') → (hold : OldStepBE e)
     → IsMoveE e → IsMove (old_to_stepB e hold)
@@ -140,7 +121,7 @@ old_is_move (actualE (cleans_up _ _ _ _ _)) x p = absurd x
 old_is_move (actualE (wakes_up _ _)) x p = absurd x
 old_is_move (actualE (exhausts_any _ _)) x p = absurd x
 
-abbrev old_runB :
+abbrev pub old_runB :
     {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
     → (r : RunBE p w B inv)
     → ((t : ℕ) → OldStepBE (r.step t))
@@ -150,7 +131,7 @@ old_runB r oldh = record {
     step = λ t. old_to_stepB (r.step t) (oldh t);
   }
 
-abbrev old_runs_B :
+abbrev pub old_runs_B :
     {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
     → (r : RunBE p w B inv)
     → (h : (t : ℕ) → OldStepBE (r.step t))
@@ -164,7 +145,7 @@ old_runs_B r h (hs, hf) =
   } in
   (hs, hfb)
 
-abbrev old_keep_BE :
+abbrev pub old_keep_BE :
     {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation} {K : Claim {0, 0}}
     → (r : RunBE p w B inv)
     → ((t : ℕ) → OldStepBE (r.step t))
@@ -182,7 +163,7 @@ old_keep_BE {p = p} {w = w} {B = B} {inv = inv} {K = K} r h hreq runsE hkeep =
 
 mod _ ⦃R : Resources⦄ (T : Table ℕ) where
 
-  abbrev has_res_old_keep_BE :
+  abbrev pub has_res_old_keep_BE :
       {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
       {inv : Invocation}
       → (hin : InToy p code)

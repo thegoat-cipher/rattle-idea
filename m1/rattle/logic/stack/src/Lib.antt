@@ -6,7 +6,10 @@
 pub mod Allow
 pub mod Check
 pub mod HasRes
+pub mod InToyFix
+pub mod KeepBE
 pub mod L2Sim
+pub mod L2SimInhabit
 pub mod L3
 pub mod Replay
 pub mod ResJudge
@@ -15,7 +18,6 @@ pub mod Term
 pub mod Theorem1
 pub mod Theorem1Closed
 pub mod Theorem1L3
-pub mod L2SimInhabit
 pub mod Toy
 pub mod ToyProgram
 pub mod Witness

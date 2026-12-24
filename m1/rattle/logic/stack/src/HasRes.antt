@@ -69,7 +69,7 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
 
   -- The root node of a toy code tree, as a `Node` (so matching against `ResMatch`
   -- never has to unify through `Tree.node`).
-  abbrev toycode_root :
+  abbrev pub toycode_root :
       {t : Tree (Op ⊕ Call) Value} → ToyCode t
       → Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value)
   toycode_root tc_ret = ret ret0v
@@ -79,7 +79,7 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
   toycode_root (tc_call {g = g} {args = args} {t = t0} toyid tc0) =
       op (inr (call (callee_of g) args u8c)) (λ _. t0)
 
-  abbrev toycode_root_eq :
+  abbrev pub toycode_root_eq :
       {t : Tree (Op ⊕ Call) Value} (tc : ToyCode t) → root t ≡ toycode_root tc
   toycode_root_eq tc_ret = root-node (ret ret0v)
   toycode_root_eq (tc_frame {t = t0} tc0) =
@@ -157,7 +157,7 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
   abbrev call_result : Invocation → Concrete
   call_result (call callee args result) = result
 
-  abbrev choose_eq :
+  abbrev pub choose_eq :
       {a a' : Arity} {f : Choice a → Tree (Op ⊕ Call) Value}
       {f' : Choice a' → Tree (Op ⊕ Call) Value}
       → (h : chooseN a f ≡ chooseN a' f')
@@ -174,7 +174,7 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
         to_path_p (λ i. Choice (e i)) q0 in
       λ i. p i (q i))
 
-  abbrev toycode_root_ret :
+  abbrev pub toycode_root_ret :
       {t : Tree (Op ⊕ Call) Value} (tc : ToyCode t) {v : Value}
       → toycode_root tc ≡ retN v → v ≡ ret0v
   toycode_root_ret tc_ret h = sym (ap node_ret_arg h)
@@ -184,7 +184,7 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
   toycode_root_ret (tc_call {g = g} {args = args} {t = t0} toyid tc0) h =
     absurd (omega (ap (node_tag T) h))
 
-  abbrev toycode_root_reserve :
+  abbrev pub toycode_root_reserve :
       {t : Tree (Op ⊕ Call) Value} (tc : ToyCode t) {room : Room}
       {next : Unit {0} → Tree (Op ⊕ Call) Value}
       → toycode_root tc ≡ opN (inl (reserve room)) next
@@ -202,7 +202,7 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
   toycode_root_reserve (tc_call {g = g} {args = args} {t = t0} toyid tc0) h =
     absurd (omega (ap sum_tag (ap node_op h)))
 
-  abbrev toycode_root_choose :
+  abbrev pub toycode_root_choose :
       {t : Tree (Op ⊕ Call) Value} (tc : ToyCode t) {arity : Arity}
       {next : Choice arity → Tree (Op ⊕ Call) Value}
       → toycode_root tc ≡ chooseN arity next
@@ -221,7 +221,7 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
   toycode_root_choose (tc_call {g = g} {args = args} {t = t0} toyid tc0) h =
     absurd (omega (ap (node_tag T) h))
 
-  abbrev toycode_root_call :
+  abbrev pub toycode_root_call :
       {t : Tree (Op ⊕ Call) Value} (tc : ToyCode t)
       {callee : Callee} {args : List Value} {result : Concrete}
       {next : Value → Tree (Op ⊕ Call) Value}
@@ -244,6 +244,30 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
     let e_t : t0 ≡ next ret0v = ap (λ f. f ret0v) e_next in
     (g, toyid, sym (ap (λ c. c.id) e_callee), sym (ap (λ c. c.generic_args) e_callee),
      sym e_res, subst (λ x. ToyCode x) e_t tc0)
+
+  abbrev pub toycode_root_call_eq :
+      {t : Tree (Op ⊕ Call) Value} (tc : ToyCode t)
+      {callee : Callee} {args : List Value} {result : Concrete}
+      {next : Value → Tree (Op ⊕ Call) Value}
+      → toycode_root tc ≡ opN (inr (call callee args result)) next
+      → (g : FunctionId) × ToyId g × (callee.id ≡ g) × (callee.generic_args ≡ [])
+        × (result ≡ u8c) × (t0 : Tree (Op ⊕ Call) Value)
+        × (next ≡ (λ _. t0)) × ToyCode t0
+  toycode_root_call_eq tc_ret h = absurd (omega (ap (node_tag T) h))
+  toycode_root_call_eq (tc_frame {t = t0} tc0) h = absurd (omega (ap (node_tag T) h))
+  toycode_root_call_eq (tc_choose0 {t = t0} tc0) h = absurd (omega (ap (node_tag T) h))
+  toycode_root_call_eq (tc_choose1 {next = next} tcs) h = absurd (omega (ap (node_tag T) h))
+  toycode_root_call_eq (tc_call {g = g} {args = args0} {t = t0} toyid tc0)
+      {callee = callee} {args = args} {result = result} {next = next} h =
+    let e_op : inr (call (callee_of g) args0 u8c) ≡ inr (call callee args result) =
+      ap node_op h in
+    let e_call : call (callee_of g) args0 u8c ≡ call callee args result =
+      ap sum_invocation e_op in
+    let e_callee : callee_of g ≡ callee = ap call_callee e_call in
+    let e_res : u8c ≡ result = ap call_result e_call in
+    let e_next : (λ _. t0) ≡ next = ap node_call_next h in
+    (g, toyid, sym (ap (λ c. c.id) e_callee), sym (ap (λ c. c.generic_args) e_callee),
+     sym e_res, t0, sym e_next, tc0)
 
   abbrev toy_res_of_toycode :
       {p : Program} {w : FunctionId → ℕ} {code : CodeTable}

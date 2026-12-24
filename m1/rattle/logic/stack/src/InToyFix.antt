@@ -1,0 +1,560 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- RQ1 M1: the repaired toy-structure relation `InToyR`.
+--
+-- The original `Toy.InToy` is uninhabitable (`ToyProgram.intoy_uninhabited`): its
+-- `enter_all` quantifies over arbitrary generic arguments, argument lists, and result
+-- types, while a concrete function has one parameter count, one parameter list, and
+-- a prologue wrapper. `InToyR` restricts entry to toy callees (`callee_of g`, empty
+-- generic arguments, u8 result), to an admitted argument family, and compares against
+-- the prologue-aware wrapper `wrap (builds_tables f) (code g args)`. The toy-code
+-- grammar `ToyCodeW` adds the `for_tables` layer (`tw_tables`). For a concrete leaf
+-- program with no tables, `frame` alone is the wrapper; with tables enabled, the
+-- `frame (tablesLayer ...)` wrapper is inhabited too.
+
+mod InToyFix {𝓁} where
+from Prim.Native.Nat use suc, zero, ℕ, ◌≤◌
+from Prim.Native.String use String
+from RattleAssertions.Assertion {𝓁} use Resources, upd, ◌∗◌, ◌⊢◌
+from RattleAssertions.Ghost {𝓁} use Table
+from RattleDenotation.Context use Context, has_type, type_layout
+from RattleDenotation.Denotation use
+    Flow, aborting, and_then, check_result, context_of, denotation, goes_on, or_fault, prologue,
+    reserving, returned_value, run_body, run_function, run_statement, returning
+from RattleDenotation.Expressions use read
+from RattleDenotation.Operations use Call, Invocation, Op, Room, call, for_frame, for_tables,
+    reserve
+from RattleDenotation.Program use Program, enter, tree_for
+from RattleDenotation.Tables use builds_tables
+from RattleIntegers.Integer use pos
+from RattleLanguage.Layout use layout_of
+from RattleLanguage.Syntax use
+    Body, Function, FunctionId, Local, Ty, const_term, constant, local_types, return, seq, skip,
+    type_overflow, u8
+from RattleLanguage.Types use Concrete, a_const, scalar, same_type
+from RattleLanguage.Value use Value
+from RattleStack.ResJudge {𝓁} use CodeTable, Res, ResProof, ResRow, d_ret, d_reserve
+from RattleStack.Toy {𝓁} use
+    K_toy, ToyCode, ToyId, callee_of, call_tree, frame, loop_step, ret0, ret0v, tc_call,
+    tc_choose0, tc_choose1, tc_frame, tc_ret, u8c
+from RattleStack.ToyProgram {𝓁} use leafCode, leafDecls, leafFunction, leafProgram
+from RattleTrees.Node use Choice, choose, fault, fin, op, ret, ◌⊕◌
+from RattleTrees.Proofs.Tree use pure-bind
+from RattleTrees.Tree use Tree, node, pure, ◌>>=◌
+from native.Bool use ltb, ltb-eq-false_iff
+from native.List use get_elem?
+from std.Bool use Bool, cond, false, true, ◌&&◌, ◌||◌
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- Prologue wrapper, inner code, admitted arguments, widened toy grammar.
+
+abbrev tablesLayer : Tree (Op ⊕ Call) Value → Tree (Op ⊕ Call) Value
+tablesLayer t = node (op (inl (reserve for_tables)) (λ _. t))
+
+-- Mirrors `Denotation.prologue f inner = reserving true for_frame
+-- (reserving (builds_tables f) for_tables inner)` after the flag is known.
+abbrev wrap : Bool → Tree (Op ⊕ Call) Value → Tree (Op ⊕ Call) Value
+wrap true t = frame (tablesLayer t)
+wrap false t = frame t
+
+abbrev leafBody : CodeTable
+leafBody _ _ = ret0
+
+-- The old `ToyProgram.leafCode` is exactly the no-tables wrapper around `leafBody`;
+-- the tables wrapper is the tree a `builds_tables = true` leaf has to denote.
+abbrev pub leaf_wrap_false_code :
+    (g : FunctionId) (args : List Value)
+    → wrap false (leafBody g args) ≡ leafCode g args
+leaf_wrap_false_code g args = refl
+
+abbrev pub leaf_wrap_true_code :
+    (g : FunctionId) (args : List Value)
+    → wrap true (leafBody g args) ≡ frame (tablesLayer ret0)
+leaf_wrap_true_code g args = refl
+
+-- The leaf program's functions have no value parameters, so only the empty argument
+-- list is admitted by the concrete entered function; non-empty arguments fault.
+abbrev NilArgs : List Value → Type 0
+NilArgs args = args ≡ []
+
+pub data ToyCodeW : Tree (Op ⊕ Call) Value → Type 0 where
+  tw_ret : ToyCodeW ret0
+  tw_frame : {t : Tree (Op ⊕ Call) Value} → ToyCodeW t → ToyCodeW (frame t)
+  tw_tables : {t : Tree (Op ⊕ Call) Value} → ToyCodeW t → ToyCodeW (tablesLayer t)
+  tw_choose0 : {t : Tree (Op ⊕ Call) Value} → ToyCodeW t → ToyCodeW (loop_step t)
+  tw_choose1 :
+      {next : Choice (fin 1) → Tree (Op ⊕ Call) Value}
+      → ((c : Choice (fin 1)) → ToyCodeW (next c))
+      → ToyCodeW (node (choose (fin 1) next))
+  tw_call :
+      {g : FunctionId} {args : List Value} {t : Tree (Op ⊕ Call) Value}
+      → ToyId g → ToyCodeW t → ToyCodeW (call_tree g args (λ _. t))
+
+abbrev toycode_to_W : {t : Tree (Op ⊕ Call) Value} → ToyCode t → ToyCodeW t
+toycode_to_W tc_ret = tw_ret
+toycode_to_W (tc_frame tc) = tw_frame (toycode_to_W tc)
+toycode_to_W (tc_choose0 tc) = tw_choose0 (toycode_to_W tc)
+toycode_to_W (tc_choose1 tcs) = tw_choose1 (λ c. toycode_to_W (tcs c))
+toycode_to_W (tc_call toyid tc) = tw_call toyid (toycode_to_W tc)
+
+abbrev wrap_code_toy :
+    {t : Tree (Op ⊕ Call) Value} → ToyCodeW t → (b : Bool) → ToyCodeW (wrap b t)
+wrap_code_toy tc true = tw_frame (tw_tables tc)
+wrap_code_toy tc false = tw_frame tc
+
+-- ---- The repaired relation.
+
+-- Fields mirror the original `Toy.InToy`, with the following changes:
+--   * `enter_all` becomes `enter_agree`, scoped to toy callees (`callee_of g`, empty
+--     generic arguments by `callee_of`, result `u8c`), admitted arguments, and the
+--     prologue-aware `wrap (builds_tables f)`.
+--   * `params_zero` records the generic-parameter count is zero (needed so that empty
+--     generic arguments instantiate instead of faulting).
+--   * `code` is the pre-prologue inner code; `code_toy` uses `ToyCodeW`, which includes
+--     the `for_tables` layer so a tables-building function's actual tree is accepted.
+pub record InToyR (p : Program) (code : CodeTable) (Admitted : List Value → Type 0) : Type 0 where
+  pub main_fn : (f : Function) × (p.functions zero ≡ some f)
+  pub functions : (g : FunctionId) → ToyId g → (f : Function) × (p.functions g ≡ some f)
+  pub params_zero :
+      (g : FunctionId) (toyid : ToyId g) (f : Function)
+      → p.functions g ≡ some f → f.generics.parameter_count ≡ zero
+  pub enter_agree :
+      (g : FunctionId) (args : List Value) (toyid : ToyId g)
+      → (f : Function) → p.functions g ≡ some f
+      → Admitted args
+      → enter p (call (callee_of g) args u8c)
+        ≡ wrap (builds_tables f) (code g args)
+  pub code_toy :
+      (g : FunctionId) (args : List Value) → ToyId g → ToyCodeW (code g args)
+  pub no_foreign : (g : FunctionId) → ¬ ToyId g → p.functions g ≡ none
+  pub no_system_calls : (name : String) → p.system_calls name ≡ none
+  pub no_statics : p.statics ≡ []
+
+abbrev pub enter_agreement :
+    {p : Program} {code : CodeTable} {Admitted : List Value → Type 0}
+    → (hin : InToyR p code Admitted)
+    → (g : FunctionId) (args : List Value) (toyid : ToyId g)
+    → (f : Function) → p.functions g ≡ some f → Admitted args
+    → enter p (call (callee_of g) args u8c)
+      ≡ wrap (builds_tables f) (code g args)
+enter_agreement hin g args toyid f hfun hargs =
+  hin.enter_agree g args toyid f hfun hargs
+
+abbrev pub enter_code_toy :
+    {p : Program} {code : CodeTable} {Admitted : List Value → Type 0}
+    → (hin : InToyR p code Admitted)
+    → (g : FunctionId) (args : List Value) (toyid : ToyId g)
+    → (f : Function) → p.functions g ≡ some f → Admitted args
+    → ToyCodeW (enter p (call (callee_of g) args u8c))
+enter_code_toy hin g args toyid f hfun hargs =
+  subst (λ t. ToyCodeW t) (sym (hin.enter_agree g args toyid f hfun hargs))
+    (wrap_code_toy (hin.code_toy g args toyid) (builds_tables f))
+
+-- ---- Basic option injectivity used by the concrete leaves.
+
+abbrev someIs : {A : Type 0} → A → Option A → Type 0
+someIs x (some y) = x ≡ y
+someIs x none = ⊥
+
+abbrev some_inj : {A : Type 0} {x y : A} → some x ≡ some y → x ≡ y
+some_inj {x = x} p = subst (someIs x) p refl
+
+-- ---- Concrete reduction of the leaf denotation (builds_tables = false).
+
+abbrev ctx0 : Context
+ctx0 = record { declarations = leafDecls; environment = [] }
+
+abbrev locals0 : Local → Option Value
+locals0 = get_elem? []
+
+abbrev pub leaf_builds_false : builds_tables leafFunction ≡ false
+leaf_builds_false = refl
+
+abbrev leaf_same : same_type u8c u8c ≡ true
+leaf_same = refl
+
+abbrev leaf_ctx : context_of leafDecls leafFunction [] ≡ some ctx0
+leaf_ctx = refl
+
+abbrev leaf_goes : goes_on ctx0 leafFunction [] u8c ≡ true
+leaf_goes = refl
+
+abbrev leaf_check : check_result ctx0 leafFunction u8c ≡ some tt
+leaf_check = refl
+
+abbrev leaf_has : has_type ctx0 ret0v (Ty.int u8) ≡ true
+leaf_has = refl
+
+abbrev leaf_read : read ctx0 locals0 (constant (Ty.int u8) zero) ≡ some ret0v
+leaf_read = refl
+
+abbrev leaf_run_body :
+    run_body ctx0 (local_types leafFunction) leafFunction.body locals0
+      ≡ pure (returning ret0v)
+leaf_run_body =
+  pure-bind (returning ret0v) (and_then (run_body ctx0 (local_types leafFunction) skip))
+
+abbrev leaf_run_function : run_function ctx0 leafFunction [] ≡ ret0
+leaf_run_function =
+  let h1 : (pure locals0 >>= λ (l : Local → Option Value).
+      run_body ctx0 (local_types leafFunction) leafFunction.body l
+        >>= λ (flow : Flow). or_fault (returned_value ctx0 leafFunction.result flow))
+      ≡ run_body ctx0 (local_types leafFunction) leafFunction.body locals0
+        >>= λ (flow : Flow). or_fault (returned_value ctx0 leafFunction.result flow) =
+    pure-bind locals0 (λ (l : Local → Option Value).
+      run_body ctx0 (local_types leafFunction) leafFunction.body l
+        >>= λ (flow : Flow). or_fault (returned_value ctx0 leafFunction.result flow)) in
+  let h2 : (run_body ctx0 (local_types leafFunction) leafFunction.body locals0
+        >>= λ (flow : Flow). or_fault (returned_value ctx0 leafFunction.result flow))
+      ≡ (pure (returning ret0v) >>= λ (flow : Flow).
+        or_fault (returned_value ctx0 leafFunction.result flow)) =
+    ap (λ t. t >>= λ (flow : Flow). or_fault (returned_value ctx0 leafFunction.result flow))
+      leaf_run_body in
+  let h3 : (pure (returning ret0v) >>= λ (flow : Flow).
+        or_fault (returned_value ctx0 leafFunction.result flow))
+      ≡ or_fault (returned_value ctx0 leafFunction.result (returning ret0v)) =
+    pure-bind (returning ret0v) (λ (flow : Flow).
+      or_fault (returned_value ctx0 leafFunction.result flow)) in
+  h1 ∙ h2 ∙ h3
+
+abbrev leafK : Context → Tree (Op ⊕ Call) Value
+leafK context =
+  cond (goes_on context leafFunction [] u8c)
+    (or_fault (check_result context leafFunction u8c)
+      >>= λ _. run_function context leafFunction [])
+    (aborting type_overflow)
+
+abbrev leafInner : Tree (Op ⊕ Call) Value
+leafInner = or_fault (context_of leafDecls leafFunction []) >>= leafK
+
+abbrev leaf_inner_eq : leafInner ≡ ret0
+leaf_inner_eq =
+  let h1 : (pure ctx0 >>= leafK) ≡ leafK ctx0 = pure-bind ctx0 leafK in
+  let h2 : leafK ctx0
+      ≡ (or_fault (check_result ctx0 leafFunction u8c)
+          >>= λ (_ : Unit {0}). run_function ctx0 leafFunction []) = refl in
+  let h3 : (or_fault (check_result ctx0 leafFunction u8c)
+          >>= λ (_ : Unit {0}). run_function ctx0 leafFunction [])
+      ≡ (pure tt >>= λ (_ : Unit {0}). run_function ctx0 leafFunction []) = refl in
+  let h4 : (pure tt >>= λ (_ : Unit {0}). run_function ctx0 leafFunction [])
+      ≡ run_function ctx0 leafFunction [] =
+    pure-bind tt (λ (_ : Unit {0}). run_function ctx0 leafFunction []) in
+  h1 ∙ h2 ∙ h3 ∙ h4 ∙ leaf_run_function
+
+abbrev pub leaf_denotation_nil :
+    denotation leafDecls leafFunction [] [] u8c ≡ frame ret0
+leaf_denotation_nil = ap frame leaf_inner_eq
+
+abbrev leaf_fun : (g : FunctionId) → ToyId g
+    → leafProgram.functions g ≡ some leafFunction
+leaf_fun g toyid =
+  elim toyid [
+  | inl e ↦ subst (λ x. leafProgram.functions x ≡ some leafFunction) (sym e) refl
+  | inr rest ↦
+    elim rest [
+    | inl e ↦ subst (λ x. leafProgram.functions x ≡ some leafFunction) (sym e) refl
+    | inr rest2 ↦
+      elim rest2 [
+      | inl e ↦ subst (λ x. leafProgram.functions x ≡ some leafFunction) (sym e) refl
+      | inr rest3 ↦
+        elim rest3 [
+        | inl e ↦ subst (λ x. leafProgram.functions x ≡ some leafFunction) (sym e) refl
+        | inr rest4 ↦
+          elim rest4 [
+          | inl e ↦ subst (λ x. leafProgram.functions x ≡ some leafFunction) (sym e) refl
+          | inr e ↦ subst (λ x. leafProgram.functions x ≡ some leafFunction) (sym e) refl
+          ]
+        ]
+      ]
+    ]
+  ]
+
+abbrev pub leaf_enter_nil :
+    (g : FunctionId) → ToyId g
+    → enter leafProgram (call (callee_of g) [] u8c) ≡ frame ret0
+leaf_enter_nil g toyid =
+  let hf : leafProgram.functions g ≡ some leafFunction = leaf_fun g toyid in
+  let h1 : enter leafProgram (call (callee_of g) [] u8c)
+      ≡ denotation leafDecls leafFunction [] [] u8c =
+    ap (λ o. tree_for leafProgram o (call (callee_of g) [] u8c)) hf in
+  h1 ∙ leaf_denotation_nil
+
+abbrev leaf_params_zero :
+    (g : FunctionId) (toyid : ToyId g) (f : Function)
+    → leafProgram.functions g ≡ some f → f.generics.parameter_count ≡ zero
+leaf_params_zero g toyid f hfun =
+  let e : leafFunction ≡ f = some_inj (sym (leaf_fun g toyid) ∙ hfun) in
+  subst (λ x. x.generics.parameter_count ≡ zero) e refl
+
+abbrev leaf_enter_agree :
+    (g : FunctionId) (args : List Value) (toyid : ToyId g)
+    → (f : Function) → leafProgram.functions g ≡ some f
+    → NilArgs args
+    → enter leafProgram (call (callee_of g) args u8c)
+      ≡ wrap (builds_tables f) (leafBody g args)
+leaf_enter_agree g args toyid f hfun hargs =
+  let e : leafFunction ≡ f = some_inj (sym (leaf_fun g toyid) ∙ hfun) in
+  let hb : builds_tables f ≡ false =
+    subst (λ x. builds_tables x ≡ false) e leaf_builds_false in
+  ap (λ a. enter leafProgram (call (callee_of g) a u8c)) hargs
+    ∙ leaf_enter_nil g toyid
+    ∙ sym (ap (λ b. wrap b (leafBody g args)) hb)
+
+abbrev toy_or_ge6 : (g : ℕ) → ToyId g ⊎ (6 ≤ g)
+toy_or_ge6 zero = inl (inl refl)
+toy_or_ge6 (suc zero) = inl (inr (inl refl))
+toy_or_ge6 (suc (suc zero)) = inl (inr (inr (inl refl)))
+toy_or_ge6 (suc (suc (suc zero))) = inl (inr (inr (inr (inl refl))))
+toy_or_ge6 (suc (suc (suc (suc zero)))) = inl (inr (inr (inr (inr (inl refl)))))
+toy_or_ge6 (suc (suc (suc (suc (suc zero))))) = inl (inr (inr (inr (inr (inr refl)))))
+toy_or_ge6 (suc (suc (suc (suc (suc (suc k)))))) = inr (omega)
+
+abbrev ltb_false_of_not_toy : (g : ℕ) → ¬ ToyId g → ltb g 6 ≡ false
+ltb_false_of_not_toy g neg =
+  let ge : 6 ≤ g = elim (toy_or_ge6 g) [
+    | inl t ↦ absurd (neg t)
+    | inr h ↦ h
+  ] in
+  (ltb-eq-false_iff g 6).1 ge
+
+abbrev leaf_no_foreign :
+    (g : FunctionId) → ¬ ToyId g → leafProgram.functions g ≡ none
+leaf_no_foreign g neg =
+  ap (λ b. cond b (some leafFunction) none) (ltb_false_of_not_toy g neg)
+
+abbrev pub leafInToy : InToyR leafProgram leafBody NilArgs
+leafInToy = record {
+  main_fn = (leafFunction, leaf_fun zero (inl refl));
+  functions = λ g toyid. (leafFunction, leaf_fun g toyid);
+  params_zero = leaf_params_zero;
+  enter_agree = leaf_enter_agree;
+  code_toy = λ g args toyid. tw_ret;
+  no_foreign = leaf_no_foreign;
+  no_system_calls = λ _. refl;
+  no_statics = refl;
+}
+
+-- ---- Concrete reduction of a leaf that builds tables (builds_tables = true).
+
+abbrev leafFunctionT : Function
+leafFunctionT = record {
+  generics = record { parameter_count = zero; terms = [ const_term zero ] };
+  parameters = [];
+  result = Ty.int u8;
+  variables = [];
+  body = seq (return (constant (Ty.int u8) zero)) skip;
+}
+
+abbrev leafProgramT : Program
+leafProgramT = record {
+  declarations = leafDecls;
+  functions = λ g. cond (ltb g 6) (some leafFunctionT) none;
+  statics = [];
+  system_calls = λ _. none;
+  foreign = λ _ _ _. node fault;
+}
+
+abbrev ctxT : Context
+ctxT = record { declarations = leafDecls; environment = [ some (a_const zero) ] }
+
+abbrev pub leaf_builds_true : builds_tables leafFunctionT ≡ true
+leaf_builds_true = refl
+
+abbrev leaf_ctx_t : context_of leafDecls leafFunctionT [] ≡ some ctxT
+leaf_ctx_t = refl
+
+abbrev leafK_T : Context → Tree (Op ⊕ Call) Value
+leafK_T context =
+  cond (goes_on context leafFunctionT [] u8c)
+    (or_fault (check_result context leafFunctionT u8c)
+      >>= λ _. run_function context leafFunctionT [])
+    (aborting type_overflow)
+
+abbrev leafInnerT : Tree (Op ⊕ Call) Value
+leafInnerT = or_fault (context_of leafDecls leafFunctionT []) >>= leafK_T
+
+abbrev leaf_run_body_t :
+    run_body ctxT (local_types leafFunctionT) leafFunctionT.body locals0
+      ≡ pure (returning ret0v)
+leaf_run_body_t =
+  pure-bind (returning ret0v)
+    (and_then (run_body ctxT (local_types leafFunctionT) skip))
+
+abbrev leaf_run_function_t : run_function ctxT leafFunctionT [] ≡ ret0
+leaf_run_function_t =
+  let h1 : (pure locals0 >>= λ (l : Local → Option Value).
+      run_body ctxT (local_types leafFunctionT) leafFunctionT.body l
+        >>= λ (flow : Flow). or_fault (returned_value ctxT leafFunctionT.result flow))
+      ≡ run_body ctxT (local_types leafFunctionT) leafFunctionT.body locals0
+        >>= λ (flow : Flow). or_fault (returned_value ctxT leafFunctionT.result flow) =
+    pure-bind locals0 (λ (l : Local → Option Value).
+      run_body ctxT (local_types leafFunctionT) leafFunctionT.body l
+        >>= λ (flow : Flow). or_fault (returned_value ctxT leafFunctionT.result flow)) in
+  let h2 : (run_body ctxT (local_types leafFunctionT) leafFunctionT.body locals0
+        >>= λ (flow : Flow). or_fault (returned_value ctxT leafFunctionT.result flow))
+      ≡ (pure (returning ret0v) >>= λ (flow : Flow).
+        or_fault (returned_value ctxT leafFunctionT.result flow)) =
+    ap (λ t. t >>= λ (flow : Flow). or_fault (returned_value ctxT leafFunctionT.result flow))
+      leaf_run_body_t in
+  let h3 : (pure (returning ret0v) >>= λ (flow : Flow).
+        or_fault (returned_value ctxT leafFunctionT.result flow))
+      ≡ or_fault (returned_value ctxT leafFunctionT.result (returning ret0v)) =
+    pure-bind (returning ret0v) (λ (flow : Flow).
+      or_fault (returned_value ctxT leafFunctionT.result flow)) in
+  h1 ∙ h2 ∙ h3
+
+abbrev leaf_inner_t_eq : leafInnerT ≡ ret0
+leaf_inner_t_eq =
+  let h1 : (pure ctxT >>= leafK_T) ≡ leafK_T ctxT = pure-bind ctxT leafK_T in
+  let h2 : leafK_T ctxT
+      ≡ (or_fault (check_result ctxT leafFunctionT u8c)
+          >>= λ (_ : Unit {0}). run_function ctxT leafFunctionT []) = refl in
+  let h3 : (or_fault (check_result ctxT leafFunctionT u8c)
+          >>= λ (_ : Unit {0}). run_function ctxT leafFunctionT [])
+      ≡ (pure tt >>= λ (_ : Unit {0}). run_function ctxT leafFunctionT []) = refl in
+  let h4 : (pure tt >>= λ (_ : Unit {0}). run_function ctxT leafFunctionT [])
+      ≡ run_function ctxT leafFunctionT [] =
+    pure-bind tt (λ (_ : Unit {0}). run_function ctxT leafFunctionT []) in
+  h1 ∙ h2 ∙ h3 ∙ h4 ∙ leaf_run_function_t
+
+abbrev pub leaf_denotation_tables :
+    denotation leafDecls leafFunctionT [] [] u8c ≡ frame (tablesLayer ret0)
+leaf_denotation_tables = ap (λ z. frame (tablesLayer z)) leaf_inner_t_eq
+
+abbrev leaf_fun_t : (g : FunctionId) → ToyId g
+    → leafProgramT.functions g ≡ some leafFunctionT
+leaf_fun_t g toyid =
+  elim toyid [
+  | inl e ↦ subst (λ x. leafProgramT.functions x ≡ some leafFunctionT) (sym e) refl
+  | inr rest ↦
+    elim rest [
+    | inl e ↦ subst (λ x. leafProgramT.functions x ≡ some leafFunctionT) (sym e) refl
+    | inr rest2 ↦
+      elim rest2 [
+      | inl e ↦ subst (λ x. leafProgramT.functions x ≡ some leafFunctionT) (sym e) refl
+      | inr rest3 ↦
+        elim rest3 [
+        | inl e ↦ subst (λ x. leafProgramT.functions x ≡ some leafFunctionT) (sym e) refl
+        | inr rest4 ↦
+          elim rest4 [
+          | inl e ↦ subst (λ x. leafProgramT.functions x ≡ some leafFunctionT) (sym e) refl
+          | inr e ↦ subst (λ x. leafProgramT.functions x ≡ some leafFunctionT) (sym e) refl
+          ]
+        ]
+      ]
+    ]
+  ]
+
+abbrev pub leaf_enter_tables :
+    (g : FunctionId) → ToyId g
+    → enter leafProgramT (call (callee_of g) [] u8c) ≡ frame (tablesLayer ret0)
+leaf_enter_tables g toyid =
+  let hf : leafProgramT.functions g ≡ some leafFunctionT = leaf_fun_t g toyid in
+  let h1 : enter leafProgramT (call (callee_of g) [] u8c)
+      ≡ denotation leafDecls leafFunctionT [] [] u8c =
+    ap (λ o. tree_for leafProgramT o (call (callee_of g) [] u8c)) hf in
+  h1 ∙ leaf_denotation_tables
+
+abbrev leaf_params_zero_t :
+    (g : FunctionId) (toyid : ToyId g) (f : Function)
+    → leafProgramT.functions g ≡ some f → f.generics.parameter_count ≡ zero
+leaf_params_zero_t g toyid f hfun =
+  let e : leafFunctionT ≡ f = some_inj (sym (leaf_fun_t g toyid) ∙ hfun) in
+  subst (λ x. x.generics.parameter_count ≡ zero) e refl
+
+abbrev leaf_enter_agree_t :
+    (g : FunctionId) (args : List Value) (toyid : ToyId g)
+    → (f : Function) → leafProgramT.functions g ≡ some f
+    → NilArgs args
+    → enter leafProgramT (call (callee_of g) args u8c)
+      ≡ wrap (builds_tables f) (leafBody g args)
+leaf_enter_agree_t g args toyid f hfun hargs =
+  let e : leafFunctionT ≡ f = some_inj (sym (leaf_fun_t g toyid) ∙ hfun) in
+  let hb : builds_tables f ≡ true =
+    subst (λ x. builds_tables x ≡ true) e leaf_builds_true in
+  ap (λ a. enter leafProgramT (call (callee_of g) a u8c)) hargs
+    ∙ leaf_enter_tables g toyid
+    ∙ sym (ap (λ b. wrap b (leafBody g args)) hb)
+
+abbrev leaf_no_foreign_t :
+    (g : FunctionId) → ¬ ToyId g → leafProgramT.functions g ≡ none
+leaf_no_foreign_t g neg =
+  ap (λ b. cond b (some leafFunctionT) none) (ltb_false_of_not_toy g neg)
+
+abbrev pub leafInToyTables : InToyR leafProgramT leafBody NilArgs
+leafInToyTables = record {
+  main_fn = (leafFunctionT, leaf_fun_t zero (inl refl));
+  functions = λ g toyid. (leafFunctionT, leaf_fun_t g toyid);
+  params_zero = leaf_params_zero_t;
+  enter_agree = leaf_enter_agree_t;
+  code_toy = λ g args toyid. tw_ret;
+  no_foreign = leaf_no_foreign_t;
+  no_system_calls = λ _. refl;
+  no_statics = refl;
+}
+
+-- ---- Wrapper-aware `Res` derivation and a concrete `ResProof` for the leaf code.
+
+abbrev zero_w : FunctionId → ℕ
+zero_w _ = zero
+
+mod _ ⦃R : Resources⦄ (T : Table ℕ) where
+
+  -- A wrap layer is one `d_reserve for_frame` and, when tables are built, one
+  -- `d_reserve for_tables` inside it. `d_reserve` accepts any `Room` and leaves the
+  -- allowance unchanged.
+  abbrev pub wrap_res :
+      {w : FunctionId → ℕ} {code : CodeTable} {g : FunctionId} {n : ℕ}
+      → (t : Tree (Op ⊕ Call) Value) (b : Bool)
+      → Res T w code g n t → Res T w code g n (wrap b t)
+  wrap_res {w = w} {code = code} {g = g} {n = n} t true r =
+    d_reserve {g = g} n for_frame (λ _. tablesLayer t)
+      (d_reserve {g = g} n for_tables (λ _. t) r)
+  wrap_res {w = w} {code = code} {g = g} {n = n} t false r =
+    d_reserve {g = g} n for_frame (λ _. t) r
+
+  abbrev leaf_row :
+      (args : List Value) (h : NilArgs args) → ResRow T zero_w leafBody zero args
+  leaf_row args h = record {
+    need = zero;
+    body = λ n hn. d_ret {g = zero} n ret0v;
+  }
+
+  abbrev pub leafResProof : (B : ℕ) → ResProof T zero_w leafBody K_toy NilArgs B
+  leafResProof B = record {
+    entry_le = omega;
+    row = leaf_row;
+    entry_need = λ args h. omega;
+  }
+
+  abbrev pub leaf_wrapped_res :
+      (g : FunctionId) (args : List Value) (toyid : ToyId g)
+      → (f : Function) → leafProgram.functions g ≡ some f
+      → NilArgs args
+      → Res T zero_w leafBody g zero (enter leafProgram (call (callee_of g) args u8c))
+  leaf_wrapped_res g args toyid f hfun hargs =
+    let r0 : Res T zero_w leafBody g zero (leafBody g args) =
+      d_ret {g = g} zero ret0v in
+    let r1 : Res T zero_w leafBody g zero
+        (wrap (builds_tables f) (leafBody g args)) =
+      wrap_res (leafBody g args) (builds_tables f) r0 in
+    subst (λ t. Res T zero_w leafBody g zero t)
+      (sym (leaf_enter_agree g args toyid f hfun hargs)) r1
+
+  abbrev pub leaf_wrapped_res_tables :
+      (g : FunctionId) (args : List Value) (toyid : ToyId g)
+      → (f : Function) → leafProgramT.functions g ≡ some f
+      → NilArgs args
+      → Res T zero_w leafBody g zero (enter leafProgramT (call (callee_of g) args u8c))
+  leaf_wrapped_res_tables g args toyid f hfun hargs =
+    let r0 : Res T zero_w leafBody g zero (leafBody g args) =
+      d_ret {g = g} zero ret0v in
+    let r1 : Res T zero_w leafBody g zero
+        (wrap (builds_tables f) (leafBody g args)) =
+      wrap_res (leafBody g args) (builds_tables f) r0 in
+    subst (λ t. Res T zero_w leafBody g zero t)
+      (sym (leaf_enter_agree_t g args toyid f hfun hargs)) r1
