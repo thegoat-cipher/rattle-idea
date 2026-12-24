@@ -22,4 +22,5 @@ pub mod Theorem1Closed
 pub mod Theorem1L3
 pub mod Toy
 pub mod ToyProgram
+pub mod Vacuity
 pub mod Witness
