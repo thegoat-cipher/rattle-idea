@@ -5,7 +5,11 @@ This is a **design-stage M1 partial manifest, not a generated build output.** It
 toy AnTT library in [`m1/rattle/logic/stack/`](m1/rattle/logic/stack/) checks and what it
 assumes. It does **not** claim that the real RQ1 theorem, handshake, runtime preamble,
 certificate checker, `IsBuiltFrom_φ`, or E1–E10 harness exist or are proved; those are listed
-as obligations. M1 is not green — see [`m1-status.md`](m1-status.md).
+as obligations. M1 is not green — see [`m1-status.md`](m1-status.md). Refreshed 2026-12-24
+for the round-3 457-declaration check; all four previously-draft layers (`Term`, `Witness` +
+`Theorem1`, the `Allow` pile with split/rejoin, and the L2 additions) are merged into the main
+library in commit `5d4a10b` (`research/merge-round3-2026-12-24.md`). The `research/drafts/`
+files remain as historical isolated-check snapshots only.
 
 The real `STACK-BOUNDED.json` (P3.5) is generated from a build, the checker verdict and the
 symbolic proof manifest, with a `manifest_version: 1` schema and byte-identical rebuilds.
@@ -18,7 +22,8 @@ reuse them; `null` means "not produced at M1".
 
 ```yaml
 manifest_version: 0                 # design-stage partial; not the §11 version-1 build output
-stage: M1-toy-partial-round1
+stage: M1-toy-partial-round3
+reconciled: "2026-12-24"
 generated: false
 rattle_commit: "3237c14"
 antt_library: m1/rattle/logic/stack  # copied unchanged from rattle/logic/stack at 3237c14
@@ -30,12 +35,18 @@ build:
   features: null
   whole_program: null
   config_hash: null
-  runtime_config: null              # proposed fields only; see runtime_config_obligations
+  runtime_config: null              # proposed fields only; source-level unbuilt edits noted below
   antt_check:
-    command: "antt.exe check --arena-nodes 33554432 --memory-limit 32GiB --no-cache -j 1 logic\\stack\\src"
-    result: "RattleStack: 6 modules, 220 declarations admitted, 0 rejected, 0 holes; 137 dependency modules elaborated (round 1; round 0 was 180)"
+    command: "antt.exe check --arena-nodes 33554432 --memory-limit 8GiB --no-cache -j 1 logic\\stack\\src"
+    result: "RattleStack: 9 modules, 457 declarations admitted, 0 rejected, 0 holes; 180 dependency modules elaborated (round 3; round 2 was 279, round 1 220, round 0 180)"
     exit_code: 0
-    per_module_admitted: {Allow: 2, Check: 81, Lib: 0, ResJudge: 4, StackMachine: 56, Toy: 77}
+    per_module_admitted: {Allow: 6, Check: 111, Lib: 0, ResJudge: 4, StackMachine: 72, Toy: 124, Term: 70, Theorem1: 13, Witness: 57}
+    merged_round3: "commit 5d4a10b: Term.antt (70), Witness.antt (57) + Theorem1.antt (13), Allow pile + Top/allow_split/allow_rejoin (2 -> 6), L2 additions (Check +30 -> 111, Toy +4 -> 124), split d_call.spend consumed by ResCtx/step_match_enter; dependency modules 137 -> 180"
+  pre_merge_isolated_checks:
+    Term.antt: "70 declarations; isolated copy at 349 declarations (279 + 70; 7 modules)"
+    Witness_plus_Theorem1: "57 + 13 declarations; isolated copy at 349 declarations (279 + 57 + 13; 8 modules)"
+    Allow_pile: "221 declarations on the round-1 tree (Allow.antt 3; historical isolated check)"
+    L2_additions: "Check +30 (111), Toy +4 (124) -> 313 declarations in an isolated copy (now merged at 457)"
 
 binary: null                        # no executable, no ELF, no hashes
 
@@ -82,12 +93,12 @@ certificate:
   certificate_hash: null
   per_function_entries: null        # no real certificate entries at M1
   proved_rejections: ["N1_rejected", "drop_rejected", "jump_probe_rejected_d", "jump_probe_rejected", "jump_valid_rejected", "jump_valid_rejected_all", "no_gaps_desc", "no_P0_at_64", "no_P2_at_96", "no_P0_at_95", "no_P1_at_111", "no_P3_at_103", "no_P2_x1_at_96"]  # jump_probe_rejected(_d) at ProbeWitness level; jump_valid_rejected(_all) at Valid level; no_gaps_desc is the descending-probe negative; no_* are stored N2/below-threshold negatives
-  proved_properties: ["target_closure", "not_in_5_4", "valid_sound", "fixtValid", "root_step_calls", "entry_le_is_root_guard", "used_eq_step"]  # fixtValid is the positive probed-sub Valid fixture; root/used_eq are the round-1 credit layer; HasRes is a type, not a proof
+  proved_properties: ["target_closure", "not_in_5_4", "valid_sound", "fixtValid", "root_step_calls", "entry_le_is_root_guard", "used_eq_step", "step_match", "run_match", "no_calls_fault", "no_stack_fault", "no_stack_abort", "keep_no_faults", "has_res_no_faults", "pages_covered", "probe_pages_covered", "valid_sound_strong", "keep_no_faults_with_valid"]  # fixtValid is the positive probed-sub Valid fixture; root/used_eq are the round-1 credit layer; round-2 match layer and round-3 L2 additions are in the main library; valid_sound_faulted_run is a counterexample theorem; HasRes is a type, not a proof
   indirect_sites: null
   probe_sites: null
   tls_sites: null
   dynamic_stack_sites: null
-  status: "toy Instr/Cert/Valid, Valid-level branch-jump rejection (jump_valid_rejected_all), positive probed-sub Valid fixture (fixtValid), ToyState/ToyRun/NoCallFault and valid_sound proved; valid_sound does not yet connect to Keep_B; no stored N2/below-threshold fixture"
+  status: "toy Instr/Cert/Valid, Valid-level branch-jump rejection (jump_valid_rejected_all), positive probed-sub Valid fixture (fixtValid), ToyState/ToyRun/NoCallFault, valid_sound and round-3 merged L2 additions (frame-relative pages_covered/probe_pages_covered, Gaps_boundary_at_8193, valid_sound_strong, valid_sound_faulted_run counterexample, bridge interface lemmas keep_B_no_stack_fault/keep_B_no_stack_abort/keep_no_faults_with_valid/keep_faults_of_res_and_valid) proved; stored N2/below-threshold negatives proved; valid_sound/valid_sound_strong still do not connect to Keep_B; absolute-page PageGapsOK/pages_covered_abs open; the bridge lemmas carry an unused Valid premise"
 
 proof:
   stack_judgment: toy_partial      # not symbolic_proved; no ⊢_res^w p : K@B theorem
@@ -97,8 +108,8 @@ proof:
   trusted_base_manifest_sha256: null
   side_condition_hash: null         # no serialized Side record or hash
   side_conditions_ok: null
-  side_condition_scope: "toy: explicit ℕ ≤ premises on P0–P3, discharged by omega; threshold necessity proved for P0/P1/P3 and P2 per-call P2_need + conditional P2_threshold_args (unconditional P2 threshold is a ResProof.args design limitation); no ∀ x ⊨ requires. Side(φ,B,params(x)) yet"
-  status: "project_step, project_run (local ErasedRun shape, no fairness/goal transfer yet), P0–P3 positives (universal over ToyArgs), P0/P1/P3 threshold necessity, universal P2_threshold (8256), stored N2/below-threshold negatives, no_gaps_desc, root-credit lemmas, used_eq invariant, jump_valid_rejected(_all), fixtValid and valid_sound proved; HasRes is a checked type with O1–O7; has_res, InToy/toy Program, ResMatch/step_match/run_match, termination/fuel, ending/MayEndAs, the RunB first-move wrapper and Theorem 1 remain"
+  side_condition_scope: "toy: explicit ℕ ≤ premises on P0–P3, discharged by omega; threshold necessity proved for P0/P1/P3 and P2 per-call P2_need + per-x P2_threshold_args + universal P2_threshold at 8256 (round 1); no ∀ x ⊨ requires. Side(φ,B,params(x)) yet"
+  status: "project_step, project_run (local ErasedRun shape, no fairness/goal transfer yet), P0–P3 positives (universal over ToyArgs), P0/P1/P3 threshold necessity, universal P2_threshold (8256), stored N2/below-threshold negatives, no_gaps_desc, root-credit lemmas, used_eq invariant, jump_valid_rejected(_all), fixtValid and valid_sound proved; round 2: InToy, ResMatch/ResCtx/LiveMatch/MatchState, step_match for all seven StackStep constructors, stepB_match, run_match, no_calls_fault, no_stack_fault, no_stack_abort, keep_no_faults, HasResNoFaults, has_res_no_faults; round 3: Term.antt (fuel/first-actual-move/ending layer), Witness.antt (first-actions §2 witness), Theorem1.antt (restricted Theorem 1 statement with named L2/L3 model lemmas and HasRes hypothesis), Allow pile + Top/allow_split/allow_rejoin, split d_call.spend consumed by ResCtx/step_match_enter, L2 additions; HasRes is a checked type with O1–O7 but has_res (O2/O5/O6/O7), the Keep_B step repertoire/projection direction, and full RQ1 Theorem 1 remain; no concrete Resources/Table instance"
 
 calls:
   syscall_table_sha256: null
@@ -107,17 +118,17 @@ calls:
   handshake_calls: ["sysinfo", "getrlimit", "rt_sigprocmask(arg0=3)", "rt_sigaction", "exit_group"]
   new_syscalls: []
   seccomp_notes: null
-  status: "not applicable to the toy; handshake proposal fields below are not implemented"
+  status: "not applicable to the toy; handshake proposal fields below are not proved; source-level unbuilt edits exist only in D:\\rq1-work\\runtime-handshake"
 
 residual_channels:
   - kind: stack_overflow
     status: OPEN_PENDING_HAS_RES
     blocks_progress: pending_has_res
-    note: "Keep_B forbids StackFault and halted (aborted stack_overflow) for the toy, but nothing yet derives Keep_B from ResProof; valid_sound proved for toy L2 but does not connect to Keep_B; HasRes is a checked type with O1-O7, has_res not proved; root credit and used_eq checked in round 1; project_run produces a local ErasedRun (no fairness/goal transfer); real system obligation"
+    note: "Keep_B forbids StackFault and halted (aborted stack_overflow) for the toy; round 2's InToy + ResMatch/step_match/run_match gives has_res_no_faults : InToy p code -> ResProof ... -> RequiresToy inv -> RunB -> Runs_B -> NoStackFault r × NoStackAbort r (first two conjuncts of Keep_B); round 3 merges Term.antt (run_terminates/ends_exists/first_actual/ending lemmas, but RootFuel is a separate certificate not tied to ResProof, ToyRes not mechanized, no rootfuel_P2) and Witness.antt (witness conditional on Starts_B/henter). HasRes itself is unproved (O2 K_toy content/return value, O5 fuel tied to ResProof, O6 ending classification/MayEndAs, O7 assembly); valid_sound/valid_sound_strong do not connect to Keep_B; project_run produces a local ErasedRun (no fairness/goal transfer); no concrete Resources/Table instance; real system obligation"
   - kind: heap_overflow
     status: OPEN
     blocks_progress: true
-    note: "P3.2; toy code tables contain no heap operations; no mechanized InToy excludes it for real programs"
+    note: "P3.2; toy code tables contain no heap operations; InToy.no_system_calls and ToyCode exclude toy-level heap operators but no real-program relation is mechanized"
   - kind: table_overflow
     status: OPEN
     blocks_progress: true
@@ -141,7 +152,8 @@ residual_channels:
 
 handshake:
   mechanism: claimed_room_check_after_claim_stack_before_main
-  status: proposed_not_implemented_not_proved
+  status: proposed_not_proved
+  implementation_note: "source-level edits in D:\\rq1-work\\runtime-handshake (added RuntimeConfig.main_stack_budget/main_runtime_reserve, check_room after claim_stack, H_FAIL=125, CLI flag --main-stack-budget default 8 MiB); unbuilt and unproved; runtime proof scripts stale"
   min_claimed_room_expr: "B_root + E_rt + E_sig"
   B_root: "RuntimeConfig.main_stack_budget"
   E_rt: "RuntimeConfig.main_runtime_reserve"
@@ -162,9 +174,13 @@ reproduce: null                     # no build/reproduction artifact at M1
 
 ## Checked in the toy (exact declarations)
 
-All files are in [`m1/rattle/logic/stack/src/`](m1/rattle/logic/stack/src/) and all
-declarations typecheck in `RattleStack` with no axioms. "Defined" means the type/value is
-present without a soundness theorem; "proved" means a total AnTT proof exists.
+All nine `.antt` files are in [`m1/rattle/logic/stack/src/`](m1/rattle/logic/stack/src/) and
+all declarations typecheck in `RattleStack` with no axioms at **457 declarations** (`Allow` 6,
+`Check` 111, `Lib` 0, `ResJudge` 4, `StackMachine` 72, `Toy` 124, `Term` 70, `Theorem1` 13,
+`Witness` 57; 180 dependency modules). "Defined" means the type/value is present without a
+soundness theorem; "proved" means a total AnTT proof exists. The 2026-12-23 isolated-check
+drafts (`Term` 349 = 279 + 70; `Witness`+`Theorem1` 349 = 279 + 57 + 13; `Allow` 221 on the
+round-1 tree; L2 313 = 279 + 30 + 4) are now merged; see the round-3 merge table below.
 
 ### `StackMachine.antt`
 
@@ -186,17 +202,27 @@ present without a soundness theorem; "proved" means a total AnTT proof exists.
 - Proved: `some_inj`, `no_none_some`, `transport`, **`project_step`**, **`project_run`**,
   **`project_run_of_runs`** (from `RunB`/`Runs_B` + `NoStackFault` to `ErasedRun p`), and the
   round-1 root/credit lemmas. Honest limit: local state/step shape only — no fairness or goal
-  transfer into `Keep_B` or `RattleMachine.Fairness.Run`/`Terminates` yet.
+  transfer into `Keep_B` or `RattleMachine.Fairness.Run`/`Terminates` yet. The `StepBy`
+  cases missing from `StackStep` (`performs`, `violates`, `calls_platform`,
+  `misuses_platform`, `cleans_up`, `wakes_up`, stack sites) remain the step-repertoire/
+  projection-direction gap.
 
-### `Allow.antt`
+### `Allow.antt` (6 declarations)
 
-- Defined: `Allow` (`Allow T n = variable T 0 whole n`), section over `{R : Resources}` and
-  `(T : Table ℕ)`.
-- Proved: `allow_spend : (T) {m w} → w ≤ m → Allow T m ⊢ upd (Allow T (m - w))`.
-- Caveat (audit H1): `allow_spend` is built from the unconditional `Ghost.change`, so the
-  `w ≤ m` premise is a wrapper, not a constraint enforced by the ghost algebra; no *named*
-  restore entailment exists, but a client can derive one. Recorded open.
-- No concrete `Resources`/`Table` instance is built.
+- Defined: `Allow T n = each_below n (λ i. variable T i whole zero)` (a pile of `n` whole
+  cells); section over `{R : Resources}` and `(T : Table ℕ)`; private `drop_cells`; `Top T k
+  w = each_below w (λ j. variable T (k + j) whole zero)`.
+- Proved: `allow_spend : (T) {m w} → w ≤ m → Allow T m ⊢ upd (Allow T (m - w))` (weakening
+  the pile, no `Ghost.change`; `drop_cells` consumes `w ≤ m` structurally);
+  `allow_split : w ≤ m → Allow T m ⊢ upd (Allow T (m - w) ∗ Top T (m - w) w)` (via
+  `each_cut`); `allow_rejoin : Allow T k ∗ Top T k w ⊢ Allow T (k + w)` (via `each_append`,
+  importing `RattleSep.Places.Runs`; dependency modules 137 → 180).
+- No strengthening/restore law: the old `change`-based restore term is not derivable; the
+  guard is structural. H1 residual: no concrete semantic `Resources`/`Table` instance is
+  constructed; `Allow`/`Res` are section-parameterized and the full system can use
+  `RattleSep.Proofs.Model.build_model` for any `Wanted`. `research/drafts/Allow.antt` is the
+  historical 221-declaration isolated-check pile; the merged module adds `Top`/`allow_split`/
+  `allow_rejoin` (at 6 declarations).
 
 ### `ResJudge.antt`
 
@@ -204,10 +230,15 @@ present without a soundness theorem; "proved" means a total AnTT proof exists.
   `d_ret`, `d_reserve`, `d_choose`, `d_call`; `ResRow` (`need`, `body`); round-1
   `ResProof w code K (Admitted : List Value → Type 0) B` with `entry_le : w 0 ≤ B`,
   `row : (args) → Admitted args → ResRow w code 0 args`, and pointwise `entry_need`.
-- No theorem yet derives `Keep_B` or any soundness statement from `Res`/`ResProof`; the
-  arbitrary single `args`/`row0` fields that made the universal P2 statement false are gone.
+- Round 3: `d_call.spend` has the split form `Allow T n ⊢ upd (Allow T (n - w callee.id) ∗ Top
+  T (n - w callee.id) (w callee.id))` (built with `allow_split`/`allow_spend`); `ResCtx`
+  carries `split`/`rejoin`; `step_match_enter` consumes `spend` and `allow_rejoin`; `root_lm`
+  uses `allow_split`.
+- No theorem yet derives the full `Keep_B` or any soundness statement from `Res`/`ResProof`;
+  the arbitrary single `args`/`row0` fields that made the universal P2 statement false are
+  gone.
 
-### `Toy.antt`
+### `Toy.antt` (124 declarations)
 
 - Defined: `u8c`, `ret0v`, `ret0`, `callee_of`, `call_tree`, `frame`, `toy_w`, `K_toy`,
   `loop_step`, `loop1`–`loop3`, `p3_at`, `p3_next`, `codeP0`–`codeP3`; section `{R} (T :
@@ -217,6 +248,11 @@ present without a soundness theorem; "proved" means a total AnTT proof exists.
   `node_tag`, `reserve_child`, `call_obs_id`; inversion helpers `Res_at_reserve`,
   `Res_at_call`, `Res_at_call_full`, `arity_tag`, `choose_zero_child`, `p3_c0`,
   `Res_at_choose_zero`; call-observation helpers `call_obs_callee`, `call_obs_args`.
+- Round 2 defined: `ToyId`, `ToyCode`, `InToy` (`main_fn`, `functions`, `enter_agree`,
+  `enter_all`, `code_toy`, `no_foreign`, `no_system_calls`, `no_statics`), `ResMatch`
+  (`rm_ret`, `rm_reserve`, `rm_choose`, `rm_call`), `ResCtx` (`rc_nil`/`rc_cons`; round 3
+  adds `split`/`rejoin`), `LiveMatch`, `MatchState` (live → `LiveMatch`; halted → `Unit`;
+  `stack_fault` → `Lift ⊥`). No concrete `Program` satisfying `InToy` is constructed.
 - Proved (round 1): `P0`, `P1`, `P3` universal over `ToyArgs` (thresholds 96 / 112 / 104);
   `P2` per `x` at `64+(x+1)*32` and `P2_universal : 8256 ≤ B`; `rec_need_eq : rec_need x ≡
   32 * x`. Threshold necessity: `P0_need` (`32 ≤ n`), `P0_threshold : ResProof ... ToyArgs B
@@ -226,15 +262,31 @@ present without a soundness theorem; "proved" means a total AnTT proof exists.
 - Stored negatives: `no_P0_at_64` (N2a), `no_P2_at_96` (N2b and the round-0 counterexample),
   `no_P0_at_95`, `no_P1_at_111`, `no_P3_at_103`, `no_P2_x1_at_96`. `HasRes` is a checked
   *type* with remaining obligations O1–O7; no `has_res` proof term exists.
+- Proved (round 2): `resmatch_of_res`, `step_match_enter`, `root_lm`, `first_thread`,
+  `state_tag`, `some_is`, `some_inj`, `start_thread_eq`, `init_match`, `starts_match`,
+  `stepB_match_enter`, `run_match_enter`, `outcome_tag`, `ending_ret_cases`,
+  `ending_reserve_none`, `ending_choose_none`, `ending_call_none`, `halts_ne_stack`,
+  `state_tag2`, `halt_outcome`, `abort_of_outcome`, `abort_tag`, `stepB_abort_imp`,
+  `no_stack_abort_enter`, `no_calls_fault_enter`, `no_stack_fault_enter`, `toy_enter`,
+  `step_match` (all seven `StackStep` constructors), `stepB_match`, `run_match`,
+  `no_calls_fault`, `no_stack_fault`, `no_stack_abort`, `keep_no_faults`, `HasResNoFaults`
+  (abbreviation), `has_res_no_faults : InToy p code → ResProof ... → RequiresToy inv →
+  RunB → Runs_B → NoStackFault r × NoStackAbort r`. Round 3 adds the four bridge interface
+  lemmas: `keep_B_no_stack_fault`, `keep_B_no_stack_abort`, `keep_no_faults_with_valid`,
+  `keep_faults_of_res_and_valid` (the `Valid` premise is carried and unused; faults already
+  follow from `keep_no_faults`). Open O2 (K content/return value via `ToyCode`/`ToyRes`), O5
+  (fuel), O6 (ending/`MayEndAs`), O7 (assembly). `step_match` does not consume
+  `ToyCode`/`code_toy`; `MatchState` at `halted` is `Unit` (no outcome/trace); `d_call.spend`
+  is consumed in `step_match_enter`/`ResCtx`.
 
-### `Check.antt`
+### `Check.antt` (111 declarations)
 
 - Defined: `Instr`, `Cert`, `In`, `not_in_nil`, `TouchSeq`, `GapsOK` (round 1: strict
   `prev < k`), `AvoidsOne`, `Avoids`,
   `ProbeWitness`, `ProbeOK`, `StepOK`, `FrameOK`, `Valid`; fixtures `codeN1`, `certN1`,
-  `N1_at`, `codeInd`, `in5`, `not_5_4`, `certDrop`, `codeIndAt`, `codeJump`; positive probed-`sub`
-  fixture `fixtDelta`, `fixtProbes`, `fixtCert`, `codePosFixt` (`[ touch 4096, sub 8192,
-  add 8192, ret ]`), `FixtCheck`, `fixt_probe_witness`; helpers
+  `N1_at`, `codeInd`, `in5`, `not_5_4`, `certDrop`, `codeIndAt`, `codeJump`; positive
+  probed-`sub` fixture `fixtDelta`, `fixtProbes`, `fixtCert`, `codePosFixt` (`[ touch 4096,
+  sub 8192, add 8192, ret ]`), `FixtCheck`, `fixt_probe_witness`; helpers
   `some_is`, `none_is`, `some_inj`, `no_none_some`; toy L2 machine `ToyCaller`, `ToyState`
   (`toy_live`/`toy_fault`), `ToyLive`/`ToyFaulted`, `toy_fn`/`toy_pc`/`toy_depth`/`toy_used`,
   `caller_of`, `ToyStep` (14 constructors: `t_nop`, `t_push`, `t_pop`, `t_sub`, `t_add`,
@@ -258,41 +310,141 @@ present without a soundness theorem; "proved" means a total AnTT proof exists.
   `cert.targets fn pc`. It takes no separate `NoCallFault` premise: the used bound is needed
   only at `ToyLive` states and `toy_stop` is terminal at faulted states, so faulted runs
   satisfy it vacuously. `valid_sound` does not yet connect to `Keep_B`.
+- Round-3 merged L2 additions (Check +30, from 81 to 111):
+  - **Page coverage (frame-relative).** `OffsetCovered`, `gaps_cover_from`, `pages_covered`,
+    `probe_pages_covered`: every offset in `[4096, imm)` lies in a 4096-byte frame-relative
+    block `[k, k + 4096)` of some touch `k` in `ks` for any `GapsOK imm zero ks`.
+    `Gaps_boundary_at_8193` (a `GapsOK` witness) shows the current rule is not an
+    absolute-page rule; absolute-page `PageGapsOK`/`pages_covered_abs` remain open.
+  - **`valid_sound` consumption (state-level).** `move_live_step`, `step_of_live`,
+    `valid_frame_at`, `valid_touch_frame`, `valid_probe_at`, `valid_probe_pages_at`, and
+    `valid_sound_strong` bundle the original `valid_sound` conjuncts with frame and
+    probe/coverage clauses for every live time. State/path-level obligations only; a
+    path-history predecessor theorem for the touch sequence is not proved.
+  - **Fault counterexample.** `codeFault`, `certFault`, `validFault`, `faultRun`,
+    `valid_sound_faulted_run : Valid codeFault [] certFault × (r : ToyRun codeFault []
+    certFault 32) × ¬ NoCallFault r`: a faulting run satisfies `valid_sound`, so `Valid`
+    alone does not imply `NoCallFault`/`NoStackFault`.
+  - **Open:** `PhiAgree`, `L2Sim`, `ValidNoCallFault`, `valid_sound_to_no_stack_fault`,
+    `ProbeSequenceRun` are stated in the L2 report, not mechanized; `valid_sound` still does
+    not connect to `Keep_B`; the `Valid.probe`/`ProbeOK` policy split is recommended only;
+    full `Keep_B` remains O2/O5/O6/O7.
 
-### Not checked / not present in the toy
+### `Term.antt` (70 declarations, round 3 merged)
 
-- Soundness: `has_res` itself (the `HasRes` type and O1–O7 are checked), the
-  `InToy`/concrete toy `Program` and `CodeTable`↔Rattle `Program`/`Function`/denotation link,
-  `ResMatch`/`step_match`/`run_match`, `no_calls_fault`/`no_stack_fault`/`no_stack_abort`,
-  termination/`ResFuel`, ending/`MayEndAs`, the `RunB` first-actual-move wrapper, the
-  `first-actions.md §2` witness item, the `valid_sound` → `Keep_B` link, fairness/goal
-  transfer from `project_run`'s local `ErasedRun` into
-  `Keep_B`/`RattleMachine.Fairness.Run`/`Terminates`, generic `Res` rules over
-  `Rule.Logic`/`Leading`/`Measure`.
-- Other open items: the `Allow`/H1 guard; page-coverage theorem and strict `TouchSeq` at the
-  instruction level; `valid_sound` consumption of `Valid.frame`/`Valid.probe`; the
-  step-repertoire/projection-direction issue for `Keep_B`; other N1 mutations (wrong per-PC
-  offset, missing return offset). Valid-level branch-jump rejection, the positive
-  probed-`sub` `Valid` fixture, stored negatives, universal P2 threshold, root credit and
-  `used_eq` are now proved — see `Check.antt`/`Toy.antt` above.
-- Statement/artifacts: restricted Theorem 1 statement, `IsBuiltFrom_φ`, `TableAgree`,
-  `Side`, `Handshake_code`, `Handshake_ok`, `NoResidualAbort`, real checker/analyzer, runtime
-  code, `RuntimeConfig` fields, manifest generator, evaluation harness.
+- Fuel-indexed mirror of `Res`: `FDeriv` (`fd_ret`, `fd_reserve`, `fd_choose`, `fd_call`),
+  `FCtx` (`fc_nil`/`fc_cons`), `LiveFuel` (`lf_ret`/`lf_reserve`/`lf_choose`/`lf_call`),
+  `FuelState`/`fuel_state`, `lf_of_fderiv`, `step_fuel_enter`, `stepB_fuel`, `run_fuel`,
+  `run_fuel_from`, `live_fuel_pos`; fairness/termination: `IsStutter`, `move_not_stutter`,
+  `fair_move_later`, `fair_no_infinite_stutter`, `terminates_from_fuel`, `run_terminates`,
+  `stackstate_halts`, `ends_exists`; root fuel: `RootFuel`, `starts_fuel_case`/`starts_fuel`,
+  `run_terminates_toy`, `ends_exists_toy`, `rootfuel_P0/P1/P3`, `p3_call4_fd`/`p3_call5_fd`/
+  `p3_branch_fd`, `run_terminates_P0/P1/P3`; first-actual-move wrapper: `scan_offset`,
+  `scan_first`, `first_move_to_dead`, `first_actual`, `starts_data`, `stepB_actual_step`,
+  `root_first_step`, `first_actual_root`; ending witnesses: `abort_tag`/
+  `outcome_abort_tag`/`ne_table_stack`/`may_end_as_ret0`/`may_end_as_table`,
+  `halts_live_returned`, `ending_clause_ret0`/`ending_clause_table`.
+- Limits recorded in `Term.antt`: `RootFuel` is a separate certificate not tied to
+  `ResProof`; `ToyRes` was not mechanized; no `rootfuel_P2`; full ending classification and
+  `Keep_B`/`HasRes` assembly remain open.
+
+### `Witness.antt` (57 declarations, round 3 merged)
+
+- The `first-actions §2` witness (`main` is `reserve for_frame; ret 0`, `F = 64`):
+  `witness_step`, `witness_run`, `witness_run_runs`, `witness_reaches_fault`,
+  `witness_fails_keep_B`, `witness_no_resproof`, `codeW_resproof_iff` (for `codeW`,
+  `ResProof` iff `64 ≤ B`), and the explicit abort analogue (`witness_abort_run`,
+  `witness_abort_runs`, `witness_abort_reaches`, `witness_abort_fails_no_stack_abort`,
+  `witness_abort_fails_keep_B`, `no_resproof_abort`, `res_root_not_abort`,
+  `res_root_not_abort_imp`). Conditional on `Starts_B` / `enter p mainInv ≡ code ...`
+  (`henter`) because no concrete `Program` satisfying `InToy` is constructed.
+
+### `Theorem1.antt` (13 declarations, round 3 merged)
+
+- Restricted Theorem 1 statement: `ExecRun`, `Explains`, `L3Witness`, `L2Model`, `L3Model`,
+  `T1Hyp`, `T1Guarantee`, `T1Conclusion`, `Theorem1Statement`, and
+  `theorem1_restricted : (L2 : L2Model) (L3 : L3Model) → Theorem1Statement`;
+  `theorem1_no_faults`, `T1Hyp_no_faults` (via `has_res_no_faults`), `T1Hyp_no_res_below`
+  (via `entry_le`).
+- `IsBuiltFrom_φ`, `TableAgree`, `Handshake_code`, `Handshake_ok`, `Side`, `NoResidualAbort`,
+  `SequentialSubset`, `Requires`, `EnvLedger`, `FairNonKilled`, `RunOf` are named
+  parameters; `T1Hyp.has_res : HasRes ...` remains a hypothesis (O2/O5/O6/O7 open); `T1Hyp`
+  also assumes `in_toy`, `resproof`, `is_built`, `table_agree`, `handshake_code`,
+  `sequential`, `total`, `no_residual`, `side_w`. The theorem composes `Keep_B` from
+  `H.has_res` and derives the matching decorated run's guarantee and `Keep_B` ending witness;
+  it does not eliminate `HasRes` or `L2Model`/`L3Model`; `Effects`/`Allowed(K)` are absent
+  from `Keep_B`; no completed-run elimination beyond the `Keep_B` witness.
+
+### Still not checked / open in the toy
+
+- Soundness: `has_res` itself (the `HasRes` type and O1–O7 are checked; O2 `K_toy`
+  content/return value, O5 fuel tied to `ResProof` (and `rootfuel_P2`), O6 ending
+  classification/`MayEndAs`, O7 assembly open), a concrete toy `Program` satisfying `InToy`,
+  the `valid_sound` → `Keep_B` link, fairness/goal transfer from `project_run`'s local
+  `ErasedRun` into `Keep_B`/`RattleMachine.Fairness.Run`/`Terminates`, generic `Res` rules
+  over `Rule.Logic`/`Leading`/`Measure`, and the full restricted Theorem 1 proof beyond its
+  named hypotheses.
+- Other open items: a concrete semantic `Resources`/`Table` model instance for `Allow`
+  (the pile/split/rejoin and consumed `spend` are merged); absolute-page `PageGapsOK` /
+  `pages_covered_abs`; path-history probe execution; `PhiAgree`/`L2Sim`/`ValidNoCallFault`/
+  `valid_sound_to_no_stack_fault`/`ProbeSequenceRun`; the step-repertoire/projection-
+  direction issue for `Keep_B` (`performs`, `violates`, `calls_platform`,
+  `misuses_platform`, `cleans_up`, `wakes_up`, `allocate_stack`/`find_thread_local`,
+  MIR→decorated replay); other N1 mutations (wrong per-PC offset, missing return offset);
+  separate `≤` subtraction guards (strict wording caveat); `To`/`Goes`-style `Valid`
+  formulation.
+- Statement/artifacts: `IsBuiltFrom_φ`, `TableAgree`, `Side`, `Handshake_code`,
+  `Handshake_ok`, `NoResidualAbort` (design memo only), real checker/analyzer, runtime code
+  (source-level private edits only, unbuilt), `RuntimeConfig` fields in the main tree,
+  manifest generator, evaluation harness.
+
+---
+
+## Round-3 merge history (2026-12-24, commit `5d4a10b`)
+
+All previously checked drafts are now in the main library; `research/drafts/` keeps only the
+historical isolated-check snapshots for provenance. Reports:
+[`../research/merge-round3-2026-12-24.md`](../research/merge-round3-2026-12-24.md),
+[`termination-endings-draft-2026-12-23.md`](termination-endings-draft-2026-12-23.md),
+[`theorem1-witness-draft-2026-12-23.md`](theorem1-witness-draft-2026-12-23.md),
+[`allow-h1-design-2026-12-23.md`](allow-h1-design-2026-12-23.md),
+[`l2-probe-valid-sound-2026-12-23.md`](l2-probe-valid-sound-2026-12-23.md).
+
+| Layer | Pre-merge isolated check | Merged module(s) | Declarations now |
+|---|---|---|---:|
+| `Term.antt` | 70; isolated 349 (279 + 70; 7 modules) | `Term.antt` (70) + visibility-only `pub` additions in `Toy.antt` | 70 |
+| `Witness.antt` + `Theorem1.antt` | 57 + 13; isolated 349 (279 + 57 + 13; 8 modules) | `Witness.antt` (57), `Theorem1.antt` (13) + remaining `pub` additions in `Toy.antt` | 70 |
+| `Allow.antt` (pile) + split/rejoin | 221 on round-1 tree (Allow.antt 3; historical) | `Allow.antt` 2 → 6 (`Allow`, `drop_cells`, `allow_spend`, `Top`, `allow_split`, `allow_rejoin`); `ResJudge.antt` `d_call.spend` split form; `Toy.antt` `ResCtx` split/rejoin and `step_match_enter` consumption | +4 in Allow; ResJudge stays 4; Toy changes within 124 |
+| L2 additions | 313 isolated (Check +30, Toy +4) | `Check.antt` 81 → 111 (+30); `Toy.antt` +4 bridge declarations | +34 |
+| **Final library** | — | 9 modules, 180 dependency modules | **457** |
+
+Per-module final: Allow 6, Check 111, Lib 0, ResJudge 4, StackMachine 72, Toy 124, Term 70,
+Theorem1 13, Witness 57 (sum 457). Related non-library artifacts: `prototype/budget/`
+(Python stdlib prototype, 27/27 tests pass; not a P0 implementation), `witnesses/` (four
+candidate witness sources + README, surface-syntax only; never compiled/proved/run; no
+`rattle` binary), `research/runtime-handshake-impl-2026-12-23.md` (source-level edits in
+`D:\rq1-work\runtime-handshake`, unbuilt/unproved; runtime proof scripts stale),
+`research/references-2026-12-23.bib` (81 entries), and the design memos
+`research/certificate-checker-design-2026-12-23.md`,
+`research/no-residual-abort-design-2026-12-23.md`,
+`research/esig-probing-memo-2026-12-23.md`.
 
 ---
 
 ## Residual channels
 
-The toy formulates the stack channel and checks its specification layer, but it does not yet
-prove closure: `Keep_B` forbids the stack outcomes, and nothing derives `Keep_B` from
-`ResProof`. Every other channel remains as in [`evaluation-plan.md`](evaluation-plan.md) §11.
+The toy formulates the stack channel and checks its no-fault layer, but it does not yet prove
+closure: `Keep_B` forbids the stack outcomes, `has_res_no_faults` derives the two no-fault
+conjuncts from `InToy` + `ResProof`, and `has_res` itself is still open (O2/O5/O6/O7); the
+merged `Term.antt` termination layer depends on a separate `RootFuel` certificate. Every other
+channel remains as in [`evaluation-plan.md`](evaluation-plan.md) §11.
 `blocks_progress: true` / `depends_on_claim` means the channel can still satisfy `ensures`
 and blocks a total non-vacuity claim for a program that can reach it.
 
 | Channel | Manifest status | blocks_progress | Where it stands at M1 |
 |---|---|---|---|
-| `stack_overflow` | `OPEN_PENDING_HAS_RES` | `pending_has_res` | `Keep_B` forbids `StackFault` and `halted (aborted stack_overflow)`; `project_run` gives a local `ErasedRun` (no fairness/goal transfer yet); root-credit and `used_eq` layer checked; `HasRes` type with O1–O7 checked; `has_res` not proved; real system closure is an obligation (L1.sound, L2/L3). |
-| `heap_overflow` | `OPEN` | `true` | P3.2. Toy code tables have no heap operations; no mechanized `InToy` excludes it for real programs. |
+| `stack_overflow` | `OPEN_PENDING_HAS_RES` | `pending_has_res` | `Keep_B` forbids `StackFault` and `halted (aborted stack_overflow)`; round-2 `has_res_no_faults` proves `NoStackFault r × NoStackAbort r` from `InToy` + `ResProof` + `RequiresToy` + `Runs_B`; round-3 `Term.antt` proves fuel/termination/first-actual/ending lemmas from a separate `RootFuel` (no `rootfuel_P2`, `ToyRes` not mechanized) and `Witness.antt` mechanizes the witness; `project_run` gives a local `ErasedRun` (no fairness/goal transfer yet); root-credit and `used_eq` layer checked; `HasRes` type with O1–O7 checked; `has_res` not proved (O2/O5/O6/O7); real system closure is an obligation (L1.sound, L2/L3). |
+| `heap_overflow` | `OPEN` | `true` | P3.2. Toy code tables have no heap operations; `InToy.no_system_calls`/`ToyCode` exclude toy-level heap operators, but no mechanized real-program relation excludes it. |
 | `table_overflow` | `OPEN` | `true` | `StackStep.table_exhausts` is retained; toy trees have no `for_tables`; generic entries, `with_witness`, generic `dyn` still emit `reserve for_tables`. |
 | `type_overflow` | `OPEN` | `true` | `halts` from `ending` can carry `aborted type_overflow`; excluded only by toy code tables; real layout/type-depth obligation. |
 | `user_abort` | `OPEN_WHEN_MAY_PANIC` | `depends_on_claim` | `K_toy.may_panic = false` and toy trees contain no abort; real side permitted when `may_panic = true`, excluded from progress by `NoResidualAbort`. |
@@ -316,17 +468,21 @@ not built).
 
 | ID | status | Statement / role | Notes |
 |---|---|---|---|
-| `has_res` | OBLIGATION (`HasRes` type PROVED) | `ResProof w code K_toy B → Keep_B p w K_toy B` for a defined `InToy p` | L1.sound's toy form; M1 item 3. `HasRes` is a checked *type* naming O1–O7; root credit (`root_step_calls`, `entry_le_is_root_guard`) and `used_eq` are checked. Still needs `InToy`/toy `Program`/denotation, `ResMatch`/`step_match`/`run_match`, termination/fuel, ending/`MayEndAs`, and the `RunB` first-move wrapper |
+| `has_res` | OBLIGATION (`HasRes` type PROVED) | `ResProof w code K_toy B → Keep_B p w K_toy B` for a defined `InToy p` | L1.sound's toy form; M1 item 3. `HasRes` is a checked *type* naming O1–O7; round 2 checks `InToy`, `ResMatch`/`ResCtx`/`LiveMatch`/`MatchState`, `step_match` (all seven `StackStep` constructors), `stepB_match`, `run_match`, `keep_no_faults`, `HasResNoFaults` and `has_res_no_faults`; round 3 merges `Term.antt` (fuel/termination/first-actual/ending lemmas; `RootFuel` separate, no `rootfuel_P2`) and `Witness.antt`. Still needs a concrete `Program`/`InToy` inhabitant, O2 `K_toy` content/return value (`ToyRes`), O5 fuel tied to `ResProof`, O6 ending/`MayEndAs` classification, O7 assembly |
 | `project_run` | PROVED (toy) | fair `RunB`/`Runs_B` + `NoStackFault` projects to an `ErasedRun p {state, step}` via `erased_some`/`erased_same`/`stepB_erased` | proved in `StackMachine.antt` (`project_run`, `project_run_of_runs`); local state/step shape only — no fairness or goal transfer into `Keep_B`/`RattleMachine.Fairness.Run`/`Terminates` yet |
+| `InToy`/`step_match`/`run_match` | PROVED (toy) | `InToy p code`; `step_match : InToy → StackStep → MatchState s → MatchState s'`; `run_match` along `RunB`; `no_calls_fault`/`no_stack_fault`/`no_stack_abort`; `keep_no_faults`; `has_res_no_faults` | proved in `Toy.antt` round 2 (40 declarations); round 3 adds `ResCtx` split/rejoin, split `d_call.spend`, and bridge interface lemmas; no concrete `Program`; `step_match` does not consume `ToyCode`/`code_toy`; `MatchState` at halted is `Unit` |
+| `Term.antt` fuel/termination | PROVED (toy) | `FDeriv`/`FCtx`/`LiveFuel`/`FuelState`, `step_fuel_enter`/`run_fuel`, `fair_no_infinite_stutter`, `run_terminates`, `ends_exists`, `first_actual`/`first_actual_root`, `rootfuel_P0/P1/P3`, ending lemmas | merged in round 3 (70 declarations); `RootFuel` is a separate certificate not tied to `ResProof`; `ToyRes` not mechanized; no `rootfuel_P2`; full ending classification/assembly open |
+| `Witness` | PROVED (toy) | `witness_fails_keep_B`, `witness_reaches_fault`, `witness_no_resproof`, `codeW_resproof_iff`, `witness_abort_*`, `no_resproof_abort`, `res_root_not_abort` | merged in round 3 (57 declarations); conditional on `Starts_B`/`henter`; no concrete `Program` |
+| `Theorem-1-statement` | PROVED (toy statement, conditional) | restricted Theorem 1 statement in AnTT with `IsBuiltFrom_φ`, handshake, ledger, L2/L3 lemmas as named parameters | merged in round 3 (`Theorem1.antt` 13); `theorem1_restricted`, `theorem1_no_faults`, `T1Hyp_no_faults`, `T1Hyp_no_res_below`; `T1Hyp.has_res` remains a hypothesis; no completed-run elimination beyond `Keep_B`'s witness; `NoResidualAbort`/`Side`/model lemmas are named parameters |
 | `valid_sound` | PROVED (toy) | `Valid code table cert → (r : ToyRun code table cert B) →` live-state `δ`/`d ≤ φ`, `used ≤ B`, and target containment | proved in `Check.antt`; no separate `NoCallFault` premise (live states only; `toy_stop` terminal); no connection to `Keep_B` yet |
-| `valid_sound → Keep_B` | OBLIGATION | link the toy L2 run semantics/`valid_sound` to `Keep_B` and stack projection | M1 item 3; not started |
+| `valid_sound_strong` / `pages_covered` / `valid_sound_faulted_run` | PROVED (toy) | frame/probe consumption companions (`valid_frame_at`, `valid_touch_frame`, `valid_probe_at`, `valid_probe_pages_at`, `valid_sound_strong`), frame-relative `pages_covered`/`probe_pages_covered`, absolute-page boundary witness `Gaps_boundary_at_8193`, faulted-run counterexample `valid_sound_faulted_run` | merged in round 3 (`Check.antt` +30 → 111, `Toy.antt` +4 → 124); `PageGapsOK`/`pages_covered_abs` open; state-level only (no touch-history proof); `Valid` alone does not imply `NoCallFault` |
+| `valid_sound → Keep_B` | OBLIGATION | link the toy L2 run semantics/`valid_sound` to `Keep_B` and stack projection | M1 item 3; not started; `keep_B_no_stack_fault`, `keep_B_no_stack_abort`, `keep_no_faults_with_valid`, `keep_faults_of_res_and_valid` are merged interface lemmas only (`Valid` premise unused); `PhiAgree`/`L2Sim`/`ValidNoCallFault`/`valid_sound_to_no_stack_fault`/`ProbeSequenceRun` stated but not mechanized |
 | `positive-probed-Valid` | PROVED (toy) | a `Valid` fixture for a probed `sub 8192` (with `TouchSeq`/`ProbeWitness`) | proved in `Check.antt`: `fixtValid : Valid codePosFixt [] fixtCert` (`fixt_probe_witness`, `fixtCheck`/`fixtCheck1`–`4`); certificate-acceptance obligation only (not consumed by `valid_sound`'s live-state clauses) |
 | `jump_probe_valid_level` | PROVED (toy) | package the branch-into-probe rejection at `Valid` level | proved in `Check.antt`: `jump_valid_rejected : Valid codeJump [] cert → cert.δ 6 2 ≡ some d → ⊥`, `jump_valid_rejected_all : Valid codeJump [] cert → ⊥` (uses `jump_probe_rejected_d`) |
 | `P2_threshold_necessity` | PROVED (toy) | `ResProof T toy_w codeP2 K_toy ToyArgs B → 8256 ≤ B` unconditionally | round 1: `P2_need`, per-`x` `P2_threshold_args`, and universal `P2_threshold` proved; the old arbitrary-`ResProof.args` obstruction is gone |
 | `negative-fixtures` | PROVED (toy) | stored N2a/N2b and named below-threshold reject fixtures for P0–P3 | `no_P0_at_64` (N2a), `no_P2_at_96` (N2b), `no_P0_at_95`, `no_P1_at_111`, `no_P3_at_103`, `no_P2_x1_at_96`, plus `no_gaps_desc`; replaces the ad hoc `Neg.antt` evidence |
-| `Theorem-1-statement` | OBLIGATION | restricted Theorem 1 statement in AnTT with `IsBuiltFrom_φ`, handshake, ledger, L2/L3 lemmas as parameters | M1 item 5; not written |
-| `L1.credit` | PARTIAL (toy) | along a decorated run, `used = Σ_{(f,w)∈frames} w` (with `used_eq`) and `used ≤ B` | round 1: `used_eq_start/push/restore/_at`, `stack_used_eq`, `used_eq_step` checked; the `used ≤ B` run invariant and its use in `has_res` remain open |
-| `L1.sound` | OBLIGATION | `⊢_res^w p : K@B → Keep^B_K(p)` over the sequential subset | toy instance is `has_res` |
+| `L1.credit` | PARTIAL (toy) | along a decorated run, `used = Σ_{(f,w)∈frames} w` (with `used_eq`) and `used ≤ B` | round 1: `used_eq_start/push/restore/_at`, `stack_used_eq`, `used_eq_step` checked; round 2 `LiveMatch`/`MatchState` carry `credit : used + n ≡ B` in matched live states; the `used ≤ B` run invariant and its use in `has_res` remain open |
+| `L1.sound` | OBLIGATION | `⊢_res^w p : K@B → Keep^B_K(p)` over the sequential subset | toy instance is `has_res` (open O2/O5/O6/O7) |
 | `L1.toLogic` | ASSUMED | old component `⊢ p : K` yields `IsCorrect` fields via `Guarantees.Proofs` | existing soundness unchanged; no new link in AnTT |
 | `L1.instantiate` | OBLIGATION | `TableAgree(φ,w,p)` + `∀ x ⊨ requires. Side(φ,B,params(x))` ⇒ concrete `⊢_res^φ p : K@B` | symbolic-to-concrete; `[check]` encoding |
 | `L1.fair-exists` | OBLIGATION / `[check]` | from a reachable sequential start there exists a fair run | `FairB` defined as toy token; existence not proved |
@@ -334,54 +490,57 @@ not built).
 | `L2.rsp` | OBLIGATION | per-PC interval `[lo,hi]` invariant, joins = interval hull, exact rsp at calls/returns | M2; toy uses single `Option ℕ` displacement |
 | `L2.abi` | OBLIGATION | entry/exit convention, return-address slot, `φ(f)` includes slot; call/ret restore rsp | M2; toy `used : ℕ` has no return slot |
 | `L2.dyn` | OBLIGATION | every runtime indirect target lies in `ρ`; table bytes agree with MIR | M2; toy has fixed `table` parameter only |
-| `L2.probe` | OBLIGATION | page-spaced touches before large `rsp` decreases, flow-sensitive predecessor coverage | M2; toy `ProbeOK`/`ProbeWitness`/`Avoids` implement the flow-sensitive shape over the toy `code` list; `jump_probe_rejected_d`/`jump_probe_rejected` (ProbeWitness level) and `jump_valid_rejected`/`jump_valid_rejected_all` (Valid level) reject the branch fixture; `fixtValid` is the positive probed-`sub` fixture; `valid_sound` does not take the probe witness as a live-state premise |
+| `L2.probe` | OBLIGATION | page-spaced touches before large `rsp` decreases, flow-sensitive predecessor coverage (corrected model: per-PC in-span access bound, move-first window under P1 + handshake `E_sig`; explicit page-probe policy optional P3) | M2; toy `ProbeOK`/`ProbeWitness`/`Avoids` implement the flow-sensitive shape over the toy `code` list; `jump_probe_rejected_d`/`jump_probe_rejected` and `jump_valid_rejected`/`jump_valid_rejected_all` reject the branch fixture; `fixtValid` is the positive probed-`sub` fixture; merged `pages_covered`/`probe_pages_covered` are frame-relative and `valid_sound_strong` consumes frame/probe at state level; `valid_sound` does not take the probe witness as a live-state premise |
 | `L2.vdso` | OBLIGATION / `[check]` | vDSO `clock_gettime` caller stack ≤ 4088 (compiler assumption) covered by `reserve = 4112` | model `Settings.usual.vdsoStack` is 256; statement is a model assumption, code unproved |
-| `L2.sig` | OBLIGATION | delivered subscribed signal writes ≤ `E_sig`; no `SA_ONSTACK`; handler stack | new `E_sig`, model handler stack not strictly checked (`CLAIM.md` L12) |
+| `L2.sig` | OBLIGATION | delivered subscribed signal writes ≤ `E_sig`; no `SA_ONSTACK`; handler stack | new `E_sig`, model handler stack not strictly checked (`CLAIM.md` L12); `research/esig-probing-memo-2026-12-23.md` proposes the accounting (no-user-handlers default `E_sig = 0`, xstate-dependent frame sizes) |
 | `L2.agree` | OBLIGATION | `TableAgree(φ,w,p) ∧ IsBuiltFrom(...) ⇒ ∀ reachable f, φ(f) = w(f)` | plus entry-address mapping; `[check]` |
-| `L3.cert` | OBLIGATION | `IsBuiltFrom_φ ∧ ⊢_res^w ∧ ∀x ⊨ requires. Side(φ,B,params(x))` ⇒ `MeetsClaim_φ` / `Runs_B` replay | main L3 gap: `Explanation` snapshots vs instruction stream; not started |
-| `L3.handshake` | OBLIGATION | supplies `Handshake_ok launch host world B` and the effective-room guard for L3.cert | proposal only |
+| `L3.cert` | OBLIGATION | `IsBuiltFrom_φ ∧ ⊢_res^w ∧ ∀x ⊨ requires. Side(φ,B,params(x))` ⇒ `MeetsClaim_φ` / `Runs_B` replay | main L3 gap: `Explanation` snapshots vs instruction stream; not started; the merged `Theorem1.antt` is a conditional statement with named model lemmas only |
+| `L3.handshake` | OBLIGATION | supplies `Handshake_ok launch host world B` and the effective-room guard for L3.cert | proposal only; source-level unbuilt edits in `D:\rq1-work\runtime-handshake` (see runtime-handshake report) |
 | `L3.strip` | OBLIGATION | killed-run clause | not started |
-| `IsBuiltFrom_φ` | PROPOSED | `∃ crates main bytes φ π ρ. IsBuiltFrom ... ∧ program_of ... = p ∧ TableAgree ∧ V ∧ Handshake_code ∧ Cover(ρ,crates)` | new relation, must not edit `Program.antt` |
+| `IsBuiltFrom_φ` | PROPOSED | `∃ crates main bytes φ π ρ. IsBuiltFrom ... ∧ program_of ... = p ∧ TableAgree ∧ V ∧ Handshake_code ∧ Cover(ρ,crates)` | new relation, must not edit `Program.antt`; named parameter in `Theorem1.antt` |
 | `TableAgree(φ,w,p)` | PROPOSED | single relation binding certificate weight table `φ` to logic table `w` over reachable ids of `p` | only instantiated as `w := toy_w`; no `φ`/table relation object |
 | `Cover(ρ,crates)` | PROPOSED | all indirect target map entries are functions/instances of `p` | not built |
 | `MeetsClaim_φ` | PROPOSED | top-level guarantee conditioned on `Handshake_ok`; refusal branch outside claim | not built |
-| `Handshake_code(E,B)` | PROPOSED | code relation: preamble checks effective claimed room after `claim_stack` | not implemented |
+| `Handshake_code(E,B)` | PROPOSED | code relation: preamble checks effective claimed room after `claim_stack` | not proved; source-level draft in `D:\rq1-work\runtime-handshake` adds `check_room` and redirects failure to `exit_group(H_FAIL=125)`, unbuilt |
 | `Handshake_ok launch host world B` | ASSUMED (abstract parameter in M1) | run/world premise: effective claimed room after `claim_stack` ≥ `B + E_rt + E_sig` | not a launch-only predicate; `[check]` model-vs-runtime lemma |
-| `NoResidualAbort(K,p)` | PROPOSED / OBLIGATION | no reachable `heap_overflow`, `table_overflow`, `type_overflow`; `K.may_panic = false`/no reachable `user_abort` | needed for total non-vacuity; not formalized |
+| `NoResidualAbort(K,p)` | PROPOSED / OBLIGATION | no reachable `heap_overflow`, `table_overflow`, `type_overflow`; `K.may_panic = false`/no reachable `user_abort` | needed for total non-vacuity; formal definition and residual ledger in `research/no-residual-abort-design-2026-12-23.md` (design only, not mechanized); named parameter in `Theorem1.antt` |
 | `Side(w,B,params)` / `Side(φ,B,params)` | OBLIGATION | closed ℕ side conditions; symbolic in `w`, instantiated at `φ` under `requires` | toy has only literal `≤` premises; interface in [`p0-budget-interface.md`](p0-budget-interface.md) |
-| `E_rt` / `E_sig` | PROPOSED | runtime reserve and signal envelope in `B_root + E_rt + E_sig` | `E_rt` fields proposed; `E_sig` new `[check]` |
-| `RuntimeConfig.main_stack_budget` | PROPOSED | root budget `B_root` for verified `main` | not in `Budget.antt`/`config.rt`; `RuntimeConfig.stack_size` is thread default and claim-path fallback/floor, not root budget |
-| `RuntimeConfig.main_runtime_reserve` | PROPOSED | `E_rt` on main's stack | not in config; keep `RuntimeConfig::new(reserve)` arity; `[check]` policy defaults/CLI flag `--main-stack-budget` (default 8 MiB, `0` = no check) |
-| `RuntimeConfig` wiring | OBLIGATION | update `Budget.antt:26–31`, `runtime/src/config.rt`, `Model`, builders/getters, `codegen/src/program.rt:47–51`, `cli/src/arguments.rt:534–538`, `proofs.rt:645–655`, tests | full literal/test list in [`runtime-notes.md`](runtime-notes.md) §4.3 |
-| model/runtime effective-room lemma | OBLIGATION / `[check]` | from `Launch-valid`/`stack_size_at` to `room_after_claim launch host world`; effective room after `claim_stack` (not raw `RLIMIT_STACK`) | `pick_most`/`pick_sizes` memory caps and `claim_stack` halving can shrink room; `[check]` `B`-relative combination with `entry_rsp`/`r15` |
+| `E_rt` / `E_sig` | PROPOSED | runtime reserve and signal envelope in `B_root + E_rt + E_sig` | `E_rt` fields proposed; `E_sig` new `[check]`; memo gives no-handler default 0 and xstate-dependent frame sizes (unverified numerics) |
+| `RuntimeConfig.main_stack_budget` | PROPOSED | root budget `B_root` for verified `main` | not in main `Budget.antt`/`config.rt`; source-level edit in private copy only (unbuilt); main tree `RuntimeConfig.stack_size` is thread default/claim-path fallback/floor, not root budget |
+| `RuntimeConfig.main_runtime_reserve` | PROPOSED | `E_rt` on main's stack | source-level edit in private copy only (unbuilt); `RuntimeConfig::new(reserve)` arity preserved there; policy default CLI flag `--main-stack-budget` (8 MiB, `0` = no check) is a proposal `[check]` |
+| `RuntimeConfig` wiring | OBLIGATION | update `Budget.antt`, `runtime/src/config.rt`, `Model`, builders/getters, `codegen/src/program.rt`, `cli/src/arguments.rt`, `proofs.rt`, tests | not done in the main tree; the private copy `D:\rq1-work\runtime-handshake` has source-level edits (config, thread check, CLI flag, specs) but is unbuilt and unproved; runtime theory lemmas/proof scripts are stale |
+| model/runtime effective-room lemma | OBLIGATION / `[check]` | from `Launch-valid`/`stack_size_at` to `room_after_claim launch host world`; effective room after `claim_stack` (not raw `RLIMIT_STACK`) | `pick_most`/`pick_sizes` memory caps and `claim_stack` halving can shrink room; `[check]` `B`-relative combination with `entry_rsp`/`r15`; runtime-handshake report gives the exact inequality in the private copy |
 | `T_allow`/`Resources` instance | OBLIGATION / `[check]` | concrete `Resources`/`Table ℕ` instance for the full system | toy `Allow`/`Res` are section-parameterized; full system has `RattleSep.Proofs.Model.build_model`; stop trigger (b) not fired |
-| `Allow`/H1 guard | OPEN | `allow_spend`'s `w ≤ m` premise is load-bearing, not a wrapper over unconditional `Ghost.change` | audit H1: `change` is unconditional, so a restore-like update is derivable; `d_call.spend` is not consumed by any soundness lemma |
-| `Leading.Leads` / `ResLeads` / `Measure` | OBLIGATION / `[check]` | generic loop/least-fold integration and `α : ℕ → Measure` for symbolic recursion | toy uses finite P1 unrolling and P2 structural recursion instead |
-| `H_dynstack` | OBLIGATION (M2) | `for_scope`/`allocate_stack`/TLS cumulative room in an active frame ≤ that frame's weight | toy excludes these operators; remains an explicit L1/L3 hypothesis |
+| `Allow`/H1 guard | PROVED (toy) + model OBLIGATION | `allow_spend`'s `w ≤ m` premise is load-bearing, not a wrapper over unconditional `Ghost.change`; `d_call.spend` consumed | round 3 merged the ghost-cell pile (`Allow` 6: `Allow`, `drop_cells`, `allow_spend`, `Top`, `allow_split`, `allow_rejoin`): pile blocks the restore term, `d_call.spend` has the split form and is consumed by `step_match_enter`/`ResCtx`; residual H1 caveat is that no concrete semantic `Resources`/`Table` model instance is constructed |
+| `Leading.Leads` / `ResLeads` / `Measure` | OBLIGATION / `[check]` | generic loop/least-fold integration and `α : ℕ → Measure` for symbolic recursion | toy uses finite P1 unrolling and P2 structural recursion instead; `Term.antt` has a finite fuel mirror (`FDeriv`) for P0/P1/P3, not a generic `Measure` |
+| `H_dynstack` | OBLIGATION (M2) | `for_scope`/`allocate_stack`/TLS cumulative room in an active frame ≤ that frame's weight | toy excludes these operators; remains an explicit L1/L3 hypothesis; step repertoire must handle them |
 | return-slot/interval refinement | OBLIGATION (M2) | toy `used : ℕ`/`Valid` refines to real bytes-plus-return-slot and interval `[lo,hi]` | M1 proves shape only; `[check]` |
-| P0 canonical budget syntax | OBLIGATION / `[check]` | canonical closed budget grammar, `w(f)` symbols, `phi_hash`/`side_condition_hash` | P0 is an external dependency; proposed interface in [`p0-budget-interface.md`](p0-budget-interface.md); P0 does not exist as specified here |
+| P0 canonical budget syntax | OBLIGATION / `[check]` | canonical closed budget grammar, `w(f)` symbols, `phi_hash`/`side_condition_hash` | P0 is an external dependency; proposed interface in [`p0-budget-interface.md`](p0-budget-interface.md); prototype at [`prototype/budget/`](prototype/budget/README.md) (27/27 tests, Python stdlib, not P0) |
 
 ---
 
 ## Handshake proposal fields
 
-Proposed only; no runtime, preamble or code relation is implemented or proved. Fields follow
-the `handshake` block in [`evaluation-plan.md`](evaluation-plan.md) §11.
+Proposed in the main tree; no `Handshake_code`/`Handshake_ok` proof is in the toy library.
+The source-level edits in the private copy `D:\rq1-work\runtime-handshake` (report
+[`research/runtime-handshake-impl-2026-12-23.md`](research/runtime-handshake-impl-2026-12-23.md))
+are **unbuilt and unproved** and are not part of this repository; the main tree is unchanged.
+Fields follow the `handshake` block in [`evaluation-plan.md`](evaluation-plan.md) §11.
 
 | Field | Value | Status |
 |---|---|---|
 | `mechanism` | `claimed_room_check_after_claim_stack_before_main` | proposed |
-| `status` | `proposed_not_implemented_not_proved` | — |
+| `status` | `proposed_not_proved` | source-level edits only in `D:\rq1-work\runtime-handshake` (unbuilt); no proof |
 | `min_claimed_room_expr` | `B_root + E_rt + E_sig` | proposed |
-| `B_root` | `RuntimeConfig.main_stack_budget` | proposed field; not in `Budget.antt` |
+| `B_root` | `RuntimeConfig.main_stack_budget` | proposed field; not in main `Budget.antt`; private-copy source adds it, default `0` |
 | `E_rt` | `RuntimeConfig.main_runtime_reserve` | proposed field; constants `reserve = 4112` (`Reserve.antt:21–22`), `ENTRY_BYTES = 16`, `BYTES_ABOVE_PATH = 9216` exist; `[check]` exact `B`-relative algebra |
-| `E_sig` | signal-handler envelope; `0` when no handlers subscribed | new `[check]`; handler stack not strictly checked (`CLAIM.md` L12) |
+| `E_sig` | signal-handler envelope; `0` when no handlers subscribed | new `[check]`; handler stack not strictly checked (`CLAIM.md` L12); memo default no-user-handlers `E_sig = 0` |
 | `reserve_bytes` | `4112` | existing; already covers vDSO page (`DETAILS.md:46` assumes 4088); do **not** add 4088 again |
 | `entry_bytes` | `16` | existing `ENTRY_BYTES` (`thread.rt:33–34`) |
 | `bytes_above_path` | `9216` | existing `BYTES_ABOVE_PATH` (`launch.rt:40`); above verified `main` entry `rsp` |
 | `outcome_on_failure` | `H_fail_exit_excluded_from_claim` | H1 in [`design-decisions.md`](design-decisions.md) D2; no reserved numeric status exists (`main` may return any `u8`) |
 | `handshake_refusal_excluded_from_claim` | `true` | H1; refusal is a pre-main launch-failure outcome, no correctness claimed |
-| `Handshake_code(E,B)` | code relation: preamble checks effective room after `claim_stack` before `run_main`/`call main` | obligation; not implemented |
+| `Handshake_code(E,B)` | code relation: preamble checks effective room after `claim_stack` before `run_main`/`call main` | obligation; not proved; private-copy source emits `check_room` and `exit_group(H_FAIL=125)` (unbuilt) |
 | `Handshake_ok launch host world B` | run/world premise: effective claimed room ≥ `B + E_rt + E_sig` | abstract parameter in M1; not proved |
 | `handshake_calls` | `["sysinfo", "getrlimit", "rt_sigprocmask(arg0=3)", "rt_sigaction", "exit_group"]` | existing startup calls per runtime notes; check adds no new syscall |
 | `new_syscalls` | `[]` | proposed; check uses already-emitted calls |
@@ -404,7 +563,9 @@ Handshake notes:
 - `RuntimeConfig.stack_size` remains the thread default and claim-path fallback/floor, not
   the root budget. `main_stack_budget`/`main_runtime_reserve` are new fields; keep
   `RuntimeConfig::new(reserve)` arity so callers compile; proposed CLI flag
-  `--main-stack-budget` (default 8 MiB, `0` = no check) is a policy proposal `[check]`.
+  `--main-stack-budget` (default 8 MiB, `0` = no check) is a policy proposal `[check]`. The
+  private-copy source edits implement the fields/check/flag but are unbuilt; runtime theory
+  lemmas and proof scripts there are stale.
 - `Handshake_code(E, B)` (code relation) and `Handshake_ok launch host world B` (run/world
   premise) are distinct and must not be conflated. `IsBuiltFrom_φ` carries
   `Handshake_code`, not `Handshake_ok`.
@@ -413,22 +574,37 @@ Handshake notes:
 
 ## What this manifest does not claim
 
-- No real RQ1 theorem (`Theorem 1` / restricted form) is stated or proved; no
-  `⊢_res^w p : K@B` over real MIR `Program`.
+- No real RQ1 theorem (`Theorem 1` / restricted form) is proved; no `⊢_res^w p : K@B` over
+  real MIR `Program`. The restricted statement `Theorem1.antt` is in the main library at
+  457 declarations, but it is conditional on `T1Hyp.has_res`, `IsBuiltFrom_φ`, `TableAgree`,
+  `Handshake_code`, `Handshake_ok`, `Side`, `NoResidualAbort`, and the named `L2Model`/
+  `L3Model` lemmas; it does not derive a completed run beyond `Keep_B`'s ending witness.
 - No `IsBuiltFrom_φ`, `TableAgree(φ,w,p)`, `V(φ,E,π,ρ)`, `Cover(ρ,crates)`,
   `MeetsClaim_φ`, `Handshake_code`, `Handshake_ok`, `NoResidualAbort`, or `Side` record is
-  defined/proved beyond the toy items listed above.
-- No ELF binary, x86 checker, analyzer, runtime preamble, `RuntimeConfig` change, or
-  evaluation harness exists.
+  defined/proved beyond the toy items listed above; `NoResidualAbort` has only a design memo.
+- No ELF binary, x86 checker, analyzer, runtime preamble, `RuntimeConfig` change in this
+  repository, or evaluation harness exists. The private copy `D:\rq1-work\runtime-handshake`
+  has source-level edits only (unbuilt, unproved); `witnesses/` has surface-syntax-checked
+  candidates only (not compiled/proved/run).
 - No residual channel is closed. `stack_overflow` is *formulated* for the toy subset
-  (`Keep_B` forbids `StackFault`/`aborted stack_overflow`) but closure is not established:
-  `has_res`, `InToy`, `ResMatch`/`step_match`/`run_match`, termination/fuel, ending/
-  `MayEndAs`, the `valid_sound` → `Keep_B` link and the `RunB` first-move wrapper remain
-  open, and `project_run` gives only a local `ErasedRun` (no fairness/goal transfer yet).
-  Stored negative fixtures, the universal P2 threshold, root credit and `used_eq` are now
-  proved at the toy level. Valid-level branch-jump rejection (`jump_valid_rejected_all`) and
-  the positive probed-`sub` `Valid` fixture (`fixtValid`) are proved. The restricted
-  Theorem 1 statement remains open.
+  (`Keep_B` forbids `StackFault`/`aborted stack_overflow`), round 2's `has_res_no_faults`
+  derives the two no-fault conjuncts, and round 3 merges the `Term.antt` fuel/termination/
+  first-actual/ending lemmas (`RootFuel` separate, no `rootfuel_P2`, `ToyRes` not
+  mechanized) and `Witness.antt`; closure is not established: `has_res` itself remains open
+  (O2 `K_toy` content/return value, O5 fuel tied to `ResProof`, O6 ending/`MayEndAs`
+  classification, O7 assembly), the `Keep_B` step repertoire/projection direction is open,
+  the `valid_sound` → `Keep_B` link is open, and `project_run` gives only a local
+  `ErasedRun` (no fairness/goal transfer yet). Stored negative fixtures, the universal P2
+  threshold, root credit and `used_eq` are proved at the toy level. Valid-level branch-jump
+  rejection and the positive probed-`sub` `Valid` fixture are proved. The merged L2 additions
+  (`pages_covered` frame-relative, `valid_sound_strong`, `valid_sound_faulted_run`
+  counterexample, bridge interface lemmas) do not close the L2 bridge;
+  `PageGapsOK`/`pages_covered_abs`, `L2Sim` and `valid_sound_to_no_stack_fault` remain open.
+- No concrete semantic `Resources`/`Table` model instance is constructed; the `Allow`/H1
+  guard is structural in the ghost algebra (`Allow` 6 declarations, split/rejoin and
+  consumed `spend`), but the model obligation remains. `Term.antt`, `Witness.antt`,
+  `Theorem1.antt` are merged and included in the 457 count; `research/drafts/` holds only
+  historical isolated-check snapshots.
 - This document is hand-authored design-stage text, not the P3.5 generated manifest. The
   `phi_hash`, `side_condition_hash`, `certificate_hash`, `proof_manifest_sha256` and other
   `null` fields will be populated only by the real build/checker/proof pipeline.
