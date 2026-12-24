@@ -1052,7 +1052,7 @@ live_mirror_state (live st world) a eq hlive =
 live_mirror_state (halted outcome trace) a eq hlive = absurd hlive
 live_mirror_state (stack_fault st) a eq hlive = absurd (no_none_some eq)
 
-abbrev CallFitsRun :
+abbrev pub CallFitsRun :
     (w : FunctionId → ℕ) → (B : ℕ) →
     {p : Program} → {world0 : World} → {inv : Invocation}
     → MIRRun p world0 inv → Type 0
@@ -1095,7 +1095,7 @@ replay_transition p w B world0 inv r st0 eq0 fm0 nse nsp cf t =
   replay_step node.1 (r.step t) (nse t) (nsp t)
     (cf t node.0 node.1 node.2) node.2
 
-abbrev replay_run :
+abbrev pub replay_run :
     {p : Program} → {w : FunctionId → ℕ} → {B : ℕ}
     → {world0 : World} → {inv : Invocation}
     → (r : MIRRun p world0 inv)

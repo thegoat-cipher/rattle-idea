@@ -34,7 +34,8 @@ from RattleMachine.Machine use Outcome, aborted
 from RattleStack.ResJudge {𝓁} use CodeTable, ResProof, ResRow
 from RattleStack.StackMachine use
     Ends, Keep_B, NoStackAbort, NoStackFault, RequiresToy, RunB, Runs_B, ToyArgs
-from RattleStack.Toy {𝓁} use InToy, HasRes, HasResNoFaults, has_res_no_faults
+from RattleStack.HasRes {𝓁} use has_res_HasRes
+from RattleStack.Toy {𝓁} use InToy, HasRes, HasResNoFaults, has_res_no_faults, K_toy
 from std.List use List
 from std.Option use Option, none, some
 from std.Path use ◌≡◌, sym, subst, ◌∙◌
@@ -64,7 +65,7 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ)
     where
 
   -- The L3 explanation relation: the executable run has the same ending as `r`.
-  record Explains (erun : ExecRun Inputs) (inv : Invocation) (r : RunB p w B inv)
+  pub record Explains (erun : ExecRun Inputs) (inv : Invocation) (r : RunB p w B inv)
       : Type 0 where
     pub same_ending :
         (o : Outcome) (tr : List Event)
@@ -72,7 +73,7 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ)
 
   -- L2 model lemma, named parameter: the certificate/agreement bridge turns the
   -- symbolic side condition and the built image into the concrete side condition.
-  abbrev L2Model : Type 0
+  abbrev pub L2Model : Type 0
   L2Model =
       (exec : Exec) (x : Inputs)
       → Requires x
@@ -83,7 +84,7 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ)
       → Side φ B x
 
   -- The matching decorated run with its root precondition and explanation.
-  record L3Witness (erun : ExecRun Inputs) : Type 0 where
+  pub record L3Witness (erun : ExecRun Inputs) : Type 0 where
     pub inv : Invocation
     pub hinv : RequiresToy inv
     pub run : RunB p w B inv
@@ -93,7 +94,7 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ)
   -- L3 model lemma, named parameter (the missing MIR -> decorated replay plus the
   -- executable/MIR correspondence): every fair non-killed executable run is
   -- explained by a decorated `Runs_B` run of the root invocation.
-  abbrev L3Model : Type 0
+  abbrev pub L3Model : Type 0
   L3Model =
       (x : Inputs) (exec : Exec) (erun : ExecRun Inputs)
       → Requires x
@@ -110,7 +111,7 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ)
       → L3Witness erun
 
   -- The hypothesis record of the restricted theorem.
-  record T1Hyp : Type (𝓁 + 3) where
+  pub record T1Hyp : Type (𝓁 + 3) where
     pub in_toy : InToy p code
     pub resproof : ResProof T w code K ToyArgs B
     pub has_res : HasRes T p w code K B
@@ -121,6 +122,33 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ)
     pub total : K.total ≡ some A
     pub no_residual : NoResidualAbort K p
     pub side_w : (x : Inputs) → Requires x → Side w B x
+
+  -- Same hypotheses as `T1Hyp`, with the `has_res` field derived from the
+  -- checked `HasRes.has_res_HasRes` for `K_toy` (restricted to `K ≡ K_toy`).
+  pub record T1Hyp_toy : Type (𝓁 + 3) where
+    pub in_toy : InToy p code
+    pub resproof : ResProof T w code K ToyArgs B
+    pub is_built : (exec : Exec) → IsBuiltFrom_φ p exec w φ B
+    pub table_agree : TableAgree φ w p
+    pub handshake_code : (exec : Exec) → Handshake_code exec B
+    pub sequential : SequentialSubset p
+    pub total : K.total ≡ some A
+    pub no_residual : NoResidualAbort K p
+    pub side_w : (x : Inputs) → Requires x → Side w B x
+
+  abbrev pub T1Hyp_close : (H : T1Hyp_toy) → K ≡ K_toy → T1Hyp
+  T1Hyp_close H hk = record {
+    in_toy = H.in_toy;
+    resproof = H.resproof;
+    has_res = subst (λ K'. HasRes T p w code K' B) (sym hk) (has_res_HasRes T {B = B});
+    is_built = H.is_built;
+    table_agree = H.table_agree;
+    handshake_code = H.handshake_code;
+    sequential = H.sequential;
+    total = H.total;
+    no_residual = H.no_residual;
+    side_w = H.side_w;
+  }
 
   -- No hypothesis record exists below the root frame weight: `ResProof.entry_le`.
   abbrev T1Hyp_no_res_below : T1Hyp → B < w zero → ⊥
@@ -133,7 +161,7 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ)
 
   -- The top-level guarantee shape for one executable run and its matching
   -- decorated run.
-  abbrev T1Guarantee : (exec : Exec) (erun : ExecRun Inputs)
+  abbrev pub T1Guarantee : (exec : Exec) (erun : ExecRun Inputs)
       (inv : Invocation) (r : RunB p w B inv) → Type 0
   T1Guarantee exec erun inv r =
       SequentialSubset p
@@ -152,13 +180,13 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ)
         × (¬ (o ≡ aborted stack_overflow)) × ∥ MayEndAs K o tr ∥₁)
 
   -- The final package: the matching decorated run and its guarantee.
-  record T1Conclusion (exec : Exec) (erun : ExecRun Inputs) : Type 0 where
+  pub record T1Conclusion (exec : Exec) (erun : ExecRun Inputs) : Type 0 where
     pub inv : Invocation
     pub run : RunB p w B inv
     pub guarantee : T1Guarantee exec erun inv run
 
   -- The restricted Theorem 1 statement (type).
-  abbrev Theorem1Statement : Type (𝓁 + 3)
+  abbrev pub Theorem1Statement : Type (𝓁 + 3)
   Theorem1Statement =
       (H : T1Hyp)
       → (x : Inputs) (exec : Exec) (erun : ExecRun Inputs)
@@ -170,7 +198,7 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ)
       → T1Conclusion exec erun
 
   -- The theorem, with the model lemmas as parameters.
-  abbrev theorem1_restricted :
+  abbrev pub theorem1_restricted :
       (L2 : L2Model) (L3 : L3Model) → Theorem1Statement
   theorem1_restricted L2 L3 H x exec erun hreq hrun hfair hok hledger =
     let hin : InToy p code = H.in_toy in
@@ -213,6 +241,21 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ)
       guarantee = (hseq, H.total, H.no_residual, hok, hledger, hinv, runs, expl,
                    nfp.0, nfp.1, erun_ne, erun_may, (o, tr, ends, ne, may));
     }
+
+  -- Closed corollary for `K_toy`: the `has_res` field comes from `has_res_HasRes`
+  -- instead of being assumed.  `K ≡ K_toy` identifies the section claim.
+  abbrev pub theorem1_restricted_closed :
+      (L2 : L2Model) (L3 : L3Model)
+      → (H : T1Hyp_toy) → K ≡ K_toy
+      → (x : Inputs) (exec : Exec) (erun : ExecRun Inputs)
+      → Requires x
+      → RunOf exec x erun
+      → FairNonKilled erun
+      → Handshake_ok erun B
+      → EnvLedger erun exec B
+      → T1Conclusion exec erun
+  theorem1_restricted_closed L2 L3 H hk =
+    theorem1_restricted L2 L3 (T1Hyp_close H hk)
 
   -- A corollary isolating the checked no-fault/no-abort derivation:
   -- `T1Hyp` yields the `has_res_no_faults` conclusion without using `HasRes`.

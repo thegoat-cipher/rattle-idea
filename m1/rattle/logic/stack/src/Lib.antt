@@ -13,5 +13,7 @@ pub mod ResJudge
 pub mod StackMachine
 pub mod Term
 pub mod Theorem1
+pub mod Theorem1Closed
+pub mod Theorem1L3
 pub mod Toy
 pub mod Witness

@@ -1048,7 +1048,7 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
       → InToy p code → ResProof T w code K_toy ToyArgs B → Keep_B p w K_toy B
   has_res = has_res_toy
 
-  abbrev has_res_HasRes :
+  abbrev pub has_res_HasRes :
       {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
       → HasRes T p w code K_toy B
   has_res_HasRes = has_res
