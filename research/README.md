@@ -129,26 +129,46 @@ Landed:
 | [`hasres-2026-12-24.md`](hasres-2026-12-24.md) | `HasRes.antt` (89): O2 `ToyRes` recursive predicate + `toy_res_of_toycode` + `ToyRes (d_ret n v) → v ≡ ret0v`; O5 `theight`/`ToyCtx`/`LiveToy`/`ToyState`, `step_toy_enter` strict decrease, `run_terminates_toy2` from `InToy` + `ResProof` with no `RootFuel` hypothesis; O6 `ending_toy` (every ending is `returned ret0v` or `aborted table_overflow`, never `aborted stack_overflow`, with `∥ MayEndAs K_toy o tr ∥₁`); O7 `has_res_toy`, `has_res : InToy p code → ResProof T w code K_toy ToyArgs B → Keep_B p w K_toy B`, `has_res_HasRes : HasRes T p w code K_toy B`; remaining: `HasRes` for arbitrary `K` not proved (only `K_toy` closed), `Term`'s old `RootFuel` unused, `table_exhausts` classified as `aborted table_overflow` not proved impossible; **729 declarations** |
 | [`docs-729-2026-12-24.md`](docs-729-2026-12-24.md) | Status-doc reconciliation to the 729 state: files changed, old→new claims, unresolved items |
 
-2026-12-24 status:
+### 2026-12-24 late batch
 
-- **Library is green at 729 declarations in 13 modules** (Allow 6, Check 111, HasRes 89,
-  L2Sim 54, L3 50, Lib 0, Replay 79, ResJudge 4, StackMachine 72, Term 70, Theorem1 13,
-  Toy 124, Witness 57), 0 rejected, 0 holes; 180 dependency modules; repo and checker tree
-  byte-identical, LF-only, no BOM, no `axiom`/`postulate`/`opaque`/`sorry`/`admit`. Exact
-  command: `antt.exe check --arena-nodes 33554432 --memory-limit 8GiB --no-cache -j 1
-  logic\stack\src` (exit 0, ~8 s; warnings unused-import only).
+Landed:
+
+| File | Scope |
+|---|---|
+| [`thm1-wire-2026-12-24.md`](thm1-wire-2026-12-24.md) | Theorem 1 wiring in `D:\rq1-work\work-thm1wire` (commit `ba8b7c2`): `Theorem1.antt` 13 → 16 (`T1Hyp_toy`, `T1Hyp_close`, `theorem1_restricted_closed`; `has_res` derived from `HasRes.has_res_HasRes` for `K_toy`); `Theorem1Closed.antt` (14: `replay_keep_BE`, `OldStepE`/`OldStepBE`/`old_to_stepB`/`old_is_move`/`old_runB`/`old_runs_B`/`old_keep_BE`, `has_res_old_keep_BE`, `replay_has_res_old`); `Theorem1L3.antt` (7: `l2model_l3`, `theorem1_l3`, `theorem1_l3_toy`); **753 declarations in 15 modules**; open: `Keep_BE`/`HasRes` over the extended `StepBE` repertoire (old-only premise still required), `theorem1_l3_toy` conditional on `L3ModelL3`/`HypToyL3`/run premises, no concrete inhabitants for `Exec`/`Handshake_code`/`IsBuiltFrom_φ`/`SequentialSubset`/`RunOf`/`NoResidualAbort`/`InToy`/`ResProof` |
+| [`runtime-fixes-2026-12-24.md`](runtime-fixes-2026-12-24.md) | Source-level fixes in `D:\rq1-work\work-runtime` (22 files, +192/−67): `MainReserveAtLeast`/`counts_main_reserve`, `is_for`/`with_main_runtime_reserve` checks, bootstrap `0 (reserve + 16)`, tied constants (`entry_bytes`/`signal_envelope`/`GivesUp`/`reserved_stack`), startup `X_rt` lemma stub (`startup_table_bytes = 3904`, `StartupFitsReserve`, `startup_fits_default`), mechanical arity propagation across 22 files; **still unbuilt**; stale runtime theory/answer proofs listed for re-proof/regeneration before merge |
+| [`cert-checker-2026-12-24.md`](cert-checker-2026-12-24.md) | Python 3 stdlib `rq1-stack-cert/1` checker prototype in `D:\rq1-work\work-checker` (copied to `prototype/cert-checker/`): canonical JSON, ELF64 reader, x86-64 decoder subset, `V(E,C)` with corrected budget arithmetic (`reserve == 4112`, `E_rt >= 16`, `threshold = B_root + E_rt + E_sig`), interval post-fixpoint, probe policies (`claim`/`explicit`), 50 frozen codes, reference analyzer for small fixtures; **79/79 tests pass** (`python -m unittest discover -s tests` from `prototype/cert-checker`); gaps: decoder subset limits, P2 window in both policies, analyzer no widening/dynamic/register jump tables, A14 tested at 65,537 targets; reference model only, not the proved checker |
+| [`docs-753-2026-12-24.md`](docs-753-2026-12-24.md) | Status-doc reconciliation to the 753 state: files changed, old→new claims, unresolved items |
+
+2026-12-24 status (753):
+
+- **Library is green at 753 declarations in 15 modules** (Allow 6, Check 111, HasRes 89,
+  L2Sim 54, L3 50, Lib 0, Replay 79, ResJudge 4, StackMachine 72, Term 70, Theorem1 16,
+  Theorem1Closed 14, Theorem1L3 7, Toy 124, Witness 57), 0 rejected, 0 holes; 180 dependency
+  modules; repo and checker tree byte-identical, LF-only, no BOM, no
+  `axiom`/`postulate`/`opaque`/`sorry`/`admit`. Exact command: `antt.exe check --arena-nodes
+  33554432 --memory-limit 8GiB --no-cache -j 1 logic\stack\src` (exit 0, ~8 s; warnings
+  unused-import only).
 - `has_res` is proved for `K_toy` (`HasRes.antt`); `HasRes` for arbitrary `K` is not proved
-  (`Theorem1.antt` still takes it as a hypothesis). `L2Sim` is not inhabited; `FairMIR` is
-  not connected to trusted `IsFair`; `NotStackExhaustStep`/`CallFits` are not discharged
-  from `ResProof`/L2; no concrete `Program`/`InToy`; `Term`'s old `RootFuel` is unused;
-  `table_exhausts` is classified as `aborted table_overflow`, not proved impossible.
+  (`Theorem1.antt` still takes it as a hypothesis). `Theorem1Closed.antt` proves
+  `replay_keep_BE` and the old-only bridge (`has_res_old_keep_BE`/`replay_has_res_old`), but
+  `Keep_BE`/`HasRes` over the extended `StepBE` repertoire (without the old-only premise)
+  remains open. `L2Sim` is not inhabited; `FairMIR` is not connected to trusted `IsFair`;
+  `NotStackExhaustStep`/`CallFits` are not discharged from `ResProof`/L2; no concrete
+  `Program`/`InToy`; `Term`'s old `RootFuel` is unused; `table_exhausts` is classified as
+  `aborted table_overflow`, not proved impossible.
 - `L3.antt` defines the executable-side records (`Handshake_code`, `Handshake_ok`,
   `TableAgree`, `IsBuiltFrom_φ`, `Requires`, `Side`, `SequentialSubset`, `RunOf`,
   `EnvLedger`, `FairNonKilled`, `NoResidualAbort`, `ResidualLedger`, `MeetsClaim_φ`) and
   proves the handshake arithmetic lemmas; the records lack concrete `Program`/ELF/run
-  inhabitants. The runtime copy `D:\rq1-work\runtime-handshake` is not built/re-proved and
-  needs the fixes listed in `l3-2026-12-24.md` before merge.
+  inhabitants. `Theorem1L3.antt` instantiates Theorem 1 at those definitions (`l2model_l3`,
+  `theorem1_l3`, `theorem1_l3_toy`), conditional on `L3ModelL3`/`HypToyL3` and the run
+  premises. The runtime copies `D:\rq1-work\runtime-handshake` and `D:\rq1-work\work-runtime`
+  are not built/re-proved; `work-runtime` applies the review fixes at source level and still
+  needs re-proof/regeneration of stale runtime theory/answer proofs before merge.
 - `prototype/manifest/` holds the Python stdlib manifest-generator prototype (sample
-  log/manifest; not the P3.5 generated output). `prototype/budget/` still passes 27/27
-  tests. No analyzer, real x86 checker, runtime preamble or evaluation harness exists; M1
-  is not green.
+  log/manifest; not the P3.5 generated output). `prototype/cert-checker/` holds the Python 3
+  stdlib `rq1-stack-cert/1` checker prototype (79/79 tests; reference model only, decoder
+  subset/P2 window/analyzer gaps). `prototype/budget/` still passes 27/27 tests. No proved
+  analyzer, real x86 checker, runtime preamble or evaluation harness exists; M1 is not
+  green.
