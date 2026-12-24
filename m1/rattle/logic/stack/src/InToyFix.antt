@@ -106,6 +106,28 @@ abbrev wrap_code_toy :
 wrap_code_toy tc true = tw_frame (tw_tables tc)
 wrap_code_toy tc false = tw_frame tc
 
+-- Wrapper-aware licensed code: every inner call site carries toy id, admitted
+-- arguments, and a licensed tail.  This is the structural invariant needed when the
+-- repaired relation's entry agreement is restricted to admitted arguments.
+pub data ToyCodeA (Admitted : List Value → Type 0) : Tree (Op ⊕ Call) Value → Type 0 where
+  ta_ret : ToyCodeA Admitted ret0
+  ta_frame : {t : Tree (Op ⊕ Call) Value} → ToyCodeA Admitted t → ToyCodeA Admitted (frame t)
+  ta_tables : {t : Tree (Op ⊕ Call) Value} → ToyCodeA Admitted t → ToyCodeA Admitted (tablesLayer t)
+  ta_choose0 : {t : Tree (Op ⊕ Call) Value} → ToyCodeA Admitted t
+      → ToyCodeA Admitted (node (choose (fin 0) (λ _. t)))
+  ta_choose1 :
+      {next : Choice (fin 1) → Tree (Op ⊕ Call) Value}
+      → ((c : Choice (fin 1)) → ToyCodeA Admitted (next c))
+      → ToyCodeA Admitted (node (choose (fin 1) next))
+  ta_call :
+      {g : FunctionId} {args : List Value} {t : Tree (Op ⊕ Call) Value}
+      → ToyId g → Admitted args → ToyCodeA Admitted t
+      → ToyCodeA Admitted (call_tree g args (λ _. t))
+
+abbrev pub CodeAdm : (Admitted : List Value → Type 0) → (code : CodeTable) → Type 0
+CodeAdm Admitted code =
+    (g : FunctionId) (args : List Value) → ToyId g → ToyCodeA Admitted (code g args)
+
 -- ---- The repaired relation.
 
 -- Fields mirror the original `Toy.InToy`, with the following changes:
@@ -130,6 +152,8 @@ pub record InToyR (p : Program) (code : CodeTable) (Admitted : List Value → Ty
         ≡ wrap (builds_tables f) (code g args)
   pub code_toy :
       (g : FunctionId) (args : List Value) → ToyId g → ToyCodeW (code g args)
+  pub code_adm :
+      (g : FunctionId) (args : List Value) → ToyId g → ToyCodeA Admitted (code g args)
   pub no_foreign : (g : FunctionId) → ¬ ToyId g → p.functions g ≡ none
   pub no_system_calls : (name : String) → p.system_calls name ≡ none
   pub no_statics : p.statics ≡ []
@@ -333,6 +357,7 @@ leafInToy = record {
   params_zero = leaf_params_zero;
   enter_agree = leaf_enter_agree;
   code_toy = λ g args toyid. tw_ret;
+  code_adm = λ g args toyid. ta_ret;
   no_foreign = leaf_no_foreign;
   no_system_calls = λ _. refl;
   no_statics = refl;
@@ -349,7 +374,7 @@ leafFunctionT = record {
   body = seq (return (constant (Ty.int u8) zero)) skip;
 }
 
-abbrev leafProgramT : Program
+abbrev pub leafProgramT : Program
 leafProgramT = record {
   declarations = leafDecls;
   functions = λ g. cond (ltb g 6) (some leafFunctionT) none;
@@ -492,6 +517,7 @@ leafInToyTables = record {
   params_zero = leaf_params_zero_t;
   enter_agree = leaf_enter_agree_t;
   code_toy = λ g args toyid. tw_ret;
+  code_adm = λ g args toyid. ta_ret;
   no_foreign = leaf_no_foreign_t;
   no_system_calls = λ _. refl;
   no_statics = refl;
