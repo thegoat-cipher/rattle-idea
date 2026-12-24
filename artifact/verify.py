@@ -2,7 +2,7 @@
 """RQ1 artifact skeleton verifier (Python 3 stdlib only; NEVER runs antt).
 
 Runs the non-AnTT checks from the RQ1 working repository:
-  * static toy-library scan (22 modules, 1341 declarations, LF/no BOM/no forbidden keywords)
+  * static toy-library scan (23 modules, 1465 declarations, LF/no BOM/no forbidden keywords)
   * prototype/budget unittest suite (expected 27/27)
   * prototype/cert-checker unittest suite (expected 79/79)
   * prototype/eval dry-run harness in a temporary staging tree (expected 125 rows:
@@ -13,7 +13,7 @@ Hashes the toy library, prototypes, eval harness and key reports, and writes:
   <artifact>/manifest.json     (§11-shaped fields, tools, hashes, row verdicts, gaps)
   <artifact>/checksums.sha256  (sha256sum -c compatible, repo-relative paths)
 
-The AnTT check of the current 22-module / 1341-declaration library is printed for
+The AnTT check of the current 23-module / 1465-declaration library is printed for
 manual execution and is NOT run by this script.
 """
 
@@ -43,6 +43,7 @@ EXPECTED_MODULES = {
     "L3": 50,
     "Lib": 0,
     "PortR": 171,
+    "PortR2": 124,
     "Replay": 85,
     "ResJudge": 4,
     "StackMachine": 72,
@@ -55,8 +56,8 @@ EXPECTED_MODULES = {
     "Vacuity": 92,
     "Witness": 57,
 }
-EXPECTED_MODULE_COUNT = 22
-EXPECTED_DECL_TOTAL = 1341
+EXPECTED_MODULE_COUNT = 23
+EXPECTED_DECL_TOTAL = 1465
 EXPECTED_BUDGET_TESTS = 27
 EXPECTED_CERT_TESTS = 79
 EXPECTED_EVAL_ROWS = (125, 69, 0, 56)
@@ -258,8 +259,8 @@ def collect_hashes(repo: Path):
                  "witness-notes.md", "paper-outline.md"):
         add("reports", repo / name)
     for p in sorted((repo / "research").glob("*.md")):
-        if p.name == "artifact-2026-12-24.md":
-            continue  # self-report: excluded to avoid a circular checksum on the report
+        if p.name in ("artifact-2026-12-24.md", "artifact-refresh-2026-12-24.md"):
+            continue  # self-reports: excluded to avoid circular checksums on the reports
         add("reports", p)
     add("reports", repo / "research" / "README.md")
 
@@ -371,11 +372,11 @@ def main() -> int:
         gen_info["residual_channels_present"] = "residual_channels:" in gm_text
         gen_info["stack_overflow_status"] = (
             "OPEN_PENDING_HAS_RES" if "status: OPEN_PENDING_HAS_RES" in gm_text else None)
-        gen_ok = (rc == 0 and gen_info["modules_declared"] == 21
+        gen_ok = (rc == 0 and gen_info["modules_declared"] == 22
                   and gen_info["log_used"] is False
                   and gen_info["residual_channels_present"])
         record("manifest-generator", gen_ok,
-               "exit 0; modules_declared 21 (+Lib = 22); log_used False; residual_channels present",
+               "exit 0; modules_declared 22 (+Lib = 23); log_used False; residual_channels present",
                f"exit {rc}; modules_declared={gen_info['modules_declared']}; log_used={gen_info['log_used']}; "
                f"source_scan_sum={gen_info['gen_source_declarations_sum']} (heuristic; calibrated scan={lib['declarations_static_total']})",
                f"stage label={gen_info['stage']} (stale 'M1-toy-L3' label from generator); stack_overflow={gen_info['stack_overflow_status']}")
@@ -453,7 +454,7 @@ def main() -> int:
         antt_info.update({"exists": True, "sha256": sha256_file(antt_path),
                           "bytes": antt_path.stat().st_size})
     record("antt-check", False,
-           "manual only: 22 modules, 1341 declarations admitted, 0 rejected, 0 holes (expected; NOT run here)",
+           "manual only: 23 modules, 1465 declarations admitted, 0 rejected, 0 holes (expected; NOT run here)",
            "NOT RUN by verify.py (antt never invoked)",
            f"manual wrapper: {WRAPPER_CMD}", info=True)
     record("antt-binary", antt_info["exists"],
@@ -464,11 +465,13 @@ def main() -> int:
     residual_channels = [
         {"kind": "stack_overflow", "status": "OPEN_PENDING_HAS_RES", "blocks_progress": "pending_has_res",
          "note": ("Keep_B forbids StackFault and aborted stack_overflow. PortR proves has_res over "
-                  "inhabited InToyR for K_toy (concrete leaf Keep_BR at B=64); legacy InToy is "
+                  "inhabited InToyR for K_toy; PortR2 ports replay/Keep_BR/fairness/Theorem1R and "
+                  "proves the concrete leaf theorem1_leaf_toy_R_core (one hypothesis: "
+                  "NoResidualAbort K_toy leafProgram) and leaf Keep_BR for 64 <= B; legacy InToy is "
                   "uninhabited (ToyProgram.intoy_uninhabited) so legacy-InToy theorems are vacuous; "
-                  "Vacuity proves T1Hyp/T1Hyp_toy empty; HasRes for arbitrary K and Theorem1*/"
-                  "Replay/KeepBE legacy-InToy statements are not ported; Keep_B at B>=64 for the "
-                  "leaf is open. Status stays OPEN_PENDING_HAS_RES.")},
+                  "Vacuity proves T1Hyp/T1Hyp_toy empty; HasRes for arbitrary K remains open; "
+                  "legacy KeepBE/Theorem1/Theorem1Closed/Theorem1L3 still use legacy InToy. "
+                  "Status stays OPEN_PENDING_HAS_RES.")},
         {"kind": "heap_overflow", "status": "OPEN", "blocks_progress": True,
          "note": "P3.2; no real-program relation mechanised."},
         {"kind": "table_overflow", "status": "OPEN", "blocks_progress": True,
@@ -491,37 +494,37 @@ def main() -> int:
         {"id": "Theorem1.T1Hyp", "note": "record includes legacy InToy p code; Vacuity proves T1Hyp and T1Hyp_toy uninhabited."},
         {"id": "Theorem1.T1Hyp.has_res", "note": "HasRes for arbitrary Claim K is a hypothesis; only K_toy closed."},
         {"id": "Theorem1.T1Hyp.is_built/table_agree/handshake_code/sequential/total/no_residual/side_w", "note": "named premises; only leaf instances in ConcreteT1, universal forms not proved."},
-        {"id": "InToyR port scope", "note": "PortR proves toy match/HasRes/Keep_BR for K_toy over InToyR; Replay/KeepBE/Theorem1* still take legacy (empty) InToy; only leaf inhabited; no P0-P3 InToyR inhabitants."},
-        {"id": "ConcreteT1.leaf_toy", "note": "theorem1_leaf_toy holds for the concrete leaf instance; universal T1HypR_toy fields and L3ModelL3 remain open."},
+        {"id": "InToyR port scope", "note": "PortR proves toy match/HasRes/Keep_BR for K_toy over InToyR; PortR2 ports replay/Keep_BR/fairness/Theorem1R over InToyR (table exhaust replayed as old table_exhausts); legacy KeepBE/Theorem1/Theorem1Closed/Theorem1L3 still take legacy (empty) InToy; only leaf inhabited; no P0-P3 InToyR inhabitants."},
+        {"id": "ConcreteT1.leaf_toy", "note": "theorem1_leaf_toy (legacy) and theorem1_leaf_toy_R_core (PortR2, InToyR) hold for the concrete leaf instance; theorem1_leaf_toy_R_core has one remaining hypothesis NoResidualAbort K_toy leafProgram; theorem1_leaf_toy_R also exposes is_built/handshake_code; universal T1HypR_toy fields and L3ModelL3R remain open."},
         {"id": "Vacuity", "note": "Keep_BE leaf false for all K,B; Keep_B leaf empty at B=0; Keep_B leaf at B>=64 open; T1Hyp/HypToyL3 empty."},
         {"id": "L2Sim", "note": "inhabited only degenerately by l2simCall (constant callR, pure-stutter stutterRun, no Starts_B/Runs_B/FairB)."},
         {"id": "Allow model", "note": "no concrete semantic Resources/Table instance; Allow is section-parameterized."},
         {"id": "cert-checker", "note": "rq1-stack-cert/1 Python reference model only (synthetic ET_DYN fixtures); not the proved x86 checker; P2 window and decoder subset gaps."},
         {"id": "runtime handshake", "note": "RuntimeConfig fields and preamble check exist only as unbuilt source edits in D:\\rq1-work\\runtime-handshake and D:\\rq1-work\\work-runtime; not built, re-proved or merged."},
         {"id": "evaluation harness", "note": "dry-run harness only; parses a stale captured 753/15 log; 56 rows blocked; not paper results."},
-        {"id": "status docs", "note": "status docs (including research/docs-1341-2026-12-24.md) were refreshed to 1341 declarations / 22 modules during the run; hashed at snapshot."},
+        {"id": "status docs", "note": "status docs (including research/docs-1341-2026-12-24.md) still describe the 1341 declarations / 22 modules state; only artifact/ and research/portr2-2026-12-24.md reflect 1465/23; hashed at snapshot."},
     ]
 
     open_obligations = [
         {"id": "HasRes-arbitrary-K", "note": "HasRes for arbitrary Claim K remains open; only K_toy."},
         {"id": "legacy-InToy-vacuity", "note": "legacy InToy uninhabited (intoy_uninhabited); legacy-InToy theorems vacuous; T1Hyp/T1Hyp_toy empty."},
-        {"id": "port-replay-keepbe-theorem1", "note": "Replay, KeepBE, Theorem1* were not ported to InToyR; legacy InToy remains in their types."},
-        {"id": "concrete-universal-hypotheses", "note": "T1HypR_toy.is_built/handshake_code universal over arbitrary Exec, no_residual NoResidualAbort leaf, L3ModelL3 open."},
+        {"id": "legacy-replay-keepbe-theorem1", "note": "Legacy Replay, KeepBE, Theorem1, Theorem1Closed, Theorem1L3 remain intact and still use legacy InToy; PortR2 provides the InToyR versions (replay_has_res_R, Keep_BE_R, theorem1_*_R, theorem1_l3_toy_R)."},
+        {"id": "concrete-universal-hypotheses", "note": "theorem1_leaf_toy_R_core has one remaining hypothesis NoResidualAbort K_toy leafProgram; theorem1_leaf_toy_R additionally exposes is_built/handshake_code universal over Exec; L3ModelL3R open; no concrete MIRRun/IsFair/Starts_B at leaf."},
         {"id": "leaf-Keep_B", "note": "Keep_B for leaf at B>=64 not inhabited; Keep_BE leaf false for all K,B; Keep_B leaf false at B=0."},
         {"id": "L2Sim-nondegenerate", "note": "no genuine halting flat/tree simulation; Valid/PhiAgree carried unused; valid_sound not linked to Keep_B."},
         {"id": "Allow-model-instance", "note": "no concrete semantic Resources/Table instance; generic Rule.Logic/Leads/Measure not built."},
         {"id": "run-hypotheses", "note": "NotStackExhaustStep, executable/MIR correspondence (RunOf/Explanation -> MIRRun), old-only replay premise, FairMIR->IsFair open."},
         {"id": "real-checker-analyzer-ELF", "note": "no proved analyzer, real x86 checker, real Rattle binary, ELF images or codegen pipeline."},
         {"id": "runtime-handshake", "note": "handshake source unbuilt/unproved; stale runtime theory/answer proofs need regeneration."},
-        {"id": "eval-blocked-rows", "note": "56/125 dry-run rows blocked (E1',E2',E3',E5',E7'-real,E8',E9',E10',E11' H-1..H-10, E12'); captured toy log is 753/15 not 1341/22."},
-        {"id": "antt-1341-check-manual", "note": "AnTT check of the 22-module/1341-declaration tree is expected but NOT run by verify.py; run the 8GiB wrapper manually (16 GiB Job Object cap; never 32GiB)."},
-        {"id": "status-doc-drift", "note": "status docs including research/docs-1341-2026-12-24.md were refreshed to 1341/22 during the run; remaining drift is gen_manifest stage label stale 'M1-toy-L3' and its regex undercounting 3 modules (heuristic sum 1311 vs 1341)."},
+        {"id": "eval-blocked-rows", "note": "56/125 dry-run rows blocked (E1',E2',E3',E5',E7'-real,E8',E9',E10',E11' H-1..H-10, E12'); captured toy log is 753/15 not 1465/23."},
+        {"id": "antt-1465-check-manual", "note": "AnTT check of the 23-module/1465-declaration tree is expected but NOT run by verify.py; run the 8GiB wrapper manually (16 GiB Job Object cap; never 32GiB)."},
+        {"id": "status-doc-drift", "note": "status docs (STACK-BOUNDED.md, m1-status.md, README.md, m1/README.md, research/README.md, research/docs-1341-2026-12-24.md) still describe 1341/22; gen_manifest stage label is stale 'M1-toy-L3' and its regex undercounts Allow/Check/StackMachine (heuristic sum 1435 vs 1465)."},
     ]
 
     section11 = {
         "manifest_version": 0,
         "kind": "section11-shaped design-stage fields (NOT the P3.5 generated STACK-BOUNDED.json)",
-        "stage": "M1-toy-partial-1341",
+        "stage": "M1-toy-partial-1465",
         "reconciled": "2026-12-24",
         "generated": False,
         "rattle_commit": "3237c14",
@@ -579,9 +582,9 @@ def main() -> int:
             "side_conditions_ok": None,
             "side_condition_scope": "toy explicit N <= premises on P0-P3; universal P2 threshold 8256; no forall-x Side instantiation",
             "has_res_status": "unproved",
-            "has_res_status_detail": "proved for K_toy over legacy InToy (vacuous) and over inhabited InToyR (PortR; concrete leaf Keep_BR); arbitrary-K HasRes open",
+            "has_res_status_detail": "proved for K_toy over legacy InToy (vacuous) and over inhabited InToyR (PortR; concrete leaf Keep_BR); PortR2 proves replay_has_res_R/replay_has_res_fair_R and leaf Keep_BR for 64 <= B; arbitrary-K HasRes open",
             "keep_b_link": False,
-            "status": "ToyProgram.intoy_uninhabited makes legacy-InToy theorems vacuous; PortR proves K_toy HasRes/Keep_BR over InToyR; ConcreteT1 proves leaf theorem1_leaf_toy; Vacuity proves T1Hyp empty and Keep_BE leaf false; main restricted Theorem1 still conditional on empty legacy InToy hyp",
+            "status": "ToyProgram.intoy_uninhabited makes legacy-InToy theorems vacuous; PortR proves K_toy HasRes/Keep_BR over InToyR; PortR2 ports replay/Keep_BR/fairness/Theorem1R and proves theorem1_leaf_toy_R_core (one hypothesis: NoResidualAbort K_toy leafProgram); ConcreteT1 proves legacy leaf theorem1_leaf_toy; Vacuity proves T1Hyp empty and Keep_BE leaf false; legacy restricted Theorem1 still conditional on empty legacy InToy hyp",
         },
         "calls": {
             "syscall_table_sha256": None, "syscalls_needed": None, "runtime_calls": None,
@@ -642,7 +645,7 @@ def main() -> int:
         {"id": "budget-prototype-tests", "status": checks[2]["status"], "note": "27/27 unittest OK"},
         {"id": "cert-checker-prototype-tests", "status": checks[3]["status"], "note": "79/79 unittest OK (reference model, synthetic fixtures)"},
         {"id": "manifest-generator", "status": checks[4]["status"],
-         "note": "gen_manifest.py exit 0; 21 declared modules + Lib; log_used False; residual ledger present"},
+         "note": "gen_manifest.py exit 0; 22 declared modules + Lib; log_used False; residual ledger present"},
         {"id": "eval-harness-dry-run", "status": checks[5]["status"],
          "note": "125 rows: 69 pass, 0 fail, 56 blocked; make_manifest --verify OK; dry-run shape only"},
         {"id": "file-hashes", "status": "pass",
@@ -652,11 +655,11 @@ def main() -> int:
     manifest = {
         "artifact_manifest_version": 1,
         "kind": "rq1-artifact-skeleton-manifest",
-        "stage": "M1-toy-partial-1341",
+        "stage": "M1-toy-partial-1465",
         "generated": True,
         "generated_by": "artifact/verify.py",
         "note": ("Skeleton verification manifest (non-AnTT). Manifest version 0 section11 fields are "
-                 "design-stage and NOT the generated P3.5 STACK-BOUNDED.json. All 1341/22 counts are "
+                 "design-stage and NOT the generated P3.5 STACK-BOUNDED.json. All 1465/23 counts are "
                  "static scan matching reported per-module AnTT counts; verify.py never runs antt. "
                  "Evaluation rows are dry-run only and not paper results."),
         "tools": tools,

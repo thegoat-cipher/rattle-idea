@@ -22,7 +22,7 @@ if ($code -ne 0) {
 
 Write-Host ''
 Write-Host '=== Manual AnTT toy-library check (NOT executed by this script) ==='
-Write-Host 'Expected output: RattleStack: 22 modules, 1341 declarations admitted, 0 rejected, 0 holes; exit 0.'
+Write-Host 'Expected output: RattleStack: 23 modules, 1465 declarations admitted, 0 rejected, 0 holes; exit 0.'
 Write-Host 'Memory: 16 GiB Job Object cap via check-stack.ps1 (default -CapGb 16) + antt --memory-limit 8GiB; NEVER 32GiB.'
 Write-Host ''
 Write-Host 'Recommended wrapper (global mutex + 16 GiB Job Object cap):'
