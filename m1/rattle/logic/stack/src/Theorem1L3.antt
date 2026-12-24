@@ -59,7 +59,7 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
       IsBuiltFrom_φ TableAgree Handshake_code Handshake_ok Side NoResidualAbort
       SequentialSubset Requires EnvLedger FairNonKilled RunOf
 
-  abbrev HypToyL3 :
+  abbrev pub HypToyL3 :
       (p : Program) → (w : FunctionId → ℕ) → (code : CodeTable)
       → (K : Claim {0, 0}) → (B : ℕ) → (φ : FunctionId → ℕ) → (A : Assumptions)
       → Type 3
@@ -68,7 +68,7 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
       IsBuiltFrom_φ TableAgree Handshake_code Handshake_ok Side NoResidualAbort
       SequentialSubset Requires EnvLedger FairNonKilled RunOf
 
-  abbrev L3ModelL3 :
+  abbrev pub L3ModelL3 :
       (p : Program) → (w : FunctionId → ℕ) → (code : CodeTable)
       → (K : Claim {0, 0}) → (B : ℕ) → (φ : FunctionId → ℕ) → (A : Assumptions)
       → Type 0
@@ -77,7 +77,7 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
       IsBuiltFrom_φ TableAgree Handshake_code Handshake_ok Side NoResidualAbort
       SequentialSubset Requires EnvLedger FairNonKilled RunOf
 
-  abbrev ConclL3 :
+  abbrev pub ConclL3 :
       (p : Program) → (w : FunctionId → ℕ) → (code : CodeTable)
       → (K : Claim {0, 0}) → (B : ℕ) → (φ : FunctionId → ℕ) → (A : Assumptions)
       → (exec : Exec) → (erun : ExecRun {0} Input) → Type 0
@@ -111,7 +111,7 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
 
   -- Closed corollary for `K_toy`: `has_res` is derived by `has_res_HasRes`
   -- (`T1Hyp_close`) and the L2 model lemma is `l2model_l3`.
-  abbrev theorem1_l3_toy :
+  abbrev pub theorem1_l3_toy :
       (p : Program) → (w : FunctionId → ℕ) → (code : CodeTable)
       → (B : ℕ) → (φ : FunctionId → ℕ) → (A : Assumptions)
       → (hseq : SequentialSubset p)

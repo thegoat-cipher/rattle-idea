@@ -218,7 +218,7 @@ SpawnFreeVector (all_ones_if rv) = SpawnFreeRvalue rv
 SpawnFreeVector _ = true
 
 abbrev mutual
-  SpawnFreeBody : Body → Bool
+  pub SpawnFreeBody : Body → Bool
   SpawnFreeBody skip = true
   SpawnFreeBody (seq s rest) = SpawnFreeStmt s && SpawnFreeBody rest
 

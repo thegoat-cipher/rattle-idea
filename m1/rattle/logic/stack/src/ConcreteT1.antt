@@ -1,0 +1,743 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- RQ1 M1: concrete non-vacuous instance of the restricted Theorem 1 for the
+-- leaf program, using the repaired `InToyR` and the concrete L3 pieces.
+
+mod ConcreteT1 where
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌<◌, ◌-◌
+from native.Nat use zero-lt-suc
+from RattleAssertions.Assertion {0} use Resources
+from RattleAssertions.Ghost {0} use Table
+from RattleDenotation.Expressions use nonzero_addresses
+from RattleDenotation.Operations use Builtin, Call, Invocation, Op, Room, call, for_frame, reserve
+from RattleDenotation.Platform use Event
+from RattleDenotation.Program use Program, enter
+from RattleGuarantees.Guarantee use Claim, MayEndAs, Assumptions, main_call, usual_assumptions
+from RattleIntegers.Integer use pos
+from RattleLanguage.Syntax use
+    AbortKind, Function, FunctionId, Ty, heap_overflow, stack_overflow, table_overflow,
+    type_overflow, user_abort, u8
+from RattleLanguage.Target use Target, address_space, x86_64
+from RattleLanguage.Types use Concrete, scalar
+from RattleLanguage.Value use Callee, Value, int
+from RattleMachine.History use empty_history
+from RattleMachine.Machine use
+    MayEnd, Outcome, State, Step, StepBy, Steps, Starts, aborted, ending, faulted, halted,
+    is_asleep, returned, running, start, stopped
+from RattleMachine.Statics use Placement, initial_memory
+from RattleMachine.Thread use Caller, Computation, Thread, ThreadStep, at_node, new_thread
+from RattleMachine.World use World
+from RattleMemory.Memory use Memory
+from RattleMemory.Result use Result, done, impossible, undefined
+from RattleStack.Check use Cert, In, Instr, Valid, call_direct, jmp
+from RattleStack.InToyFix {0} use InToyR, leafInToy, leafInToyTables, leafResProof, leaf_enter_nil
+from RattleStack.L2SimInhabit {0} use validCall, inv0, worldEmpty, st0
+from RattleStack.L2Sim use PhiAgree
+from RattleStack.ResJudge {0} use CodeTable, Res, ResProof, ResRow, d_ret
+from RattleStack.StackMachine use
+    Ends, FairB, IsMove, Keep_B, Live, NoStackAbort, NoStackFault, RequiresToy, RunB, Runs_B,
+    StackState, StackStep, StackThread, Starts_B, StepB, ToyArgs, actual, calls, halts, live,
+    no_none_some, reserves, returns, stack_fault, stutter
+from RattleStack.Toy {0} use K_toy, ToyId, callee_of, ret0, ret0v, toy_w, u8c
+from RattleStack.ToyProgram {0} use
+    leafDecls, leafFunction, leafProgram, leafProgram_functions_zero, intoy_uninhabited
+from RattleStack.L3 use
+    EnvLedger, Exec, FairNonKilled, Handshake_code, Handshake_ok, Input, IsBuiltFrom_φ,
+    NoResidualAbort, PreambleInstr, Requires, RunOf, SequentialSubset, Side, TableAgree,
+    SpawnFreeBody, SpawnFreeProgram, p_claim_stack, p_check_room, p_exit_group,
+    p_record_settings, p_run_main
+from RattleStack.Theorem1 {0} use ExecRun, Explains, L3Witness
+from RattleStack.Theorem1L3 use ConclL3, HypToyL3, L3ModelL3, theorem1_l3_toy
+from native.List use set
+from RattleTrees.Node use Node, op, ret, ◌⊕◌
+from RattleTrees.Proofs.Tree use root-node
+from RattleTrees.Tree use Tree, node, pure, root
+from native.Bool use ltb
+from std.Bool use Bool, cond, false, not, true, ◌&&◌
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- Local copies of private leaf pieces.
+
+abbrev leafBodyC : CodeTable
+leafBodyC _ _ = ret0
+
+abbrev NilArgsC : List Value → Type 0
+NilArgsC args = args ≡ []
+
+abbrev flatCertC : Cert
+flatCertC = record {
+  φ = toy_w;
+  δ = λ _ _. some zero;
+  probes = λ _ _. none;
+  targets = λ _ _. [];
+}
+
+abbrev callCodeC : FunctionId → List Instr
+callCodeC zero = [ call_direct (suc zero) ]
+callCodeC _ = [ jmp zero ]
+
+abbrev leafPlacement : Placement x86_64
+leafPlacement = record {
+  of_static = λ _. zero;
+  of_nans = λ _. zero;
+  of_function = λ _ _. (zero, zero-lt-suc (address_space x86_64 - 2));
+  of_table = λ _ _. (zero, zero-lt-suc (address_space x86_64 - 2));
+}
+
+abbrev record_eta : {st : StackThread}
+    → record { thread = st.thread; frames = st.frames; used = st.used } ≡ st
+record_eta = refl
+
+abbrev program_eta : (p : Program)
+    → record { declarations = p.declarations; functions = p.functions; statics = p.statics;
+               system_calls = p.system_calls; foreign = p.foreign } ≡ p
+program_eta p = refl
+
+abbrev initial_memory_nil :
+    (p : Program) (placement : Placement p.declarations.target)
+    → p.statics ≡ [] → initial_memory p placement ≡ done []
+initial_memory_nil p placement h =
+  let e : record p { statics = p.statics } ≡ p = program_eta p in
+  let base : (pl : Placement (record p { statics = [] }).declarations.target)
+      → initial_memory (record p { statics = [] }) pl ≡ done [] = λ pl. refl in
+  let step1 : (pl : Placement (record p { statics = p.statics }).declarations.target)
+      → initial_memory (record p { statics = p.statics }) pl ≡ done [] =
+    subst (λ xs. (pl : Placement (record p { statics = xs }).declarations.target)
+      → initial_memory (record p { statics = xs }) pl ≡ done []) (sym h) base in
+  subst (λ q. (pl : Placement q.declarations.target) → initial_memory q pl ≡ done [])
+    e step1 placement
+
+-- ---- Root state helpers.
+
+abbrev first_thread : State → Option Thread
+first_thread (running (t ∷ rest) world) = some t
+first_thread (running [] world) = none
+first_thread (halted o tr) = none
+
+abbrev state_tag : State → ℕ
+state_tag (running t w) = zero
+state_tag (halted o tr) = suc zero
+
+abbrev someIs : {A : Type 0} → A → Option A → Type 0
+someIs x (some y) = x ≡ y
+someIs x none = ⊥
+
+abbrev opt_inj : {A : Type 0} {x y : A} → some x ≡ some y → x ≡ y
+opt_inj {x = x} p = subst (someIs x) p refl
+
+abbrev state_awake : State → Bool
+state_awake (running _ w) = is_asleep w zero
+state_awake (halted _ _) = true
+
+abbrev start_thread_eq :
+    (inv : Invocation) (r : Result Memory) {th : Thread} {world : World}
+    → start inv r ≡ some (running (th ∷ []) world)
+    → th ≡ new_thread inv
+start_thread_eq inv (done memory) {th = th} {world = world} eq =
+  sym (opt_inj (ap first_thread (opt_inj eq)))
+start_thread_eq inv undefined {th = th} {world = world} eq =
+  let hs : halted faulted [] ≡ running (th ∷ []) world = opt_inj eq in
+  absurd (omega (ap state_tag hs))
+start_thread_eq inv impossible {th = th} {world = world} eq = absurd (no_none_some eq)
+
+abbrev start_awake :
+    (inv : Invocation) (r : Result Memory) {th : Thread} {world : World}
+    → start inv r ≡ some (running (th ∷ []) world)
+    → is_asleep world zero ≡ false
+start_awake inv (done memory) {th = th} {world = world} eq =
+  let hs : running [ new_thread inv ]
+        (record { memory = memory; history = empty_history; sleepers = []; trace = [] })
+      ≡ running (th ∷ []) world = opt_inj eq in
+  let ha : false ≡ is_asleep world zero = ap state_awake hs in
+  sym ha
+start_awake inv undefined {th = th} {world = world} eq =
+  let hs : halted faulted [] ≡ running (th ∷ []) world = opt_inj eq in
+  absurd (omega (ap state_tag hs))
+start_awake inv impossible {th = th} {world = world} eq = absurd (no_none_some eq)
+
+abbrev leafStarts : Starts_B leafProgram inv0 (live st0 worldEmpty)
+leafStarts =
+  let hmem : initial_memory leafProgram leafPlacement ≡ done [] =
+    initial_memory_nil leafProgram leafPlacement refl in
+  (leafPlacement, refl, refl,
+   subst (λ r. start inv0 r ≡ some (running [ st0.thread ] worldEmpty)) (sym hmem) refl)
+
+-- ---- Concrete leaf execution: call, frame, return, halt, then stutter.
+
+abbrev awakeEmptyW : is_asleep worldEmpty zero ≡ false
+awakeEmptyW = refl
+
+abbrev stCall : StackThread
+stCall = record {
+  thread = at_node (root (enter leafProgram (call (callee_of zero) [] u8c))) (pure ∷ []);
+  frames = [(zero, toy_w zero)];
+  used = zero + toy_w zero;
+}
+
+abbrev stResC : StackThread
+stResC = record {
+  thread = at_node (root ret0) (pure ∷ []);
+  frames = [(zero, toy_w zero)];
+  used = zero + toy_w zero;
+}
+
+abbrev stHang : StackThread
+stHang = record {
+  thread = at_node (root (pure ret0v)) [];
+  frames = [];
+  used = (zero + toy_w zero) - toy_w zero;
+}
+
+abbrev leafStep0 : StackStep leafProgram toy_w 64 (live st0 worldEmpty) (live stCall worldEmpty)
+leafStep0 = calls {st = st0} {world = worldEmpty} (callee_of zero) [] u8c pure [] (omega) awakeEmptyW
+
+abbrev leafRootEnter : root (enter leafProgram (call (callee_of zero) [] u8c))
+    ≡ op (inl (reserve for_frame)) (λ _. ret0)
+leafRootEnter =
+  ap root (leaf_enter_nil zero (inl refl)) ∙ root-node (op (inl (reserve for_frame)) (λ _. ret0))
+
+abbrev leafStep1 : StackStep leafProgram toy_w 64 (live stCall worldEmpty) (live stResC worldEmpty)
+leafStep1 =
+  let base : StackStep leafProgram toy_w 64
+      (live (record stCall { thread = at_node (op (inl (reserve for_frame)) (λ _. ret0)) (pure ∷ []) })
+        worldEmpty)
+      (live stResC worldEmpty) =
+    reserves {st = stCall} {world = worldEmpty} for_frame (λ _. ret0) (pure ∷ []) awakeEmptyW in
+  let hth : at_node (op (inl (reserve for_frame)) (λ _. ret0)) (pure ∷ []) ≡ stCall.thread =
+    sym (ap (λ n. at_node n (pure ∷ [])) leafRootEnter) in
+  subst (λ th. StackStep leafProgram toy_w 64
+      (live (record stCall { thread = th }) worldEmpty) (live stResC worldEmpty))
+    hth base
+
+abbrev leafRetRoot : root ret0 ≡ ret ret0v
+leafRetRoot = root-node (ret ret0v)
+
+abbrev leafStep2 : StackStep leafProgram toy_w 64 (live stResC worldEmpty) (live stHang worldEmpty)
+leafStep2 =
+  let base : StackStep leafProgram toy_w 64
+      (live (record stResC { thread = at_node (ret ret0v) (pure ∷ []) }) worldEmpty)
+      (live stHang worldEmpty) =
+    returns {st = stResC} {world = worldEmpty} {value = ret0v} {caller = pure} {callers = []}
+      {fr = (zero, toy_w zero)} {rest = []} (omega) awakeEmptyW in
+  let hth : at_node (ret ret0v) (pure ∷ []) ≡ stResC.thread =
+    sym (ap (λ n. at_node n (pure ∷ [])) leafRetRoot) in
+  subst (λ th. StackStep leafProgram toy_w 64
+      (live (record stResC { thread = th }) worldEmpty) (live stHang worldEmpty))
+    hth base
+
+abbrev leafPureRoot : root {E = Op ⊕ Call} (pure ret0v) ≡ ret ret0v
+leafPureRoot = root-node (ret ret0v)
+
+abbrev leafStep3 : StackStep leafProgram toy_w 64 (live stHang worldEmpty)
+    (StackState.halted (returned ret0v) [])
+leafStep3 =
+  let retSt : StackThread = record stHang { thread = at_node (ret ret0v) [] } in
+  let base : StackStep leafProgram toy_w 64
+      (live retSt worldEmpty)
+      (StackState.halted (returned ret0v) []) =
+    halts {st = retSt} {world = worldEmpty} {outcome = returned ret0v} refl awakeEmptyW in
+  let hth : at_node (ret ret0v) [] ≡ stHang.thread =
+    sym (ap (λ n. at_node n []) leafPureRoot) in
+  subst (λ th. StackStep leafProgram toy_w 64
+      (live (record stHang { thread = th }) worldEmpty)
+      (StackState.halted (returned ret0v) []))
+    hth base
+
+abbrev leafState : ℕ → StackState
+leafState zero = live st0 worldEmpty
+leafState (suc zero) = live stCall worldEmpty
+leafState (suc (suc zero)) = live stResC worldEmpty
+leafState (suc (suc (suc zero))) = live stHang worldEmpty
+leafState (suc (suc (suc (suc _)))) = StackState.halted (returned ret0v) []
+
+abbrev leafRunStep : (t : ℕ) → StepB leafProgram toy_w 64 (leafState t) (leafState (suc t))
+leafRunStep zero = actual leafStep0
+leafRunStep (suc zero) = actual leafStep1
+leafRunStep (suc (suc zero)) = actual leafStep2
+leafRunStep (suc (suc (suc zero))) = actual leafStep3
+leafRunStep (suc (suc (suc (suc n)))) = stutter
+
+abbrev leafRun : RunB leafProgram toy_w 64 inv0
+leafRun = record {
+  state = leafState;
+  step = leafRunStep;
+}
+
+abbrev leafFair : FairB leafRun
+leafFair = record {
+  to_thread = λ now. elim now as
+      (λ k. (later : ℕ) × (k ≤ later)
+        × ((s : StackState) → leafRun.state later ≡ s → Live s → IsMove (leafRun.step later))) [
+    | zero ↦ (zero, omega, λ s e hl. tt)
+    | suc zero ↦ (suc zero, omega, λ s e hl. tt)
+    | suc (suc zero) ↦ (suc (suc zero), omega, λ s e hl. tt)
+    | suc (suc (suc zero)) ↦ (suc (suc (suc zero)), omega, λ s e hl. tt)
+    | suc (suc (suc (suc n))) ↦ (suc (suc (suc (suc n))), omega, λ s e hl.
+        absurd (subst (λ x. Live x) (sym e) hl))
+  ];
+}
+
+abbrev leafRuns : Runs_B leafProgram toy_w 64 inv0 leafRun
+leafRuns = (leafStarts, leafFair)
+
+-- ---- Stack-level guarantee clauses for the concrete leaf run.
+
+abbrev stack_tag : StackState → ℕ
+stack_tag (live _ _) = zero
+stack_tag (StackState.halted _ _) = suc zero
+stack_tag (stack_fault _) = suc (suc zero)
+
+abbrev outcome_tag : Outcome → ℕ
+outcome_tag (returned v) = zero
+outcome_tag stopped = suc zero
+outcome_tag (aborted k) = suc (suc zero)
+outcome_tag faulted = suc (suc (suc zero))
+
+abbrev halted_outcome : StackState → Outcome
+halted_outcome (StackState.halted o tr) = o
+halted_outcome _ = returned ret0v
+
+abbrev halted_trace : StackState → List Event
+halted_trace (StackState.halted o tr) = tr
+halted_trace _ = []
+
+abbrev leafNoStackFault : NoStackFault leafRun
+leafNoStackFault zero st e = omega (ap stack_tag e)
+leafNoStackFault (suc zero) st e = omega (ap stack_tag e)
+leafNoStackFault (suc (suc zero)) st e = omega (ap stack_tag e)
+leafNoStackFault (suc (suc (suc zero))) st e = omega (ap stack_tag e)
+leafNoStackFault (suc (suc (suc (suc n)))) st e =
+  omega (ap stack_tag e)
+
+abbrev leafNoStackAbort : NoStackAbort leafRun
+leafNoStackAbort zero trace e = omega (ap stack_tag e)
+leafNoStackAbort (suc zero) trace e = omega (ap stack_tag e)
+leafNoStackAbort (suc (suc zero)) trace e = omega (ap stack_tag e)
+leafNoStackAbort (suc (suc (suc zero))) trace e = omega (ap stack_tag e)
+leafNoStackAbort (suc (suc (suc (suc n)))) trace e =
+  omega (ap outcome_tag (ap halted_outcome e))
+
+abbrev leafEnding :
+    (o : Outcome) (tr : List Event) → Ends leafRun o tr
+    → ¬ (o ≡ aborted stack_overflow) × ∥ MayEndAs K_toy o tr ∥₁
+leafEnding o tr (zero, e) = absurd (omega (ap stack_tag e))
+leafEnding o tr (suc zero, e) = absurd (omega (ap stack_tag e))
+leafEnding o tr (suc (suc zero), e) = absurd (omega (ap stack_tag e))
+leafEnding o tr (suc (suc (suc zero)), e) = absurd (omega (ap stack_tag e))
+leafEnding o tr (suc (suc (suc (suc n))), e) =
+  let eo : returned ret0v ≡ o = ap halted_outcome e in
+  let etr : [] ≡ tr = ap halted_trace e in
+  let ne : ¬ (o ≡ aborted stack_overflow) =
+    λ eq. omega (ap outcome_tag eo, ap outcome_tag eq) in
+  let may0 : ∥ MayEndAs K_toy (returned ret0v) [] ∥₁ =
+    ∣ (zero, omega, refl, refl) ∣₁ in
+  let may1 : ∥ MayEndAs K_toy (returned ret0v) tr ∥₁ =
+    subst (λ t. ∥ MayEndAs K_toy (returned ret0v) t ∥₁) etr may0 in
+  (ne, subst (λ x. ∥ MayEndAs K_toy x tr ∥₁) eo may1)
+
+abbrev leafTotalEnding :
+    (it : Assumptions) → K_toy.total ≡ some it
+    → (o : Outcome) × (tr : List Event) × Ends leafRun o tr
+      × ¬ (o ≡ aborted stack_overflow) × ∥ MayEndAs K_toy o tr ∥₁
+leafTotalEnding it htotal =
+  let ne : ¬ (returned ret0v ≡ aborted stack_overflow) =
+    λ eq. omega (ap outcome_tag eq) in
+  let may : ∥ MayEndAs K_toy (returned ret0v) [] ∥₁ =
+    ∣ (zero, omega, refl, refl) ∣₁ in
+  (returned ret0v, [], (suc (suc (suc (suc zero))), refl), ne, may)
+
+abbrev leafKeepConcrete :
+    NoStackFault leafRun
+  × NoStackAbort leafRun
+  × ((o : Outcome) (tr : List Event) → Ends leafRun o tr
+      → ¬ (o ≡ aborted stack_overflow) × ∥ MayEndAs K_toy o tr ∥₁)
+  × ((it : Assumptions) → K_toy.total ≡ some it
+      → (o : Outcome) × (tr : List Event) × Ends leafRun o tr
+        × ¬ (o ≡ aborted stack_overflow) × ∥ MayEndAs K_toy o tr ∥₁)
+leafKeepConcrete = (leafNoStackFault, leafNoStackAbort, leafEnding, leafTotalEnding)
+
+-- ---- Concrete L3-side field inhabitants at the leaf program.
+
+abbrev boolCasesC : (b : Bool) → (b ≡ true) ⊎ (b ≡ false)
+boolCasesC b =
+  elim b as (λ b'. (b' ≡ true) ⊎ (b' ≡ false)) [ | true ↦ inl refl | false ↦ inr refl ]
+
+abbrev notInNilC : {A : Type 0} {x : A} → In x [] → ⊥
+notInNilC h = elim h [ ]
+
+abbrev leafSpawnFree : SpawnFreeProgram leafProgram
+leafSpawnFree g f hfun =
+  elim (boolCasesC (ltb g 6)) [
+  | inl hb ↦
+      let hf : some leafFunction ≡ some f =
+        subst (λ b. cond b (some leafFunction) none ≡ some f) hb hfun in
+      let e : leafFunction ≡ f = opt_inj hf in
+      let hbody : SpawnFreeBody leafFunction.body ≡ true = refl in
+      subst (λ x. SpawnFreeBody x.body ≡ true) e hbody
+  | inr hb ↦
+      let hnone : none ≡ some f =
+        subst (λ b. cond b (some leafFunction) none ≡ some f) hb hfun in
+      absurd (no_none_some hnone)
+  ]
+
+abbrev leafSequential : SequentialSubset leafProgram
+leafSequential = record {
+  main_defined = (leafFunction, leafProgram_functions_zero);
+  spawn_free = leafSpawnFree;
+  no_system_calls = λ _. refl;
+  no_statics = refl;
+}
+
+abbrev leafTableAgree : TableAgree toy_w toy_w leafProgram
+leafTableAgree g f h = refl
+
+abbrev leafTotal : K_toy.total ≡ some usual_assumptions
+leafTotal = refl
+
+abbrev leafSide : (x : Input) → Requires x → Side toy_w 64 x
+leafSide x h = record { admitted = h; main_fits = omega }
+
+abbrev leafPreamble : List PreambleInstr
+leafPreamble =
+  [ p_claim_stack, p_check_room 80 125, p_exit_group 125, p_record_settings, p_run_main ]
+
+abbrev leafExec : Exec
+leafExec = record {
+  program = leafProgram;
+  code = callCodeC;
+  table = [];
+  cert = flatCertC;
+  preamble = leafPreamble;
+  reserve = 4112;
+  entry_bytes = 16;
+  x_rt = 0;
+  signal_envelope = 0;
+  budget = 64;
+  fail_status = 125;
+}
+
+abbrev leafHandshakeCode : Handshake_code leafExec 64
+leafHandshakeCode = record {
+  threshold = 80;
+  threshold_eq = omega;
+  budget_eq = refl;
+  entry_bytes_eq = refl;
+  fail_status = 125;
+  fail_status_eq = refl;
+  claim_at = 0;
+  claim_ok = refl;
+  check_at = 1;
+  check_ok = refl;
+  exit_at = 2;
+  exit_ok = refl;
+  settings_at = 3;
+  settings_ok = refl;
+  main_at = 4;
+  main_ok = refl;
+  check_after_claim = omega;
+  check_before_settings = omega;
+  settings_before_main = omega;
+}
+
+abbrev leafBuilt : IsBuiltFrom_φ leafProgram leafExec toy_w toy_w 64
+leafBuilt = record {
+  program_eq = refl;
+  valid = validCall;
+  phi_is_cert = refl;
+  table_agree = leafTableAgree;
+  handshake = leafHandshakeCode;
+  cover = λ g ig. absurd (notInNilC ig);
+}
+
+abbrev leafInput : Input
+leafInput = record {
+  values = [];
+  handshake_rsp = 8192;
+  claimed_bottom = 0;
+  reserve = 4112;
+  x_rt = 0;
+  signal_envelope = 0;
+  fair = true;
+  killed = false;
+}
+
+abbrev leafRequires : Requires leafInput
+leafRequires = refl
+
+abbrev leafErun : ExecRun Input
+leafErun = record { input = leafInput; outcome = returned ret0v; trace = [] }
+
+abbrev leafFairNonKilled : FairNonKilled leafErun
+leafFairNonKilled = record { fair = refl; not_killed = refl }
+
+abbrev leafHandshakeOk : Handshake_ok leafErun 64
+leafHandshakeOk = record { entry_split = omega; room = omega }
+
+abbrev leafEnvLedger : EnvLedger leafErun leafExec 64
+leafEnvLedger = record {
+  reserve_eq = refl;
+  reserve_is_4112 = refl;
+  x_rt_eq = refl;
+  signal_eq = refl;
+  entry_bytes_eq = refl;
+  budget_eq = refl;
+}
+
+abbrev leafInToyC : InToyR leafProgram leafBodyC NilArgsC
+leafInToyC = leafInToy
+
+abbrev set_single_eq : {A : Type 0} (x new : A) (threads : List A) (me : ℕ)
+    → [ x ] ≡ threads → me ≡ zero → set threads me new ≡ [ new ]
+set_single_eq x new threads me hts hme =
+  ap (λ k. set threads k new) hme ∙ ap (λ ts. set ts zero new) (sym hts)
+
+abbrev leafEndsShape :
+    (o : Outcome) (tr : List Event) → Ends leafRun o tr
+    → (o ≡ returned ret0v) × (tr ≡ [])
+leafEndsShape o tr (zero, e) = absurd (omega (ap stack_tag e))
+leafEndsShape o tr (suc zero, e) = absurd (omega (ap stack_tag e))
+leafEndsShape o tr (suc (suc zero), e) = absurd (omega (ap stack_tag e))
+leafEndsShape o tr (suc (suc (suc zero)), e) = absurd (omega (ap stack_tag e))
+leafEndsShape o tr (suc (suc (suc (suc n))), e) =
+  (sym (ap halted_outcome e), sym (ap halted_trace e))
+
+abbrev leafRequiresToy : RequiresToy inv0
+leafRequiresToy = (refl, refl, tt, refl)
+
+-- ---- Concrete MIR run (`MayEnd`) for `RunOf` at the leaf program.
+
+abbrev mirThread1 : Thread
+mirThread1 =
+  at_node (root (enter leafProgram (call (callee_of zero) [] u8c))) (pure ∷ [])
+
+abbrev mirThread2 : Thread
+mirThread2 = at_node (root ret0) (pure ∷ [])
+
+abbrev mirThread3 : Thread
+mirThread3 = at_node (ret ret0v) []
+
+abbrev mirStep0 : Step leafProgram
+    (running [ new_thread inv0 ] worldEmpty) (running [ mirThread1 ] worldEmpty)
+mirStep0 =
+  let ts : ThreadStep leafProgram (new_thread inv0) mirThread1 =
+    ThreadStep.calls inv0 pure [] in
+  let sb0 : StepBy leafProgram [ new_thread inv0 ] worldEmpty zero (new_thread inv0)
+      (running (set [ new_thread inv0 ] zero mirThread1) worldEmpty) =
+    StepBy.moves ts in
+  let hset : set [ new_thread inv0 ] zero mirThread1 ≡ [ mirThread1 ] =
+    set_single_eq (new_thread inv0) mirThread1 [ new_thread inv0 ] zero refl refl in
+  let sb : StepBy leafProgram [ new_thread inv0 ] worldEmpty zero (new_thread inv0)
+      (running [ mirThread1 ] worldEmpty) =
+    subst (λ xs. StepBy leafProgram [ new_thread inv0 ] worldEmpty zero (new_thread inv0)
+      (running xs worldEmpty)) hset sb0 in
+  Step.schedules [ new_thread inv0 ] worldEmpty zero (new_thread inv0) refl awakeEmptyW sb
+
+abbrev mirStep1 : Step leafProgram
+    (running [ mirThread1 ] worldEmpty) (running [ mirThread2 ] worldEmpty)
+mirStep1 =
+  let ts0 : ThreadStep leafProgram
+      (at_node (op (inl (reserve for_frame)) (λ _. ret0)) (pure ∷ [])) mirThread2 =
+    ThreadStep.reserves for_frame (λ _. ret0) (pure ∷ []) in
+  let hsrc : at_node (op (inl (reserve for_frame)) (λ _. ret0)) (pure ∷ []) ≡ mirThread1 =
+    sym (ap (λ n. at_node n (pure ∷ [])) leafRootEnter) in
+  let ts : ThreadStep leafProgram mirThread1 mirThread2 =
+    subst (λ th. ThreadStep leafProgram th mirThread2) hsrc ts0 in
+  let sb0 : StepBy leafProgram [ mirThread1 ] worldEmpty zero mirThread1
+      (running (set [ mirThread1 ] zero mirThread2) worldEmpty) =
+    StepBy.moves ts in
+  let hset : set [ mirThread1 ] zero mirThread2 ≡ [ mirThread2 ] =
+    set_single_eq mirThread1 mirThread2 [ mirThread1 ] zero refl refl in
+  let sb : StepBy leafProgram [ mirThread1 ] worldEmpty zero mirThread1
+      (running [ mirThread2 ] worldEmpty) =
+    subst (λ xs. StepBy leafProgram [ mirThread1 ] worldEmpty zero mirThread1
+      (running xs worldEmpty)) hset sb0 in
+  Step.schedules [ mirThread1 ] worldEmpty zero mirThread1 refl awakeEmptyW sb
+
+abbrev mirStep2 : Step leafProgram
+    (running [ mirThread2 ] worldEmpty) (running [ mirThread3 ] worldEmpty)
+mirStep2 =
+  let after0 : Thread = at_node (root (pure ret0v)) [] in
+  let ts0 : ThreadStep leafProgram (at_node (ret ret0v) (pure ∷ [])) after0 =
+    ThreadStep.returns ret0v pure [] in
+  let hsrc : at_node (ret ret0v) (pure ∷ []) ≡ mirThread2 =
+    sym (ap (λ n. at_node n (pure ∷ [])) leafRetRoot) in
+  let ts1 : ThreadStep leafProgram mirThread2 after0 =
+    subst (λ th. ThreadStep leafProgram th after0) hsrc ts0 in
+  let hdst : after0 ≡ mirThread3 = ap (λ n. at_node n []) leafPureRoot in
+  let ts : ThreadStep leafProgram mirThread2 mirThread3 =
+    subst (λ aft. ThreadStep leafProgram mirThread2 aft) hdst ts1 in
+  let sb0 : StepBy leafProgram [ mirThread2 ] worldEmpty zero mirThread2
+      (running (set [ mirThread2 ] zero mirThread3) worldEmpty) =
+    StepBy.moves ts in
+  let hset : set [ mirThread2 ] zero mirThread3 ≡ [ mirThread3 ] =
+    set_single_eq mirThread2 mirThread3 [ mirThread2 ] zero refl refl in
+  let sb : StepBy leafProgram [ mirThread2 ] worldEmpty zero mirThread2
+      (running [ mirThread3 ] worldEmpty) =
+    subst (λ xs. StepBy leafProgram [ mirThread2 ] worldEmpty zero mirThread2
+      (running xs worldEmpty)) hset sb0 in
+  Step.schedules [ mirThread2 ] worldEmpty zero mirThread2 refl awakeEmptyW sb
+
+abbrev mirStep3 : Step leafProgram
+    (running [ mirThread3 ] worldEmpty)
+    (RattleMachine.Machine.halted (returned ret0v) [])
+mirStep3 =
+  let sb : StepBy leafProgram [ mirThread3 ] worldEmpty zero mirThread3
+      (RattleMachine.Machine.halted (returned ret0v) worldEmpty.trace) =
+    StepBy.halts mirThread3 (returned ret0v) refl in
+  Step.schedules [ mirThread3 ] worldEmpty zero mirThread3 refl awakeEmptyW sb
+
+abbrev leafMirSteps : Steps leafProgram
+    (running [ new_thread inv0 ] worldEmpty)
+    (RattleMachine.Machine.halted (returned ret0v) [])
+leafMirSteps =
+  Steps.first_step mirStep0
+    (Steps.first_step mirStep1
+      (Steps.first_step mirStep2
+        (Steps.first_step mirStep3
+          (Steps.no_steps (RattleMachine.Machine.halted (returned ret0v) [])))))
+
+abbrev leafMirStarts : Starts leafProgram (main_call zero)
+    (running [ new_thread inv0 ] worldEmpty)
+leafMirStarts =
+  let hmem : initial_memory leafProgram leafPlacement ≡ done [] =
+    initial_memory_nil leafProgram leafPlacement refl in
+  (leafPlacement,
+   subst (λ r. start (main_call zero) r
+       ≡ some (running [ new_thread inv0 ] worldEmpty)) (sym hmem) refl)
+
+abbrev leafMayEnd : MayEnd leafProgram (main_call zero) (returned ret0v) []
+leafMayEnd = (running [ new_thread inv0 ] worldEmpty, leafMirStarts, leafMirSteps)
+
+abbrev leafRunOf : RunOf leafExec leafInput leafErun
+leafRunOf = record {
+  same_input = refl;
+  main_run = leafMayEnd;
+}
+
+-- ---- Resources/Table section: concrete ResProofs and the leaf hypothesis bundle.
+
+mod _ ⦃R : Resources⦄ (T : Table ℕ) where
+
+  abbrev zero_wC : FunctionId → ℕ
+  zero_wC _ = zero
+
+  abbrev leaf_row_toyw :
+      (args : List Value) (h : NilArgsC args) → ResRow T toy_w leafBodyC zero args
+  leaf_row_toyw args h = record {
+    need = zero;
+    body = λ n hn. d_ret {g = zero} n ret0v;
+  }
+
+  abbrev leafResProofNil : ResProof T toy_w leafBodyC K_toy NilArgsC 64
+  leafResProofNil = record {
+    entry_le = omega;
+    row = leaf_row_toyw;
+    entry_need = λ args h. omega;
+  }
+
+  abbrev leaf_row_toyargs :
+      (args : List Value) (h : ToyArgs args) → ResRow T toy_w leafBodyC zero args
+  leaf_row_toyargs args h = record {
+    need = zero;
+    body = λ n hn. d_ret {g = zero} n ret0v;
+  }
+
+  abbrev leafResProofToyArgs : ResProof T toy_w leafBodyC K_toy ToyArgs 64
+  leafResProofToyArgs = record {
+    entry_le = omega;
+    row = leaf_row_toyargs;
+    entry_need = λ args h. omega;
+  }
+
+  abbrev leafResProof64 : ResProof T zero_wC leafBodyC K_toy NilArgsC 64
+  leafResProof64 = leafResProof T 64
+
+  pub record LeafT1Concrete : Type 3 where
+    pub in_toy : InToyR leafProgram leafBodyC NilArgsC
+    pub resproof : ResProof T toy_w leafBodyC K_toy NilArgsC 64
+    pub table_agree : TableAgree toy_w toy_w leafProgram
+    pub sequential : SequentialSubset leafProgram
+    pub total : K_toy.total ≡ some usual_assumptions
+    pub side_w : (x : Input) → Requires x → Side toy_w 64 x
+
+  abbrev leafT1Concrete : LeafT1Concrete
+  leafT1Concrete = record {
+    in_toy = leafInToyC;
+    resproof = leafResProofNil;
+    table_agree = leafTableAgree;
+    sequential = leafSequential;
+    total = leafTotal;
+    side_w = leafSide;
+  }
+
+  pub record T1HypR_toy : Type 3 where
+    pub in_toy : InToyR leafProgram leafBodyC NilArgsC
+    pub resproof : ResProof T toy_w leafBodyC K_toy NilArgsC 64
+    pub is_built : (exec : Exec) → IsBuiltFrom_φ leafProgram exec toy_w toy_w 64
+    pub table_agree : TableAgree toy_w toy_w leafProgram
+    pub handshake_code : (exec : Exec) → Handshake_code exec 64
+    pub sequential : SequentialSubset leafProgram
+    pub total : K_toy.total ≡ some usual_assumptions
+    pub no_residual : NoResidualAbort K_toy leafProgram
+    pub side_w : (x : Input) → Requires x → Side toy_w 64 x
+
+  abbrev leafHypR_from :
+      ((exec : Exec) → IsBuiltFrom_φ leafProgram exec toy_w toy_w 64)
+      → ((exec : Exec) → Handshake_code exec 64)
+      → NoResidualAbort K_toy leafProgram
+      → T1HypR_toy
+  leafHypR_from hbuilt hhand hnr = record {
+    in_toy = leafInToyC;
+    resproof = leafResProofNil;
+    is_built = hbuilt;
+    table_agree = leafTableAgree;
+    handshake_code = hhand;
+    sequential = leafSequential;
+    total = leafTotal;
+    no_residual = hnr;
+    side_w = leafSide;
+  }
+
+  abbrev leafExplains :
+      Explains T Input Exec leafProgram toy_w leafBodyC K_toy 64 toy_w usual_assumptions
+        IsBuiltFrom_φ TableAgree Handshake_code Handshake_ok Side NoResidualAbort SequentialSubset
+        Requires EnvLedger FairNonKilled RunOf
+        leafErun inv0 leafRun
+  leafExplains = record {
+    same_ending = λ o tr hends.
+      let sh = leafEndsShape o tr hends in
+      (sym sh.0, sym sh.1);
+  }
+
+  abbrev leafWitness :
+      L3Witness T Input Exec leafProgram toy_w leafBodyC K_toy 64 toy_w usual_assumptions
+        IsBuiltFrom_φ TableAgree Handshake_code Handshake_ok Side NoResidualAbort SequentialSubset
+        Requires EnvLedger FairNonKilled RunOf
+        leafErun
+  leafWitness = record {
+    inv = inv0;
+    hinv = leafRequiresToy;
+    run = leafRun;
+    runs = leafRuns;
+    explains = leafExplains;
+  }
+
+  abbrev leafHypToyL3_uninhabited :
+      HypToyL3 T leafProgram toy_w leafBodyC K_toy 64 toy_w usual_assumptions → ⊥
+  leafHypToyL3_uninhabited H =
+    intoy_uninhabited leafProgram leafBodyC H.in_toy
+
+  abbrev theorem1_leaf_toy :
+      (L3m : L3ModelL3 T leafProgram toy_w leafBodyC K_toy 64 toy_w usual_assumptions)
+      → (H : HypToyL3 T leafProgram toy_w leafBodyC K_toy 64 toy_w usual_assumptions)
+      → ConclL3 T leafProgram toy_w leafBodyC K_toy 64 toy_w usual_assumptions
+          leafExec leafErun
+  theorem1_leaf_toy L3m H =
+    theorem1_l3_toy T leafProgram toy_w leafBodyC 64 toy_w usual_assumptions
+      leafSequential L3m H leafInput leafExec leafErun
+      leafRequires leafRunOf leafFairNonKilled leafHandshakeOk leafEnvLedger
+
