@@ -128,6 +128,70 @@ Landed:
 | [`replay-2026-12-24.md`](replay-2026-12-24.md) | `Replay.antt` (79): `StackStepE`/`StepBE`/`RunBE` extended repertoire (old 7 + `performs`, `violates`, `calls_platform`, `misuses_platform`, `cleans_up`, `wakes_up`, `exhausts_any`), `project_stepE`, `NotStackExhaustStep`, `NoSpawnStep`, `CallFits`, `CallFitsState`, `FramesMirror`, `MIRRun`, `FairMIR`, `ReplayResult`, `replay_step`, `replay_run` (erasure, move/non-pause, `FramesMirror`, `FairMIR → FairBE`), `for_frame_exhaust_rejected`, `call_over_budget_rejected`, `p0_replay_of_run`, `small_replay_example`; toy `StackStep` untouched; no concrete P0 `Program`/`InToy` run; `FairMIR` not connected to trusted `IsFair`; `NotStackExhaustStep`/`CallFits` not discharged from `ResProof`/L2; **640 declarations** |
 | [`hasres-2026-12-24.md`](hasres-2026-12-24.md) | `HasRes.antt` (89): O2 `ToyRes` recursive predicate + `toy_res_of_toycode` + `ToyRes (d_ret n v) → v ≡ ret0v`; O5 `theight`/`ToyCtx`/`LiveToy`/`ToyState`, `step_toy_enter` strict decrease, `run_terminates_toy2` from `InToy` + `ResProof` with no `RootFuel` hypothesis; O6 `ending_toy` (every ending is `returned ret0v` or `aborted table_overflow`, never `aborted stack_overflow`, with `∥ MayEndAs K_toy o tr ∥₁`); O7 `has_res_toy`, `has_res : InToy p code → ResProof T w code K_toy ToyArgs B → Keep_B p w K_toy B`, `has_res_HasRes : HasRes T p w code K_toy B`; remaining: `HasRes` for arbitrary `K` not proved (only `K_toy` closed), `Term`'s old `RootFuel` unused, `table_exhausts` classified as `aborted table_overflow` not proved impossible; **729 declarations** |
 | [`docs-729-2026-12-24.md`](docs-729-2026-12-24.md) | Status-doc reconciliation to the 729 state: files changed, old→new claims, unresolved items |
+| [`l2sim-inhabit-2026-12-24.md`](l2sim-inhabit-2026-12-24.md) | `ToyProgram.antt` (35): concrete `leafDecls`/`leafFunction`/`leafCode`/`leafProgram`, **`intoy_uninhabited : (p) (code) → InToy p code → ⊥`** (legacy `InToy` uninhabitable: `enter_all` vs arbitrary `generic_args`, prologue `frame (tablesTree inner)`/`frame (node fault)` not `ToyCode`); `L2SimInhabit.antt` (47): `flatCert`/`callCode`/`callRun`/`validCall`/`phiAgreeCall`/`validNoCallFaultCall`, `stutterRun`, `callR`, `l2simCall` (all eight `L2Sim` fields), `l2simCallNoStackFault`, `l2simCallBundle`, `phiCallBudget`/`flatCallFitsMir`/`concreteFlatCallFits`; limits: `callR` constant, pure-stutter `stutterRun` lacking `Starts_B`/`Runs_B`/`FairB`, no genuine halting flat/tree simulation; **835 declarations in 17 modules** |
+| [`intoy-fix-2026-12-24.md`](intoy-fix-2026-12-24.md) | `InToyFix.antt` (60): repaired wrapper-aware `InToyR` parameterised by `Admitted`; `tablesLayer`/`wrap`/`ToyCodeW` (`tw_tables`)/`toycode_to_W`/`wrap_code_toy`/`enter_agreement`/`enter_code_toy`; concrete `NilArgs`/`leafBody`/`leafInToy` (`builds_tables=false`) and `leafInToyTables` (`builds_tables=true`), `leaf_denotation_nil` `frame ret0` / `leaf_denotation_tables` `frame (tablesLayer ret0)`, `leaf_wrap_false_code`; `zero_w`/`wrap_res`/`leaf_row`/`leafResProof` (all `B`)/`leaf_wrapped_res(_tables)`; legacy `Toy.InToy` untouched/deprecated; remaining: main theorems still take legacy `InToy`; port `step_match`/`root_lm`/`HasRes` needs admitted-argument invariants in `ResMatch`/`LiveToy`, wrapper-aware `ToyRes`/`ToyCodeW`, `ToyArgs` → concrete admission; `codeP0`–`codeP3` idealised; concrete `Keep_B`/`Theorem1` witnesses open; **895 declarations in 18 modules** |
+| [`keepbe-2026-12-24.md`](keepbe-2026-12-24.md) | `KeepBE.antt` (89) + `Replay` 79→85 (+`OldBy`/`OldMIRStep`/`OldStepE`/`OldStepBE`/`replay_by_old`/`replay_step_old`) + `HasRes` 89→90 (+`toycode_root_call_eq`) + `Theorem1Closed` 14→12 (`OldStepE`/`OldStepBE` moved to `Replay`): `ToyStateInv`, `toy_step_inv`/`toy_inv_start`/`toy_run_inv`/`toy_run_old`, `old_to_nse`/`toy_nse_to_old` (`NotStackExhaustStep ↔ OldMIRStep` for toy states); `live_match_call_fits`/`match_call_fits` (CallFits from `ResProof` credit); `replay_run_res`/`replay_has_res` (four `Keep_BE` clauses with no old-only premise/`CallFitsRun`/`NoSpawnStep`, conditional on `NotStackExhaustStep`); fairness `runOf`/`toy_in_calls_false`/`toy_is_runnable`/`mover_some_schedules`/`fair_to_fairMIR` (`IsFair` → `FairMIR`)/`fairMIR_to_fairBE`/`fair_to_fairBE`/`may_block_toy`/`fair_to_fairBE_may_block`/`replay_has_res_fair`; `keep_BE_false` (unrestricted `Keep_BE` over arbitrary `RunBE` false: toy frame node is a stack-exhaust site); remaining: `NotStackExhaustStep` exact run hypothesis (not derivable from `InToy`/`ToyCode` alone), executable/MIR correspondence (`RunOf`/`Explanation` → `MIRRun`), concrete `Program`/`InToy`/`ResProof`/`T1Hyp_toy` inhabitants, `L2Sim`/`Valid` bridge, `L3`/`NoResidualAbort`/`MayEndAs` inhabitants; **989 declarations in 19 modules** |
+| [`eval-harness-2026-12-24.md`](eval-harness-2026-12-24.md) + [`../prototype/eval/`](../prototype/eval/) | Dry-run E1'–E12' evaluation harness: runner + manifest generator/verifier + static preregistration tables + captured 753/15 toy check log; **125 rows (69 pass, 0 fail, 56 blocked)**; deterministic manifest (byte-identical reruns); parses captured log, never invokes `antt`; all rows labelled dry-run, **not paper evaluation results**; blocked rows: no compiled Rattle binary, no real ELF, no analyzer/verifier pipeline/codegen configs/corpus, runtime unbuilt, full artifact/repro absent |
+
+### 2026-12-24 final batch (989)
+
+New since the 753 pass:
+
+| File | Scope |
+|---|---|
+| [`l2sim-inhabit-2026-12-24.md`](l2sim-inhabit-2026-12-24.md) | `ToyProgram.antt` (35, `9e0d50b`) + `L2SimInhabit.antt` (47, `9e0d50b`): concrete leaf `Program`, `intoy_uninhabited` (legacy `InToy` uninhabited), concrete flat/MIR runs and degenerate `l2simCall` inhabiting `L2Sim` (all 8 fields), `l2simCallNoStackFault`, `concreteFlatCallFits`; **835 declarations in 17 modules** |
+| [`intoy-fix-2026-12-24.md`](intoy-fix-2026-12-24.md) | `InToyFix.antt` (60, `503de89`): wrapper-aware inhabited `InToyR` (`leafInToy`, `leafInToyTables`), `ToyCodeW`/`toycode_to_W`, `wrap_res`, concrete `leafResProof` on `NilArgs` for every `B`, `leaf_wrapped_res(_tables)`; legacy `InToy` untouched; **895 declarations in 18 modules** |
+| [`keepbe-2026-12-24.md`](keepbe-2026-12-24.md) | `KeepBE.antt` (89, `503de89`) + `Replay` +6, `HasRes` +1, `Theorem1Closed` −2: old-only replay lemmas, toy invariant, `old_to_nse`/`toy_nse_to_old`, per-run `Keep_BE` clauses without old-only premise/`CallFitsRun`/`NoSpawnStep`, `IsFair` → `FairMIR` → `FairBE` bridge, credit-based `CallFits`, `keep_BE_false`; **989 declarations in 19 modules** |
+| [`eval-harness-2026-12-24.md`](eval-harness-2026-12-24.md) + [`../prototype/eval/`](../prototype/eval/) | Dry-run harness (125 rows: 69 pass, 0 fail, 56 blocked), manifest generator, deterministic; not paper results; no `antt` run |
+| [`docs-989-2026-12-24.md`](docs-989-2026-12-24.md) | Status-doc reconciliation to the 989 state: files changed, old→new claims, unresolved items |
+
+2026-12-24 status (989):
+
+- **Library is green at 989 declarations in 19 modules** (Allow 6, Check 111, HasRes 90,
+  InToyFix 60, KeepBE 89, L2Sim 54, L2SimInhabit 47, L3 50, Lib 0, Replay 85, ResJudge 4,
+  StackMachine 72, Term 70, Theorem1 16, Theorem1Closed 12, Theorem1L3 7, Toy 124,
+  ToyProgram 35, Witness 57), 0 rejected, 0 holes; 180 dependency modules; repo and checker
+  tree byte-identical, LF-only, no BOM, no `axiom`/`postulate`/`opaque`/`sorry`/`admit`.
+  Exact command: `antt.exe check --arena-nodes 33554432 --memory-limit 8GiB --no-cache -j 1
+  logic\stack\src` (exit 0, ~8 s; warnings unused-import only; verified at commit `503de89`).
+- **Legacy `InToy` is proved uninhabited** (`ToyProgram.intoy_uninhabited : (p) (code) →
+  InToy p code → ⊥`), so legacy-`InToy` theorems (`has_res`, `step_match`/`run_match`,
+  `Witness`, `T1Hyp.in_toy`) are vacuous. `HasRes.antt` (90) still proves `has_res` for
+  `K_toy` under legacy `InToy`; `HasRes` for arbitrary `K` is not proved (`Theorem1.antt`
+  still takes it as a hypothesis). `InToyFix.antt` (60) defines the repaired wrapper-aware
+  `InToyR` and inhabits it with `leafInToy` (`builds_tables=false`) and `leafInToyTables`
+  (`builds_tables=true`) on `NilArgs`, with concrete `leafResProof` for every `B`; the main
+  theorems are not yet ported (need admitted-argument invariants in `ResMatch`/`LiveToy`,
+  wrapper-aware `ToyRes`/`ToyCodeW`, `ToyArgs` → concrete admission; `codeP0`–`codeP3`
+  idealised; concrete `Keep_B`/`Theorem1` witnesses open).
+- `L2SimInhabit.antt` (47) inhabits `L2Sim` with `l2simCall` (all eight fields on concrete
+  `flatCert`/`callCode`/`callRun`/`validCall`/`phiAgreeCall`/`validNoCallFaultCall` and
+  `stutterRun`/`callR`), proves `l2simCallNoStackFault`/`l2simCallBundle`/`concreteFlatCallFits`;
+  the inhabitation is degenerate (`callR` constant across `t`; `stutterRun` is pure stutter
+  with no `Starts_B`/`Runs_B`/`FairB`; no genuine halting flat/tree simulation). `Valid`/
+  `PhiAgree` are carried but unused in the B4 proof and `flatCallFitsMir`; `valid_sound` →
+  `Keep_B` remains open.
+- `KeepBE.antt` (89) proves `ToyStateInv`/`toy_step_inv`/`toy_run_inv`/`toy_run_old`,
+  `old_to_nse`/`toy_nse_to_old`, credit-based `live_match_call_fits`/`match_call_fits`
+  (`CallFits` discharged), `replay_run_res`/`replay_has_res` (four `Keep_BE` clauses with no
+  old-only premise/`CallFitsRun`/`NoSpawnStep`, conditional on `NotStackExhaustStep`),
+  `fair_to_fairMIR` (trusted `IsFair` → `FairMIR`), `fairMIR_to_fairBE`/`fair_to_fairBE`/
+  `may_block_toy`/`fair_to_fairBE_may_block`/`replay_has_res_fair`, and `keep_BE_false`
+  (`Keep_BE` over arbitrary `RunBE` is false: toy frame nodes are stack-exhaust sites).
+  `Replay` (85) adds `OldBy`/`OldMIRStep`/`OldStepE`/`OldStepBE`/`replay_by_old`/
+  `replay_step_old`; `HasRes` (90) adds `toycode_root_call_eq`; `Theorem1Closed` (12) drops
+  the moved `OldStepE`/`OldStepBE`. Open: `NotStackExhaustStep` remains the exact run
+  hypothesis (not derivable from `InToy`/`ToyCode` alone), executable/MIR correspondence
+  (`RunOf`/`Explanation` → `MIRRun`), concrete inhabitants, `FairMIR`→`IsFair` inverse not
+  claimed, old-only bridge still conditional.
+- `prototype/eval/` is a **dry-run** evaluation harness: 125 rows (69 pass, 0 fail, 56
+  blocked), deterministic manifest generator/verifier, static preregistration tables,
+  captured 753/15 toy check log; it never invokes `antt` and its rows are harness-shape
+  checks, not paper results. `prototype/manifest/` (sample output only), `prototype/budget/`
+  (27/27 tests), `prototype/cert-checker/` (79/79 tests; reference model only) unchanged in
+  status. Runtime copies `D:\rq1-work\runtime-handshake` and `D:\rq1-work\work-runtime` are
+  unbuilt/unproved. No proved analyzer, real x86 checker, runtime preamble or executable
+  evaluation exists; M1 is not green.
 
 ### 2026-12-24 late batch
 
@@ -140,7 +204,7 @@ Landed:
 | [`cert-checker-2026-12-24.md`](cert-checker-2026-12-24.md) | Python 3 stdlib `rq1-stack-cert/1` checker prototype in `D:\rq1-work\work-checker` (copied to `prototype/cert-checker/`): canonical JSON, ELF64 reader, x86-64 decoder subset, `V(E,C)` with corrected budget arithmetic (`reserve == 4112`, `E_rt >= 16`, `threshold = B_root + E_rt + E_sig`), interval post-fixpoint, probe policies (`claim`/`explicit`), 50 frozen codes, reference analyzer for small fixtures; **79/79 tests pass** (`python -m unittest discover -s tests` from `prototype/cert-checker`); gaps: decoder subset limits, P2 window in both policies, analyzer no widening/dynamic/register jump tables, A14 tested at 65,537 targets; reference model only, not the proved checker |
 | [`docs-753-2026-12-24.md`](docs-753-2026-12-24.md) | Status-doc reconciliation to the 753 state: files changed, old→new claims, unresolved items |
 
-2026-12-24 status (753):
+2026-12-24 status (753; superseded by the 989 final-batch status above):
 
 - **Library is green at 753 declarations in 15 modules** (Allow 6, Check 111, HasRes 89,
   L2Sim 54, L3 50, Lib 0, Replay 79, ResJudge 4, StackMachine 72, Term 70, Theorem1 16,
@@ -170,5 +234,6 @@ Landed:
   log/manifest; not the P3.5 generated output). `prototype/cert-checker/` holds the Python 3
   stdlib `rq1-stack-cert/1` checker prototype (79/79 tests; reference model only, decoder
   subset/P2 window/analyzer gaps). `prototype/budget/` still passes 27/27 tests. No proved
-  analyzer, real x86 checker, runtime preamble or evaluation harness exists; M1 is not
+  analyzer, real x86 checker, runtime preamble or executable evaluation harness exists (only
+  the dry-run `prototype/eval/` skeleton, 125 rows: 69 pass, 0 fail, 56 blocked); M1 is not
   green.

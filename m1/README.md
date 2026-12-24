@@ -2,18 +2,24 @@
 
 Status: **partial M1 kill-gate artifact; M1 is not green.** This directory holds the AnTT
 toy library that typechecks under the Rattle tree at commit `3237c14` (commit dated
-2026-12-17). The library admits **753 declarations in 15 modules** (round 0: 180; round 1:
+2026-12-17). The library admits **989 declarations in 19 modules** (round 0: 180; round 1:
 220; partial round-2 baseline: 239; round 2: 279; round 3: 457; then L3 507, L2Sim 561,
-Replay 640, HasRes 729, Theorem1 16 + Theorem1Closed 14 + Theorem1L3 7 → 753). Round 3
+Replay 640, HasRes 729, Theorem1 16 + Theorem1Closed 14 + Theorem1L3 7 → 753; then
+ToyProgram 35 + L2SimInhabit 47 → 835; InToyFix 60 → 895; KeepBE 89 + Replay +6 + HasRes +1 +
+Theorem1Closed −2 → 989; verified at commit `503de89`). Round 3
 (2026-12-24, commit `5d4a10b`) merged `Term.antt` (70), `Witness.antt` (57) +
 `Theorem1.antt` (13), the `Allow` ghost-cell pile with `Top`/`allow_split`/`allow_rejoin`
 (Allow 2 → 6), and the L2 additions (Check 81 → 111, Toy 120 → 124);
 `ResJudge.d_call.spend` has the split form consumed by `ResCtx`/`step_match_enter`. Four
 further modules landed on 2026-12-24: `L3.antt` (50, `7dc9e27`), `L2Sim.antt` (54,
 `98f051d`), `Replay.antt` (79, `0409a1e`) and `HasRes.antt` (89, `97877a3`, which proves
-`has_res` for `K_toy`). The late batch (commit `ba8b7c2`) adds `Theorem1Closed.antt` (14)
-and `Theorem1L3.antt` (7) and grows `Theorem1.antt` 13 → 16 (`T1Hyp_toy`, `T1Hyp_close`,
-`theorem1_restricted_closed`; `has_res` derived from `HasRes.has_res_HasRes` for `K_toy`).
+`has_res` for `K_toy`). The 989 batch adds `ToyProgram.antt` (35, `9e0d50b`, concrete leaf
+`Program` and `intoy_uninhabited`), `L2SimInhabit.antt` (47, `9e0d50b`, degenerate `l2simCall`
+inhabitant), `InToyFix.antt` (60, `503de89`, inhabited wrapper-aware `InToyR`, `leafResProof`)
+and `KeepBE.antt` (89, `503de89`, per-run `replay_has_res`, `IsFair` bridge, credit
+`CallFits`, `keep_BE_false`), with `Replay` 79 → 85, `HasRes` 89 → 90, `Theorem1Closed`
+14 → 12. **Legacy `InToy` is uninhabited** (`intoy_uninhabited`), so legacy-`InToy` theorems
+are vacuous; the main theorems are not yet ported to `InToyR`.
 It is a new library only: nothing under `logic/semantics`, `logic/triples`,
 `logic/guarantees` or `logic/sep` is edited, and no `axiom` or trusted primitive is added.
 Definitions are toy/proposed; see
@@ -23,8 +29,13 @@ round-3 merge, [`../research/l3-2026-12-24.md`](../research/l3-2026-12-24.md),
 [`../research/l2sim-2026-12-24.md`](../research/l2sim-2026-12-24.md),
 [`../research/replay-2026-12-24.md`](../research/replay-2026-12-24.md),
 [`../research/hasres-2026-12-24.md`](../research/hasres-2026-12-24.md),
-[`../research/thm1-wire-2026-12-24.md`](../research/thm1-wire-2026-12-24.md) for the
-2026-12-24 modules and late batch, [`../audit/implementation-round-2-2026-12-23.md`](../audit/implementation-round-2-2026-12-23.md)
+[`../research/thm1-wire-2026-12-24.md`](../research/thm1-wire-2026-12-24.md),
+[`../research/l2sim-inhabit-2026-12-24.md`](../research/l2sim-inhabit-2026-12-24.md),
+[`../research/intoy-fix-2026-12-24.md`](../research/intoy-fix-2026-12-24.md),
+[`../research/keepbe-2026-12-24.md`](../research/keepbe-2026-12-24.md),
+[`../research/eval-harness-2026-12-24.md`](../research/eval-harness-2026-12-24.md) for the
+2026-12-24 modules, 989 batch and late batch,
+[`../audit/implementation-round-2-2026-12-23.md`](../audit/implementation-round-2-2026-12-23.md)
 for round 2 (and [`../audit/implementation-round-1-2026-12-22.md`](../audit/implementation-round-1-2026-12-22.md)
 for round 1), and [`../STACK-BOUNDED.md`](../STACK-BOUNDED.md) for the checked-versus-assumed
 manifest. The 2026-12-23 and 2026-12-24 batches are indexed in
@@ -37,7 +48,7 @@ The layout mirrors Rattle's `rattle/logic/stack/`:
 | Path | Content (toy/proposed M1 vocabulary) |
 |---|---|
 | `rattle/logic/stack/antt-project.json` | `RattleStack` project file; mounts `../assertions`, `../semantics/...`, `../triples`, `../../antt/...` |
-| `rattle/logic/stack/src/Lib.antt` | re-exports `Allow`, `Check`, `HasRes`, `L2Sim`, `L3`, `Replay`, `ResJudge`, `StackMachine`, `Term`, `Theorem1`, `Theorem1Closed`, `Theorem1L3`, `Toy`, `Witness` |
+| `rattle/logic/stack/src/Lib.antt` | re-exports `Allow`, `Check`, `HasRes`, `InToyFix`, `KeepBE`, `L2Sim`, `L2SimInhabit`, `L3`, `Replay`, `ResJudge`, `StackMachine`, `Term`, `Theorem1`, `Theorem1Closed`, `Theorem1L3`, `Toy`, `ToyProgram`, `Witness` |
 | `rattle/logic/stack/src/StackMachine.antt` | `ActiveFrame`, `frame_sum`, `StackThread` (`thread`, `frames`, `used`), `used_eq`, `stack_new`, `StackState` (`live`, `halted`, `stack_fault`), `StackStep` (`chooses`, `reserves`, `calls`, `calls_fault`, `returns`, `halts`, `table_exhausts`; each with an `awake : is_asleep world 0 ≡ false` premise), `erase`, option-injectivity helpers (`some_is`, `none_is`, `some_inj`, `no_none_some`), `transport`, and the proved `project_step`; also `StepB` (`actual`/`stutter`), `IsMove`, `RunB`, `Live`, `FairB`, `Starts_B`, `Runs_B`, `NoStackFault`, `NoStackAbort`, `Ends`, `RequiresToy`, `Keep_B`; round 1: `ToyArgs`, invocation-constrained `RequiresToy` (callee id, generic args, arguments, result), `requiresToy_args`, root-credit lemmas (`root_step_kind`, `root_step_calls`, `root_step_head`, `root_fault_guard`, `root_calls_guard`, `entry_le_is_root_guard`), and the `used_eq` credit invariant (`used_eq_start`, `used_eq_push`, `used_eq_restore`, `_at` variants, `stack_used_eq`, `used_eq_step`); projection layer `erased_some`, `erased_same`, `ErasedAt`, `stepB_erased` (actual clause via `project_step`, stutter clause via `Step.pauses` transported across `erased_same`), `ErasedRun {state, step}`, and the proved `project_run` / `project_run_of_runs : ... → NoStackFault r → ErasedRun p` (local `Step`-run shape only; no fairness/goal transfer into `Keep_B` or `RattleMachine.Fairness.Run`) |
 | `rattle/logic/stack/src/Allow.antt` | **round 3 (6 declarations):** ghost-cell pile `Allow T n = each_below n (λ i. variable T i whole zero)`, section-parameterized over `{R : Resources}` and `(T : Table ℕ)`; private `drop_cells` (consumes `w ≤ m` structurally); `allow_spend : w ≤ m → Allow T m ⊢ upd (Allow T (m - w))` (weakening only, no `Ghost.change`); `Top T k w`; `allow_split : w ≤ m → Allow T m ⊢ upd (Allow T (m - w) ∗ Top T (m - w) w)`; `allow_rejoin : Allow T k ∗ Top T k w ⊢ Allow T (k + w)`; no strengthening/restore law; no concrete semantic `Resources`/`Table` instance |
 | `rattle/logic/stack/src/ResJudge.antt` | `CodeTable = (g : FunctionId) → List Value → Tree (Op ⊕ Call) Value`; `Res w code g n t` with `d_ret`, `d_reserve`, `d_choose`, `d_call` (`le : w callee.id ≤ n`, split `spend : Allow T n ⊢ upd (Allow T (n - w callee.id) ∗ Top T (n - w callee.id) (w callee.id))`, inline `callee_ok`, `then_ok`); `ResRow` (`need : ℕ`, `body : (n) → need ≤ n → Res ...`); **round 1** `ResProof w code K (Admitted : List Value → Type 0) B` with `entry_le`, `row : (args) → Admitted args → ResRow ...`, and pointwise `entry_need` — the old single `args`/`row0` fields are gone |
@@ -46,31 +57,44 @@ The layout mirrors Rattle's `rattle/logic/stack/`:
 | `rattle/logic/stack/src/Term.antt` | **round 3 (70 declarations, merged from draft):** `FDeriv`/`FCtx`/`LiveFuel`/`FuelState` (fuel-indexed mirror of `Res`/context/live match), `lf_of_fderiv`, `step_fuel_enter`/`stepB_fuel`/`run_fuel`/`run_fuel_from`/`live_fuel_pos`, `IsStutter`/`move_not_stutter`/`fair_move_later`/`fair_no_infinite_stutter`/`terminates_from_fuel`/`run_terminates`/`stackstate_halts`/`ends_exists`; `RootFuel` (separate certificate), `starts_fuel_case`/`starts_fuel`, `run_terminates_toy`, `ends_exists_toy`, `rootfuel_P0/P1/P3` (no `rootfuel_P2`), `p3_call4_fd`/`p3_call5_fd`/`p3_branch_fd`, `run_terminates_P0/P1/P3`; `RunB` first-actual-move wrapper `scan_offset`/`scan_first`/`first_move_to_dead`/`first_actual`/`starts_data`/`stepB_actual_step`/`root_first_step`/`first_actual_root`; ending witnesses `abort_tag`/`outcome_abort_tag`/`ne_table_stack`/`may_end_as_ret0`/`may_end_as_table`/`halts_live_returned`/`ending_clause_ret0`/`ending_clause_table`. Limits: `RootFuel` not tied to `ResProof`; `ToyRes` not mechanized; no full ending classification or `Keep_B` assembly |
 | `rattle/logic/stack/src/Witness.antt` | **round 3 (57 declarations, merged from draft):** `first-actions §2` witness (`main` is `reserve for_frame; ret 0`, `F = 64`): `witness_step`, `witness_run`, `witness_run_runs`, `witness_reaches_fault`, `witness_fails_keep_B`, `witness_no_resproof`, `codeW_resproof_iff` (`ResProof` iff `64 ≤ B` for `codeW`), and abort analogue `witness_abort_run`, `witness_abort_runs`, `witness_abort_reaches`, `witness_abort_fails_no_stack_abort`, `witness_abort_fails_keep_B`, `no_resproof_abort`, `res_root_not_abort`, `res_root_not_abort_imp`; conditional on `Starts_B` / `henter` (no concrete `Program`) |
 | `rattle/logic/stack/src/Theorem1.antt` | **round 3 + late batch (16 declarations):** `ExecRun`, `Explains`, `L3Witness`, `L2Model`/`L3Model` named parameters, `T1Hyp`, `T1Hyp_toy`, `T1Hyp_close`, `T1Guarantee`, `T1Conclusion`, `Theorem1Statement`, `theorem1_restricted : (L2 : L2Model) (L3 : L3Model) → Theorem1Statement`, `theorem1_restricted_closed`, `theorem1_no_faults`, `T1Hyp_no_faults`, `T1Hyp_no_res_below`; `T1Hyp_close` derives `has_res` from `HasRes.has_res_HasRes` for `K_toy` (transport along `K ≡ K_toy`); `theorem1_restricted` unchanged (visibility-only `pub` additions); `IsBuiltFrom_φ`, `TableAgree`, `Handshake_code`, `Handshake_ok`, `Side`, `NoResidualAbort`, `SequentialSubset`, `Requires`, `EnvLedger`, `FairNonKilled`, `RunOf` are named parameters; `T1Hyp.has_res : HasRes ...` remains a hypothesis for arbitrary `K`; no completed-run elimination beyond `Keep_B`'s witness |
-| `rattle/logic/stack/src/Theorem1Closed.antt` | **late batch (14 declarations):** `NoStackFaultBE`, `NoStackAbortBE`, `EndsAsK_E`, `EndsTotalE`; `replay_keep_BE` (MIR replay + `Keep_BE` premise → `RunBE`/`Runs_BE` + four guarantee clauses); old-only bridge `OldStepE`/`OldStepBE`/`old_to_stepB`/`old_is_move`/`old_runB`/`old_runs_B`/`old_keep_BE`; `has_res_old_keep_BE` and `replay_has_res_old` (uses `has_res_HasRes`, needs the old-only premise `OldStepBE` at every step); `Keep_BE`/`HasRes` over the extended `StepBE` repertoire open |
+| `rattle/logic/stack/src/Theorem1Closed.antt` | **late batch, 14 → 12 declarations:** `NoStackFaultBE`, `NoStackAbortBE`, `EndsAsK_E`, `EndsTotalE`; `replay_keep_BE` (MIR replay + `Keep_BE` premise → `RunBE`/`Runs_BE` + four guarantee clauses); old-only bridge `old_to_stepB`/`old_is_move`/`old_runB`/`old_runs_B`/`old_keep_BE` (`OldStepE`/`OldStepBE` moved to `Replay.antt`); `has_res_old_keep_BE` and `replay_has_res_old` (uses `has_res_HasRes`, needs the old-only premise `OldStepBE` at every step); `Keep_BE`/`HasRes` over the extended `StepBE` repertoire open (unrestricted `Keep_BE` false: `keep_BE_false`) |
 | `rattle/logic/stack/src/Theorem1L3.antt` | **late batch (7 declarations):** instantiates the `Theorem1` section predicates at `L3.Input`/`Exec`/`IsBuiltFrom_φ`/`TableAgree`/`Handshake_code`/`Handshake_ok`/`Side`/`NoResidualAbort`/`SequentialSubset`/`Requires`/`EnvLedger`/`FairNonKilled`/`RunOf`; proves `l2model_l3`, `theorem1_l3`, `theorem1_l3_toy` (calls `theorem1_restricted_closed` with `K := K_toy`); aliases `HypL3`, `HypToyL3`, `L3ModelL3`, `ConclL3`; conditional on `L3ModelL3`/`HypToyL3` and the run premises; no concrete inhabitants for `Exec`/`Handshake_code`/`IsBuiltFrom_φ`/`SequentialSubset`/`RunOf`/`NoResidualAbort`/`InToy`/`ResProof` |
 | `rattle/logic/stack/src/L3.antt` | **2026-12-24 (50 declarations):** concrete record-based executable-side definitions: `Input` (`handshake_rsp` `S0`, `claimed_bottom` `C`, `reserve`, `x_rt` `X_rt`, `signal_envelope` `E_sig`, `fair`/`killed`), handshake arithmetic (`r15`, `main_entry_rsp = S0 − 8`, `entry_bytes = 16`, `E_rt_A = 16 + X_rt`, `E_rt_B = reserve + E_rt_A`, `RoomA`/`RoomB`), `PreambleInstr`, `Exec`, `Handshake_code`, `Handshake_ok`, `TableAgree`, `IsBuiltFrom_φ`, `Requires`, `Side`, spawn-free scanners + `SequentialSubset`, `RunOf`, `EnvLedger`, `FairNonKilled`, `NoResidualAbort`, `ResidualStatus`/`ResidualLedger`/`ChannelClosed`/`ResidualLedgerOK`/`ManifestNoResidual`, `MeetsClaim_φ`; proved `room_A_to_B`, `room_B_to_A`, `room_equiv`, `main_entry_plus_8`, `main_entry_slack`, `handshake_form_b`, `side_requires`, `side_budget`, `no_residual_{heap,table,type,user}`, `manifest_no_residual_ok`; records lack concrete `Program`/ELF/run inhabitants; `Theorem1.antt` untouched |
-| `rattle/logic/stack/src/L2Sim.antt` | **2026-12-24 (54 declarations):** absolute-page `PageOf`/`PageStepsOK`/`PageGapsOK`/`pages_covered_abs` (with `page_mono_lt`/`page_mono_le`/`last`/`last_from`/`page_hit_from`); `PhiAgree`, `L2Sim` record (`R`, `start`, `at`, `live`, `fault`, `fault_back`, `abort`, `depth`), `ValidNoCallFault`, local restatements of private `Check` names; proved `l2sim_no_call_fault_to_no_stack_fault`, `valid_sound_to_no_stack_fault` (B4 pair, conditional on `L2Sim`; `Valid`/`PhiAgree` carried but unused), `probe_prev_touch`, `probe_history_from_seq`, `ProbeSequenceRun`, `probe_sequence_run`; `L2Sim` is not inhabited |
-| `rattle/logic/stack/src/Replay.antt` | **2026-12-24 (79 declarations):** `StackStepE` (old 7 as `old` + `performs`, `violates`, `calls_platform`, `misuses_platform`, `cleans_up`, `wakes_up`, `exhausts_any`), `StepBE`/`RunBE`/`FairBE`/`Runs_BE`/`EndsE`/`Keep_BE`, `project_stepE`; `NotStackExhaustStep`, `NoSpawnStep`, `CallFits`, `CallFitsState`, `IsPauseStep`, `FramesMirror`, `MIRRun`, `FairMIR`, `ReplayResult`; proved `replay_step`, `replay_run` (erasure, move/non-pause, `FramesMirror`, `FairMIR → FairBE`), `for_frame_exhaust_rejected`, `call_over_budget_rejected`, `p0_replay_of_run`, `small_replay_example`; toy `StackStep` untouched; no concrete P0 `Program`/`InToy` run; `FairMIR` not connected to trusted `IsFair`; `NotStackExhaustStep`/`CallFits` not discharged from `ResProof`/L2 |
-| `rattle/logic/stack/src/HasRes.antt` | **2026-12-24 (89 declarations):** O2 `ToyRes` recursive predicate on `Res` derivations (`ToyRes (d_ret n v) = (v ≡ ret0v)`), `toy_res_of_toycode`, `toycode_root*`; O5 `theight`/`ToyCtx`/`LiveToy`/`ToyState`, `step_toy_enter` strict decrease, `stepB_toy`/`run_toy`, `terminates_from_toy`/`run_terminates_toy2` from `InToy` + `ResProof` with no `RootFuel` hypothesis, `root_lt`/`starts_toy`/`stackstate_halts`/`ends_exists_toy2`; O6 `ending_toy` (every ending is `returned ret0v` or `aborted table_overflow`, never `aborted stack_overflow`, with `∥ MayEndAs K_toy o tr ∥₁`), `ending_step`/`ending_stepB`/`ending_toy_at`; O7 `has_res_toy`, `has_res : InToy p code → ResProof T w code K_toy ToyArgs B → Keep_B p w K_toy B`, `has_res_HasRes : HasRes T p w code K_toy B`; limits: `HasRes` for arbitrary `K` not proved, `Term.antt`'s old `RootFuel` unused, `table_exhausts` classified as `aborted table_overflow` not proved impossible, no concrete `Program` |
+| `rattle/logic/stack/src/L2Sim.antt` | **2026-12-24 (54 declarations):** absolute-page `PageOf`/`PageStepsOK`/`PageGapsOK`/`pages_covered_abs` (with `page_mono_lt`/`page_mono_le`/`last`/`last_from`/`page_hit_from`); `PhiAgree`, `L2Sim` record (`R`, `start`, `at`, `live`, `fault`, `fault_back`, `abort`, `depth`), `ValidNoCallFault`, local restatements of private `Check` names; proved `l2sim_no_call_fault_to_no_stack_fault`, `valid_sound_to_no_stack_fault` (B4 pair, conditional on `L2Sim`; `Valid`/`PhiAgree` carried but unused), `probe_prev_touch`, `probe_history_from_seq`, `ProbeSequenceRun`, `probe_sequence_run`; `L2Sim` inhabited only degenerately by `L2SimInhabit.l2simCall` |
+| `rattle/logic/stack/src/ToyProgram.antt` | **989 batch (35 declarations):** concrete `leafDecls`, `leafFunction`, `leafCode`, `leafProgram`, `leafProgram_functions_zero`; **`intoy_uninhabited : (p : Program) (code : CodeTable) → InToy p code → ⊥`** (legacy `InToy` uninhabitable: `enter_all` vs arbitrary `generic_args`; prologue wraps `frame (tablesTree inner)`/`frame (node fault)`, neither `ToyCode`); tree discriminators/lemmas `nodeTag`, `toyRoot`, `toyKind`, `toyRootTag`, `toyIndexTag`, `frameChild`, `frameChildTree`, `frame_child_eq`, `tablesTree`, `toyNotTablesAt`, `toyNotFaultAt`, `toyNotTablesFrameAt`, `toyNotFaultFrameAt`, `toyNoTablesFrame`, `toyNoFaultFrame`, `toyNoFault`, `toyNoTables`, `fault_bind`, `boolCases`, `only_if_false`, `builds_zero_param`, `context_of_none_param0`, `denotationBody`, `denotation_false_fault`, `denotation_true_tables` |
+| `rattle/logic/stack/src/L2SimInhabit.antt` | **989 batch (47 declarations):** concrete `flatCert`, `callCode`, `callRun : ToyRun callCode [] flatCert 64`, `validCall : Valid callCode [] flatCert`, `phiAgreeCall`, `validNoCallFaultCall`; MIR `inv0`, `worldEmpty`, `st0`, `stutterRun`, `callR`; `l2simCall : L2Sim ...` with all eight fields proved (constant `callR`, pure-stutter `stutterRun`); `l2simCallNoStackFault`, `l2simCallBundle`, `phiCallBudget`, `mirCallsStep`, `flatCallFitsMir` (`Valid` carried but unused), `concreteFlatCallFits`; limits: degenerate inhabitant, no `Starts_B`/`Runs_B`/`FairB`, no genuine halting flat/tree simulation |
+| `rattle/logic/stack/src/Replay.antt` | **2026-12-24 (79 → 85 declarations):** `StackStepE` (old 7 as `old` + `performs`, `violates`, `calls_platform`, `misuses_platform`, `cleans_up`, `wakes_up`, `exhausts_any`), `StepBE`/`RunBE`/`FairBE`/`Runs_BE`/`EndsE`/`Keep_BE`, `project_stepE`; `NotStackExhaustStep`, `NoSpawnStep`, `CallFits`, `CallFitsState`, `IsPauseStep`, `FramesMirror`, `MIRRun`, `FairMIR`, `ReplayResult`; proved `replay_step`, `replay_run` (erasure, move/non-pause, `FramesMirror`, `FairMIR → FairBE`), `for_frame_exhaust_rejected`, `call_over_budget_rejected`, `p0_replay_of_run`, `small_replay_example`; 989 batch adds `OldBy`, `OldMIRStep`, `OldStepE`, `OldStepBE`, `replay_by_old`, `replay_step_old`; toy `StackStep` untouched; no concrete P0 `Program`/`InToy` run; `NotStackExhaustStep` not derivable from `InToy`/`ToyCode` alone |
+| `rattle/logic/stack/src/KeepBE.antt` | **989 batch (89 declarations):** toy invariant `ToyCallers`/`ToyThread`/`ToyStateInv`, `toy_step_inv`, `toy_inv_start`, `toy_run_inv`, `toy_run_old`, `toy_no_spawn`; `old_to_nse`/`toy_nse_to_old` (`NotStackExhaustStep ↔ OldMIRStep` for toy states); `live_match_call_fits`/`match_call_fits` (`CallFits` from `ResProof` credit); `replay_node_credit`/`replay_transition_credit`; `replay_run_res`/`replay_has_res` (four `Keep_BE` clauses, no old-only premise/`CallFitsRun`/`NoSpawnStep`, conditional on `NotStackExhaustStep`); fairness `runOf`, `toy_in_calls_false`, `toy_is_runnable`, `mover_some_schedules`, `fair_to_fairMIR` (`IsFair` → `FairMIR`), `fairMIR_to_fairBE`, `fair_to_fairBE`, `may_block_toy`, `fair_to_fairBE_may_block`, `replay_has_res_fair`; negative `keep_BE_false` (`Keep_BE` over arbitrary `RunBE` false: toy frame node is a `stack_overflow` exhaust site); limits: `NotStackExhaustStep` remains exact run hypothesis, executable/MIR correspondence open, concrete `Program`/`InToy`/`ResProof`/`T1Hyp_toy` inhabitants open |
+| `rattle/logic/stack/src/HasRes.antt` | **2026-12-24 (89 → 90 declarations):** O2 `ToyRes` recursive predicate on `Res` derivations (`ToyRes (d_ret n v) = (v ≡ ret0v)`), `toy_res_of_toycode`, `toycode_root*`; O5 `theight`/`ToyCtx`/`LiveToy`/`ToyState`, `step_toy_enter` strict decrease, `stepB_toy`/`run_toy`, `terminates_from_toy`/`run_terminates_toy2` from `InToy` + `ResProof` with no `RootFuel` hypothesis, `root_lt`/`starts_toy`/`stackstate_halts`/`ends_exists_toy2`; O6 `ending_toy` (every ending is `returned ret0v` or `aborted table_overflow`, never `aborted stack_overflow`, with `∥ MayEndAs K_toy o tr ∥₁`), `ending_step`/`ending_stepB`/`ending_toy_at`; O7 `has_res_toy`, `has_res : InToy p code → ResProof T w code K_toy ToyArgs B → Keep_B p w K_toy B`, `has_res_HasRes : HasRes T p w code K_toy B`; 989 batch adds `toycode_root_call_eq`; limits: legacy `InToy` uninhabited (`intoy_uninhabited`), so `has_res` vacuous as stated; `HasRes` for arbitrary `K` not proved; `Term.antt`'s old `RootFuel` unused; `table_exhausts` classified as `aborted table_overflow` not proved impossible; no concrete `InToy` inhabitant (repaired `InToyR` not yet ported) |
+| `rattle/logic/stack/src/InToyFix.antt` | **989 batch (60 declarations):** repaired wrapper-aware relation `InToyR p code Admitted` (`main_fn`, `functions`, `params_zero`, `enter_agree`, `code_toy`, `no_foreign`, `no_system_calls`, `no_statics`); `tablesLayer`, `wrap`, `ToyCodeW` (`tw_ret`/`tw_frame`/`tw_tables`/`tw_choose0`/`tw_choose1`/`tw_call`), `toycode_to_W`, `wrap_code_toy`, `enter_agreement`, `enter_code_toy`; concrete `NilArgs`, `leafBody`, `leafInToy` (`builds_tables=false`; `frame ret0`), `leafInToyTables` (`builds_tables=true`; `frame (tablesLayer ret0)`), `leaf_wrap_false_code`/`leaf_wrap_true_code`; wrapper `Res` bridge `zero_w`, `wrap_res`, `leaf_row`, `leafResProof : (B) → ResProof T zero_w leafBody K_toy NilArgs B`, `leaf_wrapped_res`, `leaf_wrapped_res_tables`; limits: legacy `InToy` untouched/deprecated; main theorems not ported to `InToyR` (need admitted-argument invariants in `ResMatch`/`LiveToy`, wrapper-aware `ToyRes`/`ToyCodeW`, `ToyArgs` → concrete admission, concrete `Keep_B`/`Theorem1` witnesses) |
 
 Still open / not in this directory: `HasRes` for arbitrary `K` (`has_res` is proved for
-`K_toy` only; `Theorem1.antt` still takes `HasRes` as a hypothesis), `Keep_BE`/`HasRes` over
-the extended `StepBE` repertoire (the old-only premise `OldStepBE` is still required by
-`Theorem1Closed.antt`), a concrete toy `Program` satisfying `InToy`, `L2Sim` inhabitation
-(the transfer is conditional on `L2Sim`; `Valid`/`PhiAgree` are carried but unused in the B4
-proof), `FairMIR`↔`IsFair`, discharging `NotStackExhaustStep`/`CallFits` from `ResProof`/L2,
-the `valid_sound` → `Keep_B` link (the bridge lemmas carry an unused `Valid` premise),
-`Valid.probe`/`ProbeOK` policy split, `allocate_stack`/`find_thread_local` per-call charges,
-a concrete semantic `Resources`/`Table` model instance for `Allow`, and generic
-`Rule.Logic`/`Leads`/`Measure` rules. `Term.antt`'s old `RootFuel` is unused;
-`table_exhausts` is classified as `aborted table_overflow`, not proved impossible.
-`valid_sound` and `valid_sound_strong` still do not connect to `Keep_B`. `has_res` for
-`K_toy` assembles the full `Keep_B` from `ResProof`; `project_run` produces a local
-`ErasedRun` (state/step shape) with no fairness or goal transfer into
-`Keep_B`/`RattleMachine.Fairness.Run`. `theorem1_l3_toy` is conditional on `L3ModelL3`/
-`HypToyL3` and the run premises (`Requires`, `RunOf`, `FairNonKilled`, `Handshake_ok`,
-`EnvLedger`); no concrete inhabitants exist for `Exec`, `Handshake_code`, `IsBuiltFrom_φ`,
-`SequentialSubset`, `RunOf`, `NoResidualAbort`, `InToy` or `ResProof`.
+`K_toy` only under legacy `InToy`; `Theorem1.antt` still takes `HasRes` as a hypothesis);
+legacy `InToy` is uninhabited (`ToyProgram.intoy_uninhabited`), so legacy-`InToy` theorems
+(`has_res`, `step_match`/`run_match`, `Witness`, `Theorem1`'s `in_toy`) are vacuous, and the
+main theorems are not yet ported to the inhabited `InToyFix.InToyR` (needs admitted-argument
+invariants in `ResMatch`/`LiveToy`, wrapper-aware `ToyRes`/`ToyCodeW`, `ToyArgs` → concrete
+admission, and concrete `Keep_B`/`Theorem1` witnesses); `Keep_BE`/`HasRes` over the extended
+`StepBE` repertoire without run hypotheses (unrestricted `Keep_BE` is false:
+`KeepBE.keep_BE_false`; the old-only bridge in `Theorem1Closed.antt` still needs its premise;
+per-run `KeepBE.replay_has_res`/`replay_has_res_fair` need `NotStackExhaustStep`);
+`NotStackExhaustStep` is not derivable from `InToy`/`ToyCode` alone; executable/MIR
+correspondence (`RunOf`/`Explanation` → `MIRRun`); non-degenerate `L2Sim`/flat-MIR simulation
+(`L2SimInhabit.l2simCall` is degenerate: constant `callR`, pure-stutter `stutterRun` with no
+`Starts_B`/`Runs_B`/`FairB`; no genuine halting flat/tree simulation); the `valid_sound` →
+`Keep_B` link (the bridge lemmas carry an unused `Valid` premise); `Valid.probe`/`ProbeOK`
+policy split; `allocate_stack`/`find_thread_local` per-call charges; a concrete semantic
+`Resources`/`Table` model instance for `Allow`; and generic `Rule.Logic`/`Leads`/`Measure`
+rules. `Term.antt`'s old `RootFuel` is unused; `table_exhausts` is classified as `aborted
+table_overflow`, not proved impossible. `valid_sound` and `valid_sound_strong` still do not
+connect to `Keep_B`. `has_res` for `K_toy` assembles the full `Keep_B` from `ResProof` (under
+legacy `InToy`); `project_run` produces a local `ErasedRun` (state/step shape) with no
+fairness or goal transfer into `Keep_B`/`RattleMachine.Fairness.Run` (the `KeepBE` bridge
+`fair_to_fairMIR` maps trusted `IsFair` to `FairMIR`). `theorem1_l3_toy` is conditional on
+`L3ModelL3`/`HypToyL3` and the run premises (`Requires`, `RunOf`, `FairNonKilled`,
+`Handshake_ok`, `EnvLedger`); no concrete inhabitants exist for `Exec`, `Handshake_code`,
+`IsBuiltFrom_φ`, `SequentialSubset`, `RunOf`, `NoResidualAbort`, legacy `InToy` or `ResProof`
+outside `InToyFix`'s leaves.
 
 ### Round-3 merge history (previously drafts; now in the library)
 
@@ -100,10 +124,19 @@ Counts:
 | `Theorem1.antt` | `ba8b7c2` | 16 (was 13) | 732 | `../research/thm1-wire-2026-12-24.md` |
 | `Theorem1Closed.antt` | `ba8b7c2` | 14 | 746 | `../research/thm1-wire-2026-12-24.md` |
 | `Theorem1L3.antt` | `ba8b7c2` | 7 | 753 | `../research/thm1-wire-2026-12-24.md` |
+| `ToyProgram.antt` | `9e0d50b` | 35 | 788 | `../research/l2sim-inhabit-2026-12-24.md` |
+| `L2SimInhabit.antt` | `9e0d50b` | 47 | 835 | `../research/l2sim-inhabit-2026-12-24.md` |
+| `InToyFix.antt` | `503de89` | 60 | 895 | `../research/intoy-fix-2026-12-24.md` |
+| `KeepBE.antt` | `503de89` | 89 | 984 | `../research/keepbe-2026-12-24.md` |
+| `Replay.antt` | `503de89` | +6 (79 → 85) | 990 | `../research/keepbe-2026-12-24.md` |
+| `HasRes.antt` | `503de89` | +1 (89 → 90) | 991 | `../research/keepbe-2026-12-24.md` |
+| `Theorem1Closed.antt` | `503de89` | −2 (14 → 12) | 989 | `../research/keepbe-2026-12-24.md` |
+| **Final library** | `503de89` | — | **989** | 19 modules, 180 dependency modules |
 
-Final per-module: Allow 6, Check 111, HasRes 89, L2Sim 54, L3 50, Lib 0, Replay 79,
-ResJudge 4, StackMachine 72, Term 70, Theorem1 16, Theorem1Closed 14, Theorem1L3 7, Toy 124,
-Witness 57 (sum 753), 15 modules, 180 dependency modules.
+Final per-module: Allow 6, Check 111, HasRes 90, InToyFix 60, KeepBE 89, L2Sim 54,
+L2SimInhabit 47, L3 50, Lib 0, Replay 85, ResJudge 4, StackMachine 72, Term 70, Theorem1 16,
+Theorem1Closed 12, Theorem1L3 7, Toy 124, ToyProgram 35, Witness 57 (sum 989), 19 modules, 180
+dependency modules.
 
 Reports: `../research/merge-round3-2026-12-24.md`,
 `../research/termination-endings-draft-2026-12-23.md`,
@@ -113,10 +146,15 @@ Reports: `../research/merge-round3-2026-12-24.md`,
 `../research/l3-2026-12-24.md`, `../research/l2sim-2026-12-24.md`,
 `../research/replay-2026-12-24.md`, `../research/hasres-2026-12-24.md`,
 `../research/thm1-wire-2026-12-24.md`, `../research/runtime-fixes-2026-12-24.md`,
-`../research/cert-checker-2026-12-24.md`, all indexed in `../research/README.md`. Related
+`../research/cert-checker-2026-12-24.md`, `../research/l2sim-inhabit-2026-12-24.md`,
+`../research/intoy-fix-2026-12-24.md`, `../research/keepbe-2026-12-24.md`,
+`../research/eval-harness-2026-12-24.md`, all indexed in `../research/README.md`. Related
 non-library artifacts: `../prototype/budget/` (Python stdlib prototype, 27/27 tests pass, not
 a P0 implementation); `../prototype/manifest/` (Python stdlib manifest-generator prototype,
-sample log/manifest, not the P3.5 output); `../prototype/cert-checker/` (Python 3 stdlib
+sample log/manifest, not the P3.5 output); `../prototype/eval/` (dry-run E1'–E12' harness:
+125 rows, 69 pass, 0 fail, 56 blocked; manifest generator; deterministic; parses captured
+753/15 check log, no `antt` run; harness shape only, **not paper results**);
+`../prototype/cert-checker/` (Python 3 stdlib
 `rq1-stack-cert/1` checker prototype: canonical JSON, ELF64 reader, x86-64 decoder subset,
 `V(E,C)` with corrected budget arithmetic `reserve == 4112`/`E_rt >= 16`/`threshold = B_root +
 E_rt + E_sig`, interval post-fixpoint, probe policies, 50 frozen codes, reference analyzer for
@@ -147,46 +185,51 @@ AnTT. The copied files are byte-identical to the verified library (LF, no CR byt
 
 ## Check
 
-Fresh no-cache check on the build machine (exit 0, ~8 s; recorded for the 753 state on
-2026-12-24, not re-run during this status reconciliation):
+Fresh no-cache check on the build machine (exit 0, ~8 s; recorded for the 989 state at commit
+`503de89` on 2026-12-24, not re-run during this status reconciliation):
 
 ```powershell
 Set-Location D:\rq1-work\rattle-src\rattle
 D:\rq1-work\target\debug\antt.exe check --arena-nodes 33554432 --memory-limit 8GiB --no-cache -j 1 logic\stack\src
 ```
 
-Expected output summary (2026-12-24, 753 declarations):
+Expected output summary (2026-12-24, 989 declarations):
 
 ```text
 logic\stack\src\Allow.antt: 6 declaration(s) admitted, 0 rejected, 0 with holes
 logic\stack\src\Check.antt: 111 declaration(s) admitted, 0 rejected, 0 with holes
-logic\stack\src\HasRes.antt: 89 declaration(s) admitted, 0 rejected, 0 with holes
+logic\stack\src\HasRes.antt: 90 declaration(s) admitted, 0 rejected, 0 with holes
+logic\stack\src\InToyFix.antt: 60 declaration(s) admitted, 0 rejected, 0 with holes
+logic\stack\src\KeepBE.antt: 89 declaration(s) admitted, 0 rejected, 0 with holes
 logic\stack\src\L2Sim.antt: 54 declaration(s) admitted, 0 rejected, 0 with holes
+logic\stack\src\L2SimInhabit.antt: 47 declaration(s) admitted, 0 rejected, 0 with holes
 logic\stack\src\L3.antt: 50 declaration(s) admitted, 0 rejected, 0 with holes
 logic\stack\src\Lib.antt: 0 declaration(s) admitted, 0 rejected, 0 with holes
-logic\stack\src\Replay.antt: 79 declaration(s) admitted, 0 rejected, 0 with holes
+logic\stack\src\Replay.antt: 85 declaration(s) admitted, 0 rejected, 0 with holes
 logic\stack\src\ResJudge.antt: 4 declaration(s) admitted, 0 rejected, 0 with holes
 logic\stack\src\StackMachine.antt: 72 declaration(s) admitted, 0 rejected, 0 with holes
 logic\stack\src\Term.antt: 70 declaration(s) admitted, 0 rejected, 0 with holes
 logic\stack\src\Theorem1.antt: 16 declaration(s) admitted, 0 rejected, 0 with holes
-logic\stack\src\Theorem1Closed.antt: 14 declaration(s) admitted, 0 rejected, 0 with holes
+logic\stack\src\Theorem1Closed.antt: 12 declaration(s) admitted, 0 rejected, 0 with holes
 logic\stack\src\Theorem1L3.antt: 7 declaration(s) admitted, 0 rejected, 0 with holes
 logic\stack\src\Toy.antt: 124 declaration(s) admitted, 0 rejected, 0 with holes
+logic\stack\src\ToyProgram.antt: 35 declaration(s) admitted, 0 rejected, 0 with holes
 logic\stack\src\Witness.antt: 57 declaration(s) admitted, 0 rejected, 0 with holes
-logic\stack\antt-project.json: library `RattleStack`: 15 module(s), 753 declaration(s) admitted, 0 not, with 180 module(s) of its dependencies (180 elaborated)
-logic\stack\antt-project.json: 1 library checked together: 15 module(s), 753 declaration(s) admitted, 0 not, in ~8 s
+logic\stack\antt-project.json: library `RattleStack`: 19 module(s), 989 declaration(s) admitted, 0 not, with 180 module(s) of its dependencies (180 elaborated)
+logic\stack\antt-project.json: 1 library checked together: 19 module(s), 989 declaration(s) admitted, 0 not, in ~8 s
 ```
 
-Per-module admitted declarations: `Allow` 6, `Check` 111, `HasRes` 89, `L2Sim` 54, `L3` 50,
-`Lib` 0, `Replay` 79, `ResJudge` 4, `StackMachine` 72, `Term` 70, `Theorem1` 16,
-`Theorem1Closed` 14, `Theorem1L3` 7, `Toy` 124, `Witness` 57 (sum 753). History: round 2 was
-279 (Allow 2, Check 81, Lib 0, ResJudge 4, StackMachine 72, Toy 120); partial round-2
-baseline was 239 (2/81/0/4/72/80); round 1 was 220 (2/81/0/4/56/77); round 0 was 180
-(2/80/0/4/33/61); round 3 was 457 (9 modules); L3 507, L2Sim 561, Replay 640, HasRes 729;
-late batch Theorem1 +3, Theorem1Closed +14, Theorem1L3 +7 → 753. The per-module lines use
+Per-module admitted declarations: `Allow` 6, `Check` 111, `HasRes` 90, `InToyFix` 60,
+`KeepBE` 89, `L2Sim` 54, `L2SimInhabit` 47, `L3` 50, `Lib` 0, `Replay` 85, `ResJudge` 4,
+`StackMachine` 72, `Term` 70, `Theorem1` 16, `Theorem1Closed` 12, `Theorem1L3` 7, `Toy` 124,
+`ToyProgram` 35, `Witness` 57 (sum 989). History: round 2 was 279 (Allow 2, Check 81, Lib 0,
+ResJudge 4, StackMachine 72, Toy 120); partial round-2 baseline was 239 (2/81/0/4/72/80);
+round 1 was 220 (2/81/0/4/56/77); round 0 was 180 (2/80/0/4/33/61); round 3 was 457 (9
+modules); L3 507, L2Sim 561, Replay 640, HasRes 729; late batch Theorem1 +3, Theorem1Closed
++14, Theorem1L3 +7 → 753; ToyProgram +35 and L2SimInhabit +47 → 835; InToyFix +60 → 895;
+KeepBE +89, Replay +6, HasRes +1, Theorem1Closed −2 → 989. The per-module lines use
 `0 rejected, 0 with holes`; the library line uses `0 not`. Warnings are unused-import
-warnings only (`ResJudge`, `StackMachine`, `Toy`, `Term`, `Theorem1`, `Witness`, `HasRes`,
-`L3`, `Replay`, `Theorem1Closed`, `Theorem1L3`; `L2Sim` has none).
+warnings only.
 
 Cached run on the same machine (after the cache exists):
 
@@ -217,7 +260,10 @@ intermittently failed to open a session on this machine during the fresh check, 
   Cached checks use `--arena-nodes 33554432 -j 1` with `ANTT_CACHE_DIR`.
 - Round 3's `Allow.antt` imports `RattleSep.Places.Runs` (`each_cut`, `each_append`), so the
   dependency count rose from 137 to 180 modules; the 2026-12-24 modules (`L3`, `L2Sim`,
-  `Replay`, `HasRes`) keep the same 180 dependency modules.
+  `Replay`, `HasRes`, `ToyProgram`, `L2SimInhabit`, `InToyFix`, `KeepBE`) keep the same 180
+  dependency modules.
 - Everything under `logic/stack/src` is toy/proposed M1 vocabulary for the kill-gate, not
   the final RQ1 stack logic, checker, or runtime. Remaining obligations and `[check]` items
-  are listed in [`../m1-status.md`](../m1-status.md).
+  are listed in [`../m1-status.md`](../m1-status.md). Legacy `InToy` is proved uninhabited
+  (`ToyProgram.intoy_uninhabited`); `InToyFix.InToyR` is inhabited but the main theorems are
+  not yet ported; M1 is not green.
