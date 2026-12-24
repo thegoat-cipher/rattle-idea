@@ -8,7 +8,7 @@
 
 mod ResJudge {𝓁} where
 from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌<◌, ◌-◌
-from RattleAssertions.Assertion {𝓁} use Assertion, Resources, upd, ◌⊢◌
+from RattleAssertions.Assertion {𝓁} use Assertion, Resources, upd, ◌∗◌, ◌⊢◌
 from RattleAssertions.Ghost {𝓁} use Table
 from RattleDenotation.Operations use Call, Invocation, Op, Room, call, reserve
 from RattleDenotation.Program use Program
@@ -16,7 +16,7 @@ from RattleGuarantees.Guarantee use Claim
 from RattleLanguage.Syntax use FunctionId
 from RattleLanguage.Types use Concrete
 from RattleLanguage.Value use Callee, Value
-from RattleStack.Allow {𝓁} use Allow
+from RattleStack.Allow {𝓁} use Allow, Top
 from RattleTrees.Node use Arity, Choice, choose, op, ret, ◌⊕◌
 from RattleTrees.Tree use Tree, node, pure
 from std.Bool use Bool, false, true
@@ -42,7 +42,7 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
     d_call : {g : FunctionId} (n : ℕ) (callee : Callee) (args : List Value) (result : Concrete)
         (next : Value → Tree (Op ⊕ Call) Value)
         (le : w callee.id ≤ n)
-        (spend : Allow T n ⊢ upd (Allow T (n - w callee.id)))
+        (spend : Allow T n ⊢ upd (Allow T (n - w callee.id) ∗ Top T (n - w callee.id) (w callee.id)))
         (callee_ok : Res w code callee.id (n - w callee.id) (code callee.id args))
         (then_ok : (v : Value) → Res w code g n (next v))
         → Res w code g n (node (op (inr (call callee args result)) next))

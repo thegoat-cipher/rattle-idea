@@ -5,7 +5,8 @@
 
 mod Check where
 from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌<◌, ◌-◌
-from native.Nat use suc_inj, suc-ne-zero
+from native.Nat use suc_inj, suc-ne-zero, lt_of_not-le
+from native.Decide use dec_le
 from RattleLanguage.Syntax use FunctionId
 from native.List use get_elem?, length
 from std.List use List, [], ◌∷◌
@@ -61,6 +62,45 @@ GapsOK imm prev (k ∷ rest) = (prev < k) × (k ≤ prev + 4096) × GapsOK imm k
 abbrev no_gaps_desc : ¬ GapsOK 8191 zero [ 4096, 4095 ]
 no_gaps_desc h = omega (h.2.0)
 
+-- ---- Page coverage of the toy probe sequence.
+-- Toy page semantics: a touch at relative depth `k` (executed at depth `d`, so at depth
+-- `d + k` below the function entry) is taken to cover the 4096-byte frame-relative block
+-- `[k, k + 4096)`; the entry block `[0, 4096)` is the caller's page and is already mapped.
+-- `GapsOK imm zero ks` then implies that every offset in `[4096, imm)` falls in the block
+-- of some touch `k` in `ks` (no page between the first touch and `imm` is skipped).
+
+abbrev OffsetCovered : List ℕ → ℕ → Type 0
+OffsetCovered ks x = (k : ℕ) × In k ks × (k ≤ x) × (x < k + 4096)
+
+-- Generalized from any `prev`: if `x` is at or past the block after `prev`, the gaps
+-- guarantee gives a touch covering `x`.
+abbrev gaps_cover_from :
+    (imm prev : ℕ) (ks : List ℕ) → GapsOK imm prev ks
+    → (x : ℕ) → prev + 4096 ≤ x → x < imm
+    → (k : ℕ) × In k ks × (k ≤ x) × (x < k + 4096)
+gaps_cover_from imm prev [] h x hxlt hximm = absurd (omega (h, hxlt, hximm))
+gaps_cover_from imm prev (k ∷ rest) h x hxlt hximm =
+  elim (dec_le (suc x) (k + 4096)) [
+  | yes hlt ↦
+      (k, here refl, omega (h.1, hxlt), hlt)
+  | no hnle ↦
+      let r = gaps_cover_from imm k rest h.2 x (omega (lt_of_not-le hnle)) hximm in
+      (r.0, there r.1, r.2, r.3)
+  ]
+
+-- `pages_covered`: the probe gaps cover every byte offset in `[4096, imm)`.
+abbrev pages_covered :
+    (imm : ℕ) (ks : List ℕ) → GapsOK imm zero ks
+    → (x : ℕ) → 4096 ≤ x → x < imm → OffsetCovered ks x
+pages_covered imm ks h x hlo hx = gaps_cover_from imm zero ks h x (omega (hlo)) hx
+
+-- Boundary limit of `GapsOK` as an absolute-page rule: `[4096, 4097]` satisfies it for
+-- `imm = 8193` (8193 ≤ 4097 + 4096), so the next byte after the first page is accepted as
+-- the last touch. The frame-relative block theorem above is what the current gaps
+-- establish; an absolute-page rule needs page-anchored bounds (see the report).
+abbrev Gaps_boundary_at_8193 : GapsOK 8193 zero [ 4096, 4097 ]
+Gaps_boundary_at_8193 = (omega, omega, (omega, omega, omega))
+
 -- No jump or branch targets a probe sequence (from its first touch through its sub).
 abbrev AvoidsOne : Instr → (q pc : ℕ) → Type 0
 AvoidsOne (jmp p) q pc = (q ≤ p) → (p ≤ pc) → ⊥
@@ -87,6 +127,13 @@ abbrev ProbeOK : List Instr → Cert → FunctionId → ℕ → ℕ → Instr �
 ProbeOK code cert f pc d (sub imm) =
     (4096 ≤ imm) → ProbeWitness cert f pc imm d code
 ProbeOK code cert f pc d _ = Unit {0}
+
+-- The same statement for a probe witness: its `ks` covers `[4096, imm)`.
+abbrev probe_pages_covered :
+    {cert : Cert} {f : FunctionId} {pc imm d : ℕ} {code : List Instr}
+    → (w : ProbeWitness cert f pc imm d code)
+    → (x : ℕ) → 4096 ≤ x → x < imm → OffsetCovered w.ks x
+probe_pages_covered {imm = imm} w x hlo hx = pages_covered imm w.ks w.gaps x hlo hx
 
 -- Local consistency: the entry-relative depth after one instruction.
 abbrev StepOK : Cert → FunctionId → ℕ → ℕ → Instr → Type 0
@@ -630,6 +677,117 @@ valid_sound :
           → In g (cert.targets (toy_fn (r.state t)) (toy_pc (r.state t))))
 valid_sound v r = (valid_depth v r, valid_used v r, valid_targets v r)
 
+-- ---- Consumption of `Valid.frame` and `Valid.probe` by companion theorems.
+
+-- Every live state of a run exhibits the instruction at its `(fn, pc)`. A live state cannot
+-- take the `toy_stop` move, so the move is a `ToyStep`.
+abbrev move_live_step :
+    {code : FunctionId → List Instr} {table : List FunctionId}
+    {cert : Cert} {B : ℕ} {res : Option FunctionId} {s s' : ToyState}
+    → ToyMove code table cert B res s s' → ToyLive s
+    → (i : Instr) × (get_elem? (code (toy_fn s)) (toy_pc s) ≡ some i)
+move_live_step (toy_move st) live = step_at st
+move_live_step (toy_stop hf) live = absurd (live_not_fault live hf)
+
+abbrev step_of_live :
+    {code : FunctionId → List Instr} {table : List FunctionId}
+    {cert : Cert} {B : ℕ}
+    → (r : ToyRun code table cert B) → (t : ℕ) → ToyLive (r.state t)
+    → (i : Instr) × (get_elem? (code (toy_fn (r.state t))) (toy_pc (r.state t)) ≡ some i)
+step_of_live r t live = move_live_step (r.step t) live
+
+-- `Valid.frame` is consumed: the frame obligation holds at the instruction of every live state.
+abbrev valid_frame_at :
+    {code : FunctionId → List Instr} {table : List FunctionId}
+    {cert : Cert} {B : ℕ}
+    → Valid code table cert → (r : ToyRun code table cert B)
+    → (t : ℕ) → ToyLive (r.state t)
+    → (i : Instr) × (get_elem? (code (toy_fn (r.state t))) (toy_pc (r.state t)) ≡ some i)
+      × FrameOK cert (toy_fn (r.state t)) (toy_pc (r.state t)) (toy_depth (r.state t)) i
+valid_frame_at {cert = cert} v r t live =
+  let ia = step_of_live r t live in
+  let hδ = state_delta {cert = cert} (good_at v r t) live in
+  (ia.0, ia.1,
+    v.frame (toy_fn (r.state t)) (toy_pc (r.state t)) ia.0 (toy_depth (r.state t)) ia.1 hδ)
+
+-- Specialization of the frame consumption to `touch k`: every touch executed by any live run
+-- state stays inside the function's frame (`d + k + 8 ≤ φ f`).
+abbrev valid_touch_frame :
+    {code : FunctionId → List Instr} {table : List FunctionId}
+    {cert : Cert} {B : ℕ}
+    → Valid code table cert → (r : ToyRun code table cert B)
+    → (t : ℕ) → ToyLive (r.state t) → (k : ℕ)
+    → get_elem? (code (toy_fn (r.state t))) (toy_pc (r.state t)) ≡ some (touch k)
+    → toy_depth (r.state t) + k + 8 ≤ cert.φ (toy_fn (r.state t))
+valid_touch_frame {cert = cert} v r t live k at =
+  let ia = step_of_live r t live in
+  let hδ = state_delta {cert = cert} (good_at v r t) live in
+  let e : ia.0 ≡ touch k = some_inj (sym ia.1 ∙ at) in
+  subst (λ i. FrameOK cert (toy_fn (r.state t)) (toy_pc (r.state t))
+      (toy_depth (r.state t)) i) e
+    (v.frame (toy_fn (r.state t)) (toy_pc (r.state t)) ia.0
+      (toy_depth (r.state t)) ia.1 hδ)
+
+-- `Valid.probe` is consumed: every live state whose next instruction is a large `sub imm`
+-- (`4096 ≤ imm`) carries a full `ProbeWitness` for that instruction and depth.
+abbrev valid_probe_at :
+    {code : FunctionId → List Instr} {table : List FunctionId}
+    {cert : Cert} {B : ℕ}
+    → Valid code table cert → (r : ToyRun code table cert B)
+    → (t : ℕ) → ToyLive (r.state t) → (imm : ℕ)
+    → get_elem? (code (toy_fn (r.state t))) (toy_pc (r.state t)) ≡ some (sub imm)
+    → 4096 ≤ imm
+    → ProbeWitness cert (toy_fn (r.state t)) (toy_pc (r.state t)) imm
+        (toy_depth (r.state t)) (code (toy_fn (r.state t)))
+valid_probe_at {cert = cert} v r t live imm at himm =
+  let hδ = state_delta {cert = cert} (good_at v r t) live in
+  v.probe (toy_fn (r.state t)) (toy_pc (r.state t)) (sub imm)
+    (toy_depth (r.state t)) at hδ himm
+
+-- The witness at an executed large `sub` also covers every relative offset in `[4096, imm)`.
+abbrev valid_probe_pages_at :
+    {code : FunctionId → List Instr} {table : List FunctionId}
+    {cert : Cert} {B : ℕ}
+    → Valid code table cert → (r : ToyRun code table cert B)
+    → (t : ℕ) → ToyLive (r.state t) → (imm x : ℕ)
+    → get_elem? (code (toy_fn (r.state t))) (toy_pc (r.state t)) ≡ some (sub imm)
+    → 4096 ≤ imm → 4096 ≤ x → x < imm
+    → (w : ProbeWitness cert (toy_fn (r.state t)) (toy_pc (r.state t)) imm
+        (toy_depth (r.state t)) (code (toy_fn (r.state t))))
+      × OffsetCovered w.ks x
+valid_probe_pages_at v r t live imm x at himm hlo hx =
+  let w = valid_probe_at v r t live imm at himm in
+  (w, probe_pages_covered w x hlo hx)
+
+-- The strengthened soundness package: the original `valid_sound` conjuncts plus the
+-- `frame` and `probe` consumptions at every live state of the run.
+abbrev valid_sound_strong :
+    {code : FunctionId → List Instr} {table : List FunctionId}
+    {cert : Cert} {B : ℕ}
+    → Valid code table cert → (r : ToyRun code table cert B)
+    → ((t : ℕ) → ToyLive (r.state t)
+        → (cert.δ (toy_fn (r.state t)) (toy_pc (r.state t))
+              ≡ some (toy_depth (r.state t)))
+          × (toy_depth (r.state t) ≤ cert.φ (toy_fn (r.state t))))
+      × ((t : ℕ) → ToyLive (r.state t)
+        → (i : Instr) × (get_elem? (code (toy_fn (r.state t))) (toy_pc (r.state t)) ≡ some i)
+          × FrameOK cert (toy_fn (r.state t)) (toy_pc (r.state t)) (toy_depth (r.state t)) i)
+      × ((t : ℕ) → ToyLive (r.state t) → (imm : ℕ)
+        → get_elem? (code (toy_fn (r.state t))) (toy_pc (r.state t)) ≡ some (sub imm)
+        → 4096 ≤ imm
+        → (w : ProbeWitness cert (toy_fn (r.state t)) (toy_pc (r.state t)) imm
+            (toy_depth (r.state t)) (code (toy_fn (r.state t))))
+          × ((x : ℕ) → 4096 ≤ x → x < imm → OffsetCovered w.ks x))
+      × ((t : ℕ) → ToyLive (r.state t) → toy_used (r.state t) ≤ B)
+      × ((t : ℕ) (g : FunctionId) → resolves_at r t g → In g table
+          → In g (cert.targets (toy_fn (r.state t)) (toy_pc (r.state t))))
+valid_sound_strong v r =
+  (valid_depth v r, valid_frame_at v r,
+    (λ t live imm at himm.
+      let w = valid_probe_at v r t live imm at himm in
+      (w, λ x hlo hx. probe_pages_covered w x hlo hx)),
+    valid_used v r, valid_targets v r)
+
 -- ---- A positive Valid fixture: a probed `sub 8192` (every function shares the table).
 
 abbrev fixtDelta : FunctionId → ℕ → Option ℕ
@@ -728,3 +886,124 @@ fixtValid = record {
     subst (λ k. ProbeOK (codePosFixt f) fixtCert f pc k i) (sym eqd) ck.5;
   targets = λ f pc site at g ig. absurd (not_in_nil ig);
 }
+
+-- ---- A `Valid` certificate whose toy run faults: `valid_sound` does not imply
+-- `NoCallFault` (and hence not `Keep_B`/`NoStackFault`/`NoStackAbort`).
+-- The code table calls function 1 from function 0; `B = 32` is below `φ 1 = 64`, so the
+-- first step is `t_call_direct_fault` and all later states are `toy_fault`.
+
+abbrev IsCallDirect : Instr → Type 0
+IsCallDirect (call_direct g) = Unit {0}
+IsCallDirect _ = ⊥
+
+abbrev IsRetInstr : Instr → Type 0
+IsRetInstr ret = Unit {0}
+IsRetInstr _ = ⊥
+
+abbrev codeFault : FunctionId → List Instr
+codeFault _ = [ call_direct (suc zero), ret ]
+
+abbrev certFault : Cert
+certFault = record {
+  φ = λ _. 64;
+  δ = λ _ _. some zero;
+  probes = λ _ _. none;
+  targets = λ _ _. [];
+}
+
+-- Every listed instruction of `codeFault` is either `call_direct 1` (pc 0) or `ret` (pc 1).
+abbrev codeFault_pc0 :
+    get_elem? (codeFault zero) zero ≡ some (call_direct (suc zero))
+codeFault_pc0 = refl
+
+abbrev validFault_local :
+    (f : FunctionId) (pc : ℕ) (i : Instr) (d : ℕ)
+    → get_elem? (codeFault f) pc ≡ some i → certFault.δ f pc ≡ some d
+    → StepOK certFault f pc d i
+validFault_local f zero i d at hδ =
+  subst (λ x. StepOK certFault f zero d x) (some_inj at) hδ
+validFault_local f (suc zero) i d at hδ =
+  subst (λ x. StepOK certFault f (suc zero) d x) (some_inj at)
+    (sym (some_inj hδ))
+validFault_local f (suc (suc n)) i d at hδ = absurd (no_none_some at)
+
+abbrev validFault_frame :
+    (f : FunctionId) (pc : ℕ) (i : Instr) (d : ℕ)
+    → get_elem? (codeFault f) pc ≡ some i → certFault.δ f pc ≡ some d
+    → FrameOK certFault f pc d i
+validFault_frame f zero i d at hδ =
+  subst (λ x. FrameOK certFault f zero d x) (some_inj at) tt
+validFault_frame f (suc zero) i d at hδ =
+  subst (λ x. FrameOK certFault f (suc zero) d x) (some_inj at) tt
+validFault_frame f (suc (suc n)) i d at hδ = absurd (no_none_some at)
+
+abbrev validFault_probe :
+    (f : FunctionId) (pc : ℕ) (i : Instr) (d : ℕ)
+    → get_elem? (codeFault f) pc ≡ some i → certFault.δ f pc ≡ some d
+    → ProbeOK (codeFault f) certFault f pc d i
+validFault_probe f zero i d at hδ =
+  subst (λ x. ProbeOK (codeFault f) certFault f zero d x) (some_inj at) tt
+validFault_probe f (suc zero) i d at hδ =
+  subst (λ x. ProbeOK (codeFault f) certFault f (suc zero) d x) (some_inj at) tt
+validFault_probe f (suc (suc n)) i d at hδ = absurd (no_none_some at)
+
+abbrev validFault_targets :
+    (f : FunctionId) (pc : ℕ) (site : ℕ)
+    → get_elem? (codeFault f) pc ≡ some (call_indirect site)
+    → (g : FunctionId) → In g [] → In g (certFault.targets f pc)
+validFault_targets f zero site at g ig =
+  let hcd : call_direct (suc zero) ≡ call_indirect site = some_inj at in
+  absurd (subst (λ x. IsCallDirect x) hcd tt)
+validFault_targets f (suc zero) site at g ig =
+  let hci : ret ≡ call_indirect site = some_inj at in
+  absurd (subst (λ x. IsRetInstr x) hci tt)
+validFault_targets f (suc (suc n)) site at g ig = absurd (no_none_some at)
+
+abbrev validFault : Valid codeFault [] certFault
+validFault = record {
+  first = λ f. refl;
+  offsets = λ f pc i at. (zero, refl, omega);
+  local = validFault_local;
+  frame = validFault_frame;
+  probe = validFault_probe;
+  targets = validFault_targets;
+}
+
+abbrev faultTarget : ToyState
+faultTarget = toy_fault (suc zero) zero zero 64
+  (caller_of zero (suc zero) zero zero ∷ [])
+
+abbrev faultStateAt : ℕ → ToyState
+faultStateAt zero = toy_start
+faultStateAt (suc _) = faultTarget
+
+abbrev faultResolved : ℕ → Option FunctionId
+faultResolved _ = none
+
+abbrev faultStep : (t : ℕ) → ToyMove codeFault [] certFault 32 (faultResolved t)
+    (faultStateAt t) (faultStateAt (suc t))
+faultStep zero =
+  toy_move (t_call_direct_fault {f = zero} {pc = zero} {d = zero} {used = zero}
+    {cs = []} {g = suc zero} refl (omega))
+faultStep (suc t) = toy_stop {s = faultTarget} tt
+
+abbrev faultRun : ToyRun codeFault [] certFault 32
+faultRun = record {
+  state = faultStateAt;
+  resolved = faultResolved;
+  step = faultStep;
+  starts = refl;
+}
+
+abbrev faultRun_faulted_at_one : ToyFaulted (faultRun.state 1)
+faultRun_faulted_at_one = tt
+
+abbrev faultRun_not_no_call_fault : ¬ NoCallFault faultRun
+faultRun_not_no_call_fault h = h 1 tt
+
+-- The checked counterexample: a `Valid` certificate, a `ToyRun` for it, and a faulting run
+-- that satisfies `valid_sound` but has `NoCallFault` false.
+abbrev valid_sound_faulted_run :
+    Valid codeFault [] certFault
+  × (r : ToyRun codeFault [] certFault 32) × ¬ NoCallFault r
+valid_sound_faulted_run = (validFault, faultRun, faultRun_not_no_call_fault)
