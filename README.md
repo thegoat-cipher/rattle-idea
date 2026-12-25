@@ -10,7 +10,7 @@ Everything here is checked against the Rattle tree at commit `3237c14` (commit d
 2026-12-17; notes checked 2026-12-20); proposed definitions and lemmas are marked
 **[proposed]** and unresolved points **[check]**. A partial M1 toy AnTT library now exists
 and has been checked under AnTT ([`m1/rattle/logic/stack/`](m1/rattle/logic/stack/)) at
-**1734 declarations in 28 modules** (round 0: 180; round 1: 220; partial round-2 baseline:
+**1735 declarations in 28 modules** (round 0: 180; round 1: 220; partial round-2 baseline:
 239; round 2: 279; round 3: 457; then L3 507, L2Sim 561, Replay 640, HasRes 729, Theorem1 16
 + Theorem1Closed 14 + Theorem1L3 7 → 753; then ToyProgram 35 + L2SimInhabit 47 → 835;
 InToyFix 60 → 895; KeepBE 89 + Replay +6 + HasRes +1 + Theorem1Closed −2 → 989; then
@@ -18,8 +18,9 @@ ConcreteT1 87 → 1076; InToyFix 60 → 62 + PortR 171 → 1249; Vacuity 92 → 
 124 → 1465; then LeafClose 80 → 1545; then ResourcesInst 17 → 1562; then L3Closure 49 →
 1611; then P03Concrete 83 → 1694; then ResourcesInst +7 (17 → 24: `P1_model`/`P2_model`/
 `P3_model`/`rowP0_model`–`rowP3_model`) → 1701; then H1Link.antt 33 (new module, `Lib` adds
-`pub mod H1Link`) → 1734; verified at library commit `76e1a9f` on top of `1270a29`, docs at
-`cb1ef8a` + this pass, 2026-12-25);
+`pub mod H1Link`) → 1734; then ResourcesInst.antt +1 (24 → 25: `P2_universal_model`) → 1735;
+verified at library commit `b3d0f13` on top of `76e1a9f`, docs at `a7efc79` + this pass,
+2026-12-25);
 **M1 is not green** —
 `HasRes`/`Keep_BR` for arbitrary `K` (only `K_toy` closed, over `InToyR` in `PortR.antt` and
 vacuously under legacy `InToy`), arbitrary-program `L3ModelL3R`/`HypToyL3R` premises (refuted
@@ -35,7 +36,7 @@ for concrete programs remain unachieved), non-degenerate `L2Sim`/flat-MIR simula
 still take it (the `InToyR` versions live in `PortR2.antt`); unrestricted `Keep_BE` is false
 (`keep_BE_false`; `Vacuity.keepBE_leaf_false` for `leafProgram`); `T1Hyp`/`T1Hyp_toy`/
 `HypL3`/`HypToyL3` are empty (`Vacuity`); the H1 "no concrete semantic `Resources`/`Table`
-model instance" residual is closed by `ResourcesInst.antt` (24, commit `1270a29` on top of `30e077f`: closed
+model instance" residual is closed by `ResourcesInst.antt` (25: 24 at `1270a29` on top of `30e077f`, plus `P2_universal_model` at `b3d0f13`: closed
 `modelR : Resources`, `modelT : Table ⦃R = modelR⦄ ℕ` from trusted
 `RattleSep.Proofs.Model.build_model (a_table ℕ zero)`, `allowModel`/`allow_spend_model`/
 `allow_split_model`/`allow_rejoin_model`, ground 96/32 moves, `res_ret_model`, `P0_model`–
@@ -52,8 +53,7 @@ proved; still open: cell-level iff/countermodel for the old restore (blocked bec
 exact needed trusted lemma in [`research/h1-link-2026-12-25.md`](research/h1-link-2026-12-25.md))
 and the reverted all-constructor `step_match_enter` wrapper theorem (`StepMatchPossible` hit
 kernel `ResourceLimit` unfolding `each_below` at 18 and 20 GiB; call/return semantics are
-`CtxPossible_call`/`CtxPossible_return`), with universal P2 at 8256 not added
-(`P2_universal` is private in `Toy.antt`). `LeafClose.antt` (80, commit `8f8487a`) closes
+`CtxPossible_call`/`CtxPossible_return`), with universal P2 at 8256 added as `P2_universal_model` (`Toy.P2_universal` is now `pub`). `LeafClose.antt` (80, commit `8f8487a`) closes
 the leaf hypotheses: `lcLeafNoResidual : NoResidualAbort K_toy leafProgram` via finite
 reachability, refutation of the universal `is_built`/`handshake_code` fields
 (`lcNotUniversalBuilt`/`lcNotUniversalHandshake`, exact obstruction
@@ -92,8 +92,7 @@ supplied. No trusted file edited. The 1701 batch (commit `1270a29`) grows `Resou
 `B ≥ 64 + (x + 1) * 32`), `P3_model` (all `B ≥ 104`) and `rowP0_model`–`rowP3_model` over
 `modelR`/`modelT` (report [`research/modelp-2026-12-25.md`](research/modelp-2026-12-25.md));
 all four P-code tables now have concrete `ResProof`/`ResRow` instances over `modelR`/`modelT`.
-Universal P2 at 8256 is not added (`P2_universal` is private in `Toy.antt`). The 1734 batch
-(commit `76e1a9f`) adds the new module `H1Link.antt` (33) with one `pub mod H1Link` line in
+The 1734 batch (commit `76e1a9f`) adds the new module `H1Link.antt` (33) with one `pub mod H1Link` line in
 `Lib` (27 re-exported modules; `Lib` is module 28): `drop_cells`/`allow_drop`/`fresh_supply_zero`/
 `split_supply`/`split_fresh`, `Saved`/`CtxPossible` (`CtxPossible_allow`/`CtxPossible_nil`/
 `CtxPossible_call` (split)/`CtxPossible_return` (rejoin)/`model_ctx_nil`), `AllowHolds n g` on
@@ -110,7 +109,12 @@ exports only `build_model`; carrier cells/`holds`/`table_at` private; exact need
 lemma in [`research/h1-link-2026-12-25.md`](research/h1-link-2026-12-25.md)) and the reverted
 all-constructor `step_match_enter` wrapper theorem (`StepMatchPossible` hit kernel
 `ResourceLimit` unfolding `each_below` at 18 and 20 GiB; call/return semantics checked as
-`CtxPossible_call`/`CtxPossible_return`) remain open. No trusted file edited. Round 3 (commit `5d4a10b`) merged `Term.antt`
+`CtxPossible_call`/`CtxPossible_return`) remain open. The 1735 batch (commit `b3d0f13`) makes
+`Toy.P2_universal` `pub` and grows `ResourcesInst.antt` 24 → 25 with `P2_universal_model :
+(B : ℕ) → 8256 ≤ B → ResProof ⦃R = modelR⦄ modelT toy_w codeP2 K_toy ToyArgs B` (`= P2_universal
+⦃R = modelR⦄ modelT`), so universal P2 at 8256 is added as `P2_universal_model`
+(`Toy.P2_universal` is now `pub`); no new module, no `Lib.antt` change, no trusted file
+edited. Round 3 (commit `5d4a10b`) merged `Term.antt`
 (70), `Witness.antt` (57) + `Theorem1.antt` (13), the `Allow` ghost-cell pile with
 `Top`/`allow_split`/`allow_rejoin` (Allow 2 → 6), and the L2 additions (Check 81 → 111, Toy
 120 → 124). Four further modules landed on 2026-12-24: `L3.antt` (50, `7dc9e27`), `L2Sim.antt`
@@ -188,8 +192,7 @@ split/rejoin invariant, proving the possibility-level stack-credit link to
 `StackThread.used`/`B`; remaining: cell-level iff/countermodel (trusted `RattleSep.Proofs.Model`
 exports only `build_model`; exact needed trusted lemma in `research/h1-link-2026-12-25.md`),
 the reverted `step_match_enter` wrapper theorem (`StepMatchPossible` hit kernel `ResourceLimit`
-at 18 and 20 GiB), and universal P2 at 8256 not added (`P2_universal` is private in
-`Toy.antt`); generic `Rule.Logic`/`Leads`/`Measure` rules not built); item 3 is proved for
+at 18 and 20 GiB), and universal P2 at 8256 is added as `P2_universal_model` (`Toy.P2_universal` is now `pub`); generic `Rule.Logic`/`Leads`/`Measure` rules not built); item 3 is proved for
 `K_toy` over `InToyR` (`PortR`/`PortR2`, concrete `leaf_keep_R`/
 `leaf_keep_tables_R`/`leaf_keep_toyw_R`) and, vacuously, under legacy `InToy`; `LeafClose`
 closes `NoResidualAbort K_toy leafProgram` (`lcLeafNoResidual`), refutes the universal
@@ -220,7 +223,7 @@ a partial manifest plus manifest-generator prototype,
 a Python `rq1-stack-cert/1` checker prototype, a **dry-run** evaluation harness
 (`prototype/eval/`: 125 rows, 69 pass, 0 fail, 56 blocked; harness shape only, not paper
 results; no `antt` run) and an [`artifact/`](artifact/) package skeleton (commit `9cc291f`;
-`verify.py`, `reproduce.ps1`, `manifest.json`, `checksums.sha256`, README; refreshed to 1734/28 (`M1-toy-partial-1734`, 1734 declarations / 28 modules including `H1Link` 33; commit `e212334`, 144 checksum entries, `RESULT: PASS`)) — see [`m1-status.md`](m1-status.md). No proved
+`verify.py`, `reproduce.ps1`, `manifest.json`, `checksums.sha256`, README; refreshed to 1735/28 (`M1-toy-partial-1735`, 1735 declarations / 28 modules including `H1Link` 33 and `ResourcesInst` 25; commit `a7efc79`, 145 checksum entries, `RESULT: PASS`)) — see [`m1-status.md`](m1-status.md). No proved
 analyzer, real x86 checker or runtime preamble is built; the runtime handshake edits exist
 only as unbuilt source-level work in private copies (`D:\rq1-work\runtime-handshake`, fixed
 copy `D:\rq1-work\work-runtime`, still needing re-proof/regeneration before merge), the
@@ -316,16 +319,16 @@ allocating, panicking, multithreaded, or FFI code.
 | [m1-status.md](m1-status.md) | Current M1 kill-gate status: items 1–6 against §6, what typechecks/proved, what remains, toy deviations and `[check]`s, stop-trigger assessment (a–f), stored N2 evidence, verified check command/result. **M1 is not green.** |
 | [STACK-BOUNDED.md](STACK-BOUNDED.md) | M1 partial design-stage `STACK-BOUNDED` manifest (adapts evaluation-plan §11): exact toy checked/defined declarations, residual channels, assumptions/obligations, proposed handshake fields. Not a generated build output. |
 | [p0-budget-interface.md](p0-budget-interface.md) | Proposed P0 canonical budget grammar, weight symbols `w(f)`, table/side-condition hashing, `need_f(params)` vs allowance-indexed clause, reconciled with D6 and the AnTT toy (`[check]` against actual P0). |
-| [m1/](m1/README.md) | Verified partial M1 AnTT toy library at `m1/rattle/logic/stack/` (LF, byte-identical to the checked copy; 1734 declarations in 28 modules at library commit `76e1a9f` on top of `1270a29`, docs at `cb1ef8a` + this pass): drop-in instructions, exact check commands/result, environment note. |
+| [m1/](m1/README.md) | Verified partial M1 AnTT toy library at `m1/rattle/logic/stack/` (LF, byte-identical to the checked copy; 1735 declarations in 28 modules at library commit `b3d0f13` on top of `76e1a9f`, docs at `a7efc79` + this pass): drop-in instructions, exact check commands/result, environment note. |
 | [evaluation-plan.md](evaluation-plan.md) | E1–E10 procedures/metrics/pass conditions and the `STACK-BOUNDED` manifest schema (P3.5). |
 | [paper-outline.md](paper-outline.md) | §1–§9 paper outline, abstract draft, claim wording/hedges, must/must-not claims checklist, closest-prior framing. |
 | [related-work-notes.md](related-work-notes.md) | Primary-source capability table (CompCert, Quantitative CompCert, Stack-Aware CompCert, CompCertELF, CakeML space cost, CerCo, Atmosphere, verifier/resource systems, stack analyzers), novelty framing, BibTeX. |
 | [runtime-notes.md](runtime-notes.md) | Grounded Rattle runtime startup trace (`run_program`, `claim_stack`, `r15`, `main_thunk`), handshake placement, exit statuses, `RuntimeConfig` field/test wiring. |
 | [witness-notes.md](witness-notes.md) | Exact surface syntax, 16 MiB local-array and recursion candidate witnesses, `tests/programs` scan and anchors. |
-| [research/](research/README.md) | 2026-12-22 expansion (related-work audit, hostile review, evaluation design, Rattle source verification), the 2026-12-23 batch (draft reports, certificate-checker, `NoResidualAbort`, `E_sig`/probing, runtime handshake, P0 prototype, witness reproduction, bibliography) and the 2026-12-24 batch (`merge-round3`, `status-reconciliation`, `l3`, `l2sim`, `replay`, `hasres`, `thm1-wire`, `runtime-fixes`, `cert-checker`, `docs-729`, `docs-753`, `l2sim-inhabit`, `intoy-fix`, `keepbe`, `eval-harness`, `docs-989`, `concrete-t1`, `port-intoyr`, `vacuity-audit`, `docs-1341`, `portr2`, `artifact`, `docs-1465`, `leaf-close`, `docs-1545`, `artifact-refresh-2026-12-24`, `artifact-refresh-1545-2026-12-25`, `final-audit-2026-12-25`, `docs-cleanup-2026-12-25`, `resources-instance-2026-12-25`, `l3model-2026-12-25`, `docs-1611-2026-12-25`, `p03-intoyr-2026-12-25`, `artifact-refresh-1611-2026-12-25`, `docs-1694-2026-12-25`, `modelp-2026-12-25`, `docs-1701-2026-12-25`, `h1-link-2026-12-25`, `docs-1734-2026-12-25`). Index in `research/README.md`. |
-| [research/drafts/](research/drafts/) | Historical isolated-check snapshots of the layers merged in round 3 (`Term.antt` 70, `Witness.antt` 57 + `Theorem1.antt` 13, `Allow.antt` pile); the checked library is under `m1/rattle/logic/stack/src/` at 1734 declarations in 28 modules. L2 additions were never a separate draft file. |
-| [audit/](audit/) | 2026-12-22 audits (consistency, deep M1 library audit, implementation round 1) and 2026-12-23 reports (`doc-corrections`, `paper-eval-revision`, `implementation-round-2`); round-3 merge check in `research/merge-round3-2026-12-24.md` (457 declarations), the 2026-12-24 module reports in `research/` (729 → 753 declarations), the 989 batch reports (`l2sim-inhabit`, `intoy-fix`, `keepbe`, `eval-harness`; 989 declarations) the 1341 batch reports (`concrete-t1`, `port-intoyr`, `vacuity-audit`; 1341 declarations), the 1465 batch (`portr2`, `artifact`, `docs-1465`; 1465 declarations in 23 modules), the 1545 batch (`leaf-close`, `docs-1545`; 1545 declarations in 24 modules), the 1562 batch (`resources-instance`; 1562 declarations in 25 modules), the 1611 batch (`l3model`, `docs-1611`; 1611 declarations in 26 modules), the 1694 batch (`p03-intoyr`, `docs-1694`; 1694 declarations in 27 modules), the 1701 batch (`modelp`, `docs-1701`; 1701 declarations in 27 modules) and the 1734 batch (`h1-link`, `docs-1734`; 1734 declarations in 28 modules). |
-| [artifact/](artifact/README.md) | Artifact package skeleton (commit `9cc291f`): `verify.py` (static 28-module/1734 toy-library scan, 27/27 budget and 79/79 cert-checker tests, dry-run eval harness, manifest generator, hashes; never invokes `antt`), `reproduce.ps1`, `manifest.json`, `checksums.sha256`, `verify-output.txt`, README; stage `M1-toy-partial-1701`, `RESULT: PASS`; **refreshed to 1734/28 (`M1-toy-partial-1734`, 1734 declarations / 28 modules including `H1Link` 33; commit `e212334`, 144 checksum entries, `RESULT: PASS`); not the P3.5 build output and not paper results. See [`research/artifact-2026-12-24.md`](research/artifact-2026-12-24.md). |
+| [research/](research/README.md) | 2026-12-22 expansion (related-work audit, hostile review, evaluation design, Rattle source verification), the 2026-12-23 batch (draft reports, certificate-checker, `NoResidualAbort`, `E_sig`/probing, runtime handshake, P0 prototype, witness reproduction, bibliography) and the 2026-12-24 batch (`merge-round3`, `status-reconciliation`, `l3`, `l2sim`, `replay`, `hasres`, `thm1-wire`, `runtime-fixes`, `cert-checker`, `docs-729`, `docs-753`, `l2sim-inhabit`, `intoy-fix`, `keepbe`, `eval-harness`, `docs-989`, `concrete-t1`, `port-intoyr`, `vacuity-audit`, `docs-1341`, `portr2`, `artifact`, `docs-1465`, `leaf-close`, `docs-1545`, `artifact-refresh-2026-12-24`, `artifact-refresh-1545-2026-12-25`, `final-audit-2026-12-25`, `docs-cleanup-2026-12-25`, `resources-instance-2026-12-25`, `l3model-2026-12-25`, `docs-1611-2026-12-25`, `p03-intoyr-2026-12-25`, `artifact-refresh-1611-2026-12-25`, `docs-1694-2026-12-25`, `modelp-2026-12-25`, `docs-1701-2026-12-25`, `h1-link-2026-12-25`, `docs-1734-2026-12-25`, `docs-1735-2026-12-25`). Index in `research/README.md`. |
+| [research/drafts/](research/drafts/) | Historical isolated-check snapshots of the layers merged in round 3 (`Term.antt` 70, `Witness.antt` 57 + `Theorem1.antt` 13, `Allow.antt` pile); the checked library is under `m1/rattle/logic/stack/src/` at 1735 declarations in 28 modules. L2 additions were never a separate draft file. |
+| [audit/](audit/) | 2026-12-22 audits (consistency, deep M1 library audit, implementation round 1) and 2026-12-23 reports (`doc-corrections`, `paper-eval-revision`, `implementation-round-2`); round-3 merge check in `research/merge-round3-2026-12-24.md` (457 declarations), the 2026-12-24 module reports in `research/` (729 → 753 declarations), the 989 batch reports (`l2sim-inhabit`, `intoy-fix`, `keepbe`, `eval-harness`; 989 declarations) the 1341 batch reports (`concrete-t1`, `port-intoyr`, `vacuity-audit`; 1341 declarations), the 1465 batch (`portr2`, `artifact`, `docs-1465`; 1465 declarations in 23 modules), the 1545 batch (`leaf-close`, `docs-1545`; 1545 declarations in 24 modules), the 1562 batch (`resources-instance`; 1562 declarations in 25 modules), the 1611 batch (`l3model`, `docs-1611`; 1611 declarations in 26 modules), the 1694 batch (`p03-intoyr`, `docs-1694`; 1694 declarations in 27 modules), the 1701 batch (`modelp`, `docs-1701`; 1701 declarations in 27 modules), the 1734 batch (`h1-link`, `docs-1734`; 1734 declarations in 28 modules) and the 1735 batch (`docs-1735`; 1735 declarations in 28 modules). |
+| [artifact/](artifact/README.md) | Artifact package skeleton (commit `9cc291f`): `verify.py` (static 28-module/1735 toy-library scan, 27/27 budget and 79/79 cert-checker tests, dry-run eval harness, manifest generator, hashes; never invokes `antt`), `reproduce.ps1`, `manifest.json`, `checksums.sha256`, `verify-output.txt`, README; stage `M1-toy-partial-1735`, `RESULT: PASS`; **refreshed to 1735/28 (`M1-toy-partial-1735`, 1735 declarations / 28 modules including `H1Link` 33 and `ResourcesInst` 25; commit `a7efc79`, 145 checksum entries, `RESULT: PASS`); not the P3.5 build output and not paper results. See [`research/artifact-2026-12-24.md`](research/artifact-2026-12-24.md). |
 | [prototype/budget/](prototype/budget/README.md) | P0 canonical budget Python stdlib prototype: parser, normalizer, hashing, evaluator, CLI, 27/27 passing tests; not a P0 implementation. |
 | [prototype/manifest/](prototype/manifest/) | Manifest-generator prototype (`gen_manifest.py`, README, sample check log and sample manifest; Python stdlib); sample output only, not the P3.5 generated manifest. |
 | [prototype/eval/](prototype/eval/) | Dry-run E1'–E12' evaluation harness skeleton: runner, manifest generator/verifier, static preregistration tables, captured 753/15 toy check log; 125 rows (69 pass, 0 fail, 56 blocked); deterministic manifest; parses a captured log and never invokes `antt`; harness-shape checks only, not paper results and not an E1–E10 execution. |
@@ -400,7 +403,8 @@ docs passes [`research/docs-cleanup-2026-12-25.md`](research/docs-cleanup-2026-1
 [`research/docs-1611-2026-12-25.md`](research/docs-1611-2026-12-25.md),
 [`research/docs-1694-2026-12-25.md`](research/docs-1694-2026-12-25.md),
 [`research/docs-1701-2026-12-25.md`](research/docs-1701-2026-12-25.md) and
-[`research/docs-1734-2026-12-25.md`](research/docs-1734-2026-12-25.md). The audits found that
+[`research/docs-1734-2026-12-25.md`](research/docs-1734-2026-12-25.md) and
+[`research/docs-1735-2026-12-25.md`](research/docs-1735-2026-12-25.md). The audits found that
 `has_res` was **false as stated** (one `ResProof.args` could not cover a universal `Keep_B`;
 P2 at `B = 96` admitted a failing `x = 1` run). Round 1 fixed that design: `ResProof` is now
 a family over an admitted-arguments predicate, `no_P2_at_96` is checked, and the tree was
@@ -485,8 +489,7 @@ in `Lib` and visibility-only `pub wrap` in `InToyFix`, reaching **1694 declarati
 modules**; the 1701 batch (commit `1270a29`) grows `ResourcesInst.antt` 17 → 24 with
 `P1_model` (all `B ≥ 112`), `P2_model` (per-`x`, `x < 256`, `B ≥ 64 + (x + 1) * 32`),
 `P3_model` (all `B ≥ 104`) and `rowP0_model`–`rowP3_model` over `modelR`/`modelT` (all four
-P-code tables now have concrete `ResProof`/`ResRow` instances; universal P2 at 8256 not
-added because `P2_universal` is private in `Toy.antt`), reaching **1701 declarations in 27
+P-code tables now have concrete `ResProof`/`ResRow` instances), reaching **1701 declarations in 27
 modules**; the 1734 batch (commit `76e1a9f`) adds `H1Link.antt` (33: concrete carrier
 semantics `AllowHolds n g` on `modelR.Carrier`, `AllowPossible n := Possible (Allow modelT n)`,
 `allow_possible : (n) → AllowPossible n`, carrier moves `AllowHolds_drop`/`AllowHolds_rejoin`/
@@ -496,11 +499,15 @@ missing-cell weakening `AllowPossible_drop`/`AllowPossible_drop_model`, and the 
 `CtxPossible` split/rejoin context invariant `CtxPossible_nil`/`CtxPossible_call`/
 `CtxPossible_return`/`CtxPossible_allow`/`model_ctx_nil`) with `pub mod H1Link` in `Lib`
 (27 re-exported modules; `Lib` is module 28), reaching **1734 declarations in 28 modules**
-(only `H1Link.antt` (new) and one `Lib.antt` line differ from the 1701 tree; no trusted edit).
-An
+(only `H1Link.antt` (new) and one `Lib.antt` line differ from the 1701 tree; no trusted edit);
+the 1735 batch (commit `b3d0f13`) makes `Toy.P2_universal` `pub` and grows `ResourcesInst.antt`
+24 → 25 with `P2_universal_model : (B : ℕ) → 8256 ≤ B → ResProof ⦃R = modelR⦄ modelT toy_w
+codeP2 K_toy ToyArgs B` (`= P2_universal ⦃R = modelR⦄ modelT`), so universal P2 at 8256 is
+added as `P2_universal_model` (`Toy.P2_universal` is now `pub`), reaching **1735 declarations
+in 28 modules**. An
 [`artifact/`](artifact/) package
 skeleton (commit `9cc291f`: `verify.py`, `reproduce.ps1`, `manifest.json`, `checksums.sha256`,
-README; refreshed to 1734/28 (`M1-toy-partial-1734`, 1734 declarations / 28 modules including `H1Link` 33; commit `e212334`, 144 checksum entries, `RESULT: PASS`)) landed alongside. Key
+README; refreshed to 1735/28 (`M1-toy-partial-1735`, 1735 declarations / 28 modules including `H1Link` 33 and `ResourcesInst` 25; commit `a7efc79`, 145 checksum entries, `RESULT: PASS`)) landed alongside. Key
 findings: legacy `InToy` is provably **uninhabited**, so legacy-`InToy` theorems
 (`HasRes.has_res`, `Toy.step_match`/`run_match`, `Witness`, `T1Hyp.in_toy`) are vacuous;
 `InToyR` is inhabited and the toy match/HasRes layer is ported to it in `PortR.antt` (`has_res`
@@ -527,12 +534,12 @@ hypotheses beyond `R`, `T`, `it`). `L3Closure` (49) refutes `HypToyL3R`/`HypL3R`
 (`l3cMeetsClaim`), supplies returned-run-restricted witnesses (`l3cModelR_returned`/
 `l3cLegacyModel_returned`/`l3cLeafWitnessLegacy`), and re-exports the closed conclusion
 (`l3cLeafConcl`, `l3cTheorem1_leaf_from_L3m_only`, `l3cTheorem1_l3_toy_R_leaf`,
-`l3cLeafFromL3_empty`). `ResourcesInst` (24) constructs the concrete `Resources`/`Table`
+`l3cLeafFromL3_empty`). `ResourcesInst` (25) constructs the concrete `Resources`/`Table`
 model instance (`modelR`/`modelT` from `build_model (a_table ℕ zero)`) and instantiates
 `allowModel`/`allow_spend_model`/`allow_split_model`/`allow_rejoin_model`, ground 96/32
 moves, `res_ret_model`, `P0_model`–`P3_model` (P2 per-`x`), `rowP0_model`–`rowP3_model`,
 `leaf_keep_R_model`, `has_res_model`, closing the "no concrete semantic `Resources`/`Table`
-model instance" residual; `H1Link.antt` (33, commit `76e1a9f`) adds concrete carrier semantics
+model instance" residual, with the 1735 `P2_universal_model` addition; `H1Link.antt` (33, commit `76e1a9f`) adds concrete carrier semantics
 `AllowHolds n g`, `AllowPossible`/`allow_possible`, carrier moves, the credit link
 `AllowCredit_calls`/`AllowSound`/`AllowSoundSt`/`AllowSoundSt_calls`/`model_live_sound`, and
 the `Saved`/`CtxPossible` split/rejoin invariant, proving the possibility-level stack-credit
@@ -542,8 +549,7 @@ cells/`holds`/`table_at` private; exact needed trusted lemma in
 [`research/h1-link-2026-12-25.md`](research/h1-link-2026-12-25.md)) and the reverted
 all-constructor `step_match_enter` wrapper theorem (`StepMatchPossible` hit kernel
 `ResourceLimit` unfolding `each_below` at 18 and 20 GiB; call/return semantics are
-`CtxPossible_call`/`CtxPossible_return`), with universal P2 at 8256 not added
-(`P2_universal` is private in `Toy.antt`).
+`CtxPossible_call`/`CtxPossible_return`); universal P2 at 8256 is added as `P2_universal_model` (`Toy.P2_universal` is now `pub`).
 Still open and outranking the notes below: `HasRes`/
 `Keep_BR` for arbitrary `K` (only
 `K_toy` closed; `Theorem1.antt` and `T1HypR` still take it as a hypothesis),
@@ -560,7 +566,7 @@ possibility-level link proved in `H1Link.antt` 33), and the restricted Theorem 1
 (`Theorem1.antt`/`Theorem1Closed.antt`/`Theorem1L3.antt`/`ConcreteT1.antt`/`PortR2.antt`/
 `LeafClose.antt`/`L3Closure.antt`/`P03Concrete.antt`/`H1Link.antt`)
 being conditional on `HasRes`/`HasResR`, named L2/L3 model lemmas and run premises. The root
-notes were reconciled to the 1734 state on 2026-12-25; the reports hold the full corrections
+notes were reconciled to the 1735 state on 2026-12-25; the reports hold the full corrections
 and repair order.
 
 - **Complete (design):** grounded source reading, formal counterexample, instrumented
@@ -573,13 +579,13 @@ and repair order.
   `Theorem1L3`, `Witness`, `L3`, `L2Sim`, `Replay`, `HasRes`, `ToyProgram`, `L2SimInhabit`,
   `InToyFix`, `KeepBE`, `ConcreteT1`, `PortR`, `PortR2`, `LeafClose`, `ResourcesInst`,
   `L3Closure`, `P03Concrete`, `H1Link`, `Vacuity`) typechecks under Rattle @
-  `3237c14` with no new `axiom`/trusted primitive: `RattleStack`: 28 modules, **1734
+  `3237c14` with no new `axiom`/trusted primitive: `RattleStack`: 28 modules, **1735
   declarations admitted**, 0 rejected, 0 holes; 229 dependency modules elaborated (per
   module: `Allow` 6, `Check` 111, `ConcreteT1` 87, `H1Link` 33, `HasRes` 90, `InToyFix` 62,
   `KeepBE` 89,
   `L2Sim` 54, `L2SimInhabit` 47, `L3` 50, `L3Closure` 49, `LeafClose` 80, `Lib` 0,
   `P03Concrete` 83, `PortR` 171,
-  `PortR2` 124, `Replay` 85, `ResJudge` 4, `ResourcesInst` 24, `StackMachine` 72, `Term` 70,
+  `PortR2` 124, `Replay` 85, `ResJudge` 4, `ResourcesInst` 25, `StackMachine` 72, `Term` 70,
   `Theorem1` 16, `Theorem1Closed` 12, `Theorem1L3` 7, `Toy` 124, `ToyProgram` 35, `Vacuity` 92,
   `Witness` 57;
   round 3 was 457 = 6/111/0/4/72/124/70/13/57;
@@ -717,8 +723,7 @@ and repair order.
   batch grows `ResourcesInst.antt` 17 → 24 with `P1_model` (all `B ≥ 112`), `P2_model`
   (per-`x`, `x < 256`, `B ≥ 64 + (x + 1) * 32`), `P3_model` (all `B ≥ 104`) and
   `rowP0_model`–`rowP3_model` over `modelR`/`modelT` (all four P-code tables now have
-  concrete `ResProof`/`ResRow` instances; universal P2 at 8256 not added because
-  `P2_universal` is private in `Toy.antt`). The 1734 batch adds `H1Link.antt` (33: concrete
+  concrete `ResProof`/`ResRow` instances)). The 1734 batch adds `H1Link.antt` (33: concrete
   carrier semantics `AllowHolds n g` on `modelR.Carrier`, `AllowPossible`/`allow_possible`,
   carrier moves `AllowHolds_drop`/`AllowHolds_rejoin`/`AllowHolds_split_upd`/
   `AllowHolds_spend_upd`, credit `AllowCredit_calls`/`AllowSound`/`AllowSoundSt`/
@@ -744,8 +749,7 @@ and repair order.
   with `puRequires`/`puResProof`/`pu_keep_R` for all `B`/`puHasRes`; P0–P3 threshold
   realizations unachieved) with `pub mod P03Concrete` in `Lib` and visibility-only `pub wrap`
   in `InToyFix`; the 1701 batch grows `ResourcesInst.antt` 17 → 24 with `P1_model`–`P3_model`
-  (P2 per-`x`) and `rowP0_model`–`rowP3_model` over `modelR`/`modelT` (universal P2 at 8256
-  not added: `P2_universal` private in `Toy.antt`). `Keep_B`/`ErasedRun` are defined. `has_res` is proved for `K_toy` over `InToyR`
+  (P2 per-`x`) and `rowP0_model`–`rowP3_model` over `modelR`/`modelT`). `Keep_B`/`ErasedRun` are defined. `has_res` is proved for `K_toy` over `InToyR`
   (`PortR.antt`, concrete `leaf_keep_R`/`leaf_keep_tables_R`) and, vacuously, under legacy
   `InToy`; `HasRes`/`Keep_BR` for arbitrary `K` is not proved (`Theorem1.antt`/`T1HypR` still
   take it as a hypothesis); legacy `Replay`/`KeepBE`/`Theorem1*` still take legacy `InToy`
@@ -782,15 +786,15 @@ and repair order.
   `CtxPossible_return`; `d_call.spend` is
   consumed; the restore term is blocked; the model instance itself is constructed, and all
   four P-code tables now have concrete `ResProof`/`ResRow` instances at `modelT`:
-  `P0_model`–`P3_model` (P2 per-`x`), `rowP0_model`–`rowP3_model`; universal P2 at 8256 not
-  added because `P2_universal` is private in `Toy.antt`). The historical draft counts were `Term` 349 (279 +
+  `P0_model`–`P3_model` (P2 per-`x`), `rowP0_model`–`rowP3_model`; universal P2 at 8256 is added as `P2_universal_model` (`Toy.P2_universal` is now `pub`)). The historical draft counts were `Term` 349 (279 +
   70), `Witness`+`Theorem1` 349 (279 + 57 + 13), `Allow` 221 on the round-1 tree, and L2 313
   (279 + 30 + 4); all are merged at round 3 (457), the 2026-12-24 modules bring the total to
   729 → 753, the 989 batch brings it to 989 in 19 modules, the 1341 batch brings it to
   1341 in 22 modules, the 1465 batch brings it to 1465 in 23 modules, the 1545 batch
   brings it to 1545 in 24 modules, the 1562 batch to 1562 in 25 modules, the 1611 batch
   to 1611 in 26 modules, the 1694 batch to 1694 in 27 modules, the 1701 batch to 1701 in 27
-  modules, and the 1734 batch to 1734 in 28 modules. `project_run` is a
+  modules, the 1734 batch to 1734 in 28 modules, and the 1735 batch to 1735 in 28 modules
+  (`P2_universal_model` added to `ResourcesInst.antt`). `project_run` is a
   local `ErasedRun` only. See
   [`m1-status.md`](m1-status.md), [`m1/README.md`](m1/README.md),
   [`STACK-BOUNDED.md`](STACK-BOUNDED.md).
@@ -833,8 +837,7 @@ and repair order.
   constructs the concrete `modelR`/`modelT` instance and instantiates `allowModel`/
   `allow_spend_model`/`allow_split_model`/`allow_rejoin_model`, ground 96/32 moves,
   `res_ret_model`, `P0_model`–`P3_model` (P2 per-`x`), `rowP0_model`–`rowP3_model`,
-  `leaf_keep_R_model`, `has_res_model`; universal P2 at 8256 not added: `P2_universal`
-  private in `Toy.antt`), the proved
+  `leaf_keep_R_model`, `has_res_model`; universal P2 at 8256 is added as `P2_universal_model` (`Toy.P2_universal` is now `pub`)), the proved
   x86 checker/analyzer; runtime preamble and `RuntimeConfig`
   fields `main_stack_budget`/`main_runtime_reserve` (source-level edits in the private copy
   `D:\rq1-work\runtime-handshake` and the fixed copy `D:\rq1-work\work-runtime` are unbuilt
@@ -848,7 +851,7 @@ and repair order.
   generated `STACK-BOUNDED` manifest (the current
   [`STACK-BOUNDED.md`](STACK-BOUNDED.md) is a design-stage partial manifest; a Python stdlib
   manifest-generator prototype is at [`prototype/manifest/`](prototype/manifest/)); a
-  refreshed artifact package (the [`artifact/`](artifact/) skeleton is refreshed to 1734/28 (`M1-toy-partial-1734`, 1734 declarations / 28 modules including `H1Link` 33; commit `e212334`, 144 checksum entries, `RESULT: PASS`); report
+  refreshed artifact package (the [`artifact/`](artifact/) skeleton is refreshed to 1735/28 (`M1-toy-partial-1735`, 1735 declarations / 28 modules including `H1Link` 33 and `ResourcesInst` 25; commit `a7efc79`, 145 checksum entries, `RESULT: PASS`); report
   [`research/artifact-2026-12-24.md`](research/artifact-2026-12-24.md) and
   [`research/artifact-refresh-1545-2026-12-25.md`](research/artifact-refresh-1545-2026-12-25.md)); a P0
   implementation of [`p0-budget-interface.md`](p0-budget-interface.md) (the
@@ -885,12 +888,14 @@ and repair order.
   `p0_no_codeP0`/`p0_not_intoy_nil`, new non-empty-argument `InToyR` inhabitant `puInToy`
   with `puRequires`/`puResProof`/`pu_keep_R` for all `B`/`puHasRes`; P0–P3 threshold
   realizations unachieved); the 1701 batch adds `ResourcesInst` +7 (17 → 24: `P1_model`,
-  `P2_model` per-`x`, `P3_model`, `rowP0_model`–`rowP3_model` over `modelR`/`modelT`;
-  universal P2 at 8256 not added because `P2_universal` is private in `Toy.antt`); the 1734
+  `P2_model` per-`x`, `P3_model`, `rowP0_model`–`rowP3_model` over `modelR`/`modelT`); the 1734
   batch adds `H1Link` (33, `76e1a9f`: concrete carrier `AllowHolds`/`AllowPossible`/
   `allow_possible`, carrier moves, `AllowCredit_calls`/`AllowSoundSt`/`AllowSoundSt_calls`/
   `model_live_sound`, `Saved`/`CtxPossible` split/rejoin invariant; cell-level iff/countermodel
-  and reverted `step_match_enter` wrapper theorem open) with `pub mod H1Link` in `Lib`.
+  and reverted `step_match_enter` wrapper theorem open) with `pub mod H1Link` in `Lib`; the 1735
+  batch adds `ResourcesInst` +1 (24 → 25: `P2_universal_model`, with `Toy.P2_universal` made
+  `pub`; universal P2 at 8256 is added as `P2_universal_model` (`Toy.P2_universal` is now
+  `pub`)).
 - **Open `[check]` research obligations:** model-vs-runtime effective-room lemma (design
   algebra in `research/runtime-handshake-impl-2026-12-23.md`,
   `research/esig-probing-memo-2026-12-23.md` and `research/l3-2026-12-24.md`; `L3.antt`
@@ -905,13 +910,12 @@ and repair order.
   `step_match_enter` wrapper theorem (`StepMatchPossible` hit kernel `ResourceLimit`
   unfolding `each_below` at 18 and 20 GiB) remain open (the `Allow` pile and structural `spend`
   are merged; `d_call.spend` is consumed by `step_match_enter`/`ResCtx`; `ResourcesInst.antt`
-  (24, `1270a29` on top of `30e077f`) constructs
+  (25: 24 at `1270a29` on top of `30e077f`, plus `P2_universal_model` at `b3d0f13`) constructs
   the concrete `Resources`/`Table` model instance — `modelR`/`modelT` from
   `build_model (a_table ℕ zero)`, `allowModel`/`allow_spend_model`/`allow_split_model`/
   `allow_rejoin_model`, ground 96/32 moves, `res_ret_model`, `P0_model`–`P3_model` (P2
   per-`x`), `rowP0_model`–`rowP3_model`, `leaf_keep_R_model`, `has_res_model` — closing the
-  "no semantic model instance" residual, while universal P2 at 8256 is not added
-  (`P2_universal` is private in `Toy.antt`)) and
+  "no semantic model instance" residual; universal P2 at 8256 is added as `P2_universal_model` (`Toy.P2_universal` is now `pub`)) and
   `Leading.Leads`/`Measure` instantiation in AnTT; the legacy copies of
   `Replay`/`KeepBE`/`Theorem1*` on legacy `InToy` (proved uninhabited), while `PortR` ports
   the match/HasRes layer and `PortR2` the old-only replay/`Keep_BR`/fairness/Theorem 1 wiring
@@ -1022,8 +1026,7 @@ and repair order.
    `res_ret_model`, `P0_model`, `leaf_keep_R_model`, `has_res_model`; 1701 batch:
    `ResourcesInst.antt` 17 → 24 adds `P1_model` (all `B ≥ 112`), `P2_model` (per-`x`,
    `x < 256`, `B ≥ 64 + (x + 1) * 32`), `P3_model` (all `B ≥ 104`) and `rowP0_model`–
-   `rowP3_model` over `modelR`/`modelT` (universal P2 at 8256 not added: `P2_universal`
-   private in `Toy.antt`); 1611 batch:
+   `rowP3_model` over `modelR`/`modelT` (universal P2 at 8256 is added as `P2_universal_model` (`Toy.P2_universal` is now `pub`)); 1611 batch:
    `L3Closure.antt` (49) refutes `HypToyL3R`/`HypL3R` and `L3ModelL3R` at the leaf
    (`l3cNotHypToyL3R`/`l3cNotHypToyL3R_handshake`/`l3cNotHypL3R`/`l3cNotL3ModelL3R` via
    `l3cErunAbort`), inhabits `LeafHypPointed`/`T1CoreR` (`l3cLeafHypPointed`/`l3cLeafCore`),
@@ -1058,15 +1061,14 @@ and repair order.
    ghost-cell pile `Allow.antt` (6 declarations: `Allow`, `drop_cells`, `allow_spend`, `Top`,
    `allow_split`, `allow_rejoin`), which blocks the old restore term and consumes the guard
    structurally; `d_call.spend` has the split form and is consumed by
-   `step_match_enter`/`ResCtx`; `ResourcesInst.antt` (24, `1270a29` on top of `30e077f`) constructs the concrete
+   `step_match_enter`/`ResCtx`; `ResourcesInst.antt` (25) constructs the concrete
    semantic `Resources`/`Table` model instance (`modelR`/`modelT` from trusted
    `RattleSep.Proofs.Model.build_model (a_table ℕ zero)`) and instantiates `allowModel`/
    `allowModel_zero`/`allow_spend_model`/`allow_split_model`/`allow_rejoin_model`, ground
    96/32 moves, `res_ret_model`, `P0_model`–`P3_model` (P2 per-`x`), `rowP0_model`–
-   `rowP3_model`, `leaf_keep_R_model`, `has_res_model`, closing H1's
+   `rowP3_model`, `leaf_keep_R_model`, `has_res_model` (the 1735 batch also adds `P2_universal_model`, so universal P2 at 8256 is added as `P2_universal_model` (`Toy.P2_universal` is now `pub`)), closing H1's
    "no concrete semantic model instance" residual; `H1Link.antt` (33, `76e1a9f`) adds concrete carrier `AllowHolds`/`AllowPossible`/`allow_possible`, carrier moves, `AllowCredit_calls`/`AllowSoundSt`/`AllowSoundSt_calls`/`model_live_sound`, and the `Saved`/`CtxPossible` split/rejoin invariant, proving the possibility-level stack-credit link: `Allow modelT n`
-   ↔ `StackThread.used`/`B`; residual: cell-level iff/countermodel for the old restore (blocked: `RattleSep.Proofs.Model` exports only `build_model`; exact needed trusted lemma in `research/h1-link-2026-12-25.md`) and the reverted all-constructor `step_match_enter` wrapper theorem (`StepMatchPossible` hit kernel `ResourceLimit` unfolding `each_below` at 18 and 20 GiB; call/return semantics are `CtxPossible_call`/`CtxPossible_return`); universal P2 at 8256 not added (`P2_universal` private in
-   `Toy.antt`); generic `Rule.Logic`/`Leads`/`Measure` rules;
+   ↔ `StackThread.used`/`B`; residual: cell-level iff/countermodel for the old restore (blocked: `RattleSep.Proofs.Model` exports only `build_model`; exact needed trusted lemma in `research/h1-link-2026-12-25.md`) and the reverted all-constructor `step_match_enter` wrapper theorem (`StepMatchPossible` hit kernel `ResourceLimit` unfolding `each_below` at 18 and 20 GiB; call/return semantics are `CtxPossible_call`/`CtxPossible_return`); generic `Rule.Logic`/`Leads`/`Measure` rules;
    subtraction guards are separate explicit `≤` premises (strict wording caveat).**
 3. `Keep^B` defined and `has_res : ResProof → Keep^B` proved for the toy subset —
    **proved for `K_toy` over the repaired `InToyR` (`PortR.antt` 171): `has_res : InToyR p
@@ -1113,7 +1115,7 @@ and repair order.
    `lcNotUniversalHandshake`/`lcEmptyPreambleNoHandshake`/`lcIsBuiltToHandshake`), supplies
    concrete leaf `lcMirRun`/`lcFairMIR`/`lcFairRun`/`lcStartsB`/`lcMirNoStackExhaust` and
    `lcLeafReplay`, and proves the fully closed `theorem1_leaf_toy_R_closed`/`_closed_keep` (no
-   remaining hypotheses beyond `R`, `T`, `it`); `ResourcesInst.antt` (24, `1270a29` on top of `30e077f`)
+   remaining hypotheses beyond `R`, `T`, `it`); `ResourcesInst.antt` (25: 24 at `1270a29` on top of `30e077f`, plus `P2_universal_model` at `b3d0f13`)
    constructs concrete `modelR`/`modelT` and instantiates `allowModel`/`allow_spend_model`/
    `allow_split_model`/`allow_rejoin_model`, `res_ret_model`, `P0_model`–`P3_model` (P2
    per-`x`), `rowP0_model`–`rowP3_model`, `leaf_keep_R_model`, `has_res_model`;
@@ -1139,8 +1141,7 @@ and repair order.
    needed trusted lemma in `research/h1-link-2026-12-25.md` — and the reverted all-constructor
    `step_match_enter` wrapper theorem `StepMatchPossible`, kernel `ResourceLimit` unfolding
    `each_below` at 18 and 20 GiB; `P1_model`–`P3_model`/`rowP0_model`–`rowP3_model` are
-   instantiated at `modelT`; universal P2 at 8256 not added: `P2_universal` private in
-   `Toy.antt`).**
+   instantiated at `modelT`; universal P2 at 8256 is added as `P2_universal_model` (`Toy.P2_universal` is now `pub`)).**
 4. Toy L2 `Valid`/`valid_sound` check, N1 fixtures and probe-predecessor/negative-target
    rejections pass — **GREEN, with round-3 L2 additions, `L2Sim.antt` (54) and
    `L2SimInhabit.antt` (47): `Valid`,
@@ -1228,7 +1229,7 @@ and repair order.
    `MeetsClaim_φ` inhabited, returned-run `L3Model` witnesses supplied);
    no completed-run elimination beyond `Keep_B`'s witness.**
 6. `STACK-BOUNDED.md` checked-versus-assumed manifest — **delivered as design-stage partial
-   manifest, not generated build output; refreshed 2026-12-25 with the 1734-declaration
+   manifest, not generated build output; refreshed 2026-12-25 with the 1735-declaration
    check and the 28 modules; a Python stdlib manifest-generator prototype is at
    [`prototype/manifest/`](prototype/manifest/) (sample only); a Python 3 stdlib
    `rq1-stack-cert/1` checker prototype is at [`prototype/cert-checker/`](prototype/cert-checker/)
@@ -1236,7 +1237,7 @@ and repair order.
    is at [`prototype/eval/`](prototype/eval/) (125 rows: 69 pass, 0 fail, 56 blocked; harness
    shape only, not paper results); an [`artifact/`](artifact/) package skeleton exists
    (commit `9cc291f`: `verify.py`, `reproduce.ps1`, `manifest.json`, `checksums.sha256`,
-   README; refreshed to 1734/28 (`M1-toy-partial-1734`, 1734 declarations / 28 modules including `H1Link` 33; commit `e212334`, 144 checksum entries, `RESULT: PASS`)).**
+   README; refreshed to 1735/28 (`M1-toy-partial-1735`, 1735 declarations / 28 modules including `H1Link` 33 and `ResourcesInst` 25; commit `a7efc79`, 145 checksum entries, `RESULT: PASS`)).**
 
 If those fail inside the time box, stop and rescope before building the analyzer. Per the
 stop rule, do not build the analyzer, real x86 checker, runtime preamble or E1–E10 harness
@@ -1261,7 +1262,7 @@ blocked: `RattleSep.Proofs.Model` exports only `build_model`; exact needed trust
 `research/h1-link-2026-12-25.md` — and the reverted all-constructor `step_match_enter` wrapper
 theorem `StepMatchPossible`, kernel `ResourceLimit` unfolding `each_below` at 18 and 20 GiB;
 `P1_model`–`P3_model` (P2 per-`x`)/`rowP0_model`–`rowP3_model` are instantiated at `modelT`;
-universal P2 at 8256 is not added because `P2_universal` is private in `Toy.antt`)
+the 1735 batch adds universal P2 at 8256 as `P2_universal_model` (`Toy.P2_universal` is now `pub`))
 are discharged and criteria 1–4 are green. Details and
 the 32-week (~7.5-month) breakdown are in [`m1-killgate.md`](m1-killgate.md) §6.
 
@@ -1272,8 +1273,10 @@ the 32-week (~7.5-month) breakdown are in [`m1-killgate.md`](m1-killgate.md) §6
 - M1 AnTT library verified on Windows with a locally built `antt` from the `antt/` directory
   at `3237c14`; environment notes and check commands are in [`m1/README.md`](m1/README.md).
 - This repository is a standalone research working set; it does not modify the Rattle tree.
-- Commit identity for this repository: `cipher` (`user.email = "silver wolf"`). This 1734/28
-  docs pass was written against `76e1a9f` ("H1Link: concrete AllowHolds/AllowPossible, credit
+- Commit identity for this repository: `cipher` (`user.email = "silver wolf"`). This 1735/28
+  docs pass was written against `b3d0f13` ("ResourcesInst: P2_universal_model (Toy.P2_universal
+  pub), 1735 decls", 2026-12-25), `a7efc79` ("Artifact: advance to 1735/28 (P2_universal_model),
+  verify PASS", 2026-12-25), `76e1a9f` ("H1Link: concrete AllowHolds/AllowPossible, credit
   link AllowSoundSt, CtxPossible call/return (1734 decls, 28 modules)", 2026-12-25), `cb1ef8a`
   ("Docs: reconcile to 1701-declaration library (ResourcesInst model proofs); artifact
   1701/27", 2026-12-25), `29ca193` ("Docs: reconcile to 1694-declaration library
@@ -1352,11 +1355,20 @@ the 32-week (~7.5-month) breakdown are in [`m1-killgate.md`](m1-killgate.md) §6
   `allow_possible`, credit `AllowSoundSt`/`model_live_sound`, `Saved`/`CtxPossible`
   split/rejoin invariant; 1734 declarations in 28 modules) in
   [`research/h1-link-2026-12-25.md`](research/h1-link-2026-12-25.md),
+  the 1735 batch (`b3d0f13`: `ResourcesInst` 24 → 25, `P2_universal_model`, `Toy.P2_universal`
+  now `pub`; 1735 declarations in 28 modules) in
+  [`research/docs-1735-2026-12-25.md`](research/docs-1735-2026-12-25.md),
   the artifact refresh to 1694/27 (139 checksum entries, `RESULT: PASS`) in
   [`research/artifact-refresh-1611-2026-12-25.md`](research/artifact-refresh-1611-2026-12-25.md),
   the post-`904c267` cleanup in [`research/docs-cleanup-2026-12-25.md`](research/docs-cleanup-2026-12-25.md),
   the 1611/26 pass in [`research/docs-1611-2026-12-25.md`](research/docs-1611-2026-12-25.md),
   the 1694/27 pass in [`research/docs-1694-2026-12-25.md`](research/docs-1694-2026-12-25.md),
   the 1701/27 pass in [`research/docs-1701-2026-12-25.md`](research/docs-1701-2026-12-25.md),
-  and this 1734/28 pass in [`research/docs-1734-2026-12-25.md`](research/docs-1734-2026-12-25.md).
-  The `artifact/` package is refreshed to 1734/28 (commit `e212334`) in commit `5e22a45` (`M1-toy-partial-1701`, 1701 declarations / 27 modules including `P03Concrete` 83 and `ResourcesInst` 24; 141 checksum entries, `RESULT: PASS`); it never invokes `antt`.
+  the 1734/28 pass in [`research/docs-1734-2026-12-25.md`](research/docs-1734-2026-12-25.md),
+  and this 1735/28 pass in [`research/docs-1735-2026-12-25.md`](research/docs-1735-2026-12-25.md).
+  The `artifact/` package is refreshed to 1735/28 (commit `a7efc79`, `M1-toy-partial-1735`,
+  1735 declarations / 28 modules including `H1Link` 33 and `ResourcesInst` 25; 145 checksum
+  entries, `RESULT: PASS`); earlier refreshes: 1701/27 in `5e22a45` (`M1-toy-partial-1701`,
+  1701 declarations / 27 modules including `P03Concrete` 83 and `ResourcesInst` 24; 141
+  checksum entries, `RESULT: PASS`), 1734/28 in `e212334` (144 checksum entries); it never
+  invokes `antt`.

@@ -8,7 +8,7 @@ checker, or runtime preamble exists; a Python reference checker prototype
 (`prototype/cert-checker/`, 79/79 tests, reference model only) and a **dry-run** E1'–E12'
 harness (`prototype/eval/`: 125 rows, 69 pass, 0 fail, 56 blocked; harness-shape only, not
 paper results) exist, as do `prototype/budget/` (27/27 tests), `prototype/manifest/` (sample
-only), and an `artifact/` skeleton (refreshed to 1734/28 (`M1-toy-partial-1734`, 1734 declarations / 28 modules including `H1Link` 33; commit `e212334`, 144 checksum entries, `RESULT: PASS`)). **M1 is not green** — 1734 declarations in 28
+only), and an `artifact/` skeleton (refreshed to 1735/28 (`M1-toy-partial-1735`, 1735 declarations / 28 modules including `H1Link` 33 and `ResourcesInst` 25; commit `a7efc79`, 145 checksum entries, `RESULT: PASS`)). **M1 is not green** — 1735 declarations in 28
 modules (0 rejected, 0 holes; `has_res` is proved for `K_toy` over the inhabited wrapper-aware
 `InToyR` in `PortR` and vacuously under legacy `InToy`, which `ToyProgram.intoy_uninhabited`
 proves uninhabited; `LeafClose` closes `NoResidualAbort K_toy leafProgram`, supplies concrete
@@ -18,8 +18,9 @@ leaf `MIRRun`/`FairMIR`/`IsFair`/`Starts_B`/replay, refutes the universal
 `modelT` from trusted `RattleSep.Proofs.Model.build_model (a_table ℕ zero)` and instantiates
 `allowModel`/`allow_spend_model`/`allow_split_model`/`allow_rejoin_model`, ground 96/32 moves,
 `res_ret_model`, `P0_model`–`P3_model` (P2 per-`x`), `rowP0_model`–`rowP3_model`,
-`leaf_keep_R_model`, `has_res_model` (1701 batch: `ResourcesInst` 17 → 24; universal P2 at
-8256 not added because `P2_universal` is private in `Toy.antt`); `H1Link` (33, commit
+`leaf_keep_R_model`, `has_res_model` (`ResourcesInst` 17 → 24 in the 1701 batch and
+24 → 25 in the 1735 batch; universal P2 at 8256 is added as `P2_universal_model`
+(`Toy.P2_universal` is now `pub`)); `H1Link` (33, commit
 `76e1a9f`) adds concrete carrier semantics `AllowHolds n g` on `modelR.Carrier`,
 `AllowPossible`/`allow_possible`, carrier moves, credit `AllowCredit_calls`/`AllowSound`/
 `AllowSoundSt`/`AllowSoundSt_calls`/`model_live_sound`, and the `Saved`/`CtxPossible`
@@ -79,8 +80,8 @@ iff/countermodel for the old restore — blocked: `RattleSep.Proofs.Model` expor
 `build_model`; exact needed trusted lemma in `research/h1-link-2026-12-25.md` — and the
 reverted all-constructor `step_match_enter` wrapper theorem `StepMatchPossible`, kernel
 `ResourceLimit` unfolding `each_below` at 18 and 20 GiB; call/return semantics are
-`CtxPossible_call`/`CtxPossible_return`; universal P2 at 8256 not added because
-`P2_universal` is private in `Toy.antt`), the `allocate_stack`/`find_thread_local`
+`CtxPossible_call`/`CtxPossible_return`; the 1735 batch adds universal P2 at 8256 as
+`P2_universal_model` (`Toy.P2_universal` is now `pub`)), the `allocate_stack`/`find_thread_local`
 repertoire gap, the restricted Theorem 1 hypotheses, and criteria 1–4 are green. The proof
 work is the priority; evaluation is not a paper result yet.
 
@@ -88,7 +89,7 @@ work is the priority; evaluation is not a paper result yet.
 evaluation table):
 
 - **toy E4'**: AnTT check time and declaration count of the toy library (current checked
-  status: 28 modules, 1734 declarations admitted, 0 rejected, 0 holes, 229 dependency modules;
+  status: 28 modules, 1735 declarations admitted, 0 rejected, 0 holes, 229 dependency modules;
   command in §14; the safe wrapper defaults to an 18 GiB Job Object cap, 16 GiB OOMs at this
   size);
 - **toy E3' mutation replay**: 20 operators on `fixtCert`/`certN1`, 6 functions, ~20 mutants;
@@ -102,7 +103,7 @@ implements the labelled E1'–E12' dry-run harness (125 rows: 69 pass, 0 fail, 5
 deterministic manifest; parses captured 753/15 log; never invokes `antt`);
 `prototype/budget/` passes 27/27 tests; `prototype/cert-checker/` passes 79/79 tests (Python
 reference model only; decoder subset/P2 window/analyzer gaps; not the proved checker);
-`prototype/manifest/` is sample output only; `artifact/` is refreshed to 1734/28 (`M1-toy-partial-1734`, 1734 declarations / 28 modules including `H1Link` 33; commit `e212334`, 144 checksum entries, `RESULT: PASS`); never invokes `antt`).
+`prototype/manifest/` is sample output only; `artifact/` is refreshed to 1735/28 (`M1-toy-partial-1735`, 1735 declarations / 28 modules including `H1Link` 33 and `ResourcesInst` 25; commit `a7efc79`, 145 checksum entries, `RESULT: PASS`); never invokes `antt`).
 
 Do **not** run E1'/E2'/E8'/E9' on the toy as if they were results: the toy has 6 functions,
 no ELF, no codegen, no analyzer, and no real runtime; percentages would not generalize and
@@ -118,15 +119,16 @@ directory.
 | **G2** | M3 (real programs) | E1', E2', E5', E8' real, E9', E10' | E2' rejects 100% of `W-frame`/`W-rec` at 8 MiB and ≥90% of stack-class `W-*` variants (residuals reported separately); `FR-A = 0`; E9' ≥50% of real programs with indirect sites fit 8 MiB; E8' median `R_tight ≤ 10×` | Rescope per §12.2; do not write the headline claim |
 | **G3** | Paper | E12' | Functional outputs byte-identical; manifest schema valid; residual ledger complete; `make repro < 2 h` | Artifact-only paper; no evaluation claims |
 
-**G0 is currently blocked.** M1 is not green as of 2026-12-25 (1734 declarations in 28
+**G0 is currently blocked.** M1 is not green as of 2026-12-25 (1735 declarations in 28
 modules; `has_res` proved for `K_toy` over `InToyR` and vacuously under legacy `InToy`;
 `LeafClose` closes `NoResidualAbort K_toy leafProgram`, supplies concrete leaf
 `MIRRun`/`FairMIR`/`IsFair`/`Starts_B`/replay, refutes the universal `is_built`/
 `handshake_code` fields and proves the fully closed leaf theorem; `ResourcesInst` constructs
 concrete `modelR`/`modelT` from trusted `build_model (a_table ℕ zero)` and instantiates the
 `Allow` moves/`Res`/`ResProof`/`Keep_BR`/`HasRes` at it (plus `P1_model`–`P3_model` (P2
-per-`x`) and `rowP0_model`–`rowP3_model`; universal P2 at 8256 not added because
-`P2_universal` is private in `Toy.antt`), closing the "no concrete model
+per-`x`) and `rowP0_model`–`rowP3_model` from the 1701 batch, and `P2_universal_model` from
+the 1735 batch; universal P2 at 8256 is added as `P2_universal_model` (`Toy.P2_universal` is
+now `pub`)), closing the "no concrete model
 instance" residual; `H1Link` (33, `76e1a9f`) adds concrete carrier semantics
 `AllowHolds`/`AllowPossible`/`allow_possible`, carrier moves, `AllowCredit_calls`/
 `AllowSoundSt`/`AllowSoundSt_calls`/`model_live_sound` and the `Saved`/`CtxPossible`
@@ -145,11 +147,11 @@ blocked: `RattleSep.Proofs.Model` exports only `build_model`; exact needed trust
 theorem `StepMatchPossible`, kernel `ResourceLimit` unfolding `each_below` at 18 and 20 GiB;
 call/return semantics are `CtxPossible_call`/`CtxPossible_return`; all four P-code tables have
 concrete `ResProof`/`ResRow` instances at `modelT`: `P0_model`–`P3_model` (P2 per-`x`),
-`rowP0_model`–`rowP3_model`; universal P2 at 8256 not
-added because `P2_universal` is private in `Toy.antt`) and restricted Theorem 1 hypotheses open). The dry-run harness
+`rowP0_model`–`rowP3_model`; the 1735 batch adds universal P2 at 8256 as `P2_universal_model`
+(`Toy.P2_universal` is now `pub`)) and restricted Theorem 1 hypotheses open). The dry-run harness
 exists but no evaluation stage below can start as a paper result.
 
-**1734 proof-state notes.** `InToyFix` defines the inhabited wrapper-aware `InToyR`
+**1735 proof-state notes.** `InToyFix` defines the inhabited wrapper-aware `InToyR`
 (`leafInToy`/`leafInToyTables`, `leafResProof`); legacy `InToy` is proved uninhabited
 (`ToyProgram.intoy_uninhabited`), so legacy-premise theorems are vacuous. `Vacuity` proves
 `T1Hyp`/`T1Hyp_toy`/`HypL3`/`HypToyL3` empty, `Keep_BE` for `leafProgram` empty for all
@@ -160,14 +162,15 @@ wiring to `InToyR` (`has_res` for `K_toy`, concrete `leaf_keep_R`/`leaf_keep_tab
 leafProgram` left); `LeafClose` closes that hypothesis (`lcLeafNoResidual`), gives concrete
 leaf `lcMirRun`/`lcFairMIR`/`lcFairRun`/`lcStartsB`/`lcMirNoStackExhaust` and `lcLeafReplay`,
 refutes the universal `is_built`/`handshake_code` fields, and proves the fully closed
-`theorem1_leaf_toy_R_closed`/`_closed_keep`. `ResourcesInst` (24) constructs concrete
+`theorem1_leaf_toy_R_closed`/`_closed_keep`. `ResourcesInst` (25) constructs concrete
 `modelW`/`model`/`modelR`/`modelResources`/`modelT` from trusted
 `RattleSep.Proofs.Model.build_model (a_table ℕ zero)` and instantiates `allowModel`/
 `allowModel_zero`/`allow_spend_model`/`allow_split_model`/`allow_rejoin_model`, ground 96/32
 moves, `res_ret_model`, `P0_model`–`P3_model` (P2 per-`x`), `rowP0_model`–`rowP3_model`,
-`leaf_keep_R_model`, `has_res_model` (model-only; legacy `InToy` remains vacuous; universal P2
-at 8256 not added: `P2_universal` is private in `Toy.antt`; report
-`research/modelp-2026-12-25.md`). `H1Link` (33, `76e1a9f`) adds `drop_cells`/`allow_drop`/
+`leaf_keep_R_model`, `has_res_model` (model-only; legacy `InToy` remains vacuous; report
+`research/modelp-2026-12-25.md`); the 1735 batch adds `P2_universal_model` (commit `b3d0f13`,
+`ResourcesInst` 24 → 25), so universal P2 at 8256 is added as `P2_universal_model`
+(`Toy.P2_universal` is now `pub`). `H1Link` (33, `76e1a9f`) adds `drop_cells`/`allow_drop`/
 `fresh_supply_zero`/`split_supply`/`split_fresh`, `Saved`/`CtxPossible` (`CtxPossible_allow`/
 `CtxPossible_nil`/`CtxPossible_call`/`CtxPossible_return`/`model_ctx_nil`), `AllowHolds n g`
 on `modelR.Carrier`, `AllowPossible`/`allow_possible`, `AllowHolds_drop`/`AllowHolds_rejoin`/
@@ -643,7 +646,7 @@ distributions and worst program; `O_hs_ok < 1 µs`, `O_hs_size < 256 B`; `.text`
 no per-call instrumentation. If verify time becomes non-interactive for corpus, that is a
 usability failure reported in E10', not soundness failure.
 
-**At M1 (dry-run only):** toy AnTT check time/declaration count (current checked status 1734
+**At M1 (dry-run only):** toy AnTT check time/declaration count (current checked status 1735
 admissions in 28 modules; not a result), plus the existing labelled dry-run harness at
 `prototype/eval/` (125 rows: 69 pass, 0 fail, 56 blocked; not paper results). **Depends
 on:** none formally for shape; M1 toy for dry-run.
@@ -1593,7 +1596,7 @@ every output `dry-run`:
 
 | Step | Command / input | Expected | What it validates |
 |---|---|---|---|
-| 1. AnTT check | `antt.exe check --arena-nodes 33554432 --memory-limit 8GiB --no-cache -j 1 logic\stack\src` (`STACK-BOUNDED.md`; safe wrapper defaults to an 18 GiB Job Object cap) | `RattleStack`: 28 modules, 1734 declarations admitted, 0 rejected, 0 holes; 229 dependency modules; per-module `Allow` 6, `Check` 111, `ConcreteT1` 87, `H1Link` 33, `HasRes` 90, `InToyFix` 62, `KeepBE` 89, `L2Sim` 54, `L2SimInhabit` 47, `L3` 50, `L3Closure` 49, `LeafClose` 80, `Lib` 0, `P03Concrete` 83, `PortR` 171, `PortR2` 124, `Replay` 85, `ResJudge` 4, `ResourcesInst` 24, `StackMachine` 72, `Term` 70, `Theorem1` 16, `Theorem1Closed` 12, `Theorem1L3` 7, `Toy` 124, `ToyProgram` 35, `Vacuity` 92, `Witness` 57 (2026-12-25 status at library commit `76e1a9f` on top of `1270a29`; not an evaluation result) | Proof artifact checks; timing harness records stable declaration count |
+| 1. AnTT check | `antt.exe check --arena-nodes 33554432 --memory-limit 8GiB --no-cache -j 1 logic\stack\src` (`STACK-BOUNDED.md`; safe wrapper defaults to an 18 GiB Job Object cap) | `RattleStack`: 28 modules, 1735 declarations admitted, 0 rejected, 0 holes; 229 dependency modules; per-module `Allow` 6, `Check` 111, `ConcreteT1` 87, `H1Link` 33, `HasRes` 90, `InToyFix` 62, `KeepBE` 89, `L2Sim` 54, `L2SimInhabit` 47, `L3` 50, `L3Closure` 49, `LeafClose` 80, `Lib` 0, `P03Concrete` 83, `PortR` 171, `PortR2` 124, `Replay` 85, `ResJudge` 4, `ResourcesInst` 25, `StackMachine` 72, `Term` 70, `Theorem1` 16, `Theorem1Closed` 12, `Theorem1L3` 7, `Toy` 124, `ToyProgram` 35, `Vacuity` 92, `Witness` 57 (2026-12-25 status at library commit `b3d0f13` on top of `76e1a9f`; not an evaluation result) | Proof artifact checks; timing harness records stable declaration count |
 | 2. Toy positives | P0–P3 (`Toy.antt`) | P0/P1/P3 universal over `ToyArgs` at 96/112/104; P2 per-`x` at `64+(x+1)·32` and universal at 8256; `P2_threshold : ResProof ... ToyArgs B → 8256 ≤ B`; all derive | `ResProof`/`Admitted` path and threshold reporting |
 | 3. Toy negatives | `N1_rejected`, `drop_rejected`, `jump_probe_rejected_d`, `jump_valid_rejected_all`, stored `no_P0_at_64`/`no_P2_at_96`/`no_P0_at_95`/`no_P1_at_111`/`no_P3_at_103`/`no_P2_x1_at_96`, `no_gaps_desc`; `fixtValid` accepts | All reject (`¬ Valid`/`¬ ResProof`) or accept (`fixtValid` is `Valid` proof fixture); `has_res` is proved for `K_toy` only (`HasRes.antt`), arbitrary-`K` `HasRes` open | Rejection/acceptance harness and reason codes; do not claim decidable `check` or arbitrary-`K` `has_res` |
 | 4. Toy mutation | 20 operators on `fixtCert`/`certN1`; applicable subset; 6 functions | Every non-equivalent mutant rejects; equivalent mutants classified | Mutation script and equivalence filter on finite object |
@@ -1604,7 +1607,7 @@ Existing dry-run artifacts implement the protocol shape and are labelled `dry-ru
 `prototype/eval/` (125 rows: 69 pass, 0 fail, 56 blocked; deterministic manifest; parses
 captured 753/15 log; never invokes `antt`; harness-shape checks only, **not paper results**),
 `prototype/budget/` (27/27 tests), `prototype/cert-checker/` (79/79 tests; Python reference
-model, not the proved checker), `prototype/manifest/` (sample only) and `artifact/` (refreshed to 1734/28 (`M1-toy-partial-1734`, 1734 declarations / 28 modules including `H1Link` 33; commit `e212334`, 144 checksum entries, `RESULT: PASS`)).
+model, not the proved checker), `prototype/manifest/` (sample only) and `artifact/` (refreshed to 1735/28 (`M1-toy-partial-1735`, 1735 declarations / 28 modules including `H1Link` 33 and `ResourcesInst` 25; commit `a7efc79`, 145 checksum entries, `RESULT: PASS`)).
 
 Do **not** run E1'/E2'/E8'/E9' on toy (no ELF, no codegen, 6 functions); percentages would
 be category error. Do not put M1 toy numbers in paper evaluation table; keep in clearly
@@ -1626,8 +1629,7 @@ from `Allow modelT n` to `StackThread.used`/`B`; `ResourcesInst` constructs the 
 `Resources`/`Table` model instance and instantiates
 `allowModel`/`allow_spend_model`/`allow_split_model`/`allow_rejoin_model`, ground 96/32
 moves, `res_ret_model`, `P0_model`–`P3_model` (P2 per-`x`), `rowP0_model`–`rowP3_model`,
-`leaf_keep_R_model`, `has_res_model`; universal P2 at 8256 not added because `P2_universal`
-is private in `Toy.antt`) and the restricted S1
+`leaf_keep_R_model`, `has_res_model`; universal P2 at 8256 is added as `P2_universal_model` (`Toy.P2_universal` is now `pub`)) and the restricted S1
 hypotheses remain open before G0 can pass (`LeafClose` closes `NoResidualAbort K_toy leafProgram`
 and proves the fully closed leaf theorem; `L3Closure` refutes `HypToyL3R`/`HypL3R` and
 `L3ModelL3R` at the leaf and inhabits `LeafHypPointed`/`T1CoreR`/`SequentialSubset
@@ -1704,7 +1706,7 @@ Row is machine-generated; `notes` is only human text; any empty required field f
 
 ---
 
-*Prepared 2026-12-23; reaffirmed 2026-12-25 at the 1734/28 state. This is a design
+*Prepared 2026-12-23; reaffirmed 2026-12-25 at the 1735/28 state. This is a design
 document, not a result; every number marked envelope or threshold must be replaced by a
 measured value before entering the paper. No paper evaluation has been run (only the
 labelled dry-run harness); M1 is not green.*
