@@ -10,23 +10,29 @@ Everything here is checked against the Rattle tree at commit `3237c14` (commit d
 2026-12-17; notes checked 2026-12-20); proposed definitions and lemmas are marked
 **[proposed]** and unresolved points **[check]**. A partial M1 toy AnTT library now exists
 and has been checked under AnTT ([`m1/rattle/logic/stack/`](m1/rattle/logic/stack/)) at
-**1465 declarations in 23 modules** (round 0: 180; round 1: 220; partial round-2 baseline:
+**1545 declarations in 24 modules** (round 0: 180; round 1: 220; partial round-2 baseline:
 239; round 2: 279; round 3: 457; then L3 507, L2Sim 561, Replay 640, HasRes 729, Theorem1 16
 + Theorem1Closed 14 + Theorem1L3 7 → 753; then ToyProgram 35 + L2SimInhabit 47 → 835;
 InToyFix 60 → 895; KeepBE 89 + Replay +6 + HasRes +1 + Theorem1Closed −2 → 989; then
 ConcreteT1 87 → 1076; InToyFix 60 → 62 + PortR 171 → 1249; Vacuity 92 → 1341; then PortR2
-124 → 1465; verified at commit `1f3068e`); **M1 is not green** — `HasRes`/`Keep_BR` for
-arbitrary `K` (only `K_toy` closed, over `InToyR` in `PortR.antt` and vacuously under legacy
-`InToy`), `NoResidualAbort K_toy leafProgram` (sole remaining hypothesis of
-`PortR2.theorem1_leaf_toy_R_core`), the universal `is_built`/`handshake_code` fields of
-`theorem1_leaf_toy_R`, the `L3ModelL3R`/`HypToyL3R` premises and the `replay_has_res_fair_R`
-hypotheses (no concrete leaf `MIRRun`/`IsFair`/`Starts_B`) are open; **legacy `InToy` is
-proved uninhabited** (`intoy_uninhabited`) and legacy `Replay`/`KeepBE`/`Theorem1*` still
-take it (the `InToyR` versions live in `PortR2.antt`); `L2Sim` is inhabited only degenerately;
-`NotStackExhaustStep` and executable/MIR correspondence are open; unrestricted `Keep_BE` is
-false (`keep_BE_false`; `Vacuity.keepBE_leaf_false` for `leafProgram`); `T1Hyp`/`T1Hyp_toy`/
+124 → 1465; then LeafClose 80 → 1545; verified at commit `8f8487a`); **M1 is not green** —
+`HasRes`/`Keep_BR` for arbitrary `K` (only `K_toy` closed, over `InToyR` in `PortR.antt` and
+vacuously under legacy `InToy`), the `L3ModelL3R`/`HypToyL3R` premises, concrete
+`codeP0`–`codeP3` `InToyR` inhabitants, non-degenerate `L2Sim`/flat-MIR simulation, the
+`NotStackExhaustStep` run hypothesis and executable/MIR correspondence are open; **legacy
+`InToy` is proved uninhabited** (`intoy_uninhabited`) and legacy `Replay`/`KeepBE`/`Theorem1*`
+still take it (the `InToyR` versions live in `PortR2.antt`); unrestricted `Keep_BE` is false
+(`keep_BE_false`; `Vacuity.keepBE_leaf_false` for `leafProgram`); `T1Hyp`/`T1Hyp_toy`/
 `HypL3`/`HypToyL3` are empty (`Vacuity`); and the absence of a concrete semantic
-`Resources`/`Table` model instance remains. Round 3 (commit `5d4a10b`) merged `Term.antt`
+`Resources`/`Table` model instance remains. `LeafClose.antt` (80, commit `8f8487a`) closes
+the leaf hypotheses: `lcLeafNoResidual : NoResidualAbort K_toy leafProgram` via finite
+reachability, refutation of the universal `is_built`/`handshake_code` fields
+(`lcNotUniversalBuilt`/`lcNotUniversalHandshake`, exact obstruction
+`lcEmptyPreambleNoHandshake`, strongest variant `lcIsBuiltToHandshake`), concrete leaf
+`lcMirRun`/`lcFairMIR`/`lcFairRun`/`lcStartsB`/`lcMirNoStackExhaust`, `lcLeafReplay`, and the
+fully closed `theorem1_leaf_toy_R_closed`/`theorem1_leaf_toy_R_closed_keep` (no remaining
+hypotheses beyond `R`, `T`, `it`); `theorem1_leaf_toy_R` and `theorem1_with_mir_keep_R` stay
+unclosed because their universal fields are false over arbitrary `Exec`. Round 3 (commit `5d4a10b`) merged `Term.antt`
 (70), `Witness.antt` (57) + `Theorem1.antt` (13), the `Allow` ghost-cell pile with
 `Top`/`allow_split`/`allow_rejoin` (Allow 2 → 6), and the L2 additions (Check 81 → 111, Toy
 120 → 124). Four further modules landed on 2026-12-24: `L3.antt` (50, `7dc9e27`), `L2Sim.antt`
@@ -65,7 +71,11 @@ K_toy leafProgram`), `theorem1_leaf_toy_R` (also `is_built`/`handshake_code` uni
 leaf; threshold sharp at 64)) with visibility-only `pub` marks in
 `PortR`/`ConcreteT1`/`Theorem1L3`/`Witness` and `pub mod PortR2` in `Lib`; legacy
 `KeepBE`/`Replay`/`Theorem1`/`Theorem1Closed`/`Theorem1L3` are intact and legacy-`InToy`
-shaped. Kill-gate items **1 and 4 are green** in the admitted library (`project_step`/
+shaped. The 1545 batch (commit `8f8487a`) adds `LeafClose.antt` (80: `lcLeafNoResidual`,
+refutation of the universal `is_built`/`handshake_code` fields, concrete leaf `lcMirRun`/
+`lcFairMIR`/`lcFairRun`/`lcStartsB`/`lcMirNoStackExhaust`, `lcLeafReplay`, fully closed
+`theorem1_leaf_toy_R_closed`/`theorem1_leaf_toy_R_closed_keep`) plus `pub mod LeafClose` in
+`Lib`; no other file changed. Kill-gate items **1 and 4 are green** in the admitted library (`project_step`/
 `project_run` as a local `ErasedRun`, the match/no-fault layer, the merged fuel/witness/L2
 additions, `L2Sim`'s absolute-page coverage and conditional transfer, `Replay`'s extended
 repertoire and replay, `Theorem1Closed`'s replay composition and old-only bridge,
@@ -73,22 +83,29 @@ repertoire and replay, `Theorem1Closed`'s replay composition and old-only bridge
 largely green with the `Allow` pile merged and `d_call.spend` consumed (residual H1 caveat:
 no concrete `Resources`/`Table` instance; generic `Rule.Logic`/`Leads`/`Measure` rules not
 built); item 3 is proved for `K_toy` over `InToyR` (`PortR`/`PortR2`, concrete `leaf_keep_R`/
-`leaf_keep_tables_R`/`leaf_keep_toyw_R`) and, vacuously, under legacy `InToy`; `Replay`/
+`leaf_keep_tables_R`/`leaf_keep_toyw_R`) and, vacuously, under legacy `InToy`; `LeafClose`
+closes `NoResidualAbort K_toy leafProgram` (`lcLeafNoResidual`), refutes the universal
+`is_built`/`handshake_code` fields (`lcNotUniversalBuilt`/`lcNotUniversalHandshake`/
+`lcEmptyPreambleNoHandshake`, strongest variant `lcIsBuiltToHandshake`), supplies concrete
+leaf `lcMirRun`/`lcFairMIR`/`lcFairRun`/`lcStartsB`/`lcMirNoStackExhaust` and `lcLeafReplay`,
+and proves the fully closed `theorem1_leaf_toy_R_closed`/`theorem1_leaf_toy_R_closed_keep`
+(no remaining hypotheses beyond `R`, `T`, `it`); `theorem1_leaf_toy_R`/`theorem1_with_mir_keep_R`
+stay unclosed (universal fields false over arbitrary `Exec`); `Replay`/
 `KeepBE`/`Theorem1*` still have legacy copies on legacy `InToy` alongside the `InToyR` ports;
-`codeP0`–`codeP3` have no concrete `InToyR` inhabitants; `NoResidualAbort K_toy leafProgram`,
-universal `is_built`/`handshake_code`, `L3ModelL3R`/`HypToyL3R` and concrete leaf
-`MIRRun`/`IsFair`/`Starts_B` are open; `L2Sim` is inhabited only degenerately;
-`NotStackExhaustStep` and executable/MIR correspondence remain open; item 5's restricted
+`codeP0`–`codeP3` have no concrete `InToyR` inhabitants; `L3ModelL3R`/`HypToyL3R` are open;
+`L2Sim` is inhabited only degenerately; `NotStackExhaustStep` and executable/MIR
+correspondence remain open; item 5's restricted
 Theorem 1 statement is checked in the library (`Theorem1.antt` 16, `Theorem1Closed.antt` 12,
-`Theorem1L3.antt` 7, `ConcreteT1.antt` 87, `PortR2.antt` 124) but conditional on
-`HasRes`/`HasResR` (arbitrary `K`), named L2/L3 model lemmas and run premises, with `L3.antt`
-defining the executable-side records and `ConcreteT1`/`PortR2` giving concrete leaf
-instances and leaf theorems; item 6 is a partial manifest plus manifest-generator prototype,
+`Theorem1L3.antt` 7, `ConcreteT1.antt` 87, `PortR2.antt` 124, `LeafClose.antt` 80) but
+conditional on `HasRes`/`HasResR` (arbitrary `K`), named L2/L3 model lemmas and run
+premises, with `L3.antt` defining the executable-side records and
+`ConcreteT1`/`PortR2`/`LeafClose` giving concrete leaf instances and leaf theorems; item 6 is
+a partial manifest plus manifest-generator prototype,
 a Python `rq1-stack-cert/1` checker prototype, a **dry-run** evaluation harness
 (`prototype/eval/`: 125 rows, 69 pass, 0 fail, 56 blocked; harness shape only, not paper
 results; no `antt` run) and an [`artifact/`](artifact/) package skeleton (commit `9cc291f`;
-`verify.py`, `reproduce.ps1`, `manifest.json`, `checksums.sha256`, README; 1465/23 snapshot,
-never invokes `antt`, refreshed to 1465 in commit `3528e68`) — see [`m1-status.md`](m1-status.md). No proved
+`verify.py`, `reproduce.ps1`, `manifest.json`, `checksums.sha256`, README; 1545/24 snapshot,
+never invokes `antt`, refreshed to 1545 in commit `a43e8fd`, not yet refreshed to 1545) — see [`m1-status.md`](m1-status.md). No proved
 analyzer, real x86 checker or runtime preamble is built; the runtime handshake edits exist
 only as unbuilt source-level work in private copies (`D:\rq1-work\runtime-handshake`, fixed
 copy `D:\rq1-work\work-runtime`, still needing re-proof/regeneration before merge), the
@@ -184,16 +201,16 @@ allocating, panicking, multithreaded, or FFI code.
 | [m1-status.md](m1-status.md) | Current M1 kill-gate status: items 1–6 against §6, what typechecks/proved, what remains, toy deviations and `[check]`s, stop-trigger assessment (a–f), stored N2 evidence, verified check command/result. **M1 is not green.** |
 | [STACK-BOUNDED.md](STACK-BOUNDED.md) | M1 partial design-stage `STACK-BOUNDED` manifest (adapts evaluation-plan §11): exact toy checked/defined declarations, residual channels, assumptions/obligations, proposed handshake fields. Not a generated build output. |
 | [p0-budget-interface.md](p0-budget-interface.md) | Proposed P0 canonical budget grammar, weight symbols `w(f)`, table/side-condition hashing, `need_f(params)` vs allowance-indexed clause, reconciled with D6 and the AnTT toy (`[check]` against actual P0). |
-| [m1/](m1/README.md) | Verified partial M1 AnTT toy library at `m1/rattle/logic/stack/` (LF, byte-identical to the checked copy; 1465 declarations in 23 modules at `1f3068e`): drop-in instructions, exact check commands/result, environment note. |
+| [m1/](m1/README.md) | Verified partial M1 AnTT toy library at `m1/rattle/logic/stack/` (LF, byte-identical to the checked copy; 1545 declarations in 24 modules at `8f8487a`): drop-in instructions, exact check commands/result, environment note. |
 | [evaluation-plan.md](evaluation-plan.md) | E1–E10 procedures/metrics/pass conditions and the `STACK-BOUNDED` manifest schema (P3.5). |
 | [paper-outline.md](paper-outline.md) | §1–§9 paper outline, abstract draft, claim wording/hedges, must/must-not claims checklist, closest-prior framing. |
 | [related-work-notes.md](related-work-notes.md) | Primary-source capability table (CompCert, Quantitative CompCert, Stack-Aware CompCert, CompCertELF, CakeML space cost, CerCo, Atmosphere, verifier/resource systems, stack analyzers), novelty framing, BibTeX. |
 | [runtime-notes.md](runtime-notes.md) | Grounded Rattle runtime startup trace (`run_program`, `claim_stack`, `r15`, `main_thunk`), handshake placement, exit statuses, `RuntimeConfig` field/test wiring. |
 | [witness-notes.md](witness-notes.md) | Exact surface syntax, 16 MiB local-array and recursion candidate witnesses, `tests/programs` scan and anchors. |
-| [research/](research/README.md) | 2026-12-22 expansion (related-work audit, hostile review, evaluation design, Rattle source verification), the 2026-12-23 batch (draft reports, certificate-checker, `NoResidualAbort`, `E_sig`/probing, runtime handshake, P0 prototype, witness reproduction, bibliography) and the 2026-12-24 batch (`merge-round3`, `status-reconciliation`, `l3`, `l2sim`, `replay`, `hasres`, `thm1-wire`, `runtime-fixes`, `cert-checker`, `docs-729`, `docs-753`, `l2sim-inhabit`, `intoy-fix`, `keepbe`, `eval-harness`, `docs-989`, `concrete-t1`, `port-intoyr`, `vacuity-audit`, `docs-1341`, `portr2`, `artifact`, `docs-1465`). Index in `research/README.md`. |
-| [research/drafts/](research/drafts/) | Historical isolated-check snapshots of the layers merged in round 3 (`Term.antt` 70, `Witness.antt` 57 + `Theorem1.antt` 13, `Allow.antt` pile); the checked library is under `m1/rattle/logic/stack/src/` at 1465 declarations in 23 modules. L2 additions were never a separate draft file. |
-| [audit/](audit/) | 2026-12-22 audits (consistency, deep M1 library audit, implementation round 1) and 2026-12-23 reports (`doc-corrections`, `paper-eval-revision`, `implementation-round-2`); round-3 merge check in `research/merge-round3-2026-12-24.md` (457 declarations), the 2026-12-24 module reports in `research/` (729 → 753 declarations), the 989 batch reports (`l2sim-inhabit`, `intoy-fix`, `keepbe`, `eval-harness`; 989 declarations) the 1341 batch reports (`concrete-t1`, `port-intoyr`, `vacuity-audit`; 1341 declarations), and the 1465 batch (`portr2`, `artifact`, `docs-1465`; 1465 declarations in 23 modules). |
-| [artifact/](artifact/README.md) | Artifact package skeleton (commit `9cc291f`): `verify.py` (static 23-module/1465 toy-library scan, 27/27 budget and 79/79 cert-checker tests, dry-run eval harness, manifest generator, hashes; never invokes `antt`), `reproduce.ps1`, `manifest.json`, `checksums.sha256`, `verify-output.txt`, README; stage `M1-toy-partial-1465`, `RESULT: PASS`; **1465/23 snapshot, refreshed in commit `3528e68`**; not the P3.5 build output and not paper results. See [`research/artifact-2026-12-24.md`](research/artifact-2026-12-24.md). |
+| [research/](research/README.md) | 2026-12-22 expansion (related-work audit, hostile review, evaluation design, Rattle source verification), the 2026-12-23 batch (draft reports, certificate-checker, `NoResidualAbort`, `E_sig`/probing, runtime handshake, P0 prototype, witness reproduction, bibliography) and the 2026-12-24 batch (`merge-round3`, `status-reconciliation`, `l3`, `l2sim`, `replay`, `hasres`, `thm1-wire`, `runtime-fixes`, `cert-checker`, `docs-729`, `docs-753`, `l2sim-inhabit`, `intoy-fix`, `keepbe`, `eval-harness`, `docs-989`, `concrete-t1`, `port-intoyr`, `vacuity-audit`, `docs-1341`, `portr2`, `artifact`, `docs-1465`, `leaf-close`, `docs-1545`). Index in `research/README.md`. |
+| [research/drafts/](research/drafts/) | Historical isolated-check snapshots of the layers merged in round 3 (`Term.antt` 70, `Witness.antt` 57 + `Theorem1.antt` 13, `Allow.antt` pile); the checked library is under `m1/rattle/logic/stack/src/` at 1545 declarations in 24 modules. L2 additions were never a separate draft file. |
+| [audit/](audit/) | 2026-12-22 audits (consistency, deep M1 library audit, implementation round 1) and 2026-12-23 reports (`doc-corrections`, `paper-eval-revision`, `implementation-round-2`); round-3 merge check in `research/merge-round3-2026-12-24.md` (457 declarations), the 2026-12-24 module reports in `research/` (729 → 753 declarations), the 989 batch reports (`l2sim-inhabit`, `intoy-fix`, `keepbe`, `eval-harness`; 989 declarations) the 1341 batch reports (`concrete-t1`, `port-intoyr`, `vacuity-audit`; 1341 declarations), the 1465 batch (`portr2`, `artifact`, `docs-1465`; 1465 declarations in 23 modules), and the 1545 batch (`leaf-close`, `docs-1545`; 1545 declarations in 24 modules). |
+| [artifact/](artifact/README.md) | Artifact package skeleton (commit `9cc291f`): `verify.py` (static 24-module/1545 toy-library scan, 27/27 budget and 79/79 cert-checker tests, dry-run eval harness, manifest generator, hashes; never invokes `antt`), `reproduce.ps1`, `manifest.json`, `checksums.sha256`, `verify-output.txt`, README; stage `M1-toy-partial-1545`, `RESULT: PASS`; **1545/24 snapshot, refreshed in commit `3528e68`, not yet refreshed to 1545**; not the P3.5 build output and not paper results. See [`research/artifact-2026-12-24.md`](research/artifact-2026-12-24.md). |
 | [prototype/budget/](prototype/budget/README.md) | P0 canonical budget Python stdlib prototype: parser, normalizer, hashing, evaluator, CLI, 27/27 passing tests; not a P0 implementation. |
 | [prototype/manifest/](prototype/manifest/) | Manifest-generator prototype (`gen_manifest.py`, README, sample check log and sample manifest; Python stdlib); sample output only, not the P3.5 generated manifest. |
 | [prototype/eval/](prototype/eval/) | Dry-run E1'–E12' evaluation harness skeleton: runner, manifest generator/verifier, static preregistration tables, captured 753/15 toy check log; 125 rows (69 pass, 0 fail, 56 blocked); deterministic manifest; parses a captured log and never invokes `antt`; harness-shape checks only, not paper results and not an E1–E10 execution. |
@@ -229,7 +246,7 @@ allocating, panicking, multithreaded, or FFI code.
 
 ## Status
 
-**2026-12-23 batch, round 3, 2026-12-24 modules, 989 batch, 1341 batch, 1465 batch, artifact package and status reconciliation (read first):**
+**2026-12-23 batch, round 3, 2026-12-24 modules, 989 batch, 1341 batch, 1465 batch, 1545 batch, artifact package and status reconciliation (read first):**
 six independent audits/research passes from 2026-12-22 plus the 2026-12-23 and 2026-12-24
 batches are indexed in [`research/README.md`](research/README.md). Implementation round 1 is
 reported in
@@ -256,7 +273,9 @@ batch in
 [`research/vacuity-audit-2026-12-24.md`](research/vacuity-audit-2026-12-24.md), and the 1465
 batch in [`research/portr2-2026-12-24.md`](research/portr2-2026-12-24.md),
 [`research/artifact-2026-12-24.md`](research/artifact-2026-12-24.md) and
-[`research/docs-1465-2026-12-24.md`](research/docs-1465-2026-12-24.md). The audits found that
+[`research/docs-1465-2026-12-24.md`](research/docs-1465-2026-12-24.md), and the 1545 batch in
+[`research/leaf-close-2026-12-24.md`](research/leaf-close-2026-12-24.md) and
+[`research/docs-1545-2026-12-25.md`](research/docs-1545-2026-12-25.md). The audits found that
 `has_res` was **false as stated** (one `ResProof.args` could not cover a universal `Keep_B`;
 P2 at `B = 96` admitted a failing `x = 1` run). Round 1 fixed that design: `ResProof` is now
 a family over an admitted-arguments predicate, `no_P2_at_96` is checked, and the tree was
@@ -314,9 +333,17 @@ concrete `theorem1_leaf_toy_R_core` with only `NoResidualAbort K_toy leafProgram
 sharp `B = 64` `Keep_BR` threshold at the leaf) with visibility-only `pub` marks in
 `PortR`/`ConcreteT1`/`Theorem1L3`/`Witness` and `pub mod PortR2` in `Lib`; legacy
 `KeepBE`/`Replay`/`Theorem1`/`Theorem1Closed`/`Theorem1L3` are intact and legacy-`InToy`
-shaped, reaching **1465 declarations in 23 modules**. An [`artifact/`](artifact/) package
+shaped, reaching **1465 declarations in 23 modules**. The 1545 batch (commit `8f8487a`) adds
+`LeafClose.antt` (80: finite-reachability `lcLeafNoResidual : NoResidualAbort K_toy
+leafProgram`; refutation of the universal `is_built`/`handshake_code` fields with exact
+obstruction `lcEmptyPreambleNoHandshake` and strongest variant `lcIsBuiltToHandshake`;
+concrete leaf `lcMirRun`/`lcFairMIR`/`lcFairRun`/`lcStartsB`/`lcMirNoStackExhaust`;
+`lcLeafReplay`; fully closed `theorem1_leaf_toy_R_closed`/`theorem1_leaf_toy_R_closed_keep`)
+with `pub mod LeafClose` in `Lib`; no other file changed; reaching **1545 declarations in 24
+modules**. An [`artifact/`](artifact/) package
 skeleton (commit `9cc291f`: `verify.py`, `reproduce.ps1`, `manifest.json`, `checksums.sha256`,
-README; 1465/23 snapshot, never invokes `antt`, refreshed to 1465 in commit `3528e68`) landed alongside. Key
+README; 1545/24 snapshot, never invokes `antt`, refreshed to 1545 in commit `a43e8fd`, not
+yet refreshed to 1545) landed alongside. Key
 findings: legacy `InToy` is provably **uninhabited**, so legacy-`InToy` theorems
 (`HasRes.has_res`, `Toy.step_match`/`run_match`, `Witness`, `T1Hyp.in_toy`) are vacuous;
 `InToyR` is inhabited and the toy match/HasRes layer is ported to it in `PortR.antt` (`has_res`
@@ -331,18 +358,23 @@ fairness/Theorem 1 wiring in `PortR2.antt` (`replay_run_res_R`/`replay_has_res_R
 (including the `R` versions), while unrestricted `Keep_BE` is false (`keep_BE_false`;
 `Vacuity.keepBE_leaf_false` for `leafProgram`; `keep_BE_R_false` for `Keep_BE_R`) and
 `NotStackExhaustStep` remains the exact run hypothesis (not derivable from `InToy`/`ToyCode`
-alone). Still open and outranking the notes below: `HasRes`/`Keep_BR` for arbitrary `K` (only
+alone). `LeafClose` closes `NoResidualAbort K_toy leafProgram` (`lcLeafNoResidual`), refutes
+the universal `is_built`/`handshake_code` fields, supplies concrete leaf `lcMirRun`/
+`lcFairMIR`/`lcFairRun`/`lcStartsB`/`lcMirNoStackExhaust` and `lcLeafReplay`, and proves the
+fully closed `theorem1_leaf_toy_R_closed`/`theorem1_leaf_toy_R_closed_keep` (no remaining
+hypotheses beyond `R`, `T`, `it`). Still open and outranking the notes below: `HasRes`/
+`Keep_BR` for arbitrary `K` (only
 `K_toy` closed; `Theorem1.antt` and `T1HypR` still take it as a hypothesis),
-`NoResidualAbort K_toy leafProgram`, universal `is_built`/`handshake_code` in
-`theorem1_leaf_toy_R`, `hseq`/`L3ModelL3R`/`HypToyL3R`, the `replay_has_res_fair_R` hypotheses
-with no concrete leaf `MIRRun`/`IsFair`/`Starts_B`, legacy `Replay`/`KeepBE`/`Theorem1*`
+`theorem1_leaf_toy_R`/`theorem1_with_mir_keep_R` stay unclosed (universal fields false over
+arbitrary `Exec`), `hseq`/`L3ModelL3R`/`HypToyL3R`, legacy `Replay`/`KeepBE`/`Theorem1*`
 still on legacy `InToy`, `codeP0`–`codeP3` with no concrete `InToyR` inhabitants,
 non-degenerate `L2Sim`/flat-MIR simulation, executable/MIR correspondence
 (`RunOf`/`Explanation` → `MIRRun`), `NotStackExhaustStep`, the `Allow` pile's lack of a
 concrete semantic `Resources`/`Table` model instance, and the restricted Theorem 1
-(`Theorem1.antt`/`Theorem1Closed.antt`/`Theorem1L3.antt`/`ConcreteT1.antt`/`PortR2.antt`)
+(`Theorem1.antt`/`Theorem1Closed.antt`/`Theorem1L3.antt`/`ConcreteT1.antt`/`PortR2.antt`/
+`LeafClose.antt`)
 being conditional on `HasRes`/`HasResR`, named L2/L3 model lemmas and run premises. The root
-notes were reconciled to the 1465 state on 2026-12-24; the reports hold the full corrections
+notes were reconciled to the 1545 state on 2026-12-25; the reports hold the full corrections
 and repair order.
 
 - **Complete (design):** grounded source reading, formal counterexample, instrumented
@@ -353,12 +385,12 @@ and repair order.
   [`m1/rattle/logic/stack/`](m1/rattle/logic/stack/) (`antt-project.json`; `Lib`,
   `StackMachine`, `Allow`, `ResJudge`, `Toy`, `Check`, `Term`, `Theorem1`, `Theorem1Closed`,
   `Theorem1L3`, `Witness`, `L3`, `L2Sim`, `Replay`, `HasRes`, `ToyProgram`, `L2SimInhabit`,
-  `InToyFix`, `KeepBE`, `ConcreteT1`, `PortR`, `PortR2`, `Vacuity`) typechecks under Rattle @
-  `3237c14` with no new `axiom`/trusted primitive: `RattleStack`: 23 modules, **1465
+  `InToyFix`, `KeepBE`, `ConcreteT1`, `PortR`, `PortR2`, `LeafClose`, `Vacuity`) typechecks under Rattle @
+  `3237c14` with no new `axiom`/trusted primitive: `RattleStack`: 24 modules, **1545
   declarations admitted**, 0 rejected, 0 holes; 180 dependency modules elaborated (per
   module: `Allow` 6, `Check` 111, `ConcreteT1` 87, `HasRes` 90, `InToyFix` 62, `KeepBE` 89,
-  `L2Sim` 54, `L2SimInhabit` 47, `L3` 50, `Lib` 0, `PortR` 171, `PortR2` 124, `Replay` 85,
-  `ResJudge` 4, `StackMachine` 72, `Term` 70, `Theorem1` 16, `Theorem1Closed` 12,
+  `L2Sim` 54, `L2SimInhabit` 47, `L3` 50, `LeafClose` 80, `Lib` 0, `PortR` 171, `PortR2` 124,
+  `Replay` 85, `ResJudge` 4, `StackMachine` 72, `Term` 70, `Theorem1` 16, `Theorem1Closed` 12,
   `Theorem1L3` 7, `Toy` 124, `ToyProgram` 35, `Vacuity` 92, `Witness` 57;
   round 3 was 457 = 6/111/0/4/72/124/70/13/57;
   round 2 was 279 = 2/81/0/4/72/120; round 1 was 220 with 2/81/0/4/56/77; round 0 was 180
@@ -476,50 +508,64 @@ and repair order.
   exposing universal `is_built`/`handshake_code`), `leaf_concl_inv_R`/`leaf_concl_run_R`
   (`refl`), `theorem1_leaf_toy_R_from_L3`, and `witness_fails_keep_BR`/
   `witness_fails_keep_BR_leaf` (`Keep_BR` empty for `B < 64` at the leaf; threshold sharp at
-  64)). `Keep_B`/`ErasedRun` are defined. `has_res` is proved for `K_toy` over `InToyR`
+  64)). The 1545 batch adds `LeafClose.antt` (80: `lcLeafNoResidual : NoResidualAbort K_toy
+  leafProgram` via finite `LcReach`; refutation of the universal `is_built`/`handshake_code`
+  fields `lcNotUniversalBuilt`/`lcNotUniversalHandshake`/`lcEmptyPreambleNoHandshake`, strongest
+  variant `lcIsBuiltToHandshake`; concrete leaf `lcMirRun`/`lcFairMIR`/`lcFairRun`/`lcStartsB`/
+  `lcMirNoStackExhaust`; `lcLeafReplay`; fully closed `theorem1_leaf_toy_R_closed`/
+  `theorem1_leaf_toy_R_closed_keep` with no remaining hypotheses beyond `R`, `T`, `it`) with
+  `pub mod LeafClose` in `Lib`. `Keep_B`/`ErasedRun` are defined. `has_res` is proved for `K_toy` over `InToyR`
   (`PortR.antt`, concrete `leaf_keep_R`/`leaf_keep_tables_R`) and, vacuously, under legacy
   `InToy`; `HasRes`/`Keep_BR` for arbitrary `K` is not proved (`Theorem1.antt`/`T1HypR` still
   take it as a hypothesis); legacy `Replay`/`KeepBE`/`Theorem1*` still take legacy `InToy`
-  while `PortR2` supplies the `InToyR` versions. Also open: `NoResidualAbort K_toy
-  leafProgram`; `is_built`/`handshake_code` universal over `Exec` in `theorem1_leaf_toy_R`;
-  `hseq`/`L3ModelL3R`/`HypToyL3R` in `theorem1_l3_toy_R`; `replay_has_res_fair_R` hypotheses
-  (no concrete leaf `MIRRun`/`IsFair`/`Starts_B`); `codeP0`–`codeP3` have no concrete `InToyR`
-  inhabitants; no concrete `Runs_B`/`FairB`/`Starts_B` leaf run; legacy `T1HypR_toy`
-  `is_built`/`handshake_code`/`no_residual`; a concrete `Theorem1` witness beyond the leaf;
+  while `PortR2` supplies the `InToyR` versions. `LeafClose` closes `NoResidualAbort K_toy
+  leafProgram` (`lcLeafNoResidual`), refutes the universal `is_built`/`handshake_code` fields
+  (`lcNotUniversalBuilt`/`lcNotUniversalHandshake`/`lcEmptyPreambleNoHandshake`, strongest
+  variant `lcIsBuiltToHandshake`), supplies concrete leaf `lcMirRun`/`lcFairMIR`/`lcFairRun`/
+  `lcStartsB`/`lcMirNoStackExhaust` and `lcLeafReplay`, and proves the fully closed
+  `theorem1_leaf_toy_R_closed`/`theorem1_leaf_toy_R_closed_keep` (no remaining hypotheses
+  beyond `R`, `T`, `it`). Also open: `theorem1_leaf_toy_R`/`theorem1_with_mir_keep_R` stay
+  unclosed (universal fields false over arbitrary `Exec`); `hseq`/`L3ModelL3R`/`HypToyL3R` in
+  `theorem1_l3_toy_R`; `codeP0`–`codeP3` have no concrete `InToyR` inhabitants; a concrete
+  `Theorem1` witness beyond the leaf;
   `NotStackExhaustStep` (exact run hypothesis, not derivable from `InToy`/`ToyCode` alone);
   executable/MIR correspondence (`RunOf`/`Explanation` → `MIRRun`); non-degenerate
   `L2Sim`/flat-MIR simulation; the `valid_sound` → `Keep_B` link; `Term.antt`'s old `RootFuel`
   unused; `table_exhausts` classified as `aborted table_overflow` not proved impossible;
-  `NoResidualAbort`/`MeetsClaim_φ`/`L3Model` unknown; no concrete inhabitants for `Exec`/
+  `MeetsClaim_φ`/`L3Model` unknown; no concrete inhabitants for `Exec`/
   `Handshake_code`/`IsBuiltFrom_φ`/`SequentialSubset`/`RunOf`/`NoResidualAbort` in
-  `Theorem1L3` itself (`ConcreteT1`/`Vacuity`/`PortR2` give leaf instances); and a concrete
-  semantic `Resources`/`Table` model instance for `Allow` (`d_call.spend` is consumed; the
-  restore term is blocked). The historical draft counts were `Term` 349 (279 + 70),
-  `Witness`+`Theorem1` 349 (279 + 57 + 13), `Allow` 221 on the round-1 tree, and L2 313
+  `Theorem1L3` itself (`ConcreteT1`/`Vacuity`/`PortR2`/`LeafClose` give leaf instances); and a
+  concrete semantic `Resources`/`Table` model instance for `Allow` (`d_call.spend` is
+  consumed; the restore term is blocked). The historical draft counts were `Term` 349 (279 +
+  70), `Witness`+`Theorem1` 349 (279 + 57 + 13), `Allow` 221 on the round-1 tree, and L2 313
   (279 + 30 + 4); all are merged at round 3 (457), the 2026-12-24 modules bring the total to
   729 → 753, the 989 batch brings it to 989 in 19 modules, the 1341 batch brings it to
-  1341 in 22 modules, and the 1465 batch brings it to 1465 in 23 modules. `project_run` is a
+  1341 in 22 modules, the 1465 batch brings it to 1465 in 23 modules, and the 1545 batch
+  brings it to 1545 in 24 modules. `project_run` is a
   local `ErasedRun` only. See
   [`m1-status.md`](m1-status.md), [`m1/README.md`](m1/README.md),
   [`STACK-BOUNDED.md`](STACK-BOUNDED.md).
-- **Not built yet:** `HasRes`/`Keep_BR` for arbitrary `K`, `NoResidualAbort K_toy
-  leafProgram`, universal `is_built`/`handshake_code` in `theorem1_leaf_toy_R`,
-  `hseq`/`L3ModelL3R`/`HypToyL3R`, concrete leaf `MIRRun`/`IsFair`/`Starts_B` (the legacy
+- **Not built yet:** `HasRes`/`Keep_BR` for arbitrary `K`,
+  `theorem1_leaf_toy_R`/`theorem1_with_mir_keep_R` stay unclosed (their universal
+  `is_built`/`handshake_code` fields are false over arbitrary `Exec`; the closed route is
+  `LeafClose.theorem1_leaf_toy_R_closed`/`_closed_keep`),
+  `hseq`/`L3ModelL3R`/`HypToyL3R` (the legacy
   `InToy` is proved uninhabited; the toy match/HasRes layer is ported in `PortR.antt` and the
   old-only replay/`Keep_BR`/fairness/Theorem 1 wiring in `PortR2.antt`), `codeP0`–`codeP3`
-  concrete `InToyR` inhabitants, a concrete `Runs_B`/`FairB`/`Starts_B` leaf run,
-  `T1HypR_toy` `is_built`/`handshake_code`/`no_residual`, a concrete `Theorem1` witness
+  concrete `InToyR` inhabitants, a concrete `Theorem1` witness
   beyond the leaf, non-degenerate `L2Sim`/flat-MIR simulation,
   `NotStackExhaustStep` and executable/MIR correspondence, unrestricted `Keep_BE` (false:
   `keep_BE_false`; `Vacuity.keepBE_leaf_false` for `leafProgram`), the `valid_sound` →
   `Keep_B` bridge, full discharge of the restricted `Theorem1.antt`/`Theorem1Closed.antt`/
-  `Theorem1L3.antt`/`ConcreteT1.antt`/`PortR2.antt` hypotheses (`HasRes`/`HasResR`, old-only
+  `Theorem1L3.antt`/`ConcreteT1.antt`/`PortR2.antt`/`LeafClose.antt` hypotheses
+  (`HasRes`/`HasResR`, old-only
   premise, `L2Model`/`L3Model`/`L2ModelR`/`L3ModelR`, `IsBuiltFrom_φ`, `TableAgree`,
   `Handshake_code`, `Handshake_ok`, `Side`, `NoResidualAbort`, and for the L3/leaf theorems
   `L3ModelL3`/`HypToyL3`/`L3ModelL3R`/`HypToyL3R`/run premises; `L3.antt` defines the
-  records, `ConcreteT1`/`PortR2` give concrete leaf instances and leaf theorems, `Vacuity`
-  proves `T1Hyp`/`T1Hyp_toy`/`HypL3`/`HypToyL3` empty and `NoResidualAbort`/`MeetsClaim_φ`/
-  `L3Model` unknown), a concrete semantic `Resources`/`Table` model instance, the proved
+  records, `ConcreteT1`/`PortR2`/`LeafClose` give concrete leaf instances and leaf theorems,
+  `Vacuity` proves `T1Hyp`/`T1Hyp_toy`/`HypL3`/`HypToyL3` empty, `NoResidualAbort` is closed
+  at the leaf by `lcLeafNoResidual`, `MeetsClaim_φ`/`L3Model` unknown), a concrete semantic
+  `Resources`/`Table` model instance, the proved
   x86 checker/analyzer; runtime preamble and `RuntimeConfig`
   fields `main_stack_budget`/`main_runtime_reserve` (source-level edits in the private copy
   `D:\rq1-work\runtime-handshake` and the fixed copy `D:\rq1-work\work-runtime` are unbuilt
@@ -533,7 +579,7 @@ and repair order.
   generated `STACK-BOUNDED` manifest (the current
   [`STACK-BOUNDED.md`](STACK-BOUNDED.md) is a design-stage partial manifest; a Python stdlib
   manifest-generator prototype is at [`prototype/manifest/`](prototype/manifest/)); a
-  refreshed artifact package (the [`artifact/`](artifact/) skeleton is a 1465/23 snapshot
+  refreshed artifact package (the [`artifact/`](artifact/) skeleton is a 1545/24 snapshot
   that never invokes `antt`; report [`research/artifact-2026-12-24.md`](research/artifact-2026-12-24.md)); a P0
   implementation of [`p0-budget-interface.md`](p0-budget-interface.md) (the
   `prototype/budget/` Python prototype passes 27/27 tests but is not P0). The
@@ -555,7 +601,10 @@ and repair order.
   `leaf_keep_R`/`leaf_keep_tables_R`) with `InToyFix` 60 → 62 (`code_adm`/`ToyCodeA`/`CodeAdm`),
   and `Vacuity` (emptiness/inhabitation audit); the 1465 batch adds `PortR2` (`InToyR`
   replay/`Keep_BR`/fairness/Theorem 1R, `theorem1_leaf_toy_R_core` with only `NoResidualAbort
-  K_toy leafProgram` left, sharp `B = 64` leaf threshold).
+  K_toy leafProgram` left, sharp `B = 64` leaf threshold); the 1545 batch adds `LeafClose`
+  (`lcLeafNoResidual`, refutation of the universal `is_built`/`handshake_code` fields,
+  concrete leaf `lcMirRun`/`lcFairMIR`/`lcFairRun`/`lcStartsB`/`lcMirNoStackExhaust`,
+  `lcLeafReplay`, fully closed `theorem1_leaf_toy_R_closed`/`_closed_keep`).
 - **Open `[check]` research obligations:** model-vs-runtime effective-room lemma (design
   algebra in `research/runtime-handshake-impl-2026-12-23.md`,
   `research/esig-probing-memo-2026-12-23.md` and `research/l3-2026-12-24.md`; `L3.antt`
@@ -567,10 +616,13 @@ and repair order.
   the match/HasRes layer and `PortR2` the old-only replay/`Keep_BR`/fairness/Theorem 1 wiring
   to `InToyR` (`leaf_keep_R`/`leaf_keep_tables_R`, `leaf_keep_toyw_R` for `64 ≤ B`,
   `theorem1_leaf_toy_R_core` with only `NoResidualAbort K_toy leafProgram`, `witness_fails_keep_BR_leaf`
-  for `B < 64`; still open: universal `is_built`/`handshake_code` in `theorem1_leaf_toy_R`,
-  `hseq`/`L3ModelL3R`/`HypToyL3R`, `replay_has_res_fair_R` hypotheses and no concrete leaf
-  `MIRRun`/`IsFair`/`Starts_B`, `codeP0`–`codeP3` concrete `InToyR` inhabitants, legacy
-  `T1HypR_toy` `is_built`/`handshake_code`/`no_residual` open); `L2Sim` inhabitation is degenerate (`l2simCall`: constant `callR`,
+  for `B < 64`), and `LeafClose` closes `NoResidualAbort K_toy leafProgram` (`lcLeafNoResidual`),
+  refutes the universal `is_built`/`handshake_code` fields, supplies concrete leaf `lcMirRun`/
+  `lcFairMIR`/`lcFairRun`/`lcStartsB`/`lcMirNoStackExhaust` and `lcLeafReplay`, and proves the
+  fully closed `theorem1_leaf_toy_R_closed`/`theorem1_leaf_toy_R_closed_keep`; still open:
+  `theorem1_leaf_toy_R`/`theorem1_with_mir_keep_R` stay unclosed (universal fields false over
+  arbitrary `Exec`), `hseq`/`L3ModelL3R`/`HypToyL3R`, `codeP0`–`codeP3` concrete `InToyR`
+  inhabitants); `L2Sim` inhabitation is degenerate (`l2simCall`: constant `callR`,
   pure-stutter `stutterRun`, no `Starts_B`/`Runs_B`/`FairB`), so a genuine halting flat/tree
   simulation is open (`PhiAgree`/`L2Sim`/`ValidNoCallFault`/`valid_sound_to_no_stack_fault`
   are mechanized; `Valid`/`PhiAgree` are unused in the B4 proof and in `flatCallFitsMir`; the
@@ -581,8 +633,8 @@ and repair order.
   executable/MIR correspondence (`RunOf`/`Explanation` → `MIRRun`) and the old-only replay
   bridge premise; unrestricted `Keep_BE` is false (`keep_BE_false`; `Vacuity.keepBE_leaf_false`
   for `leafProgram`), while per-run `replay_has_res(_fair)`/`replay_has_res_R`/`replay_has_res_fair_R` and
-  `IsFair → FairMIR → FairBE` and credit `CallFits` are proved; `NoResidualAbort`/`MeetsClaim_φ`/`L3Model` unknown
-  (`Vacuity`);
+  `IsFair → FairMIR → FairBE` and credit `CallFits` are proved; `NoResidualAbort` is closed at
+  the leaf (`LeafClose.lcLeafNoResidual`), `MeetsClaim_φ`/`L3Model` unknown (`Vacuity`);
   `allocate_stack`/`find_thread_local` per-call charges; toy-to-real refinement (return-slot
   bytes, interval rsp); `Valid.probe`/`ProbeOK` policy split; M2 cumulative dynamic stack
   obligation `H_dynstack`; reconciliation of P0's actual format with the proposed
@@ -650,9 +702,16 @@ and repair order.
    `64 ≤ B`, `theorem1_leaf_toy_R_core` (only `NoResidualAbort K_toy leafProgram` left),
    `theorem1_leaf_toy_R`, `leaf_concl_inv_R`/`leaf_concl_run_R` (`refl`),
    `witness_fails_keep_BR_leaf` for `B < 64`; legacy `Replay`/`KeepBE`/`Theorem1*` still
-   take legacy `InToy` while `PortR2` supplies the `InToyR` versions; open: `NoResidualAbort
-   K_toy leafProgram`, universal `is_built`/`handshake_code`, `L3ModelL3R`/`HypToyL3R`, no
-   concrete leaf `MIRRun`/`IsFair`/`Starts_B`.**
+   take legacy `InToy` while `PortR2` supplies the `InToyR` versions; 1545 batch:
+   `LeafClose.antt` (80) proves `lcLeafNoResidual : NoResidualAbort K_toy leafProgram` (finite
+   `LcReach`), refutes the universal `is_built`/`handshake_code` fields
+   (`lcNotUniversalBuilt`/`lcNotUniversalHandshake`/`lcEmptyPreambleNoHandshake`, strongest
+   variant `lcIsBuiltToHandshake`), supplies concrete leaf `lcMirRun`/`lcFairMIR`/`lcFairRun`/
+   `lcStartsB`/`lcMirNoStackExhaust` and `lcLeafReplay`, and proves the fully closed
+   `theorem1_leaf_toy_R_closed`/`theorem1_leaf_toy_R_closed_keep` (no remaining hypotheses
+   beyond `R`, `T`, `it`); open: `theorem1_leaf_toy_R`/`theorem1_with_mir_keep_R` stay
+   unclosed (universal fields false over arbitrary `Exec`), `L3ModelL3R`/`HypToyL3R`,
+   arbitrary-`K` `Keep_B`/`HasRes`.**
 2. `Allow` + `⊢_res^w` rules check P0–P3 with thresholds 96 / 112 / `64+(x+1)·32` / 104;
    negatives N2 fail; no free restore entailment — **largely green: `ResProof` is a family
    over `Admitted` arguments; P0/P1/P3 positives are universal over `ToyArgs`; P2 is per-`x`
@@ -704,13 +763,17 @@ and repair order.
    `leafWitnessR`, `leafT1CoreR_from`, `theorem1_leaf_toy_R_core` (only `NoResidualAbort
    K_toy leafProgram` left), `theorem1_leaf_toy_R`, `leaf_concl_inv_R`/`leaf_concl_run_R`
    (`refl`), `witness_fails_keep_BR_leaf` (`Keep_BR` empty for `B < 64`; threshold sharp at
-   64). Open: `HasRes`/`Keep_BR` for arbitrary `K` (only `K_toy` closed; `Theorem1.antt`/
-   `T1HypR` still take it as a hypothesis); `NoResidualAbort K_toy leafProgram`; universal
-   `is_built`/`handshake_code`; `hseq`/`L3ModelL3R`/`HypToyL3R`; `replay_has_res_fair_R`
-   hypotheses and no concrete leaf `MIRRun`/`IsFair`/`Starts_B`; legacy
+   64). `LeafClose.antt` (80) closes `NoResidualAbort K_toy leafProgram` (`lcLeafNoResidual`),
+   refutes the universal `is_built`/`handshake_code` fields (`lcNotUniversalBuilt`/
+   `lcNotUniversalHandshake`/`lcEmptyPreambleNoHandshake`/`lcIsBuiltToHandshake`), supplies
+   concrete leaf `lcMirRun`/`lcFairMIR`/`lcFairRun`/`lcStartsB`/`lcMirNoStackExhaust` and
+   `lcLeafReplay`, and proves the fully closed `theorem1_leaf_toy_R_closed`/`_closed_keep` (no
+   remaining hypotheses beyond `R`, `T`, `it`). Open: `HasRes`/`Keep_BR` for arbitrary `K`
+   (only `K_toy` closed; `Theorem1.antt`/`T1HypR` still take it as a hypothesis);
+   `theorem1_leaf_toy_R`/`theorem1_with_mir_keep_R` stay unclosed (universal fields false
+   over arbitrary `Exec`); `hseq`/`L3ModelL3R`/`HypToyL3R`; legacy
    `Replay`/`KeepBE`/`Theorem1*` still on legacy `InToy`; `codeP0`–`codeP3` have no concrete
-   `InToyR` inhabitants; no concrete `Runs_B`/`FairB`/`Starts_B` leaf run; legacy
-   `T1HypR_toy` `is_built`/`handshake_code`/`no_residual`; concrete `Theorem1` witness
+   `InToyR` inhabitants; concrete `Theorem1` witness
    beyond the leaf; `NotStackExhaustStep` and executable/MIR correspondence; `Term.antt`'s old
    `RootFuel` unused; `table_exhausts` classified as `aborted table_overflow` not proved
    impossible; non-degenerate `L2Sim` simulation.**
@@ -777,31 +840,36 @@ and repair order.
    `theorem1_leaf_toy_R_core` (all fields concrete except `NoResidualAbort K_toy
    leafProgram`), `theorem1_leaf_toy_R` (also exposes universal `is_built`/`handshake_code`),
    `leaf_concl_inv_R`/`leaf_concl_run_R` (`refl` that the conclusion's invocation/run are
-   `leafInvR`/`leafRun`), `theorem1_leaf_toy_R_from_L3`; `Vacuity.antt` (92) proves `T1Hyp`/
+   `leafInvR`/`leafRun`), `theorem1_leaf_toy_R_from_L3`; `LeafClose.antt` (80) proves
+   `lcLeafNoResidual : NoResidualAbort K_toy leafProgram`, refutes the universal
+   `is_built`/`handshake_code` fields (`lcNotUniversalBuilt`/`lcNotUniversalHandshake`/
+   `lcEmptyPreambleNoHandshake`, strongest variant `lcIsBuiltToHandshake`), supplies concrete
+   leaf `lcMirRun`/`lcFairMIR`/`lcFairRun`/`lcStartsB`/`lcMirNoStackExhaust` and `lcLeafReplay`,
+   and proves the fully closed `theorem1_leaf_toy_R_closed`/`theorem1_leaf_toy_R_closed_keep`
+   (no remaining hypotheses beyond `R`, `T`, `it`); `Vacuity.antt` (92) proves `T1Hyp`/
    `T1Hyp_toy`/`HypL3`/`HypToyL3` empty, `Theorem1Statement` inhabited vacuously, and inhabits
    `Exec`/`Handshake_code`/`Handshake_ok`/`TableAgree`/`IsBuiltFrom_φ`/`Requires`/`Side`/
    `EnvLedger`/`FairNonKilled`/`ResidualLedger`/`ManifestNoResidual`; open:
-   `NoResidualAbort K_toy leafProgram`; universal `is_built`/`handshake_code`;
-   `hseq`/`L3ModelL3R`/`HypToyL3R`; `replay_has_res_fair_R` hypotheses and no concrete leaf
-   `MIRRun`/`IsFair`/`Starts_B`; legacy `T1HypR_toy.no_residual`; `NoResidualAbort`/
-   `MeetsClaim_φ`/`L3Model` unknown; no completed-run elimination beyond `Keep_B`'s
-   witness.**
+   `theorem1_leaf_toy_R`/`theorem1_with_mir_keep_R` stay unclosed (universal fields false
+   over arbitrary `Exec`); `hseq`/`L3ModelL3R`/`HypToyL3R`; `MeetsClaim_φ`/`L3Model` unknown;
+   no completed-run elimination beyond `Keep_B`'s witness.**
 6. `STACK-BOUNDED.md` checked-versus-assumed manifest — **delivered as design-stage partial
-   manifest, not generated build output; refreshed 2026-12-24 with the 1465-declaration
-   check and the 23 modules; a Python stdlib manifest-generator prototype is at
+   manifest, not generated build output; refreshed 2026-12-25 with the 1545-declaration
+   check and the 24 modules; a Python stdlib manifest-generator prototype is at
    [`prototype/manifest/`](prototype/manifest/) (sample only); a Python 3 stdlib
    `rq1-stack-cert/1` checker prototype is at [`prototype/cert-checker/`](prototype/cert-checker/)
    (79/79 tests; reference model only, not the proved checker); a dry-run evaluation harness
    is at [`prototype/eval/`](prototype/eval/) (125 rows: 69 pass, 0 fail, 56 blocked; harness
    shape only, not paper results); an [`artifact/`](artifact/) package skeleton exists
    (commit `9cc291f`: `verify.py`, `reproduce.ps1`, `manifest.json`, `checksums.sha256`,
-   README; 1465/23 snapshot, never invokes `antt`, refreshed to 1465 in commit `3528e68`).**
+   README; 1545/24 snapshot, never invokes `antt`, refreshed to 1545 in commit `a43e8fd`,
+   not yet refreshed to 1545).**
 
 If those fail inside the time box, stop and rescope before building the analyzer. Per the
 stop rule, do not build the analyzer, real x86 checker, runtime preamble or E1–E10 harness
-until the remaining item-3 gaps (arbitrary-`K` `HasRes`/`Keep_BR`, `NoResidualAbort K_toy
-leafProgram`, universal `is_built`/`handshake_code`, `L3ModelL3R`/`HypToyL3R`, concrete leaf
-`MIRRun`/`IsFair`/`Starts_B`, `codeP0`–`codeP3` concrete `InToyR` inhabitants, legacy
+until the remaining item-3 gaps (arbitrary-`K` `HasRes`/`Keep_BR`, `L3ModelL3R`/`HypToyL3R`,
+`theorem1_leaf_toy_R`/`theorem1_with_mir_keep_R` unclosed because their universal fields are
+false over arbitrary `Exec`, `codeP0`–`codeP3` concrete `InToyR` inhabitants, legacy
 `Replay`/`KeepBE`/`Theorem1*` copies on legacy `InToy` alongside the `InToyR` ports in
 `PortR`/`PortR2`, non-degenerate `L2Sim`/flat-MIR simulation, `NotStackExhaustStep` and
 executable/MIR correspondence; unrestricted `Keep_BE`/`Keep_BE_R` false), the
@@ -817,9 +885,11 @@ the 32-week (~7.5-month) breakdown are in [`m1-killgate.md`](m1-killgate.md) §6
   at `3237c14`; environment notes and check commands are in [`m1/README.md`](m1/README.md).
 - This repository is a standalone research working set; it does not modify the Rattle tree.
 - Commit identity for this repository: `cipher` (`user.email = "silver wolf"`). Current
-  `main` @ `1f3068e` ("PortR2: InToyR replay/Keep_BR/fairness/Theorem1R/witness layer,
-  concrete leaf theorem (1465 decls)", 2026-12-24) on top of `9cc291f` (artifact package:
-  `artifact/`, 1465/23 snapshot), `d75d952` ("Vacuity audit", 1341 decls), `a116825`
+  `main` @ `8f8487a` ("LeafClose: NoResidualAbort leaf, concrete MIRRun/IsFair/Starts_B,
+  fully closed theorem1_leaf_toy_R_closed (1545 decls)", 2026-12-25) on top of `1f3068e`
+  ("PortR2: InToyR replay/Keep_BR/fairness/Theorem1R/witness layer,
+  concrete leaf theorem (1465 decls)", 2026-12-24), `9cc291f` (artifact package:
+  `artifact/`, 1545/24 snapshot), `d75d952` ("Vacuity audit", 1341 decls), `a116825`
   (PortR: `InToyR` port, 1249 decls),
   `ff8908f` (ConcreteT1, 1076 decls), `503de89` ("KeepBE old-only replay/Keep_BE/fairness;
   InToyFix repaired inhabited InToyR (989 decls)", 2026-12-24), `9e0d50b` (ToyProgram/L2SimInhabit, 835 decls),
@@ -848,6 +918,12 @@ the 32-week (~7.5-month) breakdown are in [`m1-killgate.md`](m1-killgate.md) §6
   the 729 pass in [`research/docs-729-2026-12-24.md`](research/docs-729-2026-12-24.md),
   the 753 pass in [`research/docs-753-2026-12-24.md`](research/docs-753-2026-12-24.md), and
   the 1341 pass in [`research/docs-1341-2026-12-24.md`](research/docs-1341-2026-12-24.md), and
-  this 1465 pass (verified at `1f3068e`: 1465 declarations / 23 modules; `PortR2` 124 adds
+  the 1465 pass (verified at `1f3068e`: 1465 declarations / 23 modules; `PortR2` 124 adds
   `InToyR` replay/`Keep_BR`/fairness/Theorem 1R and `theorem1_leaf_toy_R_core`; artifact
-  package commit `9cc291f`) in [`research/docs-1465-2026-12-24.md`](research/docs-1465-2026-12-24.md).
+  package commit `9cc291f`) in [`research/docs-1465-2026-12-24.md`](research/docs-1465-2026-12-24.md),
+  and this 1545 pass (verified at `8f8487a`: 1545 declarations / 24 modules; `LeafClose` 80
+  adds `lcLeafNoResidual`, refutation of the universal `is_built`/`handshake_code` fields,
+  concrete leaf `lcMirRun`/`lcFairMIR`/`lcFairRun`/`lcStartsB`/`lcMirNoStackExhaust`,
+  `lcLeafReplay`, and fully closed `theorem1_leaf_toy_R_closed`/`_closed_keep`; artifact
+  package still a 1545/24 snapshot) in
+  [`research/docs-1545-2026-12-25.md`](research/docs-1545-2026-12-25.md).
