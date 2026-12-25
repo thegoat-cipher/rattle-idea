@@ -2,7 +2,7 @@
 """RQ1 artifact skeleton verifier (Python 3 stdlib only; NEVER runs antt).
 
 Runs the non-AnTT checks from the RQ1 working repository:
-  * static toy-library scan (28 modules, 1734 declarations, LF/no BOM/no forbidden keywords)
+  * static toy-library scan (28 modules, 1735 declarations, LF/no BOM/no forbidden keywords)
   * prototype/budget unittest suite (expected 27/27)
   * prototype/cert-checker unittest suite (expected 79/79)
   * prototype/eval dry-run harness in a temporary staging tree (expected 125 rows:
@@ -13,7 +13,7 @@ Hashes the toy library, prototypes, eval harness and key reports, and writes:
   <artifact>/manifest.json     (§11-shaped fields, tools, hashes, row verdicts, gaps)
   <artifact>/checksums.sha256  (sha256sum -c compatible, repo-relative paths)
 
-The AnTT check of the current 28-module / 1734-declaration library is printed for
+The AnTT check of the current 28-module / 1735-declaration library is printed for
 manual execution and is NOT run by this script.
 """
 
@@ -50,7 +50,7 @@ EXPECTED_MODULES = {
     "PortR2": 124,
     "Replay": 85,
     "ResJudge": 4,
-    "ResourcesInst": 24,
+    "ResourcesInst": 25,
     "StackMachine": 72,
     "Term": 70,
     "Theorem1": 16,
@@ -62,7 +62,7 @@ EXPECTED_MODULES = {
     "Witness": 57,
 }
 EXPECTED_MODULE_COUNT = 28
-EXPECTED_DECL_TOTAL = 1734
+EXPECTED_DECL_TOTAL = 1735
 EXPECTED_BUDGET_TESTS = 27
 EXPECTED_CERT_TESTS = 79
 EXPECTED_EVAL_ROWS = (125, 69, 0, 56)
@@ -463,7 +463,7 @@ def main() -> int:
         antt_info.update({"exists": True, "sha256": sha256_file(antt_path),
                           "bytes": antt_path.stat().st_size})
     record("antt-check", False,
-           "manual only: 28 modules, 1734 declarations admitted, 0 rejected, 0 holes (expected; NOT run here)",
+           "manual only: 28 modules, 1735 declarations admitted, 0 rejected, 0 holes (expected; NOT run here)",
            "NOT RUN by verify.py (antt never invoked)",
            f"manual wrapper: {WRAPPER_CMD}", info=True)
     record("antt-binary", antt_info["exists"],
@@ -528,7 +528,7 @@ def main() -> int:
         {"id": "cert-checker", "note": "rq1-stack-cert/1 Python reference model only (synthetic ET_DYN fixtures); not the proved x86 checker; P2 window and decoder subset gaps."},
         {"id": "runtime handshake", "note": "RuntimeConfig fields and preamble check exist only as unbuilt source edits in D:\\rq1-work\\runtime-handshake and D:\\rq1-work\\work-runtime; not built, re-proved or merged."},
         {"id": "evaluation harness", "note": "dry-run harness only; parses a stale captured 753/15 log; 56 rows blocked; not paper results."},
-        {"id": "status docs", "note": "status docs were reconciled to 1694/27 in 29ca193, then to 1701/27 in cb1ef8a (README.md, STACK-BOUNDED.md, evaluation-plan.md, m1-status.md, m1/README.md, paper-outline.md, research/README.md); they do not yet reflect 1734/28 with H1Link; artifact/ and research reports (resources-instance, l3model, p03-intoyr, modelp, h1-link-2026-12-25.md) reflect the current 1734/28 state; hashed at snapshot."},
+        {"id": "status docs", "note": "status docs were reconciled to 1694/27 in 29ca193, then to 1701/27 in cb1ef8a (README.md, STACK-BOUNDED.md, evaluation-plan.md, m1-status.md, m1/README.md, paper-outline.md, research/README.md); they do not yet reflect 1735/28 with H1Link; artifact/ and research reports (resources-instance, l3model, p03-intoyr, modelp, h1-link-2026-12-25.md) reflect the current 1735/28 state; hashed at snapshot."},
     ]
 
     open_obligations = [
@@ -542,15 +542,15 @@ def main() -> int:
         {"id": "run-hypotheses", "note": "NotStackExhaustStep remains exact; executable/MIR correspondence (RunOf/Explanation -> MIRRun) open; leaf MIRRun/IsFair/Starts_B now concrete (LeafClose), general/universal forms open."},
         {"id": "real-checker-analyzer-ELF", "note": "no proved analyzer, real x86 checker, real Rattle binary, ELF images or codegen pipeline."},
         {"id": "runtime-handshake", "note": "handshake source unbuilt/unproved; stale runtime theory/answer proofs need regeneration."},
-        {"id": "eval-blocked-rows", "note": "56/125 dry-run rows blocked (E1',E2',E3',E5',E7'-real,E8',E9',E10',E11' H-1..H-10, E12'); captured toy log is 753/15 not 1734/28."},
-        {"id": "antt-1734-check-manual", "note": "AnTT check of the 28-module/1734-declaration tree is expected but NOT run by verify.py; run the 8GiB wrapper manually (18 GiB Job Object cap; never 32GiB)."},
-        {"id": "status-doc-drift", "note": "status docs were reconciled to 1694/27 in 29ca193 and 1701/27 in cb1ef8a and do not yet reflect 1734/28 (H1Link); gen_manifest stage label is stale 'M1-toy-L3' and its regex undercounts Allow/Check/StackMachine/ResourcesInst/H1Link (heuristic sum 1691 vs 1734, P03Concrete counted exactly)."},
+        {"id": "eval-blocked-rows", "note": "56/125 dry-run rows blocked (E1',E2',E3',E5',E7'-real,E8',E9',E10',E11' H-1..H-10, E12'); captured toy log is 753/15 not 1735/28."},
+        {"id": "antt-1734-check-manual", "note": "AnTT check of the 28-module/1735-declaration tree is expected but NOT run by verify.py; run the 8GiB wrapper manually (18 GiB Job Object cap; never 32GiB)."},
+        {"id": "status-doc-drift", "note": "status docs were reconciled to 1694/27 in 29ca193 and 1701/27 in cb1ef8a and do not yet reflect 1735/28 (H1Link); gen_manifest stage label is stale 'M1-toy-L3' and its regex undercounts Allow/Check/StackMachine/ResourcesInst/H1Link (heuristic sum 1691 vs 1734, P03Concrete counted exactly)."},
     ]
 
     section11 = {
         "manifest_version": 0,
         "kind": "section11-shaped design-stage fields (NOT the P3.5 generated STACK-BOUNDED.json)",
-        "stage": "M1-toy-partial-1734",
+        "stage": "M1-toy-partial-1735",
         "reconciled": "2026-12-25",
         "generated": False,
         "rattle_commit": "3237c14",
@@ -681,11 +681,11 @@ def main() -> int:
     manifest = {
         "artifact_manifest_version": 1,
         "kind": "rq1-artifact-skeleton-manifest",
-        "stage": "M1-toy-partial-1734",
+        "stage": "M1-toy-partial-1735",
         "generated": True,
         "generated_by": "artifact/verify.py",
         "note": ("Skeleton verification manifest (non-AnTT). Manifest version 0 section11 fields are "
-                 "design-stage and NOT the generated P3.5 STACK-BOUNDED.json. All 1734/28 counts are "
+                 "design-stage and NOT the generated P3.5 STACK-BOUNDED.json. All 1735/28 counts are "
                  "static scan matching reported per-module AnTT counts; verify.py never runs antt. "
                  "Evaluation rows are dry-run only and not paper results."),
         "tools": tools,

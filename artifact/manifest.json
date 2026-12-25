@@ -1,10 +1,10 @@
 {
   "artifact_manifest_version": 1,
   "kind": "rq1-artifact-skeleton-manifest",
-  "stage": "M1-toy-partial-1734",
+  "stage": "M1-toy-partial-1735",
   "generated": true,
   "generated_by": "artifact/verify.py",
-  "note": "Skeleton verification manifest (non-AnTT). Manifest version 0 section11 fields are design-stage and NOT the generated P3.5 STACK-BOUNDED.json. All 1734/28 counts are static scan matching reported per-module AnTT counts; verify.py never runs antt. Evaluation rows are dry-run only and not paper results.",
+  "note": "Skeleton verification manifest (non-AnTT). Manifest version 0 section11 fields are design-stage and NOT the generated P3.5 STACK-BOUNDED.json. All 1735/28 counts are static scan matching reported per-module AnTT counts; verify.py never runs antt. Evaluation rows are dry-run only and not paper results.",
   "tools": {
     "python": {
       "version": "3.13.14",
@@ -44,16 +44,16 @@
     "toy_library": {
       "path": "m1/rattle/logic/stack/src",
       "modules": 28,
-      "declarations_static_total": 1734,
-      "declarations_expected": 1734
+      "declarations_static_total": 1735,
+      "declarations_expected": 1735
     }
   },
   "checks": [
     {
       "id": "library-static",
       "status": "pass",
-      "expected": "28 modules, 1734 declarations (static scan matches reported per-module counts)",
-      "actual": "28 modules, 1734 declarations",
+      "expected": "28 modules, 1735 declarations (static scan matches reported per-module counts)",
+      "actual": "28 modules, 1735 declarations",
       "detail": "Lib exports 27 modules; mismatches=none"
     },
     {
@@ -81,7 +81,7 @@
       "id": "manifest-generator",
       "status": "pass",
       "expected": "exit 0; modules_declared 27 (+Lib = 28); log_used False; residual_channels present",
-      "actual": "exit 0; modules_declared=27; log_used=False; source_scan_sum=1691 (heuristic; calibrated scan=1734)",
+      "actual": "exit 0; modules_declared=27; log_used=False; source_scan_sum=1692 (heuristic; calibrated scan=1735)",
       "detail": "stage label=M1-toy-L3 (stale 'M1-toy-L3' label from generator); stack_overflow=OPEN_PENDING_HAS_RES"
     },
     {
@@ -94,7 +94,7 @@
     {
       "id": "antt-check",
       "status": "info",
-      "expected": "manual only: 28 modules, 1734 declarations admitted, 0 rejected, 0 holes (expected; NOT run here)",
+      "expected": "manual only: 28 modules, 1735 declarations admitted, 0 rejected, 0 holes (expected; NOT run here)",
       "actual": "NOT RUN by verify.py (antt never invoked)",
       "detail": "manual wrapper: powershell -NoProfile -File D:\\rq1-work\\check-stack.ps1 -Tree D:\\rq1-work\\rattle-src\\rattle"
     },
@@ -158,7 +158,7 @@
       "PortR2": 124,
       "Replay": 85,
       "ResJudge": 4,
-      "ResourcesInst": 24,
+      "ResourcesInst": 25,
       "StackMachine": 72,
       "Term": 70,
       "Theorem1": 16,
@@ -188,7 +188,7 @@
       "PortR2": 124,
       "Replay": 85,
       "ResJudge": 4,
-      "ResourcesInst": 24,
+      "ResourcesInst": 25,
       "StackMachine": 72,
       "Term": 70,
       "Theorem1": 16,
@@ -199,8 +199,8 @@
       "Vacuity": 92,
       "Witness": 57
     },
-    "declarations_static_total": 1734,
-    "expected_declarations_total": 1734,
+    "declarations_static_total": 1735,
+    "expected_declarations_total": 1735,
     "mismatch": {},
     "extra_files": [],
     "static_ok": true,
@@ -1057,7 +1057,7 @@
     "log_used": false,
     "modules_declared": 27,
     "stage": "M1-toy-L3",
-    "gen_source_declarations_sum": 1691,
+    "gen_source_declarations_sum": 1692,
     "note": "generator regex undercounts Allow/Check/StackMachine; static scan above is calibrated",
     "residual_channels_present": true,
     "stack_overflow_status": "OPEN_PENDING_HAS_RES"
@@ -1740,8 +1740,8 @@
     },
     "m1/rattle/logic/stack/src/ResourcesInst.antt": {
       "category": "toy_library",
-      "sha256": "e48a7385d81f19ceafb9abae2d116b3f0311b2289ccbdba9a418be3df61e5fb8",
-      "bytes": 5529
+      "sha256": "a197d1970c89c792910454ae6e5cfb72962c8d6c58f39009230514607ec4a95d",
+      "bytes": 5778
     },
     "m1/rattle/logic/stack/src/StackMachine.antt": {
       "category": "toy_library",
@@ -1770,8 +1770,8 @@
     },
     "m1/rattle/logic/stack/src/Toy.antt": {
       "category": "toy_library",
-      "sha256": "d8dd412983e283f65ae15701371e3859aaeaecec0ab90925d818f10e8774ffc2",
-      "bytes": 60988
+      "sha256": "1c0ed2add4dd5be91a7c6ae9b6581bf8cb0ae832514ec321a8509a2a963ffedf",
+      "bytes": 60992
     },
     "m1/rattle/logic/stack/src/ToyProgram.antt": {
       "category": "toy_library",
@@ -1793,7 +1793,7 @@
     {
       "id": "library-static",
       "status": "pass",
-      "note": "28 modules, 1734 declarations (static scan matches reported per-module AnTT counts; NOT a typecheck)"
+      "note": "28 modules, 1735 declarations (static scan matches reported per-module AnTT counts; NOT a typecheck)"
     },
     {
       "id": "library-hygiene",
@@ -1881,7 +1881,7 @@
     },
     {
       "id": "status docs",
-      "note": "status docs were reconciled to 1694/27 in 29ca193, then to 1701/27 in cb1ef8a (README.md, STACK-BOUNDED.md, evaluation-plan.md, m1-status.md, m1/README.md, paper-outline.md, research/README.md); they do not yet reflect 1734/28 with H1Link; artifact/ and research reports (resources-instance, l3model, p03-intoyr, modelp, h1-link-2026-12-25.md) reflect the current 1734/28 state; hashed at snapshot."
+      "note": "status docs were reconciled to 1694/27 in 29ca193, then to 1701/27 in cb1ef8a (README.md, STACK-BOUNDED.md, evaluation-plan.md, m1-status.md, m1/README.md, paper-outline.md, research/README.md); they do not yet reflect 1735/28 with H1Link; artifact/ and research reports (resources-instance, l3model, p03-intoyr, modelp, h1-link-2026-12-25.md) reflect the current 1735/28 state; hashed at snapshot."
     }
   ],
   "residual_channels": [
@@ -1977,21 +1977,21 @@
     },
     {
       "id": "eval-blocked-rows",
-      "note": "56/125 dry-run rows blocked (E1',E2',E3',E5',E7'-real,E8',E9',E10',E11' H-1..H-10, E12'); captured toy log is 753/15 not 1734/28."
+      "note": "56/125 dry-run rows blocked (E1',E2',E3',E5',E7'-real,E8',E9',E10',E11' H-1..H-10, E12'); captured toy log is 753/15 not 1735/28."
     },
     {
       "id": "antt-1734-check-manual",
-      "note": "AnTT check of the 28-module/1734-declaration tree is expected but NOT run by verify.py; run the 8GiB wrapper manually (18 GiB Job Object cap; never 32GiB)."
+      "note": "AnTT check of the 28-module/1735-declaration tree is expected but NOT run by verify.py; run the 8GiB wrapper manually (18 GiB Job Object cap; never 32GiB)."
     },
     {
       "id": "status-doc-drift",
-      "note": "status docs were reconciled to 1694/27 in 29ca193 and 1701/27 in cb1ef8a and do not yet reflect 1734/28 (H1Link); gen_manifest stage label is stale 'M1-toy-L3' and its regex undercounts Allow/Check/StackMachine/ResourcesInst/H1Link (heuristic sum 1691 vs 1734, P03Concrete counted exactly)."
+      "note": "status docs were reconciled to 1694/27 in 29ca193 and 1701/27 in cb1ef8a and do not yet reflect 1735/28 (H1Link); gen_manifest stage label is stale 'M1-toy-L3' and its regex undercounts Allow/Check/StackMachine/ResourcesInst/H1Link (heuristic sum 1691 vs 1734, P03Concrete counted exactly)."
     }
   ],
   "section11": {
     "manifest_version": 0,
     "kind": "section11-shaped design-stage fields (NOT the P3.5 generated STACK-BOUNDED.json)",
-    "stage": "M1-toy-partial-1734",
+    "stage": "M1-toy-partial-1735",
     "reconciled": "2026-12-25",
     "generated": false,
     "rattle_commit": "3237c14",
@@ -2183,7 +2183,7 @@
       },
       {
         "id": "status docs",
-        "note": "status docs were reconciled to 1694/27 in 29ca193, then to 1701/27 in cb1ef8a (README.md, STACK-BOUNDED.md, evaluation-plan.md, m1-status.md, m1/README.md, paper-outline.md, research/README.md); they do not yet reflect 1734/28 with H1Link; artifact/ and research reports (resources-instance, l3model, p03-intoyr, modelp, h1-link-2026-12-25.md) reflect the current 1734/28 state; hashed at snapshot."
+        "note": "status docs were reconciled to 1694/27 in 29ca193, then to 1701/27 in cb1ef8a (README.md, STACK-BOUNDED.md, evaluation-plan.md, m1-status.md, m1/README.md, paper-outline.md, research/README.md); they do not yet reflect 1735/28 with H1Link; artifact/ and research reports (resources-instance, l3model, p03-intoyr, modelp, h1-link-2026-12-25.md) reflect the current 1735/28 state; hashed at snapshot."
       }
     ],
     "residual_channels": [

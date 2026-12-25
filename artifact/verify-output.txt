@@ -1,8 +1,8 @@
-[PASS] library-static: 28 modules, 1734 declarations | Lib exports 27 modules; mismatches=none
+[PASS] library-static: 28 modules, 1735 declarations | Lib exports 27 modules; mismatches=none
 [PASS] library-hygiene: bad_bytes=0, forbidden=0, rattle_tree_identical=True | m1/rattle/logic/stack/src vs D:\rq1-work\rattle-src\rattle\logic\stack\src
 [PASS] budget-prototype-tests: 27/27 tests, exit 0 | python -m unittest discover -s tests (cwd prototype/budget)
 [PASS] cert-checker-prototype-tests: 79/79 tests, exit 0 | python -m unittest discover -s tests (cwd prototype/cert-checker)
-[PASS] manifest-generator: exit 0; modules_declared=27; log_used=False; source_scan_sum=1691 (heuristic; calibrated scan=1734) | stage label=M1-toy-L3 (stale 'M1-toy-L3' label from generator); stack_overflow=OPEN_PENDING_HAS_RES
+[PASS] manifest-generator: exit 0; modules_declared=27; log_used=False; source_scan_sum=1692 (heuristic; calibrated scan=1735) | stage label=M1-toy-L3 (stale 'M1-toy-L3' label from generator); stack_overflow=OPEN_PENDING_HAS_RES
 [PASS] eval-harness-dry-run: 125 rows (69 pass, 0 fail, 56 blocked) | staged from prototype/eval/eval + prototype/budget + prototype/cert-checker; results matches repo sample=True; manifest_verify=manifest OK: 125 rows (69 pass, 0 fail, 56 blocked); residual_channels=8; stack_overflow=OPEN_PENDING_HAS_RES
 [INFO] antt-check: NOT RUN by verify.py (antt never invoked) | manual wrapper: powershell -NoProfile -File D:\rq1-work\check-stack.ps1 -Tree D:\rq1-work\rattle-src\rattle
 [INFO] antt-binary: exists=True, sha256=6ad7d881ea40696f...
