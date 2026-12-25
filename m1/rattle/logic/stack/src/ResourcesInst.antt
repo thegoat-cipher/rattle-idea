@@ -6,7 +6,7 @@
 -- facts instantiated at it.
 
 mod ResourcesInst {𝓁} where
-from Prim.Native.Nat use zero, ℕ, ◌+◌, ◌≤◌, ◌-◌
+from Prim.Native.Nat use zero, ℕ, ◌+◌, ◌*◌, ◌≤◌, ◌<◌, ◌-◌
 from RattleAssertions.Assertion {𝓁} use Assertion, Resources, emp, upd, ◌∗◌, ◌⊢◌
 from RattleAssertions.Ghost {𝓁} use Table
 from RattleDenotation.Program use Program
@@ -14,9 +14,15 @@ from RattleLanguage.Syntax use FunctionId
 from RattleSep.Proofs.Model {𝓁} use build_model
 from RattleSep.Proofs.Wanted {𝓁} use Available, Wanted, a_table
 from RattleStack.Allow {𝓁} use Allow, Top, allow_spend, allow_split, allow_rejoin
-from RattleStack.ResJudge {𝓁} use CodeTable, Res, ResProof, d_ret
+from RattleStack.ResJudge {𝓁} use CodeTable, Res, ResProof, ResRow, d_ret
+from RattleLanguage.Value use Value
+from RattleLanguage.Syntax use u8
+from RattleIntegers.Integer use pos
+from std.List use List, [], ◌∷◌
 from RattleStack.StackMachine use ToyArgs
-from RattleStack.Toy {𝓁} use K_toy, codeP0, toy_w, P0, ret0, ret0v, HasRes
+from RattleStack.Toy {𝓁} use
+    K_toy, codeP0, codeP1, codeP2, codeP3, toy_w, P0, P1, P2, P3,
+    rowP0, rowP1, rowP2, rowP3, P2Args, ret0, ret0v, HasRes
 from RattleStack.ToyProgram {𝓁} use leafProgram
 from RattleStack.PortR {𝓁} use Keep_BR, PortNilArgs, leaf_keep_R, port_zero_w
 from RattleStack.HasRes {𝓁} use has_res_HasRes
@@ -72,6 +78,35 @@ res_ret_model = d_ret {g = 0} 0 ret0v
 
 abbrev pub P0_model : ResProof ⦃R = modelR⦄ modelT toy_w codeP0 K_toy ToyArgs 96
 P0_model = P0 ⦃R = modelR⦄ modelT 96 (omega)
+
+abbrev pub P1_model : (B : ℕ) → 112 ≤ B
+    → ResProof ⦃R = modelR⦄ modelT toy_w codeP1 K_toy ToyArgs B
+P1_model = P1 ⦃R = modelR⦄ modelT
+
+abbrev pub P2_model :
+    (x : ℕ) → x < 256 → (B : ℕ) → 64 + (x + 1) * 32 ≤ B
+    → ResProof ⦃R = modelR⦄ modelT toy_w codeP2 K_toy (P2Args ⦃R = modelR⦄ modelT x) B
+P2_model = P2 ⦃R = modelR⦄ modelT
+
+abbrev pub P3_model : (B : ℕ) → 104 ≤ B
+    → ResProof ⦃R = modelR⦄ modelT toy_w codeP3 K_toy ToyArgs B
+P3_model = P3 ⦃R = modelR⦄ modelT
+
+abbrev pub rowP0_model :
+    (args : List Value) → ResRow ⦃R = modelR⦄ modelT toy_w codeP0 0 args
+rowP0_model = rowP0 ⦃R = modelR⦄ modelT
+
+abbrev pub rowP1_model :
+    (args : List Value) → ResRow ⦃R = modelR⦄ modelT toy_w codeP1 0 args
+rowP1_model = rowP1 ⦃R = modelR⦄ modelT
+
+abbrev pub rowP2_model :
+    (x : ℕ) → ResRow ⦃R = modelR⦄ modelT toy_w codeP2 0 [ Value.int u8 (pos x) ]
+rowP2_model = rowP2 ⦃R = modelR⦄ modelT
+
+abbrev pub rowP3_model :
+    (args : List Value) → ResRow ⦃R = modelR⦄ modelT toy_w codeP3 0 args
+rowP3_model = rowP3 ⦃R = modelR⦄ modelT
 
 -- Ground allowance moves at the concrete table.
 abbrev pub allow_spend_96_32 :
