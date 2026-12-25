@@ -21,7 +21,7 @@ from RattleIntegers.Integer use pos
 from std.List use List, [], ◌∷◌
 from RattleStack.StackMachine use ToyArgs
 from RattleStack.Toy {𝓁} use
-    K_toy, codeP0, codeP1, codeP2, codeP3, toy_w, P0, P1, P2, P3,
+    K_toy, codeP0, codeP1, codeP2, codeP3, toy_w, P0, P1, P2, P3, P2_universal,
     rowP0, rowP1, rowP2, rowP3, P2Args, ret0, ret0v, HasRes
 from RattleStack.ToyProgram {𝓁} use leafProgram
 from RattleStack.PortR {𝓁} use Keep_BR, PortNilArgs, leaf_keep_R, port_zero_w
@@ -133,3 +133,8 @@ abbrev pub has_res_model :
     {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
     → HasRes ⦃R = modelR⦄ modelT p w code K_toy B
 has_res_model = has_res_HasRes ⦃R = modelR⦄ modelT
+
+-- Universal P2 at 8256 over the concrete model.
+abbrev pub P2_universal_model : (B : ℕ) → 8256 ≤ B
+    → ResProof ⦃R = modelR⦄ modelT toy_w codeP2 K_toy ToyArgs B
+P2_universal_model = P2_universal ⦃R = modelR⦄ modelT

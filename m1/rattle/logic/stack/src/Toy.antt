@@ -348,7 +348,7 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
       ]
     ]
 
-  abbrev P2_universal : (B : ℕ) → 8256 ≤ B
+  abbrev pub P2_universal : (B : ℕ) → 8256 ≤ B
       → ResProof T toy_w codeP2 K_toy ToyArgs B
   P2_universal B hB = record {
     entry_le = omega;
