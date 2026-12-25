@@ -1,0 +1,306 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- RQ1 M1: H1 semantic link between the concrete model's `Allow` ghost cells,
+-- the allowance moves (`allow_split`/`allow_rejoin`), and the stack credit.
+
+mod H1Link {𝓁} where
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌-◌
+from RattleAssertions.Assertion {𝓁} use Assertion, Resources, emp, upd, ◌∗◌, ◌⊢◌
+from RattleAssertions.Ghost {𝓁} use Table, each_below, variable, supply
+from RattleAssertions.Shares use whole, Share
+from RattleAssertions.Views use no_accesses
+from RattleDenotation.Operations use Call, Op
+from RattleMachine.Thread use Caller, Thread
+from RattleLanguage.Syntax use FunctionId
+from RattleLanguage.Value use Callee, Value
+from RattleSep.Proofs.Possible use Possible, still, updated
+from RattleSep.Ghost {𝓁} use next_name
+from RattleSep.State.Fresh {𝓁} use fresh
+from RattleSpecs.Proofs.SepAssertion {𝓁} use
+    along, second, first, mono, comm, assoc, assoc', add_emp, alone, itself,
+    update_beside, under, ◌⨾◌
+from RattleStack.Allow {𝓁} use Allow, Top, allow_spend, allow_split, allow_rejoin
+from RattleStack.ResourcesInst {𝓁} use model, modelR, modelT, allowModel
+from RattleStack.ResJudge {𝓁} use CodeTable, Res
+from RattleStack.StackMachine use
+    StackThread, ActiveFrame, StackState, live, halted, stack_fault
+from RattleStack.Toy {𝓁} use
+    ResCtx, rc_nil, rc_cons, LiveMatch, lm, MatchState
+from RattleTrees.Node use ◌⊕◌
+from RattleTrees.Tree use Tree
+from std.List use List
+from native.Bool use leb, leb-eq-true_iff
+from std.Bool use cond, true
+from std.Logic use Lift
+from std.Option use some, none, Option
+from std.Path use ap, fun_ext, refl, subst, sym, ◌≡◌
+
+mod _ ⦃R : Resources⦄ where
+  -- A plain (non-updating) allowance weakening, the ghost-cell deletion form of
+  -- `allow_spend`. The guard `w ≤ m` is consumed recursively.
+  pub drop_cells : (P : ℕ → Assertion) (m w : ℕ)
+      → w ≤ m
+      → each_below m P ⊢ each_below (m - w) P
+  drop_cells P m zero le =
+    along (λ x. each_below x P) (omega)
+  drop_cells P zero (suc w) le = absurd (omega le)
+  drop_cells P (suc m) (suc w) le =
+    second (P m) ⨾ drop_cells P m w (omega le)
+      ⨾ along (λ x. each_below x P) (omega)
+
+  abbrev pub allow_drop : (T : Table ℕ) {m w : ℕ}
+      → w ≤ m
+      → Allow T m ⊢ Allow T (m - w)
+  allow_drop T {m} {w} le =
+    let P : ℕ → Assertion = λ i. variable T i whole zero in
+    drop_cells P m w le
+
+  -- `fresh` and `supply 0` are the same table assertion.
+  pub fresh_supply_zero : {X : Type 0} (T : Table X) (blank : X)
+      → fresh T blank ≡ supply T blank zero
+  unfolding supply
+  fresh_supply_zero {X = X} T blank =
+    let x : Option (Share × X) = some (whole, blank) in
+    let piece : (i j k : ℕ)
+        → x ≡ cond (leb zero i) x none =
+        λ i _ _. let e : true ≡ leb zero i = sym ((leb-eq-true_iff zero i).1 (omega)) in
+                 subst (λ b. x ≡ cond b x none) e refl in
+    ap T.owns (fun_ext λ i. fun_ext λ j. fun_ext λ k. piece i j k)
+
+  -- `supply zero 0` splits into the first `n` allowance cells and the remaining supply.
+  pub split_supply : (T : Table ℕ) (n : ℕ)
+      → supply T zero zero ⊢ Allow T n ∗ supply T zero n
+  split_supply T zero = add_emp
+  split_supply T (suc n) =
+    split_supply T n
+      ⨾ mono itself (next_name T zero n)
+      ⨾ assoc' (Allow T n) (variable T n whole zero) (supply T zero (suc n))
+      ⨾ mono (comm (Allow T n) (variable T n whole zero)) itself
+
+  pub split_fresh : (T : Table ℕ) (n : ℕ)
+      → fresh T zero ⊢ Allow T n ∗ supply T zero n
+  split_fresh T n =
+    subst (λ P. P ⊢ Allow T n ∗ supply T zero n)
+      (sym (fresh_supply_zero T zero)) (split_supply T n)
+
+-- ---- Saved top slices carried by a match context (generic R and table T).
+
+mod _ ⦃R : Resources⦄ (T : Table ℕ) where
+  pub Saved :
+      {w : FunctionId → ℕ} → {code : CodeTable} → {n : ℕ}
+      → {callers : List Caller} → {frames : List ActiveFrame}
+      → ResCtx T w code n callers frames
+      → Assertion
+  Saved (rc_nil {n = n}) = emp
+  Saved {w = w} (rc_cons {n = n} {n' = n'} {callee = callee} _ _ _ _ rest) =
+    ◌∗◌ (Top T n' (w callee.id)) (Saved rest)
+
+  pub CtxPossible :
+      {w : FunctionId → ℕ} → {code : CodeTable} → {n : ℕ}
+      → {callers : List Caller} → {frames : List ActiveFrame}
+      → ResCtx T w code n callers frames
+      → Type (𝓁 + 1)
+  CtxPossible {n = n} ctx = Possible (◌∗◌ (Allow T n) (Saved ctx))
+
+  pub CtxPossible_allow :
+      {w : FunctionId → ℕ} → {code : CodeTable} → {n : ℕ}
+      → {callers : List Caller} → {frames : List ActiveFrame}
+      → (ctx : ResCtx T w code n callers frames)
+      → CtxPossible ctx → Possible (Allow T n)
+  unfolding Saved CtxPossible
+  CtxPossible_allow ctx hp = still (first (Saved ctx)) hp
+
+  pub AllowPossible_drop : {m w : ℕ} → (le : w ≤ m)
+      → Possible (Allow T m) → Possible (Allow T (m - w))
+  AllowPossible_drop {m = m} {w = w} le hp =
+    still (allow_drop T {m = m} {w = w} le) hp
+
+  pub CtxPossible_nil :
+      {w : FunctionId → ℕ} → {code : CodeTable} → {B : ℕ}
+      → Possible (Allow T B)
+      → CtxPossible {w = w} {code = code} {n = B} (rc_nil {n = B})
+  unfolding Saved CtxPossible
+  CtxPossible_nil {w = w} {code = code} {B = B} hp =
+    still (alone {P = Allow T B}) hp
+
+  abbrev pub LivePossible :
+      (w : FunctionId → ℕ) → (code : CodeTable) → (B : ℕ)
+      → {th : Thread} → {frames : List ActiveFrame} → {used : ℕ}
+      → LiveMatch T w code B th frames used → Type (𝓁 + 1)
+  LivePossible w code B (lm _ _ ctx _) = CtxPossible ctx
+
+  pub LivePossible_sound :
+      {w : FunctionId → ℕ} → {code : CodeTable} → {B : ℕ}
+      → {th : Thread} → {frames : List ActiveFrame} → {used : ℕ}
+      → (lm : LiveMatch T w code B th frames used)
+      → LivePossible w code B lm
+      → (n : ℕ) × (used + n ≡ B) × Possible (Allow T n)
+  LivePossible_sound (lm {n = n} _ _ ctx credit) h =
+    (n, credit, CtxPossible_allow ctx h)
+
+  abbrev pub MatchPossible :
+      (w : FunctionId → ℕ) → (code : CodeTable) → (B : ℕ)
+      → (s : StackState) → MatchState T w code B s → Type (𝓁 + 1)
+  MatchPossible w code B (live st world) ms = LivePossible w code B ms
+  MatchPossible w code B (halted o tr) ms = Lift {0, 𝓁 + 1} (Unit {0})
+  MatchPossible w code B (stack_fault st) ms = Lift {0, 𝓁 + 1} (Unit {0})
+
+  pub CtxPossible_call :
+      {w : FunctionId → ℕ} → {code : CodeTable} → {n n' : ℕ}
+      → {callers : List Caller} → {frames : List ActiveFrame}
+      → {g0 : FunctionId} → {callee : Callee}
+      → {next : Value → Tree (Op ⊕ Call) Value}
+      → (then_ok : (v : Value) → Res T w code g0 n (next v))
+      → (hn : n' + w callee.id ≡ n)
+      → (split : Allow T n ⊢ upd (◌∗◌ (Allow T n') (Top T n' (w callee.id))))
+      → (rejoin : ◌∗◌ (Allow T n') (Top T n' (w callee.id)) ⊢ Allow T n)
+      → (rest : ResCtx T w code n callers frames)
+      → CtxPossible rest
+      → CtxPossible (rc_cons {callee = callee} then_ok hn split rejoin rest)
+  unfolding Saved CtxPossible
+  CtxPossible_call {w = w} {n = n} {n' = n'} {callee = callee} then_ok hn split rejoin rest hp =
+    let F : Assertion = Saved rest in
+    let e : ◌∗◌ (Allow T n) F
+          ⊢ upd (◌∗◌ (Allow T n')
+              (Saved (rc_cons {callee = callee} then_ok hn split rejoin rest))) =
+      ◌⨾◌ (mono split itself)
+        (◌⨾◌ (update_beside (◌∗◌ (Allow T n') (Top T n' (w callee.id))) F)
+          (under (assoc (Allow T n') (Top T n' (w callee.id)) F))) in
+    updated (◌∗◌ (Allow T n')
+        (Saved (rc_cons {callee = callee} then_ok hn split rejoin rest))) (still e hp)
+
+  pub CtxPossible_return :
+      {w : FunctionId → ℕ} → {code : CodeTable} → {n n' : ℕ}
+      → {callers : List Caller} → {frames : List ActiveFrame}
+      → {g0 : FunctionId} → {callee : Callee}
+      → {next : Value → Tree (Op ⊕ Call) Value}
+      → (then_ok : (v : Value) → Res T w code g0 n (next v))
+      → (hn : n' + w callee.id ≡ n)
+      → (split : Allow T n ⊢ upd (◌∗◌ (Allow T n') (Top T n' (w callee.id))))
+      → (rejoin : ◌∗◌ (Allow T n') (Top T n' (w callee.id)) ⊢ Allow T n)
+      → (rest : ResCtx T w code n callers frames)
+      → CtxPossible (rc_cons {callee = callee} then_ok hn split rejoin rest)
+      → CtxPossible rest
+  unfolding Saved CtxPossible
+  CtxPossible_return {w = w} {n = n} {n' = n'} {callee = callee} then_ok hn split rejoin rest hp =
+    let F : Assertion = Saved rest in
+    let e : ◌∗◌ (Allow T n')
+          (Saved (rc_cons {callee = callee} then_ok hn split rejoin rest))
+          ⊢ ◌∗◌ (Allow T n) F =
+      ◌⨾◌ (assoc' (Allow T n') (Top T n' (w callee.id)) F)
+        (mono rejoin itself) in
+    still e hp
+
+-- ---- Semantic predicates on the concrete model carrier.
+
+abbrev pub AllowHolds : (n : ℕ) → (g : modelR.Carrier) → Type (𝓁 + 1)
+AllowHolds n g = ((allowModel n).at_view no_accesses).holds g
+
+abbrev pub AllowPossible : (n : ℕ) → Type (𝓁 + 1)
+AllowPossible n = Possible ⦃R = modelR⦄ (allowModel n)
+
+abbrev pub AllowCredit : (g : modelR.Carrier) → (B : ℕ) → (used : ℕ) → (n : ℕ) → Type (𝓁 + 1)
+AllowCredit g B used n = (used + n ≡ B) × AllowHolds n g
+
+abbrev pub AllowSound : (g : modelR.Carrier) → (B : ℕ) → (st : StackThread) → Type (𝓁 + 1)
+AllowSound g B st = (n : ℕ) × AllowCredit g B st.used n
+
+-- ---- The model's initial fresh table supplies an allowance for every n.
+
+abbrev pub model_fresh_possible : Possible ⦃R = modelR⦄ (fresh ⦃R = modelR⦄ modelT zero)
+model_fresh_possible =
+  still ⦃R = modelR⦄ (first ⦃R = modelR⦄ (model.1.1.unused zero)) model.1.2
+
+abbrev pub allow_possible : (n : ℕ) → AllowPossible n
+allow_possible n =
+  still ⦃R = modelR⦄
+    (◌⨾◌ ⦃R = modelR⦄ (split_fresh ⦃R = modelR⦄ modelT n)
+      (first ⦃R = modelR⦄ (supply ⦃R = modelR⦄ modelT zero n)))
+    model_fresh_possible
+
+-- ---- Semantic allowance moves at the concrete model.
+
+abbrev pub AllowHolds_drop : {m w : ℕ} → (le : w ≤ m) → (g : modelR.Carrier)
+    → AllowHolds m g → AllowHolds (m - w) g
+AllowHolds_drop {m = m} {w = w} le g h =
+  ((allow_drop ⦃R = modelR⦄ modelT {m = m} {w = w} le).at_view no_accesses).apply g h
+
+abbrev pub AllowHolds_rejoin : {k w : ℕ} → (g : modelR.Carrier)
+    → ((◌∗◌ ⦃R = modelR⦄ (allowModel k)
+        (Top ⦃R = modelR⦄ modelT k w)).at_view no_accesses).holds g
+    → AllowHolds (k + w) g
+AllowHolds_rejoin {k = k} {w = w} g h =
+  ((allow_rejoin ⦃R = modelR⦄ modelT {k = k} {w = w}).at_view no_accesses).apply g h
+
+abbrev pub AllowHolds_split_upd : {m w : ℕ} → (le : w ≤ m) → (g : modelR.Carrier)
+    → AllowHolds m g
+    → ((upd ⦃R = modelR⦄ (◌∗◌ ⦃R = modelR⦄ (allowModel (m - w))
+        (Top ⦃R = modelR⦄ modelT (m - w) w))).at_view no_accesses).holds g
+AllowHolds_split_upd {m = m} {w = w} le g h =
+  ((allow_split ⦃R = modelR⦄ modelT {m = m} {w = w} le).at_view no_accesses).apply g h
+
+abbrev pub AllowHolds_spend_upd : {m w : ℕ} → (le : w ≤ m) → (g : modelR.Carrier)
+    → AllowHolds m g
+    → ((upd ⦃R = modelR⦄ (allowModel (m - w))).at_view no_accesses).holds g
+AllowHolds_spend_upd {m = m} {w = w} le g h =
+  ((allow_spend ⦃R = modelR⦄ modelT {m = m} {w = w} le).at_view no_accesses).apply g h
+
+-- ---- Credit arithmetic at calls.
+
+abbrev pub AllowCredit_calls : {g : modelR.Carrier} → {B used n w : ℕ}
+    → (credit : used + n ≡ B) → (guard : used + w ≤ B) → (h : AllowHolds n g)
+    → AllowCredit g B (used + w) (n - w)
+AllowCredit_calls {g = g} credit guard h =
+  (omega (credit, guard), AllowHolds_drop (omega (credit, guard)) g h)
+
+abbrev pub AllowSound_zero : {g : modelR.Carrier} → {B : ℕ} → {st : StackThread}
+    → (hused : st.used ≡ zero) → (h : AllowHolds B g)
+    → AllowSound g B st
+AllowSound_zero {g = g} {B = B} hused h =
+  (B, (subst (λ u. u + B ≡ B) (sym hused) (omega), h))
+
+-- ---- Possibility-level allowance soundness with stack credit.
+
+abbrev pub AllowSoundSt : (B : ℕ) → (st : StackThread) → Type (𝓁 + 1)
+AllowSoundSt B st = (n : ℕ) × (st.used + n ≡ B) × AllowPossible n
+
+abbrev pub model_live_sound :
+    {w : FunctionId → ℕ} → {code : CodeTable} → {B : ℕ}
+    → {th : Thread} → {frames : List ActiveFrame} → {used : ℕ}
+    → (m : LiveMatch ⦃R = modelR⦄ modelT w code B th frames used)
+    → LivePossible ⦃R = modelR⦄ modelT w code B m
+    → AllowSoundSt B (record { thread = th; frames = frames; used = used })
+model_live_sound m hp =
+  LivePossible_sound ⦃R = modelR⦄ modelT m hp
+
+abbrev pub AllowPossible_drop_model :
+    {m w : ℕ} → (le : w ≤ m)
+    → AllowPossible m → AllowPossible (m - w)
+AllowPossible_drop_model {m = m} {w = w} le hp =
+  AllowPossible_drop ⦃R = modelR⦄ modelT {m = m} {w = w} le hp
+
+abbrev pub model_ctx_nil :
+    {w : FunctionId → ℕ} → {code : CodeTable} → (B : ℕ)
+    → CtxPossible ⦃R = modelR⦄ modelT {w = w} {code = code} {n = B}
+        (rc_nil {n = B})
+model_ctx_nil {w = w} {code = code} B =
+  CtxPossible_nil ⦃R = modelR⦄ modelT {w = w} {code = code} {B = B}
+    (allow_possible B)
+
+abbrev pub AllowSoundSt_zero : {B : ℕ} → {st : StackThread}
+    → (hused : st.used ≡ zero) → AllowSoundSt B st
+AllowSoundSt_zero {B = B} hused =
+  (B, subst (λ u. u + B ≡ B) (sym hused) (omega), allow_possible B)
+
+abbrev pub AllowSoundSt_calls : {B : ℕ} → {st : StackThread} → {w : ℕ}
+    → (guard : st.used + w ≤ B)
+    → AllowSoundSt B st
+    → AllowSoundSt B
+        (record { thread = st.thread; frames = st.frames; used = st.used + w })
+AllowSoundSt_calls {B = B} {st = st} {w = w} guard h =
+  let (n, credit, hp) = h in
+  (n - w, omega (credit, guard),
+    AllowPossible_drop_model (omega (credit, guard)) hp)
+
+
