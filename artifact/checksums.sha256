@@ -4,11 +4,12 @@
 dc90730a11a84fd9ca37ca170950d91fdf4b5ef1c154ff00f34dd305c51ed9bc  evaluation-plan.md
 c37d59b4b29cbcfc9a84a157dd03db3ccf559538ade6c548f19dfe3aa19dd992  first-actions.md
 3941f2f632a3dbf83685a26502e131c2607c746f50b5b134c0f0765c49e49e79  m1-killgate.md
-032269b4d31a327995e365700efc7a6f130534799deb4aa453f0577d761ddde8  m1-status.md
+912bc9ce255ee664b2e882356ea5a88800ee8ac76b2e8dcfc6dd726cddc318ec  m1-status.md
 d25005169ac82553da0c9ff4a66b2d5f687ba79c4d4d84e2d5c5f5dc7c6f7827  m1/rattle/logic/stack/antt-project.json
 3520228b9de7f70f19b5a9799050235afc527f95670f0d63f8c4288df6bd9b8b  m1/rattle/logic/stack/src/Allow.antt
 64d313f1b6d0798b6f195f7e6209bf2be496c2b5d7dd52c6a0ebb29898faf18b  m1/rattle/logic/stack/src/Check.antt
 93a537abc8bef76987c3e98fa9901caf6ed82abb3d72157cba14e49abc7a6afc  m1/rattle/logic/stack/src/ConcreteT1.antt
+c77a45a603e76ec672b6e95a8ee6ac2bbb3c3ebb91c08a611a03de481823bd61  m1/rattle/logic/stack/src/H1Link.antt
 0263315915df53b301ddf24b800263c6ae97b996f3db8ab8f2e044a68df2f21f  m1/rattle/logic/stack/src/HasRes.antt
 5f263e301accbaf7b8182c1e42ff1d7733f1acc391e0fdd26505b2e6563b87eb  m1/rattle/logic/stack/src/InToyFix.antt
 bebfabdc324e290816bb8fee5e72b3406d319bc6b04aeff91e65d81309cc683e  m1/rattle/logic/stack/src/KeepBE.antt
@@ -17,7 +18,7 @@ b8a4f0bf68e67965acb20ba902162508f42b6aea38320e92e5ec7275ac0149ca  m1/rattle/logi
 dee4de0b4e1ef6ff7ac022648cd28f05d5be283eac720933ee5f27665bae321b  m1/rattle/logic/stack/src/L3.antt
 104177e717184cc7fa5ea1de35936fba0ebebd6b0a2baead1a6a7e3c26689ca7  m1/rattle/logic/stack/src/L3Closure.antt
 b4a547cfbc9d03c906b9066102d7bc5e8323c52c2b54fb415770660100b0a575  m1/rattle/logic/stack/src/LeafClose.antt
-8b3d078844baed5368551137972d2cbeaa1d4bce3daef1eb928ae8e6e21c14c8  m1/rattle/logic/stack/src/Lib.antt
+4b5c8f484b027d063b3213f449e99f53371ebac9f0d7ee2e1212f63165de05b1  m1/rattle/logic/stack/src/Lib.antt
 8abdeea451ccad8d9cb1659adc00067e41935d573d9540df9a8c88af4b60cfc4  m1/rattle/logic/stack/src/P03Concrete.antt
 89c48623fc9df73a888157a66c3009ae5b20fe814e428453cedef82af577a839  m1/rattle/logic/stack/src/PortR.antt
 11f1fcddfa776c55589b3438dfc7eb49441ba09e5157353c8d9dc9744022e569  m1/rattle/logic/stack/src/PortR2.antt
@@ -109,6 +110,7 @@ a73024a295181e4ce22a2f13aa3013b9f9bac2307ce319ed8a98ce4b63580bd9  research/docs-
 c9cdae6f7e0bb6a8ebfd6909e659446461a1d26b3fa59631ea32df58b95ed277  research/eval-harness-2026-12-24.md
 6805ac5a8cb934296e7469fe72688e320ce9dd5f5cc293644e72b52027c26240  research/evaluation-expansion-2026-12-22.md
 8180bfec5443b192ca86c8c1c9d24a6ebaba348313a5c6abbf81e95994916507  research/final-audit-2026-12-25.md
+a0c2487a0cf6b7c03b0d7454df5b5d2d0fa0fecc3c3dd405a715f06d23c93b39  research/h1-link-2026-12-25.md
 9903ed5f345e07d7961a72560759001d2ec9f129b2a870dd958fc0008836d44d  research/hasres-2026-12-24.md
 08ea80ac2188a57a597d3e325466e000fa6c36750761ad6540c60a53c9e27a44  research/intoy-fix-2026-12-24.md
 cd7bce8c4876a48ea11ed5845b6885c41213676d476c2fa678636a9aadf45228  research/keepbe-2026-12-24.md
