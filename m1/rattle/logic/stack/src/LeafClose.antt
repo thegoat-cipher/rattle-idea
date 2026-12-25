@@ -1,0 +1,931 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- RQ1 M1: closing the concrete leaf theorem.  This module proves the leaf
+-- `NoResidualAbort`, the exact obstruction to the two universal executable
+-- fields, and supplies a concrete MIR run / fairness / replay instance at the
+-- leaf program.
+
+mod LeafClose where
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌<◌, ◌-◌
+from Prim.Native.String use String
+from RattleAssertions.Assertion {0} use Resources
+from RattleAssertions.Ghost {0} use Table
+from RattleDenotation.Operations use
+    Builtin, BuiltinAnswer, Call, Invocation, Op, Request, RequestAnswer, Room, abort, call,
+    end_of_scope, for_frame, for_scope, for_tables, on_memory, on_world, plain, reserve, spawn,
+    system_call
+from RattleDenotation.Platform use Event
+from RattleDenotation.Program use Program, enter
+from RattleGuarantees.Guarantee use Claim, MayEndAs, Assumptions, usual_assumptions, main_call,
+    may_block
+from RattleIntegers.Integer use ℤ
+from RattleLanguage.Options use all, any, bind
+from RattleLanguage.Syntax use
+    AbortKind, FunctionId, Ty, heap_overflow, stack_overflow, table_overflow, type_overflow, u8,
+    user_abort
+from RattleLanguage.Types use Concrete, scalar
+from RattleLanguage.Value use Value
+from RattleMachine.Fairness use
+    IsFair, MayHang, Run, access_count, in_calls, is_runnable, missed_writes, mover
+from RattleMachine.History use Message, empty_history
+from RattleMachine.Machine use
+    MayEnd, Outcome, State, Step, StepBy, Steps, Starts, aborted, ending, faulted, halted,
+    is_asleep, returned, running, start, stopped, runs_out
+from RattleMachine.Statics use Placement, initial_memory
+from RattleMachine.Thread use Caller, Computation, Thread, ThreadStep, at_node, new_thread
+from RattleMachine.World use Sleeper, World
+from RattleMemory.Memory use Memory, ThreadId
+from RattleMemory.Result use Result, done, impossible, undefined
+from RattleMemory.ThreadLocals use cleanup
+from RattleStack.ConcreteT1 use
+    leafExec, leafErun, leafFairNonKilled, leafHandshakeOk, leafInToyC, leafInput, leafRequires,
+    leafResProofNil, leafRunOf, leafRuns, leafSequential, leafSide, leafStarts, leafTableAgree,
+    leafTotal, leafWitness
+from RattleStack.InToyFix {0} use leaf_enter_nil
+from RattleStack.L2SimInhabit {0} use inv0, st0, worldEmpty
+from RattleStack.L3 use
+    AbortEnds, Admits, EnvLedger, Exec, FairNonKilled, Handshake_code, Handshake_ok, Input,
+    IsBuiltFrom_φ, NoResidualAbort, PreambleInstr, Requires, RunOf, SequentialSubset, Side,
+    TableAgree, p_claim_stack
+from RattleStack.PortR {0} use PortNilArgs, leafInvR, leafRequiresR, port_leafBody
+from RattleStack.PortR2 use
+    ConclL3R, replay_has_res_fair_R, runOfR, theorem1_leaf_toy_R_core
+from RattleStack.Replay use
+    FairMIR, IsPauseStep, MIRRun, NotStackExhaustStep, RunBE, Runs_BE, state_live
+from RattleStack.ResJudge {0} use CodeTable, ResProof
+from RattleStack.StackMachine use Starts_B, live, no_none_some, node_shape, thread_shape
+from RattleStack.Theorem1 {0} use ExecRun
+from RattleStack.Theorem1Closed {0} use
+    EndsAsK_E, EndsTotalE, NoStackAbortBE, NoStackFaultBE
+from RattleStack.Toy {0} use
+    K_toy, callee_of, frame, ret0, ret0v, toy_w, u8c
+from RattleStack.ToyProgram {0} use
+    leafDecls, leafFunction, leafProgram, leafProgram_functions_zero
+from RattleTrees.Node use Choice, Node, choose, fault, op, ret, ◌⊕◌
+from RattleTrees.Proofs.Tree use root-node
+from RattleTrees.Tree use Tree, pure, root
+from native.Bool use eqb, leb
+from native.List use get_elem?, length, set
+from std.Bool use Bool, cond, false, not, true, ◌&&◌
+from std.List use List, [], ◌∷◌
+from std.Logic use Lift, inl, inr, ◌⊎◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, sym, ◌≡◌, ◌∙◌
+
+-- ---- Small local inversion/tag helpers.
+
+abbrev lcBoolTag : Bool → ℕ
+lcBoolTag false = zero
+lcBoolTag true = suc zero
+
+abbrev lcAbortTag : AbortKind → ℕ
+lcAbortTag user_abort = zero
+lcAbortTag stack_overflow = suc zero
+lcAbortTag heap_overflow = suc (suc zero)
+lcAbortTag type_overflow = suc (suc (suc zero))
+lcAbortTag table_overflow = suc (suc (suc (suc zero)))
+
+abbrev lcBuiltinTag : Builtin → ℕ
+lcBuiltinTag (abort k) = zero
+lcBuiltinTag (on_world r) = suc zero
+lcBuiltinTag (reserve r) = suc (suc zero)
+lcBuiltinTag (spawn inv size) = suc (suc (suc zero))
+lcBuiltinTag (system_call name ops) = suc (suc (suc (suc zero)))
+
+abbrev lcNodeBuiltin : Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value) → Builtin
+lcNodeBuiltin (op (inl b) next) = b
+lcNodeBuiltin _ = reserve for_frame
+
+abbrev lcThreadBuiltin : Thread → Builtin
+lcThreadBuiltin (at_node (op (inl b) next) callers) = b
+lcThreadBuiltin _ = reserve for_frame
+
+abbrev lcThreadCallers : Thread → List Caller
+lcThreadCallers (at_node node callers) = callers
+
+abbrev lcSomeIs : {A : Type 0} → A → Option A → Type 0
+lcSomeIs x (some y) = x ≡ y
+lcSomeIs x none = ⊥
+
+abbrev lcSomeInj : {A : Type 0} {x y : A} → some x ≡ some y → x ≡ y
+lcSomeInj {x = x} p = subst (lcSomeIs x) p refl
+
+abbrev lcSingleGet : {A : Type 0} (x y : A) (me : ℕ)
+    → get_elem? [ x ] me ≡ some y → (me ≡ zero) × (x ≡ y)
+lcSingleGet x y zero h = (refl, lcSomeInj h)
+lcSingleGet x y (suc k) h = absurd (no_none_some h)
+
+abbrev lcSetSingleEq : {A : Type 0} (x new : A) (threads : List A) (me : ℕ)
+    → [ x ] ≡ threads → me ≡ zero → set threads me new ≡ [ new ]
+lcSetSingleEq x new threads me hts hme =
+  ap (λ k. set threads k new) hme ∙ ap (λ ts. set ts zero new) (sym hts)
+
+abbrev lcIsAsleepNil : (world : World) (id : ThreadId)
+    → world.sleepers ≡ [] → is_asleep world id ≡ false
+lcIsAsleepNil world id h =
+  ap (λ xs. any (λ (it : Sleeper). eqb it.thread id) xs) h
+
+abbrev lcRunningSetSingle :
+    {th after : Thread} {threads : List Thread} {me : ℕ} {world : World}
+    → [ th ] ≡ threads → me ≡ zero
+    → running (set threads me after) world ≡ running [ after ] world
+lcRunningSetSingle {th = th} {after = after} {threads = threads} {me = me} {world = world}
+    hts hme =
+  ap (λ ts. running ts world) (lcSetSingleEq th after threads me hts hme)
+
+-- ---- Canonical reachable leaf states and their thread shapes.
+
+abbrev lcStartThread : Thread
+lcStartThread = new_thread (main_call zero)
+
+abbrev lcThread1 : Thread
+lcThread1 = at_node (op (inl (reserve for_frame)) (λ _. ret0)) (pure ∷ [])
+
+abbrev lcThread2 : Thread
+lcThread2 = at_node (ret ret0v) (pure ∷ [])
+
+abbrev lcThread3 : Thread
+lcThread3 = at_node (ret ret0v) []
+
+abbrev lcS0 : State
+lcS0 = running [ lcStartThread ] worldEmpty
+
+abbrev lcS1 : State
+lcS1 = running [ lcThread1 ] worldEmpty
+
+abbrev lcS2 : State
+lcS2 = running [ lcThread2 ] worldEmpty
+
+abbrev lcS3 : State
+lcS3 = running [ lcThread3 ] worldEmpty
+
+abbrev lcS4 : State
+lcS4 = halted (returned ret0v) []
+
+abbrev lcS5 : State
+lcS5 = halted (aborted stack_overflow) []
+
+-- The finite reachability predicate: every state reachable from the leaf entry
+-- is one of these six.  `lcS5` is the allowed stack overflow at the frame node.
+pub data LcReach : State → Type 0 where
+  lr0 : LcReach lcS0
+  lr1 : LcReach lcS1
+  lr2 : LcReach lcS2
+  lr3 : LcReach lcS3
+  lr4 : LcReach lcS4
+  lr5 : LcReach lcS5
+
+-- ---- Definitional reductions and equality inversions for the concrete shapes.
+
+abbrev lcRootEnter :
+    root (enter leafProgram (main_call zero)) ≡ op (inl (reserve for_frame)) (λ _. ret0)
+lcRootEnter =
+  ap root (leaf_enter_nil zero (inl refl))
+    ∙ root-node (op (inl (reserve for_frame)) (λ _. ret0))
+
+abbrev lcRetRoot : root ret0 ≡ ret ret0v
+lcRetRoot = root-node (ret ret0v)
+
+abbrev lcPureRoot : root {E = Op ⊕ Call} (pure ret0v) ≡ ret ret0v
+lcPureRoot = root-node (ret ret0v)
+
+abbrev lcNewIs : (invr : Invocation) (nextr : Caller) (csr : List Caller) → Thread → Type 0
+lcNewIs invr nextr csr (at_node (op (inr inv) next) cs) =
+    (inv ≡ invr) × (next ≡ nextr) × (cs ≡ csr)
+lcNewIs invr nextr csr _ = ⊥
+
+abbrev lcEqNewCalls : {inv : Invocation} {next : Caller} {cs : List Caller}
+    → lcStartThread ≡ at_node (op (inr inv) next) cs
+    → (inv ≡ main_call zero) × (next ≡ pure) × (cs ≡ [])
+lcEqNewCalls {inv = inv} {next = next} {cs = cs} p =
+  subst (lcNewIs (main_call zero) pure []) p (refl, refl, refl)
+
+abbrev lcReserveIs : (next0 : Unit {0} → Computation) (cs0 : List Caller) → Thread → Type 0
+lcReserveIs next0 cs0 (at_node (op (inl (reserve r)) next) cs) =
+    (next tt ≡ next0 tt) × (cs ≡ cs0)
+lcReserveIs next0 cs0 _ = ⊥
+
+abbrev lcEqReserve : {room : Room} {next : Unit {0} → Computation} {cs : List Caller}
+    → lcThread1 ≡ at_node (op (inl (reserve room)) next) cs
+    → (next tt ≡ ret0) × (cs ≡ pure ∷ [])
+lcEqReserve {room = room} {next = next} {cs = cs} p =
+  subst (lcReserveIs (λ _. ret0) (pure ∷ [])) p (refl, refl)
+
+abbrev lcReturnsIs : (caller0 : Caller) (cs0 : List Caller) → Thread → Type 0
+lcReturnsIs caller0 cs0 (at_node (ret v) (caller ∷ cs)) =
+    (v ≡ ret0v) × (caller ≡ caller0) × (cs ≡ cs0)
+lcReturnsIs caller0 cs0 _ = ⊥
+
+abbrev lcEqReturns : {v : Value} {caller : Caller} {cs : List Caller}
+    → lcThread2 ≡ at_node (ret v) (caller ∷ cs)
+    → (v ≡ ret0v) × (caller ≡ pure) × (cs ≡ [])
+lcEqReturns {v = v} {caller = caller} {cs = cs} p =
+  subst (lcReturnsIs pure []) p (refl, refl, refl)
+
+abbrev lcRet3Is : Thread → Type 0
+lcRet3Is (at_node (ret v) []) = v ≡ ret0v
+lcRet3Is _ = ⊥
+
+abbrev lcEqRet3 : {v : Value}
+    → lcThread3 ≡ at_node (ret v) []
+    → v ≡ ret0v
+lcEqRet3 {v = v} p = subst lcRet3Is p refl
+
+-- ---- One-step preservation of the finite reachability set.
+
+abbrev lcStepReach : {a b : State} → LcReach a → Step leafProgram a b → LcReach b
+
+-- lr0: initial thread (a call node).
+
+lcStepReach lr0 (Step.pauses state) = lr0
+
+lcStepReach lr0 (Step.wakes_up threads world id asleep) =
+  let hfalse : is_asleep worldEmpty id ≡ false =
+    lcIsAsleepNil worldEmpty id refl in
+  absurd (omega (ap lcBoolTag (hfalse ∙ asleep)))
+
+lcStepReach lr0 (Step.schedules threads world me thread slot awake
+    (StepBy.moves (ThreadStep.calls inv next callers))) =
+  let got = lcSingleGet lcStartThread thread me slot in
+  let hme : me ≡ zero = got.0 in
+  let hcalls = lcEqNewCalls got.1 in
+  let hInv : inv ≡ main_call zero = hcalls.0 in
+  let hNext : next ≡ pure = hcalls.1 in
+  let hCallers : callers ≡ [] = hcalls.2 in
+  let h1 : at_node (root (enter leafProgram inv)) (next ∷ callers)
+      ≡ at_node (root (enter leafProgram (main_call zero))) (next ∷ callers) =
+    ap (λ i. at_node (root (enter leafProgram i)) (next ∷ callers)) hInv in
+  let h2 : at_node (root (enter leafProgram (main_call zero))) (next ∷ callers)
+      ≡ at_node (root (enter leafProgram (main_call zero))) (pure ∷ callers) =
+    ap (λ c. at_node (root (enter leafProgram (main_call zero))) (c ∷ callers)) hNext in
+  let h3 : at_node (root (enter leafProgram (main_call zero))) (pure ∷ callers)
+      ≡ at_node (root (enter leafProgram (main_call zero))) (pure ∷ []) =
+    ap (λ cs. at_node (root (enter leafProgram (main_call zero))) (pure ∷ cs)) hCallers in
+  let h4 : at_node (root (enter leafProgram (main_call zero))) (pure ∷ [])
+      ≡ lcThread1 =
+    ap (λ nd. at_node nd (pure ∷ [])) lcRootEnter in
+  let hAfter : at_node (root (enter leafProgram inv)) (next ∷ callers) ≡ lcThread1 =
+    h1 ∙ h2 ∙ h3 ∙ h4 in
+  let hSet : running (set [ lcStartThread ] me
+        (at_node (root (enter leafProgram inv)) (next ∷ callers))) worldEmpty
+      ≡ running [ at_node (root (enter leafProgram inv)) (next ∷ callers) ] worldEmpty =
+    lcRunningSetSingle {th = lcStartThread} {me = me} refl hme in
+  let hRun : running [ at_node (root (enter leafProgram inv)) (next ∷ callers) ] worldEmpty
+      ≡ lcS1 =
+    ap (λ th. running [ th ] worldEmpty) hAfter in
+  subst (λ st. LcReach st) (sym (hSet ∙ hRun)) lr1
+
+lcStepReach lr0 (Step.schedules threads world me thread slot awake
+    (StepBy.moves (ThreadStep.chooses arity next callers choice))) =
+  let got = lcSingleGet lcStartThread thread me slot in
+  absurd (omega (ap thread_shape got.1))
+
+lcStepReach lr0 (Step.schedules threads world me thread slot awake
+    (StepBy.moves (ThreadStep.reserves room next callers))) =
+  let got = lcSingleGet lcStartThread thread me slot in
+  absurd (omega (ap thread_shape got.1))
+
+lcStepReach lr0 (Step.schedules threads world me thread slot awake
+    (StepBy.moves (ThreadStep.returns value caller callers))) =
+  let got = lcSingleGet lcStartThread thread me slot in
+  absurd (omega (ap thread_shape got.1))
+
+lcStepReach lr0 (Step.schedules threads world me thread slot awake
+    (StepBy.halts haltThread outcome h)) =
+  let got = lcSingleGet lcStartThread haltThread me slot in
+  let h' : ending me lcStartThread ≡ some outcome =
+    subst (λ t. ending me t ≡ some outcome) (sym got.1) h in
+  absurd (no_none_some h')
+
+lcStepReach lr0 (Step.schedules threads world me thread slot awake
+    (StepBy.performs request next callers choice answer after ok)) =
+  let got = lcSingleGet lcStartThread thread me slot in
+  absurd (omega (ap thread_shape got.1))
+
+lcStepReach lr0 (Step.schedules threads world me thread slot awake
+    (StepBy.violates request next callers choice bad)) =
+  let got = lcSingleGet lcStartThread thread me slot in
+  absurd (omega (ap thread_shape got.1))
+
+lcStepReach lr0 (Step.schedules threads world me thread slot awake
+    (StepBy.calls_platform name operands next callers junk it after ok)) =
+  let got = lcSingleGet lcStartThread thread me slot in
+  absurd (omega (ap thread_shape got.1))
+
+lcStepReach lr0 (Step.schedules threads world me thread slot awake
+    (StepBy.misuses_platform name operands next callers junk bad)) =
+  let got = lcSingleGet lcStartThread thread me slot in
+  absurd (omega (ap thread_shape got.1))
+
+lcStepReach lr0 (Step.schedules threads world me thread slot awake
+    (StepBy.exhausts {kind = kind} drain h)) =
+  let got = lcSingleGet lcStartThread thread me slot in
+  let hthread : lcStartThread ≡ drain = got.1 in
+  let hrun : runs_out lcStartThread ≡ some kind =
+    subst (λ t. runs_out t ≡ some kind) (sym hthread) h in
+  absurd (no_none_some hrun)
+
+lcStepReach lr0 (Step.schedules threads world me thread slot awake
+    (StepBy.cleans_up value id o chosen)) =
+  let got = lcSingleGet lcStartThread thread me slot in
+  absurd (omega (ap thread_shape got.1))
+
+lcStepReach lr0 (Step.schedules threads world me thread slot awake
+    (StepBy.spawns {stack_size = stack_size} invocation next callers)) =
+  let got = lcSingleGet lcStartThread thread me slot in
+  absurd (omega (ap thread_shape got.1))
+
+lcStepReach lr0 (Step.schedules threads world me thread slot awake
+    (StepBy.spawn_fails {stack_size = stack_size} invocation next callers)) =
+  let got = lcSingleGet lcStartThread thread me slot in
+  absurd (omega (ap thread_shape got.1))
+
+-- lr1: frame reserve node.
+
+lcStepReach lr1 (Step.pauses state) = lr1
+
+lcStepReach lr1 (Step.wakes_up threads world id asleep) =
+  let hfalse : is_asleep worldEmpty id ≡ false =
+    lcIsAsleepNil worldEmpty id refl in
+  absurd (omega (ap lcBoolTag (hfalse ∙ asleep)))
+
+lcStepReach lr1 (Step.schedules threads world me thread slot awake
+    (StepBy.moves (ThreadStep.reserves room next callers))) =
+  let got = lcSingleGet lcThread1 thread me slot in
+  let hme : me ≡ zero = got.0 in
+  let heq = lcEqReserve got.1 in
+  let hNext : next tt ≡ ret0 = heq.0 in
+  let hCallers : callers ≡ pure ∷ [] = heq.1 in
+  let hNode : ret ret0v ≡ root (next tt) =
+    sym lcRetRoot ∙ ap root (sym hNext) in
+  let hAfter : at_node (root (next tt)) callers ≡ lcThread2 =
+    sym (ap (λ cs. at_node (ret ret0v) cs) (sym hCallers)
+      ∙ ap (λ nd. at_node nd callers) hNode) in
+  let hSet : running (set [ lcThread1 ] me (at_node (root (next tt)) callers)) worldEmpty
+      ≡ running [ at_node (root (next tt)) callers ] worldEmpty =
+    lcRunningSetSingle {th = lcThread1} {me = me} refl hme in
+  let hRun : running [ at_node (root (next tt)) callers ] worldEmpty ≡ lcS2 =
+    ap (λ th. running [ th ] worldEmpty) hAfter in
+  subst (λ st. LcReach st) (sym (hSet ∙ hRun)) lr2
+
+lcStepReach lr1 (Step.schedules threads world me thread slot awake
+    (StepBy.moves (ThreadStep.chooses arity next callers choice))) =
+  let got = lcSingleGet lcThread1 thread me slot in
+  absurd (omega (ap thread_shape got.1))
+
+lcStepReach lr1 (Step.schedules threads world me thread slot awake
+    (StepBy.moves (ThreadStep.calls inv next callers))) =
+  let got = lcSingleGet lcThread1 thread me slot in
+  absurd (omega (ap thread_shape got.1))
+
+lcStepReach lr1 (Step.schedules threads world me thread slot awake
+    (StepBy.moves (ThreadStep.returns value caller callers))) =
+  let got = lcSingleGet lcThread1 thread me slot in
+  absurd (omega (ap thread_shape got.1))
+
+lcStepReach lr1 (Step.schedules threads world me thread slot awake
+    (StepBy.halts haltThread outcome h)) =
+  let got = lcSingleGet lcThread1 haltThread me slot in
+  let h' : ending me lcThread1 ≡ some outcome =
+    subst (λ t. ending me t ≡ some outcome) (sym got.1) h in
+  absurd (no_none_some h')
+
+lcStepReach lr1 (Step.schedules threads world me thread slot awake
+    (StepBy.performs request next callers choice answer after ok)) =
+  let got = lcSingleGet lcThread1 thread me slot in
+  let hb : reserve for_frame ≡ on_world request =
+    ap lcThreadBuiltin got.1 in
+  absurd (omega (ap lcBuiltinTag hb))
+
+lcStepReach lr1 (Step.schedules threads world me thread slot awake
+    (StepBy.violates request next callers choice bad)) =
+  let got = lcSingleGet lcThread1 thread me slot in
+  let hb : reserve for_frame ≡ on_world request =
+    ap lcThreadBuiltin got.1 in
+  absurd (omega (ap lcBuiltinTag hb))
+
+lcStepReach lr1 (Step.schedules threads world me thread slot awake
+    (StepBy.calls_platform name operands next callers junk it after ok)) =
+  let got = lcSingleGet lcThread1 thread me slot in
+  let hb : reserve for_frame ≡ system_call name operands =
+    ap lcThreadBuiltin got.1 in
+  absurd (omega (ap lcBuiltinTag hb))
+
+lcStepReach lr1 (Step.schedules threads world me thread slot awake
+    (StepBy.misuses_platform name operands next callers junk bad)) =
+  let got = lcSingleGet lcThread1 thread me slot in
+  let hb : reserve for_frame ≡ system_call name operands =
+    ap lcThreadBuiltin got.1 in
+  absurd (omega (ap lcBuiltinTag hb))
+
+lcStepReach lr1 (Step.schedules threads world me thread slot awake
+    (StepBy.exhausts {kind = kind} drain h)) =
+  let got = lcSingleGet lcThread1 thread me slot in
+  let hthread : lcThread1 ≡ drain = got.1 in
+  let hrun : runs_out lcThread1 ≡ some kind =
+    subst (λ t. runs_out t ≡ some kind) (sym hthread) h in
+  let ekind : stack_overflow ≡ kind = lcSomeInj hrun in
+  let hState : lcS5 ≡ halted (aborted kind) worldEmpty.trace =
+    ap (λ k. halted (aborted k) []) ekind in
+  subst (λ st. LcReach st) hState lr5
+
+lcStepReach lr1 (Step.schedules threads world me thread slot awake
+    (StepBy.cleans_up value id o chosen)) =
+  let got = lcSingleGet lcThread1 thread me slot in
+  absurd (omega (ap thread_shape got.1))
+
+lcStepReach lr1 (Step.schedules threads world me thread slot awake
+    (StepBy.spawns {stack_size = stack_size} invocation next callers)) =
+  let got = lcSingleGet lcThread1 thread me slot in
+  let hb : reserve for_frame ≡ spawn invocation stack_size =
+    ap lcThreadBuiltin got.1 in
+  absurd (omega (ap lcBuiltinTag hb))
+
+lcStepReach lr1 (Step.schedules threads world me thread slot awake
+    (StepBy.spawn_fails {stack_size = stack_size} invocation next callers)) =
+  let got = lcSingleGet lcThread1 thread me slot in
+  let hb : reserve for_frame ≡ spawn invocation stack_size =
+    ap lcThreadBuiltin got.1 in
+  absurd (omega (ap lcBuiltinTag hb))
+
+-- lr2: returned value with one caller.
+
+lcStepReach lr2 (Step.pauses state) = lr2
+
+lcStepReach lr2 (Step.wakes_up threads world id asleep) =
+  let hfalse : is_asleep worldEmpty id ≡ false =
+    lcIsAsleepNil worldEmpty id refl in
+  absurd (omega (ap lcBoolTag (hfalse ∙ asleep)))
+
+lcStepReach lr2 (Step.schedules threads world me thread slot awake
+    (StepBy.moves (ThreadStep.returns value caller callers))) =
+  let got = lcSingleGet lcThread2 thread me slot in
+  let hme : me ≡ zero = got.0 in
+  let heq = lcEqReturns got.1 in
+  let hVal : value ≡ ret0v = heq.0 in
+  let hCaller : caller ≡ pure = heq.1 in
+  let hCallers : callers ≡ [] = heq.2 in
+  let hAfter : at_node (root (caller value)) callers ≡ lcThread3 =
+    ap (λ cs. at_node (root (caller value)) cs) hCallers
+      ∙ ap (λ c. at_node (root (c value)) []) hCaller
+      ∙ ap (λ v. at_node (root (pure v)) []) hVal
+      ∙ ap (λ nd. at_node nd []) lcPureRoot in
+  let hSet : running (set [ lcThread2 ] me (at_node (root (caller value)) callers))
+        worldEmpty
+      ≡ running [ at_node (root (caller value)) callers ] worldEmpty =
+    lcRunningSetSingle {th = lcThread2} {me = me} refl hme in
+  let hRun : running [ at_node (root (caller value)) callers ] worldEmpty ≡ lcS3 =
+    ap (λ th. running [ th ] worldEmpty) hAfter in
+  subst (λ st. LcReach st) (sym (hSet ∙ hRun)) lr3
+
+lcStepReach lr2 (Step.schedules threads world me thread slot awake
+    (StepBy.moves (ThreadStep.chooses arity next callers choice))) =
+  let got = lcSingleGet lcThread2 thread me slot in
+  absurd (omega (ap thread_shape got.1))
+
+lcStepReach lr2 (Step.schedules threads world me thread slot awake
+    (StepBy.moves (ThreadStep.reserves room next callers))) =
+  let got = lcSingleGet lcThread2 thread me slot in
+  absurd (omega (ap thread_shape got.1))
+
+lcStepReach lr2 (Step.schedules threads world me thread slot awake
+    (StepBy.moves (ThreadStep.calls inv next callers))) =
+  let got = lcSingleGet lcThread2 thread me slot in
+  absurd (omega (ap thread_shape got.1))
+
+lcStepReach lr2 (Step.schedules threads world me thread slot awake
+    (StepBy.halts haltThread outcome h)) =
+  let got = lcSingleGet lcThread2 haltThread me slot in
+  let h' : ending me lcThread2 ≡ some outcome =
+    subst (λ t. ending me t ≡ some outcome) (sym got.1) h in
+  absurd (no_none_some h')
+
+lcStepReach lr2 (Step.schedules threads world me thread slot awake
+    (StepBy.performs request next callers choice answer after ok)) =
+  let got = lcSingleGet lcThread2 thread me slot in
+  absurd (omega (ap thread_shape got.1))
+
+lcStepReach lr2 (Step.schedules threads world me thread slot awake
+    (StepBy.violates request next callers choice bad)) =
+  let got = lcSingleGet lcThread2 thread me slot in
+  absurd (omega (ap thread_shape got.1))
+
+lcStepReach lr2 (Step.schedules threads world me thread slot awake
+    (StepBy.calls_platform name operands next callers junk it after ok)) =
+  let got = lcSingleGet lcThread2 thread me slot in
+  absurd (omega (ap thread_shape got.1))
+
+lcStepReach lr2 (Step.schedules threads world me thread slot awake
+    (StepBy.misuses_platform name operands next callers junk bad)) =
+  let got = lcSingleGet lcThread2 thread me slot in
+  absurd (omega (ap thread_shape got.1))
+
+lcStepReach lr2 (Step.schedules threads world me thread slot awake
+    (StepBy.exhausts {kind = kind} drain h)) =
+  let got = lcSingleGet lcThread2 thread me slot in
+  let hthread : lcThread2 ≡ drain = got.1 in
+  let hrun : runs_out lcThread2 ≡ some kind =
+    subst (λ t. runs_out t ≡ some kind) (sym hthread) h in
+  absurd (no_none_some hrun)
+
+lcStepReach lr2 (Step.schedules threads world me thread slot awake
+    (StepBy.cleans_up value id o chosen)) =
+  let got = lcSingleGet lcThread2 thread me slot in
+  let hc : pure ∷ [] ≡ [] = ap lcThreadCallers got.1 in
+  absurd (omega (ap length hc))
+
+lcStepReach lr2 (Step.schedules threads world me thread slot awake
+    (StepBy.spawns {stack_size = stack_size} invocation next callers)) =
+  let got = lcSingleGet lcThread2 thread me slot in
+  absurd (omega (ap thread_shape got.1))
+
+lcStepReach lr2 (Step.schedules threads world me thread slot awake
+    (StepBy.spawn_fails {stack_size = stack_size} invocation next callers)) =
+  let got = lcSingleGet lcThread2 thread me slot in
+  absurd (omega (ap thread_shape got.1))
+
+-- lr3: final returned thread with no callers.
+
+lcStepReach lr3 (Step.pauses state) = lr3
+
+lcStepReach lr3 (Step.wakes_up threads world id asleep) =
+  let hfalse : is_asleep worldEmpty id ≡ false =
+    lcIsAsleepNil worldEmpty id refl in
+  absurd (omega (ap lcBoolTag (hfalse ∙ asleep)))
+
+lcStepReach lr3 (Step.schedules threads world me thread slot awake
+    (StepBy.halts haltThread outcome h)) =
+  let got = lcSingleGet lcThread3 haltThread me slot in
+  let hme : me ≡ zero = got.0 in
+  let h' : ending me lcThread3 ≡ some outcome =
+    subst (λ t. ending me t ≡ some outcome) (sym got.1) h in
+  let h'' : ending zero lcThread3 ≡ some outcome =
+    subst (λ k. ending k lcThread3 ≡ some outcome) hme h' in
+  let eOut : returned ret0v ≡ outcome = lcSomeInj h'' in
+  let hState : lcS4 ≡ halted outcome worldEmpty.trace =
+    ap (λ o. halted o []) eOut in
+  subst (λ st. LcReach st) hState lr4
+
+lcStepReach lr3 (Step.schedules threads world me thread slot awake
+    (StepBy.moves (ThreadStep.chooses arity next callers choice))) =
+  let got = lcSingleGet lcThread3 thread me slot in
+  absurd (omega (ap thread_shape got.1))
+
+lcStepReach lr3 (Step.schedules threads world me thread slot awake
+    (StepBy.moves (ThreadStep.reserves room next callers))) =
+  let got = lcSingleGet lcThread3 thread me slot in
+  absurd (omega (ap thread_shape got.1))
+
+lcStepReach lr3 (Step.schedules threads world me thread slot awake
+    (StepBy.moves (ThreadStep.calls inv next callers))) =
+  let got = lcSingleGet lcThread3 thread me slot in
+  absurd (omega (ap thread_shape got.1))
+
+lcStepReach lr3 (Step.schedules threads world me thread slot awake
+    (StepBy.moves (ThreadStep.returns value caller callers))) =
+  let got = lcSingleGet lcThread3 thread me slot in
+  let hc : [] ≡ caller ∷ callers = ap lcThreadCallers got.1 in
+  absurd (omega (ap length hc))
+
+lcStepReach lr3 (Step.schedules threads world me thread slot awake
+    (StepBy.performs request next callers choice answer after ok)) =
+  let got = lcSingleGet lcThread3 thread me slot in
+  absurd (omega (ap thread_shape got.1))
+
+lcStepReach lr3 (Step.schedules threads world me thread slot awake
+    (StepBy.violates request next callers choice bad)) =
+  let got = lcSingleGet lcThread3 thread me slot in
+  absurd (omega (ap thread_shape got.1))
+
+lcStepReach lr3 (Step.schedules threads world me thread slot awake
+    (StepBy.calls_platform name operands next callers junk it after ok)) =
+  let got = lcSingleGet lcThread3 thread me slot in
+  absurd (omega (ap thread_shape got.1))
+
+lcStepReach lr3 (Step.schedules threads world me thread slot awake
+    (StepBy.misuses_platform name operands next callers junk bad)) =
+  let got = lcSingleGet lcThread3 thread me slot in
+  absurd (omega (ap thread_shape got.1))
+
+lcStepReach lr3 (Step.schedules threads world me thread slot awake
+    (StepBy.exhausts {kind = kind} drain h)) =
+  let got = lcSingleGet lcThread3 thread me slot in
+  let hthread : lcThread3 ≡ drain = got.1 in
+  let hrun : runs_out lcThread3 ≡ some kind =
+    subst (λ t. runs_out t ≡ some kind) (sym hthread) h in
+  absurd (no_none_some hrun)
+
+lcStepReach lr3 (Step.schedules threads world me thread slot awake
+    (StepBy.cleans_up value id o chosen)) =
+  let got = lcSingleGet lcThread3 thread me slot in
+  let hnone : bind (get_elem? worldEmpty.memory id) (cleanup me id) ≡ none =
+    refl in
+  absurd (no_none_some (sym hnone ∙ chosen))
+
+lcStepReach lr3 (Step.schedules threads world me thread slot awake
+    (StepBy.spawns {stack_size = stack_size} invocation next callers)) =
+  let got = lcSingleGet lcThread3 thread me slot in
+  absurd (omega (ap thread_shape got.1))
+
+lcStepReach lr3 (Step.schedules threads world me thread slot awake
+    (StepBy.spawn_fails {stack_size = stack_size} invocation next callers)) =
+  let got = lcSingleGet lcThread3 thread me slot in
+  absurd (omega (ap thread_shape got.1))
+
+-- lr4 and lr5: halted states only pause.
+
+lcStepReach lr4 (Step.pauses state) = lr4
+lcStepReach lr5 (Step.pauses state) = lr5
+
+-- ---- Reachability along any number of steps and from the initial state.
+
+abbrev lcStepsReach : {a b : State} → LcReach a → Steps leafProgram a b → LcReach b
+lcStepsReach lr (Steps.no_steps a) = lr
+lcStepsReach lr (Steps.first_step st rest) =
+  lcStepsReach (lcStepReach lr st) rest
+
+abbrev lcProgramEta : (p : Program)
+    → record {
+        declarations = p.declarations;
+        functions = p.functions;
+        statics = p.statics;
+        system_calls = p.system_calls;
+        foreign = p.foreign;
+      } ≡ p
+lcProgramEta p = refl
+
+abbrev lcInitialMemoryNil :
+    (p : Program) (placement : Placement p.declarations.target)
+    → p.statics ≡ [] → initial_memory p placement ≡ done []
+lcInitialMemoryNil p placement h =
+  let e : record p { statics = p.statics } ≡ p = lcProgramEta p in
+  let base : (pl : Placement (record p { statics = [] }).declarations.target)
+      → initial_memory (record p { statics = [] }) pl ≡ done [] = λ pl. refl in
+  let step1 : (pl : Placement (record p { statics = p.statics }).declarations.target)
+      → initial_memory (record p { statics = p.statics }) pl ≡ done [] =
+    subst (λ xs. (pl : Placement (record p { statics = xs }).declarations.target)
+      → initial_memory (record p { statics = xs }) pl ≡ done []) (sym h) base in
+  subst (λ q. (pl : Placement q.declarations.target) → initial_memory q pl ≡ done [])
+    e step1 placement
+
+abbrev lcStartEq :
+    (pl : Placement leafProgram.declarations.target)
+    → start (main_call zero) (initial_memory leafProgram pl) ≡ some lcS0
+lcStartEq pl =
+  subst (λ r. start (main_call zero) r ≡ some lcS0)
+    (sym (lcInitialMemoryNil leafProgram pl refl)) refl
+
+abbrev lcOutcomeTag : Outcome → ℕ
+lcOutcomeTag (returned _) = zero
+lcOutcomeTag stopped = suc zero
+lcOutcomeTag (aborted k) = suc (suc (lcAbortTag k))
+lcOutcomeTag faulted = suc (suc (suc (suc (suc (suc (suc zero))))))
+
+abbrev lcAbortKindOf : Outcome → AbortKind
+lcAbortKindOf (aborted k) = k
+lcAbortKindOf _ = user_abort
+
+abbrev lcReturnedNeAborted : {k : AbortKind} → returned ret0v ≡ aborted k → ⊥
+lcReturnedNeAborted {k = k} e = omega (ap lcOutcomeTag e)
+
+abbrev lcReachHalted : {o : Outcome} {tr : List Event} → LcReach (halted o tr)
+    → (o ≡ returned ret0v) ⊎ (o ≡ aborted stack_overflow)
+lcReachHalted lr4 = inl refl
+lcReachHalted lr5 = inr refl
+
+abbrev lcNoAbortKind : (k : AbortKind) → (lcAbortTag stack_overflow ≡ lcAbortTag k → ⊥)
+    → ¬ AbortEnds leafProgram (main_call zero) k
+lcNoAbortKind k hne (tr, may) =
+  let first : State = may.0 in
+  let starts : Starts leafProgram (main_call zero) first = may.1 in
+  let steps : Steps leafProgram first (halted (aborted k) tr) = may.2 in
+  let pl : Placement leafProgram.declarations.target = starts.0 in
+  let hstart : start (main_call zero) (initial_memory leafProgram pl) ≡ some first =
+    starts.1 in
+  let eFirst : lcS0 ≡ first = lcSomeInj (lcStartEq pl ∙ hstart) in
+  let r0 : LcReach first = subst (λ st. LcReach st) eFirst lr0 in
+  let rEnd : LcReach (halted (aborted k) tr) = lcStepsReach r0 steps in
+  elim (lcReachHalted rEnd) [
+  | inl eRet ↦ absurd (lcReturnedNeAborted (sym eRet))
+  | inr eSt ↦
+      let hkind : k ≡ stack_overflow = ap lcAbortKindOf eSt in
+      absurd (hne (ap lcAbortTag (sym hkind)))
+  ]
+
+abbrev lcNoAbortAt : (k : AbortKind) → ¬ AbortEnds leafProgram (main_call zero) k
+    → {inv : Invocation} → Admits inv → ¬ AbortEnds leafProgram inv k
+lcNoAbortAt k hno {inv = inv} hadm (tr, may) =
+  let may0 : MayEnd leafProgram (main_call zero) (aborted k) tr =
+    subst (λ i. MayEnd leafProgram i (aborted k) tr) hadm may in
+  hno (tr, may0)
+
+abbrev lcLeafNoResidual : NoResidualAbort K_toy leafProgram
+lcLeafNoResidual inv hadm =
+  ( lcNoAbortAt heap_overflow (lcNoAbortKind heap_overflow (λ h. omega h)) hadm
+  , lcNoAbortAt table_overflow (lcNoAbortKind table_overflow (λ h. omega h)) hadm
+  , lcNoAbortAt type_overflow (lcNoAbortKind type_overflow (λ h. omega h)) hadm
+  , λ hp. lcNoAbortAt user_abort (lcNoAbortKind user_abort (λ h. omega h)) hadm )
+
+-- ---- Task 2: the universal executable fields are empty; exact obstruction.
+
+abbrev lcBadExec : Exec
+lcBadExec = record leafExec { preamble = [] }
+
+abbrev lcEmptyPreambleNoHandshake :
+    (exec : Exec) → exec.preamble ≡ [] → ¬ Handshake_code exec 64
+lcEmptyPreambleNoHandshake exec hp h =
+  let hnone : get_elem? exec.preamble h.claim_at ≡ none =
+    ap (λ xs. get_elem? xs h.claim_at) hp in
+  absurd (no_none_some (sym hnone ∙ h.claim_ok))
+
+abbrev lcNotUniversalHandshake : ¬ ((exec : Exec) → Handshake_code exec 64)
+lcNotUniversalHandshake h =
+  lcEmptyPreambleNoHandshake lcBadExec refl (h lcBadExec)
+
+abbrev lcNotUniversalBuilt :
+    ¬ ((exec : Exec) → IsBuiltFrom_φ leafProgram exec toy_w toy_w 64)
+lcNotUniversalBuilt h =
+  lcEmptyPreambleNoHandshake lcBadExec refl (h lcBadExec).handshake
+
+abbrev lcIsBuiltToHandshake :
+    {exec : Exec} → IsBuiltFrom_φ leafProgram exec toy_w toy_w 64
+    → Handshake_code exec 64
+lcIsBuiltToHandshake h = h.handshake
+
+-- ---- Task 3: concrete leaf MIR run, fairness, and replay instance.
+
+abbrev lcAft0 : Thread
+lcAft0 = at_node (root (enter leafProgram (main_call zero))) (pure ∷ [])
+
+abbrev lcAft1 : Thread
+lcAft1 = at_node (root ret0) (pure ∷ [])
+
+abbrev lcAft2 : Thread
+lcAft2 = at_node (root (pure ret0v)) []
+
+abbrev lcD1 : State
+lcD1 = running [ lcAft0 ] worldEmpty
+
+abbrev lcD2 : State
+lcD2 = running [ lcAft1 ] worldEmpty
+
+abbrev lcD3 : State
+lcD3 = running [ lcAft2 ] worldEmpty
+
+abbrev lcSrc01 : lcAft0 ≡ lcThread1
+lcSrc01 = ap (λ nd. at_node nd (pure ∷ [])) lcRootEnter
+
+abbrev lcSrc12 : lcAft1 ≡ lcThread2
+lcSrc12 = ap (λ nd. at_node nd (pure ∷ [])) lcRetRoot
+
+abbrev lcSrc23 : lcAft2 ≡ lcThread3
+lcSrc23 = ap (λ nd. at_node nd []) lcPureRoot
+
+abbrev lcEnding3 : ending zero lcThread3 ≡ some (returned ret0v)
+lcEnding3 = refl
+
+abbrev lcMirStep0 : Step leafProgram lcS0 lcD1
+lcMirStep0 =
+  let ts : ThreadStep leafProgram (new_thread (main_call zero)) lcAft0 =
+    ThreadStep.calls (main_call zero) pure [] in
+  Step.schedules [ new_thread (main_call zero) ] worldEmpty zero
+    (new_thread (main_call zero)) refl (lcIsAsleepNil worldEmpty zero refl)
+    (StepBy.moves ts)
+
+abbrev lcMirStep1 : Step leafProgram lcD1 lcD2
+lcMirStep1 =
+  let base : ThreadStep leafProgram lcThread1 lcAft1 =
+    ThreadStep.reserves for_frame (λ _. ret0) (pure ∷ []) in
+  let ts : ThreadStep leafProgram lcAft0 lcAft1 =
+    subst (λ th. ThreadStep leafProgram th lcAft1) (sym lcSrc01) base in
+  Step.schedules [ lcAft0 ] worldEmpty zero lcAft0 refl
+    (lcIsAsleepNil worldEmpty zero refl) (StepBy.moves ts)
+
+abbrev lcMirStep2 : Step leafProgram lcD2 lcD3
+lcMirStep2 =
+  let base : ThreadStep leafProgram lcThread2 lcAft2 =
+    ThreadStep.returns ret0v pure [] in
+  let ts : ThreadStep leafProgram lcAft1 lcAft2 =
+    subst (λ th. ThreadStep leafProgram th lcAft2) (sym lcSrc12) base in
+  Step.schedules [ lcAft1 ] worldEmpty zero lcAft1 refl
+    (lcIsAsleepNil worldEmpty zero refl) (StepBy.moves ts)
+
+abbrev lcEndAft2 : ending zero lcAft2 ≡ some (returned ret0v)
+lcEndAft2 = ap (λ t. ending zero t) lcSrc23 ∙ lcEnding3
+
+abbrev lcMirStep3 : Step leafProgram lcD3 lcS4
+lcMirStep3 =
+  Step.schedules [ lcAft2 ] worldEmpty zero lcAft2 refl
+    (lcIsAsleepNil worldEmpty zero refl)
+    (StepBy.halts lcAft2 (returned ret0v) lcEndAft2)
+
+abbrev lcMirState : ℕ → State
+lcMirState zero = lcS0
+lcMirState (suc zero) = lcD1
+lcMirState (suc (suc zero)) = lcD2
+lcMirState (suc (suc (suc zero))) = lcD3
+lcMirState (suc (suc (suc (suc _)))) = lcS4
+
+abbrev lcMirStep : (t : ℕ) → Step leafProgram (lcMirState t) (lcMirState (suc t))
+lcMirStep zero = lcMirStep0
+lcMirStep (suc zero) = lcMirStep1
+lcMirStep (suc (suc zero)) = lcMirStep2
+lcMirStep (suc (suc (suc zero))) = lcMirStep3
+lcMirStep (suc (suc (suc (suc n)))) = Step.pauses lcS4
+
+abbrev lcMirRun : MIRRun leafProgram worldEmpty inv0
+lcMirRun = record {
+  state = lcMirState;
+  step = lcMirStep;
+  starts = refl;
+}
+
+abbrev lcMirFairWitness : (now : ℕ) →
+    (later : ℕ) × now ≤ later
+      × ((a : State) → lcMirState later ≡ a → state_live a
+          → ¬ IsPauseStep (lcMirStep later))
+lcMirFairWitness zero = (zero, omega, λ a e hl h. h)
+lcMirFairWitness (suc zero) = (suc zero, omega, λ a e hl h. h)
+lcMirFairWitness (suc (suc zero)) = (suc (suc zero), omega, λ a e hl h. h)
+lcMirFairWitness (suc (suc (suc zero))) =
+  (suc (suc (suc zero)), omega, λ a e hl h. h)
+lcMirFairWitness (suc (suc (suc (suc n)))) =
+  (suc (suc (suc (suc n))), omega, λ a e hl h.
+    absurd (subst (λ st. state_live st) (sym e) hl))
+
+abbrev lcFairMIR : FairMIR lcMirRun
+lcFairMIR = record {
+  to_thread = lcMirFairWitness;
+}
+
+abbrev lcHaltedRunnableFalse : (m : MayHang) (id : ℕ)
+    → is_runnable m lcS4 id ≡ false
+lcHaltedRunnableFalse m id = refl
+
+abbrev lcMirNoStackExhaust : (t : ℕ) → NotStackExhaustStep (lcMirStep t)
+lcMirNoStackExhaust zero = tt
+lcMirNoStackExhaust (suc zero) = tt
+lcMirNoStackExhaust (suc (suc zero)) = tt
+lcMirNoStackExhaust (suc (suc (suc zero))) = tt
+lcMirNoStackExhaust (suc (suc (suc (suc n)))) = tt
+
+abbrev lcStartsB : Starts_B leafProgram inv0 (live st0 worldEmpty)
+lcStartsB = leafStarts
+
+mod _ ⦃R : Resources⦄ (T : Table ℕ) where
+
+  abbrev lcRun : Run leafProgram
+  lcRun = runOfR T lcMirRun
+
+  abbrev lcMirMissedWritesTrue : (now time : ℕ)
+      → all (λ (write : Message). leb (access_count (lcRun.state now)) write.access)
+          (missed_writes (lcRun.step time)) ≡ true
+  lcMirMissedWritesTrue now zero = refl
+  lcMirMissedWritesTrue now (suc zero) = refl
+  lcMirMissedWritesTrue now (suc (suc zero)) = refl
+  lcMirMissedWritesTrue now (suc (suc (suc zero))) = refl
+  lcMirMissedWritesTrue now (suc (suc (suc (suc n)))) = refl
+
+  abbrev lcFairRun : (it : Assumptions) → IsFair (may_block it) lcRun
+  lcFairRun it = record {
+    to_threads = λ id now.
+      let later : ℕ = suc (suc (suc (suc now))) in
+      (later, omega, λ hr.
+        absurd (omega (ap lcBoolTag
+          (lcHaltedRunnableFalse (may_block it) id ∙ hr))));
+    to_writes = λ now. (now, λ time hle. lcMirMissedWritesTrue now time);
+  }
+
+  abbrev pub lcLeafReplay :
+      (it : Assumptions) →
+      (rB : RunBE leafProgram toy_w 64 inv0)
+        × Runs_BE leafProgram toy_w 64 inv0 rB
+        × NoStackFaultBE rB × NoStackAbortBE rB
+        × EndsAsK_E K_toy rB × EndsTotalE K_toy rB
+  lcLeafReplay it =
+    replay_has_res_fair_R T {p = leafProgram} {w = toy_w} {code = port_leafBody}
+      {B = 64} {world0 = worldEmpty} {inv = inv0} {Admitted = PortNilArgs}
+      leafInToyC (leafResProofNil T) lcMirRun st0 lcStartsB lcMirNoStackExhaust it
+      (lcFairRun it) leafRequiresR
+
+  abbrev pub theorem1_leaf_toy_R_closed :
+      ConclL3R T PortNilArgs leafProgram toy_w port_leafBody K_toy 64 toy_w
+        usual_assumptions leafExec leafErun
+  theorem1_leaf_toy_R_closed =
+    theorem1_leaf_toy_R_core T lcLeafNoResidual
+
+  abbrev pub theorem1_leaf_toy_R_closed_keep :
+      (it : Assumptions) →
+      ConclL3R T PortNilArgs leafProgram toy_w port_leafBody K_toy 64 toy_w
+        usual_assumptions leafExec leafErun
+      × (rB : RunBE leafProgram toy_w 64 inv0)
+        × Runs_BE leafProgram toy_w 64 inv0 rB
+        × NoStackFaultBE rB × NoStackAbortBE rB
+        × EndsAsK_E K_toy rB × EndsTotalE K_toy rB
+  theorem1_leaf_toy_R_closed_keep it =
+    let rk = lcLeafReplay it in
+    (theorem1_leaf_toy_R_closed, rk.0, rk.1, rk.2, rk.3, rk.4, rk.5)
+
+
