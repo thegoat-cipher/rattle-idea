@@ -149,7 +149,7 @@ lcThread2 = at_node (ret ret0v) (pure ∷ [])
 abbrev lcThread3 : Thread
 lcThread3 = at_node (ret ret0v) []
 
-abbrev lcS0 : State
+abbrev pub lcS0 : State
 lcS0 = running [ lcStartThread ] worldEmpty
 
 abbrev lcS1 : State
@@ -235,7 +235,7 @@ lcEqRet3 {v = v} p = subst lcRet3Is p refl
 
 -- ---- One-step preservation of the finite reachability set.
 
-abbrev lcStepReach : {a b : State} → LcReach a → Step leafProgram a b → LcReach b
+abbrev pub lcStepReach : {a b : State} → LcReach a → Step leafProgram a b → LcReach b
 
 -- lr0: initial thread (a call node).
 
@@ -641,7 +641,7 @@ lcStepReach lr5 (Step.pauses state) = lr5
 
 -- ---- Reachability along any number of steps and from the initial state.
 
-abbrev lcStepsReach : {a b : State} → LcReach a → Steps leafProgram a b → LcReach b
+abbrev pub lcStepsReach : {a b : State} → LcReach a → Steps leafProgram a b → LcReach b
 lcStepsReach lr (Steps.no_steps a) = lr
 lcStepsReach lr (Steps.first_step st rest) =
   lcStepsReach (lcStepReach lr st) rest
@@ -670,7 +670,7 @@ lcInitialMemoryNil p placement h =
   subst (λ q. (pl : Placement q.declarations.target) → initial_memory q pl ≡ done [])
     e step1 placement
 
-abbrev lcStartEq :
+abbrev pub lcStartEq :
     (pl : Placement leafProgram.declarations.target)
     → start (main_call zero) (initial_memory leafProgram pl) ≡ some lcS0
 lcStartEq pl =
@@ -721,7 +721,7 @@ lcNoAbortAt k hno {inv = inv} hadm (tr, may) =
     subst (λ i. MayEnd leafProgram i (aborted k) tr) hadm may in
   hno (tr, may0)
 
-abbrev lcLeafNoResidual : NoResidualAbort K_toy leafProgram
+abbrev pub lcLeafNoResidual : NoResidualAbort K_toy leafProgram
 lcLeafNoResidual inv hadm =
   ( lcNoAbortAt heap_overflow (lcNoAbortKind heap_overflow (λ h. omega h)) hadm
   , lcNoAbortAt table_overflow (lcNoAbortKind table_overflow (λ h. omega h)) hadm
@@ -740,11 +740,11 @@ lcEmptyPreambleNoHandshake exec hp h =
     ap (λ xs. get_elem? xs h.claim_at) hp in
   absurd (no_none_some (sym hnone ∙ h.claim_ok))
 
-abbrev lcNotUniversalHandshake : ¬ ((exec : Exec) → Handshake_code exec 64)
+abbrev pub lcNotUniversalHandshake : ¬ ((exec : Exec) → Handshake_code exec 64)
 lcNotUniversalHandshake h =
   lcEmptyPreambleNoHandshake lcBadExec refl (h lcBadExec)
 
-abbrev lcNotUniversalBuilt :
+abbrev pub lcNotUniversalBuilt :
     ¬ ((exec : Exec) → IsBuiltFrom_φ leafProgram exec toy_w toy_w 64)
 lcNotUniversalBuilt h =
   lcEmptyPreambleNoHandshake lcBadExec refl (h lcBadExec).handshake

@@ -1,0 +1,402 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- RQ1 M1: closing the remaining L3 / Theorem 1R hypotheses at the concrete
+-- leaf program.  The universal executable fields of `HypToyL3R` / `HypL3R`
+-- are refuted; the pointed and core variants are inhabited; `L3ModelL3R` at
+-- the leaf is refuted by the aborting MIR run; the concrete `SequentialSubset`
+-- and `MeetsClaim_φ` witnesses are built; and restricted `L3Model` witnesses
+-- for returned leaf runs are supplied.
+
+mod L3Closure where
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌<◌, ◌-◌
+from RattleAssertions.Assertion {0} use Resources
+from RattleAssertions.Ghost {0} use Table
+from RattleDenotation.Operations use Call, Invocation, Op, call, for_frame, reserve
+from RattleDenotation.Platform use Event
+from RattleDenotation.Program use Program, enter
+from RattleGuarantees.Guarantee use Claim, MayEndAs, Assumptions, main_call, usual_assumptions
+from RattleLanguage.Syntax use AbortKind, FunctionId, Ty, stack_overflow, u8
+from RattleLanguage.Types use Concrete, scalar
+from RattleLanguage.Value use Value
+from RattleMachine.Machine use
+    MayEnd, Outcome, State, Step, StepBy, Steps, Starts, aborted, halted, is_asleep, returned,
+    running, runs_out, start
+from RattleMachine.Statics use Placement, initial_memory
+from RattleMachine.Thread use Caller, Computation, Thread, ThreadStep, at_node, new_thread
+from RattleMachine.World use World
+from RattleMachine.History use empty_history
+from RattleMemory.Memory use Memory
+from RattleMemory.Result use Result, done, impossible, undefined
+from RattleStack.ConcreteT1 use
+    leafBuilt, leafEndsShape, leafEnvLedger, leafErun, leafExec, leafFairNonKilled,
+    leafHandshakeCode, leafHandshakeOk, leafInput, leafInToyC, leafRequires, leafRequiresToy,
+    leafResProofNil, leafRun, leafRunOf, leafRuns, leafSequential, leafSide, leafStarts,
+    leafTableAgree, leafTotal, leafWitness
+from RattleStack.InToyFix {0} use InToyR, leaf_enter_nil
+from RattleStack.L2SimInhabit {0} use inv0, st0, worldEmpty
+from RattleStack.L3 use
+    EnvLedger, Exec, FairNonKilled, Handshake_code, Handshake_ok, Input, IsBuiltFrom_φ,
+    MeetsClaim_φ, NoResidualAbort, Requires, RunOf, SequentialSubset, Side, TableAgree
+from RattleStack.LeafClose use
+    LcReach, lcLeafNoResidual, lcNotUniversalBuilt, lcNotUniversalHandshake, lcS0, lcStartEq,
+    lcStepReach, lcStepsReach, lr0, lr4, lr5
+from RattleStack.PortR {0} use Keep_BR, PortNilArgs, leafInvR, leafRequiresR, port_leafBody
+from RattleStack.PortR2 use
+    ConclL3R, HypL3R, HypToyL3R, L3ModelL3R, L3WitnessR, T1CoreR, T1HypR, T1HypR_toy,
+    leafHypR_toy_from, leafT1CoreR_from, leafWitnessR, leaf_keep_toyw_R,
+    theorem1_leaf_toy_R_core, theorem1_leaf_toy_R_from_L3, theorem1_l3_toy_R
+from RattleStack.ResJudge {0} use CodeTable, ResProof
+from RattleStack.StackMachine use RunB, Runs_B, Starts_B, live, no_none_some
+from RattleStack.Theorem1 {0} use ExecRun, Explains, L3Model, L3Witness
+from RattleStack.Theorem1L3 use ConclL3, HypToyL3, L3ModelL3, theorem1_l3_toy
+from RattleStack.Toy {0} use K_toy, callee_of, ret0, ret0v, toy_w, u8c
+from RattleStack.ToyProgram {0} use leafFunction, leafProgram, leafProgram_functions_zero
+from RattleTrees.Node use Node, op, ret, ◌⊕◌
+from RattleTrees.Proofs.Tree use root-node
+from RattleTrees.Tree use Tree, pure, root
+from native.List use get_elem?, set
+from std.Bool use Bool, cond, false, not, true, ◌&&◌
+from std.List use List, [], ◌∷◌
+from std.Logic use Lift, inl, inr, ◌⊎◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, sym, ◌≡◌, ◌∙◌
+
+-- ---- Small local inversion helpers.
+
+abbrev l3cSomeIs : {A : Type 0} → A → Option A → Type 0
+l3cSomeIs x (some y) = x ≡ y
+l3cSomeIs x none = ⊥
+
+abbrev l3cSomeInj : {A : Type 0} {x y : A} → some x ≡ some y → x ≡ y
+l3cSomeInj {x = x} p = subst (l3cSomeIs x) p refl
+
+abbrev l3cSetSingleEq : {A : Type 0} (x new : A) (threads : List A) (me : ℕ)
+    → [ x ] ≡ threads → me ≡ zero → set threads me new ≡ [ new ]
+l3cSetSingleEq x new threads me hts hme =
+  ap (λ k. set threads k new) hme ∙ ap (λ ts. set ts zero new) (sym hts)
+
+abbrev l3cAwakeEmpty : is_asleep worldEmpty zero ≡ false
+l3cAwakeEmpty = refl
+
+-- ---- The aborting MIR run of the leaf program: call, then frame exhaust.
+
+abbrev l3cThread1 : Thread
+l3cThread1 = at_node (op (inl (reserve for_frame)) (λ _. ret0)) (pure ∷ [])
+
+abbrev l3cAft0 : Thread
+l3cAft0 = at_node (root (enter leafProgram (main_call zero))) (pure ∷ [])
+
+abbrev l3cS0 : State
+l3cS0 = running [ new_thread (main_call zero) ] worldEmpty
+
+abbrev l3cD1 : State
+l3cD1 = running [ l3cAft0 ] worldEmpty
+
+abbrev l3cS5 : State
+l3cS5 = halted (aborted stack_overflow) []
+
+abbrev l3cRootEnter :
+    root (enter leafProgram (main_call zero)) ≡ op (inl (reserve for_frame)) (λ _. ret0)
+l3cRootEnter =
+  ap root (leaf_enter_nil zero (inl refl)) ∙ root-node (op (inl (reserve for_frame)) (λ _. ret0))
+
+abbrev l3cRunsOut : runs_out l3cAft0 ≡ some stack_overflow
+l3cRunsOut =
+  subst (λ nd. runs_out (at_node nd (pure ∷ [])) ≡ some stack_overflow)
+    (sym l3cRootEnter) refl
+
+abbrev l3cMirStep0 : Step leafProgram l3cS0 l3cD1
+l3cMirStep0 =
+  let ts : ThreadStep leafProgram (new_thread (main_call zero)) l3cAft0 =
+    ThreadStep.calls (main_call zero) pure [] in
+  let sb0 : StepBy leafProgram [ new_thread (main_call zero) ] worldEmpty zero
+      (new_thread (main_call zero))
+      (running (set [ new_thread (main_call zero) ] zero l3cAft0) worldEmpty) =
+    StepBy.moves ts in
+  let hset : set [ new_thread (main_call zero) ] zero l3cAft0 ≡ [ l3cAft0 ] =
+    l3cSetSingleEq (new_thread (main_call zero)) l3cAft0
+      [ new_thread (main_call zero) ] zero refl refl in
+  let sb : StepBy leafProgram [ new_thread (main_call zero) ] worldEmpty zero
+      (new_thread (main_call zero)) (running [ l3cAft0 ] worldEmpty) =
+    subst (λ xs. StepBy leafProgram [ new_thread (main_call zero) ] worldEmpty zero
+      (new_thread (main_call zero)) (running xs worldEmpty)) hset sb0 in
+  Step.schedules [ new_thread (main_call zero) ] worldEmpty zero
+    (new_thread (main_call zero)) refl l3cAwakeEmpty sb
+
+abbrev l3cExhaustStep : Step leafProgram l3cD1 l3cS5
+l3cExhaustStep =
+  Step.schedules [ l3cAft0 ] worldEmpty zero l3cAft0 refl l3cAwakeEmpty
+    (StepBy.exhausts {kind = stack_overflow} l3cAft0 l3cRunsOut)
+
+abbrev l3cAbortSteps : Steps leafProgram l3cS0 l3cS5
+l3cAbortSteps =
+  Steps.first_step l3cMirStep0
+    (Steps.first_step l3cExhaustStep (Steps.no_steps l3cS5))
+
+abbrev l3cStarts : Starts leafProgram (main_call zero) l3cS0
+l3cStarts = (leafStarts.0, leafStarts.3)
+
+abbrev l3cAbortMayEnd : MayEnd leafProgram (main_call zero) (aborted stack_overflow) []
+l3cAbortMayEnd = (l3cS0, l3cStarts, l3cAbortSteps)
+
+abbrev l3cErunAbort : ExecRun Input
+l3cErunAbort = record { input = leafInput; outcome = aborted stack_overflow; trace = [] }
+
+abbrev l3cAbortRunOf : RunOf leafExec leafInput l3cErunAbort
+l3cAbortRunOf = record { same_input = refl; main_run = l3cAbortMayEnd }
+
+abbrev l3cAbortFair : FairNonKilled l3cErunAbort
+l3cAbortFair = record { fair = refl; not_killed = refl }
+
+abbrev l3cAbortHandshake : Handshake_ok l3cErunAbort 64
+l3cAbortHandshake = record { entry_split = omega; room = omega }
+
+abbrev l3cAbortLedger : EnvLedger l3cErunAbort leafExec 64
+l3cAbortLedger = record {
+  reserve_eq = refl;
+  reserve_is_4112 = refl;
+  x_rt_eq = refl;
+  signal_eq = refl;
+  entry_bytes_eq = refl;
+  budget_eq = refl;
+}
+
+abbrev l3cSide : Side toy_w 64 leafInput
+l3cSide = leafSide leafInput leafRequires
+
+-- ---- Reachability shape of every leaf ending.
+
+abbrev l3cReachHaltedShape : {o : Outcome} {tr : List Event} → LcReach (halted o tr)
+    → ((o ≡ returned ret0v) × (tr ≡ [])) ⊎ ((o ≡ aborted stack_overflow) × (tr ≡ []))
+l3cReachHaltedShape lr4 = inl (refl, refl)
+l3cReachHaltedShape lr5 = inr (refl, refl)
+
+abbrev l3cMayEndShape : {o : Outcome} {tr : List Event}
+    → MayEnd leafProgram (main_call zero) o tr
+    → ((o ≡ returned ret0v) × (tr ≡ [])) ⊎ ((o ≡ aborted stack_overflow) × (tr ≡ []))
+l3cMayEndShape {o = o} {tr = tr} may =
+  let first : State = may.0 in
+  let starts : Starts leafProgram (main_call zero) first = may.1 in
+  let steps : Steps leafProgram first (halted o tr) = may.2 in
+  let pl : Placement leafProgram.declarations.target = starts.0 in
+  let hstart : start (main_call zero) (initial_memory leafProgram pl) ≡ some first = starts.1 in
+  let eFirst : lcS0 ≡ first = l3cSomeInj (sym (lcStartEq pl) ∙ hstart) in
+  let r0 : LcReach first = subst (λ st. LcReach st) eFirst lr0 in
+  let rEnd : LcReach (halted o tr) = lcStepsReach r0 steps in
+  l3cReachHaltedShape rEnd
+
+abbrev l3cMayEndAsOfRet :
+    {o : Outcome} {trr : List Event} → o ≡ returned ret0v → trr ≡ []
+    → MayEndAs K_toy o trr
+l3cMayEndAsOfRet {o = o} {trr = trr} ho ht =
+  let base : MayEndAs K_toy (returned ret0v) [] = (zero, omega, refl, refl) in
+  subst (λ x. MayEndAs K_toy x trr) (sym ho)
+    (subst (λ t. MayEndAs K_toy (returned ret0v) t) (sym ht) base)
+
+abbrev l3cMayEndAsOfAbort :
+    {o : Outcome} {trr : List Event} → o ≡ aborted stack_overflow → trr ≡ []
+    → MayEndAs K_toy o trr
+l3cMayEndAsOfAbort {o = o} {trr = trr} ho ht =
+  let base : MayEndAs K_toy (aborted stack_overflow) [] = tt in
+  subst (λ x. MayEndAs K_toy x trr) (sym ho)
+    (subst (λ t. MayEndAs K_toy (aborted stack_overflow) t) (sym ht) base)
+
+abbrev l3cMayEndAs : {o : Outcome} {tr : List Event}
+    → MayEnd leafProgram (main_call zero) o tr → MayEndAs K_toy o tr
+l3cMayEndAs {o = o} {tr = tr} may =
+  elim (l3cMayEndShape may) [
+  | inl e ↦ l3cMayEndAsOfRet e.0 e.1
+  | inr e ↦ l3cMayEndAsOfAbort e.0 e.1
+  ]
+
+-- ---- Concrete `SequentialSubset` and `MeetsClaim_φ` witnesses at the leaf.
+
+abbrev pub l3cSequential : SequentialSubset leafProgram
+l3cSequential = leafSequential
+
+abbrev l3cNoMainProgram : Program
+l3cNoMainProgram = record leafProgram { functions = λ _. none }
+
+abbrev l3cNoMainProgram_no_seq : ¬ SequentialSubset l3cNoMainProgram
+l3cNoMainProgram_no_seq h = no_none_some h.main_defined.1
+
+abbrev pub l3cNotUniversalSequential : ¬ ((p : Program) → SequentialSubset p)
+l3cNotUniversalSequential h = l3cNoMainProgram_no_seq (h l3cNoMainProgram)
+
+abbrev pub l3cMeetsClaim : MeetsClaim_φ leafProgram zero K_toy 64 leafExec
+l3cMeetsClaim = record {
+  handshake = leafHandshakeCode;
+  no_residual = lcLeafNoResidual;
+  always_ok = λ tr h. tt;
+  ends_well = λ o tr may. l3cMayEndAs may;
+}
+
+mod _ ⦃R : Resources⦄ (T : Table ℕ) where
+
+  -- ---- Refutations of the universal hypothesis records at the leaf.
+
+  abbrev pub l3cNotHypToyL3R :
+      ¬ HypToyL3R T PortNilArgs leafProgram toy_w port_leafBody 64 toy_w usual_assumptions
+  l3cNotHypToyL3R H = lcNotUniversalBuilt H.is_built
+
+  abbrev pub l3cNotHypToyL3R_handshake :
+      ¬ HypToyL3R T PortNilArgs leafProgram toy_w port_leafBody 64 toy_w usual_assumptions
+  l3cNotHypToyL3R_handshake H = lcNotUniversalHandshake H.handshake_code
+
+  abbrev pub l3cNotHypL3R :
+      ¬ HypL3R T PortNilArgs leafProgram toy_w port_leafBody K_toy 64 toy_w usual_assumptions
+  l3cNotHypL3R H = lcNotUniversalBuilt H.is_built
+
+  -- ---- Inhabited pointed and core variants at the leaf.
+
+  pub record LeafHypPointed : Type 3 where
+    pub in_toy : InToyR leafProgram port_leafBody PortNilArgs
+    pub resproof : ResProof T toy_w port_leafBody K_toy PortNilArgs 64
+    pub is_built : IsBuiltFrom_φ leafProgram leafExec toy_w toy_w 64
+    pub table_agree : TableAgree toy_w toy_w leafProgram
+    pub handshake_code : Handshake_code leafExec 64
+    pub sequential : SequentialSubset leafProgram
+    pub total : K_toy.total ≡ some usual_assumptions
+    pub no_residual : NoResidualAbort K_toy leafProgram
+    pub side_w : (x : Input) → Requires x → Side toy_w 64 x
+
+  abbrev pub l3cLeafHypPointed : LeafHypPointed
+  l3cLeafHypPointed = record {
+    in_toy = leafInToyC;
+    resproof = leafResProofNil T;
+    is_built = leafBuilt;
+    table_agree = leafTableAgree;
+    handshake_code = leafHandshakeCode;
+    sequential = leafSequential;
+    total = leafTotal;
+    no_residual = lcLeafNoResidual;
+    side_w = leafSide;
+  }
+
+  abbrev pub l3cLeafCore :
+      T1CoreR T Input Exec leafProgram toy_w port_leafBody K_toy 64 toy_w usual_assumptions
+        PortNilArgs IsBuiltFrom_φ TableAgree Handshake_code Handshake_ok Side NoResidualAbort
+        SequentialSubset Requires EnvLedger FairNonKilled RunOf
+  l3cLeafCore = leafT1CoreR_from T lcLeafNoResidual
+
+  -- ---- Refutation of `L3ModelL3R` at the leaf (the aborting run has no witness).
+
+  abbrev l3cNoWitnessAbort :
+      (hr : L3WitnessR T Input Exec leafProgram toy_w port_leafBody K_toy 64 toy_w usual_assumptions
+          PortNilArgs IsBuiltFrom_φ TableAgree Handshake_code Handshake_ok Side NoResidualAbort
+          SequentialSubset Requires EnvLedger FairNonKilled RunOf l3cErunAbort) → ⊥
+  l3cNoWitnessAbort hr =
+    let keep : Keep_BR PortNilArgs leafProgram toy_w K_toy 64 = leaf_keep_toyw_R T 64 (omega) in
+    let kapp = keep hr.inv hr.hinv hr.run hr.runs in
+    let tot = kapp.3 usual_assumptions leafTotal in
+    let same = hr.explains tot.0 tot.1 tot.2 in
+    tot.3 (sym same.0)
+
+  abbrev pub l3cNotL3ModelL3R :
+      ¬ L3ModelL3R T PortNilArgs leafProgram toy_w port_leafBody K_toy 64 toy_w usual_assumptions
+  l3cNotL3ModelL3R L3m =
+    let hr : L3WitnessR T Input Exec leafProgram toy_w port_leafBody K_toy 64 toy_w usual_assumptions
+        PortNilArgs IsBuiltFrom_φ TableAgree Handshake_code Handshake_ok Side NoResidualAbort
+        SequentialSubset Requires EnvLedger FairNonKilled RunOf l3cErunAbort =
+      L3m leafInput leafExec l3cErunAbort leafRequires l3cAbortRunOf l3cAbortFair l3cAbortHandshake
+        l3cAbortLedger leafBuilt leafTableAgree leafHandshakeCode l3cSide l3cSide leafSequential in
+    l3cNoWitnessAbort hr
+
+  -- ---- Restricted `L3Model` witnesses: returned leaf runs.
+
+  abbrev l3cWitnessROfReturned :
+      (erun : ExecRun Input) → erun.outcome ≡ returned ret0v → erun.trace ≡ []
+      → L3WitnessR T Input Exec leafProgram toy_w port_leafBody K_toy 64 toy_w usual_assumptions
+          PortNilArgs IsBuiltFrom_φ TableAgree Handshake_code Handshake_ok Side NoResidualAbort
+          SequentialSubset Requires EnvLedger FairNonKilled RunOf erun
+  l3cWitnessROfReturned erun hout htr = record {
+    inv = leafInvR;
+    hinv = leafRequiresR;
+    run = leafRun;
+    runs = leafRuns;
+    explains = λ o tr hends.
+      let sh = leafEndsShape o tr hends in
+      (hout ∙ sym sh.0, htr ∙ sym sh.1);
+  }
+
+  abbrev pub l3cModelR_returned :
+      (x : Input) (exec : Exec) (erun : ExecRun Input)
+      → Requires x → RunOf exec x erun → FairNonKilled erun → Handshake_ok erun 64
+      → EnvLedger erun exec 64 → IsBuiltFrom_φ leafProgram exec toy_w toy_w 64
+      → TableAgree toy_w toy_w leafProgram → Handshake_code exec 64
+      → Side toy_w 64 x → Side toy_w 64 x → SequentialSubset leafProgram
+      → erun.outcome ≡ returned ret0v → erun.trace ≡ []
+      → L3WitnessR T Input Exec leafProgram toy_w port_leafBody K_toy 64 toy_w usual_assumptions
+          PortNilArgs IsBuiltFrom_φ TableAgree Handshake_code Handshake_ok Side NoResidualAbort
+          SequentialSubset Requires EnvLedger FairNonKilled RunOf erun
+  l3cModelR_returned x exec erun hreq hrun hfair hok hledger hbuilt hagree hcode hsidew hsidep hseq
+      hout htr =
+    l3cWitnessROfReturned erun hout htr
+
+  abbrev l3cLegacyWitnessOfReturned :
+      (erun : ExecRun Input) → erun.outcome ≡ returned ret0v → erun.trace ≡ []
+      → L3Witness T Input Exec leafProgram toy_w port_leafBody K_toy 64 toy_w usual_assumptions
+          IsBuiltFrom_φ TableAgree Handshake_code Handshake_ok Side NoResidualAbort
+          SequentialSubset Requires EnvLedger FairNonKilled RunOf erun
+  l3cLegacyWitnessOfReturned erun hout htr = record {
+    inv = inv0;
+    hinv = leafRequiresToy;
+    run = leafRun;
+    runs = leafRuns;
+    explains = record {
+      same_ending = λ o tr hends.
+        let sh = leafEndsShape o tr hends in
+        (hout ∙ sym sh.0, htr ∙ sym sh.1);
+    };
+  }
+
+  abbrev pub l3cLegacyModel_returned :
+      (x : Input) (exec : Exec) (erun : ExecRun Input)
+      → Requires x → RunOf exec x erun → FairNonKilled erun → Handshake_ok erun 64
+      → EnvLedger erun exec 64 → IsBuiltFrom_φ leafProgram exec toy_w toy_w 64
+      → TableAgree toy_w toy_w leafProgram → Handshake_code exec 64
+      → Side toy_w 64 x → Side toy_w 64 x → SequentialSubset leafProgram
+      → erun.outcome ≡ returned ret0v → erun.trace ≡ []
+      → L3Witness T Input Exec leafProgram toy_w port_leafBody K_toy 64 toy_w usual_assumptions
+          IsBuiltFrom_φ TableAgree Handshake_code Handshake_ok Side NoResidualAbort
+          SequentialSubset Requires EnvLedger FairNonKilled RunOf erun
+  l3cLegacyModel_returned x exec erun hreq hrun hfair hok hledger hbuilt hagree hcode hsidew hsidep
+      hseq hout htr =
+    l3cLegacyWitnessOfReturned erun hout htr
+
+  abbrev pub l3cLeafWitnessLegacy :
+      L3Witness T Input Exec leafProgram toy_w port_leafBody K_toy 64 toy_w usual_assumptions
+        IsBuiltFrom_φ TableAgree Handshake_code Handshake_ok Side NoResidualAbort
+        SequentialSubset Requires EnvLedger FairNonKilled RunOf leafErun
+  l3cLeafWitnessLegacy = leafWitness T
+
+  -- ---- Theorem 1 reductions at the leaf.
+
+  abbrev pub l3cLeafConcl :
+      ConclL3R T PortNilArgs leafProgram toy_w port_leafBody K_toy 64 toy_w usual_assumptions
+        leafExec leafErun
+  l3cLeafConcl = theorem1_leaf_toy_R_core T lcLeafNoResidual
+
+  abbrev pub l3cTheorem1_leaf_from_L3m_only :
+      (L3m : L3ModelL3R T PortNilArgs leafProgram toy_w port_leafBody K_toy 64 toy_w usual_assumptions)
+      → ConclL3R T PortNilArgs leafProgram toy_w port_leafBody K_toy 64 toy_w usual_assumptions
+          leafExec leafErun
+  l3cTheorem1_leaf_from_L3m_only L3m = l3cLeafConcl
+
+  abbrev pub l3cTheorem1_l3_toy_R_leaf :
+      (L3m : L3ModelL3R T PortNilArgs leafProgram toy_w port_leafBody K_toy 64 toy_w usual_assumptions)
+      → (H : HypToyL3R T PortNilArgs leafProgram toy_w port_leafBody 64 toy_w usual_assumptions)
+      → ConclL3R T PortNilArgs leafProgram toy_w port_leafBody K_toy 64 toy_w usual_assumptions
+          leafExec leafErun
+  l3cTheorem1_l3_toy_R_leaf L3m H =
+    theorem1_l3_toy_R T PortNilArgs leafProgram toy_w port_leafBody 64 toy_w usual_assumptions
+      leafSequential L3m H leafInput leafExec leafErun leafRequires leafRunOf leafFairNonKilled
+      leafHandshakeOk leafEnvLedger
+
+  abbrev pub l3cLeafFromL3_empty :
+      (L3m : L3ModelL3R T PortNilArgs leafProgram toy_w port_leafBody K_toy 64 toy_w usual_assumptions)
+      → (H : HypToyL3R T PortNilArgs leafProgram toy_w port_leafBody 64 toy_w usual_assumptions)
+      → ⊥
+  l3cLeafFromL3_empty L3m H = l3cNotL3ModelL3R L3m

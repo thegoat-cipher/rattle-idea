@@ -1900,7 +1900,7 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ)
 
 mod _ ⦃R : Resources⦄ (T : Table ℕ) where
 
-  abbrev HypL3R :
+  abbrev pub HypL3R :
       (Admitted : List Value → Type 0)
       → (p : Program) → (w : FunctionId → ℕ) → (code : CodeTable)
       → (K : Claim {0, 0}) → (B : ℕ) → (φ : FunctionId → ℕ) → (A : Assumptions)

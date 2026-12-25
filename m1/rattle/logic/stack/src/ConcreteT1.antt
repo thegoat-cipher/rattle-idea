@@ -420,7 +420,7 @@ leafExec = record {
   fail_status = 125;
 }
 
-abbrev leafHandshakeCode : Handshake_code leafExec 64
+abbrev pub leafHandshakeCode : Handshake_code leafExec 64
 leafHandshakeCode = record {
   threshold = 80;
   threshold_eq = omega;
@@ -443,7 +443,7 @@ leafHandshakeCode = record {
   settings_before_main = omega;
 }
 
-abbrev leafBuilt : IsBuiltFrom_φ leafProgram leafExec toy_w toy_w 64
+abbrev pub leafBuilt : IsBuiltFrom_φ leafProgram leafExec toy_w toy_w 64
 leafBuilt = record {
   program_eq = refl;
   valid = validCall;
@@ -495,7 +495,7 @@ abbrev set_single_eq : {A : Type 0} (x new : A) (threads : List A) (me : ℕ)
 set_single_eq x new threads me hts hme =
   ap (λ k. set threads k new) hme ∙ ap (λ ts. set ts zero new) (sym hts)
 
-abbrev leafEndsShape :
+abbrev pub leafEndsShape :
     (o : Outcome) (tr : List Event) → Ends leafRun o tr
     → (o ≡ returned ret0v) × (tr ≡ [])
 leafEndsShape o tr (zero, e) = absurd (omega (ap stack_tag e))
