@@ -17,6 +17,7 @@ pub mod PortR
 pub mod PortR2
 pub mod Replay
 pub mod ResJudge
+pub mod ResourcesInst
 pub mod StackMachine
 pub mod Term
 pub mod Theorem1

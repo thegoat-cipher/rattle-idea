@@ -1,0 +1,100 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- RQ1 M1: a concrete `Resources` / `Table ℕ` instance, obtained from the trusted
+-- `RattleSep.Proofs.Model.build_model` construction, and the allowance/resource
+-- facts instantiated at it.
+
+mod ResourcesInst {𝓁} where
+from Prim.Native.Nat use zero, ℕ, ◌+◌, ◌≤◌, ◌-◌
+from RattleAssertions.Assertion {𝓁} use Assertion, Resources, emp, upd, ◌∗◌, ◌⊢◌
+from RattleAssertions.Ghost {𝓁} use Table
+from RattleDenotation.Program use Program
+from RattleLanguage.Syntax use FunctionId
+from RattleSep.Proofs.Model {𝓁} use build_model
+from RattleSep.Proofs.Wanted {𝓁} use Available, Wanted, a_table
+from RattleStack.Allow {𝓁} use Allow, Top, allow_spend, allow_split, allow_rejoin
+from RattleStack.ResJudge {𝓁} use CodeTable, Res, ResProof, d_ret
+from RattleStack.StackMachine use ToyArgs
+from RattleStack.Toy {𝓁} use K_toy, codeP0, toy_w, P0, ret0, ret0v, HasRes
+from RattleStack.ToyProgram {𝓁} use leafProgram
+from RattleStack.PortR {𝓁} use Keep_BR, PortNilArgs, leaf_keep_R, port_zero_w
+from RattleStack.HasRes {𝓁} use has_res_HasRes
+from std.Path use refl, ◌≡◌
+
+-- The wanted ghost state: one table of naturals, blank value zero.
+abbrev pub modelW : Wanted
+modelW = a_table ℕ zero
+
+-- The trusted model construction: a concrete resource algebra and a table of naturals.
+abbrev pub model : (R : Resources) × Available ⦃R = R⦄ modelW
+model = build_model modelW
+
+abbrev pub modelR : Resources
+modelR = model.0
+
+instance abbrev pub modelResources : Resources
+modelResources = modelR
+
+abbrev pub modelT : Table ⦃R = modelR⦄ ℕ
+modelT = model.1.0
+
+-- `Allow` at the concrete table is an assertion.
+abbrev pub allowModel : ℕ → Assertion ⦃R = modelR⦄
+allowModel n = Allow ⦃R = modelR⦄ modelT n
+
+abbrev pub allowModel_zero : allowModel zero ≡ emp ⦃R = modelR⦄
+allowModel_zero = refl
+
+-- The three allowance moves at the concrete table.
+abbrev pub allow_spend_model :
+    {m w : ℕ} → w ≤ m
+    → Allow ⦃R = modelR⦄ modelT m ⊢ upd (Allow ⦃R = modelR⦄ modelT (m - w))
+allow_spend_model = allow_spend ⦃R = modelR⦄ modelT
+
+abbrev pub allow_split_model :
+    {m w : ℕ} → w ≤ m
+    → Allow ⦃R = modelR⦄ modelT m
+      ⊢ upd (Allow ⦃R = modelR⦄ modelT (m - w)
+             ∗ Top ⦃R = modelR⦄ modelT (m - w) w)
+allow_split_model = allow_split ⦃R = modelR⦄ modelT
+
+abbrev pub allow_rejoin_model :
+    {k w : ℕ}
+    → Allow ⦃R = modelR⦄ modelT k ∗ Top ⦃R = modelR⦄ modelT k w
+      ⊢ Allow ⦃R = modelR⦄ modelT (k + w)
+allow_rejoin_model = allow_rejoin ⦃R = modelR⦄ modelT
+
+-- Concrete `Res` and `ResProof` at the model table.
+abbrev pub res_ret_model :
+    Res ⦃R = modelR⦄ modelT toy_w codeP0 0 0 ret0
+res_ret_model = d_ret {g = 0} 0 ret0v
+
+abbrev pub P0_model : ResProof ⦃R = modelR⦄ modelT toy_w codeP0 K_toy ToyArgs 96
+P0_model = P0 ⦃R = modelR⦄ modelT 96 (omega)
+
+-- Ground allowance moves at the concrete table.
+abbrev pub allow_spend_96_32 :
+    Allow ⦃R = modelR⦄ modelT 96 ⊢ upd (Allow ⦃R = modelR⦄ modelT 64)
+allow_spend_96_32 = allow_spend_model {m = 96} {w = 32} (omega)
+
+abbrev pub allow_split_96_32 :
+    Allow ⦃R = modelR⦄ modelT 96
+    ⊢ upd (Allow ⦃R = modelR⦄ modelT 64 ∗ Top ⦃R = modelR⦄ modelT 64 32)
+allow_split_96_32 = allow_split_model {m = 96} {w = 32} (omega)
+
+abbrev pub allow_rejoin_64_32 :
+    Allow ⦃R = modelR⦄ modelT 64 ∗ Top ⦃R = modelR⦄ modelT 64 32
+    ⊢ Allow ⦃R = modelR⦄ modelT 96
+allow_rejoin_64_32 = allow_rejoin_model {k = 64} {w = 32}
+
+-- Ground `Keep_BR` for the leaf program at the concrete model.
+abbrev pub leaf_keep_R_model :
+    Keep_BR PortNilArgs leafProgram port_zero_w K_toy 64
+leaf_keep_R_model = leaf_keep_R ⦃R = modelR⦄ modelT 64
+
+-- `HasRes` at the concrete model, for every program/code/budget.
+abbrev pub has_res_model :
+    {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+    → HasRes ⦃R = modelR⦄ modelT p w code K_toy B
+has_res_model = has_res_HasRes ⦃R = modelR⦄ modelT
