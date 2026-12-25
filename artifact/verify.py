@@ -2,7 +2,7 @@
 """RQ1 artifact skeleton verifier (Python 3 stdlib only; NEVER runs antt).
 
 Runs the non-AnTT checks from the RQ1 working repository:
-  * static toy-library scan (24 modules, 1545 declarations, LF/no BOM/no forbidden keywords)
+  * static toy-library scan (27 modules, 1694 declarations, LF/no BOM/no forbidden keywords)
   * prototype/budget unittest suite (expected 27/27)
   * prototype/cert-checker unittest suite (expected 79/79)
   * prototype/eval dry-run harness in a temporary staging tree (expected 125 rows:
@@ -13,7 +13,7 @@ Hashes the toy library, prototypes, eval harness and key reports, and writes:
   <artifact>/manifest.json     (§11-shaped fields, tools, hashes, row verdicts, gaps)
   <artifact>/checksums.sha256  (sha256sum -c compatible, repo-relative paths)
 
-The AnTT check of the current 24-module / 1545-declaration library is printed for
+The AnTT check of the current 27-module / 1694-declaration library is printed for
 manual execution and is NOT run by this script.
 """
 
@@ -41,12 +41,15 @@ EXPECTED_MODULES = {
     "L2Sim": 54,
     "L2SimInhabit": 47,
     "L3": 50,
+    "L3Closure": 49,
     "LeafClose": 80,
     "Lib": 0,
+    "P03Concrete": 83,
     "PortR": 171,
     "PortR2": 124,
     "Replay": 85,
     "ResJudge": 4,
+    "ResourcesInst": 17,
     "StackMachine": 72,
     "Term": 70,
     "Theorem1": 16,
@@ -57,8 +60,8 @@ EXPECTED_MODULES = {
     "Vacuity": 92,
     "Witness": 57,
 }
-EXPECTED_MODULE_COUNT = 24
-EXPECTED_DECL_TOTAL = 1545
+EXPECTED_MODULE_COUNT = 27
+EXPECTED_DECL_TOTAL = 1694
 EXPECTED_BUDGET_TESTS = 27
 EXPECTED_CERT_TESTS = 79
 EXPECTED_EVAL_ROWS = (125, 69, 0, 56)
@@ -261,7 +264,8 @@ def collect_hashes(repo: Path):
         add("reports", repo / name)
     for p in sorted((repo / "research").glob("*.md")):
         if p.name in ("artifact-2026-12-24.md", "artifact-refresh-2026-12-24.md",
-                      "artifact-refresh-1545-2026-12-25.md"):
+                      "artifact-refresh-1545-2026-12-25.md",
+                      "artifact-refresh-1611-2026-12-25.md"):
             continue  # self-reports: excluded to avoid circular checksums on the reports
         add("reports", p)
     add("reports", repo / "research" / "README.md")
@@ -374,11 +378,11 @@ def main() -> int:
         gen_info["residual_channels_present"] = "residual_channels:" in gm_text
         gen_info["stack_overflow_status"] = (
             "OPEN_PENDING_HAS_RES" if "status: OPEN_PENDING_HAS_RES" in gm_text else None)
-        gen_ok = (rc == 0 and gen_info["modules_declared"] == 23
+        gen_ok = (rc == 0 and gen_info["modules_declared"] == 26
                   and gen_info["log_used"] is False
                   and gen_info["residual_channels_present"])
         record("manifest-generator", gen_ok,
-               "exit 0; modules_declared 23 (+Lib = 24); log_used False; residual_channels present",
+               "exit 0; modules_declared 26 (+Lib = 27); log_used False; residual_channels present",
                f"exit {rc}; modules_declared={gen_info['modules_declared']}; log_used={gen_info['log_used']}; "
                f"source_scan_sum={gen_info['gen_source_declarations_sum']} (heuristic; calibrated scan={lib['declarations_static_total']})",
                f"stage label={gen_info['stage']} (stale 'M1-toy-L3' label from generator); stack_overflow={gen_info['stack_overflow_status']}")
@@ -456,7 +460,7 @@ def main() -> int:
         antt_info.update({"exists": True, "sha256": sha256_file(antt_path),
                           "bytes": antt_path.stat().st_size})
     record("antt-check", False,
-           "manual only: 24 modules, 1545 declarations admitted, 0 rejected, 0 holes (expected; NOT run here)",
+           "manual only: 27 modules, 1694 declarations admitted, 0 rejected, 0 holes (expected; NOT run here)",
            "NOT RUN by verify.py (antt never invoked)",
            f"manual wrapper: {WRAPPER_CMD}", info=True)
     record("antt-binary", antt_info["exists"],
@@ -468,17 +472,27 @@ def main() -> int:
         {"kind": "stack_overflow", "status": "OPEN_PENDING_HAS_RES", "blocks_progress": "pending_has_res",
          "note": ("Keep_B forbids StackFault and aborted stack_overflow. PortR proves has_res over "
                   "inhabited InToyR for K_toy; PortR2 ports replay/Keep_BR/fairness/Theorem1R and "
-                  "proves the concrete leaf theorem1_leaf_toy_R_core (one hypothesis: "
-                  "NoResidualAbort K_toy leafProgram) and leaf Keep_BR for 64 <= B; LeafClose closes "
-                  "NoResidualAbort K_toy leafProgram (lcLeafNoResidual), constructs concrete leaf "
-                  "MIRRun/FairMIR/IsFair/Starts_B (lcMirRun/lcFairMIR/lcFairRun/lcStartsB) and "
-                  "lcLeafReplay, and proves the fully closed theorem1_leaf_toy_R_closed / "
-                  "theorem1_leaf_toy_R_closed_keep; LeafClose also refutes universal is_built/"
-                  "handshake_code (lcNotUniversalBuilt/lcNotUniversalHandshake); legacy InToy is "
+                  "proves the concrete leaf theorem1_leaf_toy_R_core and leaf Keep_BR for 64 <= B; "
+                  "LeafClose closes NoResidualAbort K_toy leafProgram (lcLeafNoResidual), constructs "
+                  "concrete leaf MIRRun/FairMIR/IsFair/Starts_B (lcMirRun/lcFairMIR/lcFairRun/"
+                  "lcStartsB) and lcLeafReplay, proves the fully closed theorem1_leaf_toy_R_closed / "
+                  "theorem1_leaf_toy_R_closed_keep, and refutes universal is_built/handshake_code "
+                  "(lcNotUniversalBuilt/lcNotUniversalHandshake); ResourcesInst constructs concrete "
+                  "modelR/modelT from build_model (a_table ℕ zero) and grounds P0_model/"
+                  "leaf_keep_R_model/has_res_model (P1-P3 model instances reverted at the 16 GiB cap); "
+                  "L3Closure refutes universal HypToyL3R/HypL3R/L3ModelL3R/SequentialSubset at the "
+                  "leaf, inhabits pointed LeafHypPointed/T1CoreR, MeetsClaim_φ and SequentialSubset "
+                  "leaf, and inhabits L3ModelL3R restricted to returned leaf runs; legacy InToy is "
                   "uninhabited (ToyProgram.intoy_uninhabited) so legacy-InToy theorems are vacuous; "
                   "Vacuity proves T1Hyp/T1Hyp_toy empty; HasRes for arbitrary K remains open; "
-                  "L3ModelL3R/HypToyL3R remain open; legacy KeepBE/Theorem1/Theorem1Closed/"
-                  "Theorem1L3 still use legacy InToy. Status stays OPEN_PENDING_HAS_RES.")},
+                  "arbitrary-program L3ModelL3R and unrestricted legacy L3ModelL3 remain open; "
+                  "P03Concrete defines concrete p0Program with exact denotation and proves "
+                  "p0_not_intoy_nil, blocks old codeP0-codeP3 (handled-call continuation; P3 "
+                  "choose (fin 1) not MIR-producible), and supplies a new non-empty-argument "
+                  "InToyR inhabitant puInToy with puRequires/puResProof/pu_keep_R for all B/"
+                  "puHasRes (P0-P3 threshold realizations still not achieved); legacy KeepBE/"
+                  "Theorem1/Theorem1Closed/Theorem1L3 still use legacy InToy. "
+                  "Status stays OPEN_PENDING_HAS_RES.")},
         {"kind": "heap_overflow", "status": "OPEN", "blocks_progress": True,
          "note": "P3.2; no real-program relation mechanised."},
         {"kind": "table_overflow", "status": "OPEN", "blocks_progress": True,
@@ -500,38 +514,38 @@ def main() -> int:
         {"id": "Theorem1.L3Model", "note": "section parameter: fair non-killed run -> L3Witness (MIR replay + Explains)."},
         {"id": "Theorem1.T1Hyp", "note": "record includes legacy InToy p code; Vacuity proves T1Hyp and T1Hyp_toy uninhabited."},
         {"id": "Theorem1.T1Hyp.has_res", "note": "HasRes for arbitrary Claim K is a hypothesis; only K_toy closed."},
-        {"id": "Theorem1.T1Hyp.is_built/table_agree/handshake_code/sequential/total/no_residual/side_w", "note": "named premises; only leaf instances in ConcreteT1, universal forms not proved; LeafClose refutes universal is_built/handshake_code at the leaf (lcNotUniversalBuilt/lcNotUniversalHandshake) and proves IsBuiltFrom_phi -> Handshake_code (lcIsBuiltToHandshake)."},
-        {"id": "InToyR port scope", "note": "PortR proves toy match/HasRes/Keep_BR for K_toy over InToyR; PortR2 ports replay/Keep_BR/fairness/Theorem1R over InToyR (table exhaust replayed as old table_exhausts); LeafClose adds the closed leaf theorem and concrete leaf MIRRun/FairMIR/IsFair/Starts_B/replay; legacy KeepBE/Theorem1/Theorem1Closed/Theorem1L3 still take legacy (empty) InToy; only leaf inhabited; no P0-P3 InToyR inhabitants."},
-        {"id": "ConcreteT1.leaf_toy", "note": "theorem1_leaf_toy (legacy) and theorem1_leaf_toy_R_core (PortR2, InToyR) hold for the concrete leaf instance; LeafClose closes the remaining hypothesis NoResidualAbort K_toy leafProgram (lcLeafNoResidual) and proves fully closed theorem1_leaf_toy_R_closed / theorem1_leaf_toy_R_closed_keep (no remaining hypotheses beyond R, T, it); theorem1_leaf_toy_R universal-field route is not closed (universals refuted); universal T1HypR_toy fields and L3ModelL3R/HypToyL3R remain open."},
+        {"id": "Theorem1.T1Hyp.is_built/table_agree/handshake_code/sequential/total/no_residual/side_w", "note": "named premises; only leaf instances in ConcreteT1, universal forms not proved; LeafClose refutes universal is_built/handshake_code at the leaf (lcNotUniversalBuilt/lcNotUniversalHandshake) and proves IsBuiltFrom_phi -> Handshake_code (lcIsBuiltToHandshake); L3Closure refutes universal HypToyL3R/HypL3R at the leaf (l3cNotHypToyL3R/l3cNotHypL3R) and inhabits pointed LeafHypPointed/T1CoreR."},
+        {"id": "InToyR port scope", "note": "PortR proves toy match/HasRes/Keep_BR for K_toy over InToyR; PortR2 ports replay/Keep_BR/fairness/Theorem1R over InToyR (table exhaust replayed as old table_exhausts); LeafClose adds the closed leaf theorem and concrete leaf MIRRun/FairMIR/IsFair/Starts_B/replay; ResourcesInst constructs concrete modelR/modelT and grounds P0_model/leaf_keep_R_model/has_res_model (P1-P3 model instances reverted at the 16 GiB cap); L3Closure refutes universal HypToyL3R/L3ModelL3R/SequentialSubset at the leaf and inhabits pointed variants, MeetsClaim_φ and SequentialSubset leaf; P03Concrete defines concrete p0Program with exact denotation, proves p0_not_intoy_nil, blocks old codeP0-codeP3 (handled-call continuation; P3 choose (fin 1) not MIR-producible), and supplies a new non-empty-argument InToyR inhabitant puInToy with puRequires/puResProof/pu_keep_R (all B)/puHasRes (P0-P3 threshold realizations not achieved); legacy KeepBE/Theorem1/Theorem1Closed/Theorem1L3 still take legacy (empty) InToy; leaf and puProgram are the concrete InToyR inhabitants; old codeP0-codeP3 have no InToyR inhabitants."},
+        {"id": "ConcreteT1.leaf_toy", "note": "theorem1_leaf_toy (legacy) and theorem1_leaf_toy_R_core (PortR2, InToyR) hold for the concrete leaf instance; LeafClose closes the remaining hypothesis NoResidualAbort K_toy leafProgram (lcLeafNoResidual) and proves fully closed theorem1_leaf_toy_R_closed / theorem1_leaf_toy_R_closed_keep (no remaining hypotheses beyond R, T, it); theorem1_leaf_toy_R universal-field route is not closed (universals refuted); L3Closure refutes universal T1HypR_toy/HypToyL3R/L3ModelL3R at the leaf, inhabits pointed LeafHypPointed/T1CoreR, MeetsClaim_φ and SequentialSubset leaf, and inhabits L3ModelL3R restricted to returned leaf runs; arbitrary-program L3ModelL3R and unrestricted legacy L3ModelL3 remain open."},
         {"id": "Vacuity", "note": "Keep_BE leaf false for all K,B; Keep_B leaf empty at B=0; Keep_B leaf at B>=64 open; T1Hyp/HypToyL3 empty."},
         {"id": "L2Sim", "note": "inhabited only degenerately by l2simCall (constant callR, pure-stutter stutterRun, no Starts_B/Runs_B/FairB)."},
-        {"id": "Allow model", "note": "no concrete semantic Resources/Table instance; Allow is section-parameterized."},
+        {"id": "Allow model", "note": "ResourcesInst constructs concrete modelR/modelT from build_model (a_table ℕ zero) and grounds P0_model/leaf_keep_R_model/has_res_model; H1 semantic link (Allow modelT n vs StackThread.used/B/w) remains open; P1-P3 model instances reverted at the 16 GiB cap."},
         {"id": "cert-checker", "note": "rq1-stack-cert/1 Python reference model only (synthetic ET_DYN fixtures); not the proved x86 checker; P2 window and decoder subset gaps."},
         {"id": "runtime handshake", "note": "RuntimeConfig fields and preamble check exist only as unbuilt source edits in D:\\rq1-work\\runtime-handshake and D:\\rq1-work\\work-runtime; not built, re-proved or merged."},
         {"id": "evaluation harness", "note": "dry-run harness only; parses a stale captured 753/15 log; 56 rows blocked; not paper results."},
-        {"id": "status docs", "note": "status docs (README.md, STACK-BOUNDED.md, m1-status.md, m1/README.md, research/README.md) still describe the 1465 declarations / 23 modules state; only artifact/ and research/leaf-close-2026-12-24.md reflect 1545/24; hashed at snapshot."},
+        {"id": "status docs", "note": "status docs were reconciled to 1545/24 in 350bd44 and some concurrently to 1611/26 (m1-status.md, STACK-BOUNDED.md, m1/README.md); artifact/ and research reports (resources-instance, l3model, p03-intoyr-2026-12-25.md) reflect the current 1694/27 state; hashed at snapshot."},
     ]
 
     open_obligations = [
         {"id": "HasRes-arbitrary-K", "note": "HasRes for arbitrary Claim K remains open; only K_toy."},
         {"id": "legacy-InToy-vacuity", "note": "legacy InToy uninhabited (intoy_uninhabited); legacy-InToy theorems vacuous; T1Hyp/T1Hyp_toy empty."},
         {"id": "legacy-replay-keepbe-theorem1", "note": "Legacy Replay, KeepBE, Theorem1, Theorem1Closed, Theorem1L3 remain intact and still use legacy InToy; PortR2 provides the InToyR versions (replay_has_res_R, Keep_BE_R, theorem1_*_R, theorem1_l3_toy_R)."},
-        {"id": "concrete-universal-hypotheses", "note": "LeafClose closes NoResidualAbort K_toy leafProgram and constructs concrete leaf MIRRun/FairMIR/IsFair/Starts_B/replay, proving theorem1_leaf_toy_R_closed and theorem1_leaf_toy_R_closed_keep; theorem1_leaf_toy_R (universal is_built/handshake_code route) and theorem1_with_mir_keep_R are not closed (universals refuted by lcNotUniversalBuilt/lcNotUniversalHandshake); L3ModelL3R and HypToyL3R remain open."},
+        {"id": "concrete-universal-hypotheses", "note": "LeafClose closes NoResidualAbort K_toy leafProgram and constructs concrete leaf MIRRun/FairMIR/IsFair/Starts_B/replay, proving theorem1_leaf_toy_R_closed and theorem1_leaf_toy_R_closed_keep; theorem1_leaf_toy_R (universal is_built/handshake_code route) and theorem1_with_mir_keep_R are not closed (universals refuted by lcNotUniversalBuilt/lcNotUniversalHandshake); L3Closure refutes universal HypToyL3R/HypL3R/L3ModelL3R/SequentialSubset at the leaf, inhabits pointed LeafHypPointed/T1CoreR, MeetsClaim_φ and SequentialSubset leaf, and inhabits L3ModelL3R restricted to returned leaf runs; arbitrary-program L3ModelL3R and unrestricted legacy L3ModelL3 remain open."},
         {"id": "leaf-Keep_B", "note": "Keep_BR for leaf at B>=64 proved (leaf_keep_toyw_R); Keep_BE leaf false for all K,B; Keep_B leaf false at B=0; legacy Keep_B at B>=64 open."},
         {"id": "L2Sim-nondegenerate", "note": "no genuine halting flat/tree simulation; Valid/PhiAgree carried unused; valid_sound not linked to Keep_B."},
-        {"id": "Allow-model-instance", "note": "no concrete semantic Resources/Table instance; generic Rule.Logic/Leads/Measure not built."},
+        {"id": "Allow-model-instance", "note": "ResourcesInst constructs concrete modelR/modelT from build_model (a_table ℕ zero) and grounds P0_model/leaf_keep_R_model/has_res_model; H1 semantic link (Allow modelT n vs StackThread.used/B/w) and P1-P3 model instances remain open (P1-P3 reverted at the 16 GiB cap); generic Rule.Logic/Leads/Measure not built."},
         {"id": "run-hypotheses", "note": "NotStackExhaustStep remains exact; executable/MIR correspondence (RunOf/Explanation -> MIRRun) open; leaf MIRRun/IsFair/Starts_B now concrete (LeafClose), general/universal forms open."},
         {"id": "real-checker-analyzer-ELF", "note": "no proved analyzer, real x86 checker, real Rattle binary, ELF images or codegen pipeline."},
         {"id": "runtime-handshake", "note": "handshake source unbuilt/unproved; stale runtime theory/answer proofs need regeneration."},
-        {"id": "eval-blocked-rows", "note": "56/125 dry-run rows blocked (E1',E2',E3',E5',E7'-real,E8',E9',E10',E11' H-1..H-10, E12'); captured toy log is 753/15 not 1545/24."},
-        {"id": "antt-1545-check-manual", "note": "AnTT check of the 24-module/1545-declaration tree is expected but NOT run by verify.py; run the 8GiB wrapper manually (16 GiB Job Object cap; never 32GiB)."},
-        {"id": "status-doc-drift", "note": "status docs (STACK-BOUNDED.md, m1-status.md, README.md, m1/README.md, research/README.md) still describe 1465/23; gen_manifest stage label is stale 'M1-toy-L3' and its regex undercounts Allow/Check/StackMachine (heuristic sum 1515 vs 1545)."},
+        {"id": "eval-blocked-rows", "note": "56/125 dry-run rows blocked (E1',E2',E3',E5',E7'-real,E8',E9',E10',E11' H-1..H-10, E12'); captured toy log is 753/15 not 1694/27."},
+        {"id": "antt-1694-check-manual", "note": "AnTT check of the 27-module/1694-declaration tree is expected but NOT run by verify.py; run the 8GiB wrapper manually (18 GiB Job Object cap; never 32GiB)."},
+        {"id": "status-doc-drift", "note": "status docs were reconciled to 1545/24 in 350bd44 and some concurrently to 1611/26 (m1-status.md, STACK-BOUNDED.md, m1/README.md); README.md, research/README.md, paper-outline.md and evaluation-plan.md still describe 1545/24, and none yet reflect 1694/27; gen_manifest stage label is stale 'M1-toy-L3' and its regex undercounts Allow/Check/StackMachine/ResourcesInst (heuristic sum 1663 vs 1694, P03Concrete counted exactly)."},
     ]
 
     section11 = {
         "manifest_version": 0,
         "kind": "section11-shaped design-stage fields (NOT the P3.5 generated STACK-BOUNDED.json)",
-        "stage": "M1-toy-partial-1545",
+        "stage": "M1-toy-partial-1694",
         "reconciled": "2026-12-25",
         "generated": False,
         "rattle_commit": "3237c14",
@@ -589,9 +603,9 @@ def main() -> int:
             "side_conditions_ok": None,
             "side_condition_scope": "toy explicit N <= premises on P0-P3; universal P2 threshold 8256; no forall-x Side instantiation",
             "has_res_status": "unproved",
-            "has_res_status_detail": "proved for K_toy over legacy InToy (vacuous) and over inhabited InToyR (PortR; concrete leaf Keep_BR); PortR2 proves replay_has_res_R/replay_has_res_fair_R and leaf Keep_BR for 64 <= B; LeafClose closes NoResidualAbort K_toy leafProgram, constructs concrete leaf MIRRun/FairMIR/IsFair/Starts_B and lcLeafReplay, and proves theorem1_leaf_toy_R_closed / theorem1_leaf_toy_R_closed_keep; arbitrary-K HasRes open",
+            "has_res_status_detail": "proved for K_toy over legacy InToy (vacuous) and over inhabited InToyR (PortR; concrete leaf Keep_BR); PortR2 proves replay_has_res_R/replay_has_res_fair_R and leaf Keep_BR for 64 <= B; LeafClose closes NoResidualAbort K_toy leafProgram, constructs concrete leaf MIRRun/FairMIR/IsFair/Starts_B and lcLeafReplay, and proves theorem1_leaf_toy_R_closed / theorem1_leaf_toy_R_closed_keep; ResourcesInst constructs concrete modelR/modelT and grounds P0_model/leaf_keep_R_model/has_res_model (P1-P3 reverted at the 16 GiB cap); L3Closure refutes universal HypToyL3R/HypL3R/L3ModelL3R/SequentialSubset at the leaf, inhabits pointed variants, MeetsClaim_φ and SequentialSubset leaf, and inhabits L3ModelL3R restricted to returned leaf runs; P03Concrete defines concrete p0Program with exact denotation, proves p0_not_intoy_nil, blocks old codeP0-codeP3 (handled-call continuation; P3 choose (fin 1) not MIR-producible), and supplies non-empty-argument InToyR inhabitant puInToy with puRequires/puResProof/pu_keep_R (all B)/puHasRes; arbitrary-K HasRes open",
             "keep_b_link": False,
-            "status": "ToyProgram.intoy_uninhabited makes legacy-InToy theorems vacuous; PortR proves K_toy HasRes/Keep_BR over InToyR; PortR2 ports replay/Keep_BR/fairness/Theorem1R and proves theorem1_leaf_toy_R_core; LeafClose closes its NoResidualAbort hypothesis (lcLeafNoResidual), supplies concrete leaf MIRRun/IsFair/Starts_B/replay, proves the fully closed theorem1_leaf_toy_R_closed and theorem1_leaf_toy_R_closed_keep, and refutes universal is_built/handshake_code; ConcreteT1 proves legacy leaf theorem1_leaf_toy; Vacuity proves T1Hyp empty and Keep_BE leaf false; legacy restricted Theorem1 still conditional on empty legacy InToy hyp; L3ModelL3R/HypToyL3R and arbitrary-K HasRes remain open",
+            "status": "ToyProgram.intoy_uninhabited makes legacy-InToy theorems vacuous; PortR proves K_toy HasRes/Keep_BR over InToyR; PortR2 ports replay/Keep_BR/fairness/Theorem1R and proves theorem1_leaf_toy_R_core; LeafClose closes its NoResidualAbort hypothesis (lcLeafNoResidual), supplies concrete leaf MIRRun/IsFair/Starts_B/replay, proves the fully closed theorem1_leaf_toy_R_closed and theorem1_leaf_toy_R_closed_keep, and refutes universal is_built/handshake_code; ResourcesInst constructs concrete modelR/modelT and grounds P0_model/leaf_keep_R_model/has_res_model; L3Closure refutes universal HypToyL3R/HypL3R/L3ModelL3R/SequentialSubset at the leaf, inhabits pointed LeafHypPointed/T1CoreR, MeetsClaim_φ and SequentialSubset leaf, and inhabits L3ModelL3R restricted to returned leaf runs; P03Concrete defines concrete p0Program with exact denotation, proves p0_not_intoy_nil, blocks old codeP0-codeP3, and supplies new non-empty-argument InToyR inhabitant puInToy with pu_requires/puResProof/pu_keep_R (all B)/puHasRes; ConcreteT1 proves legacy leaf theorem1_leaf_toy; Vacuity proves T1Hyp empty and Keep_BE leaf false; legacy restricted Theorem1 still conditional on empty legacy InToy hyp; arbitrary-program L3ModelL3R, unrestricted legacy L3ModelL3, P0-P3 threshold realizations for concrete programs and arbitrary-K HasRes remain open",
         },
         "calls": {
             "syscall_table_sha256": None, "syscalls_needed": None, "runtime_calls": None,
@@ -652,7 +666,7 @@ def main() -> int:
         {"id": "budget-prototype-tests", "status": checks[2]["status"], "note": "27/27 unittest OK"},
         {"id": "cert-checker-prototype-tests", "status": checks[3]["status"], "note": "79/79 unittest OK (reference model, synthetic fixtures)"},
         {"id": "manifest-generator", "status": checks[4]["status"],
-         "note": "gen_manifest.py exit 0; 23 declared modules + Lib; log_used False; residual ledger present"},
+         "note": "gen_manifest.py exit 0; 26 declared modules + Lib; log_used False; residual ledger present"},
         {"id": "eval-harness-dry-run", "status": checks[5]["status"],
          "note": "125 rows: 69 pass, 0 fail, 56 blocked; make_manifest --verify OK; dry-run shape only"},
         {"id": "file-hashes", "status": "pass",
@@ -662,11 +676,11 @@ def main() -> int:
     manifest = {
         "artifact_manifest_version": 1,
         "kind": "rq1-artifact-skeleton-manifest",
-        "stage": "M1-toy-partial-1545",
+        "stage": "M1-toy-partial-1694",
         "generated": True,
         "generated_by": "artifact/verify.py",
         "note": ("Skeleton verification manifest (non-AnTT). Manifest version 0 section11 fields are "
-                 "design-stage and NOT the generated P3.5 STACK-BOUNDED.json. All 1545/24 counts are "
+                 "design-stage and NOT the generated P3.5 STACK-BOUNDED.json. All 1694/27 counts are "
                  "static scan matching reported per-module AnTT counts; verify.py never runs antt. "
                  "Evaluation rows are dry-run only and not paper results."),
         "tools": tools,
@@ -689,7 +703,7 @@ def main() -> int:
     # ---- summary ----------------------------------------------------------
     lines.append(f"[INFO] antt command (manual only): {WRAPPER_CMD}")
     lines.append(f"[INFO] antt raw command: {ANSI_CMD}")
-    lines.append(f"[INFO] memory cap: 16 GiB Job Object via check-stack.ps1 (default -CapGb 16); "
+    lines.append(f"[INFO] memory cap: 18 GiB Job Object via check-stack.ps1 (default -CapGb 18); "
                  f"antt --memory-limit 8GiB; never 32GiB")
     lines.append(f"[INFO] manifest: {manifest_path} ({manifest_path.stat().st_size} bytes)")
     lines.append(f"[INFO] checksums: {checksums_path} ({len(checksums_lines)} files)")

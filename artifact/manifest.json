@@ -1,10 +1,10 @@
 {
   "artifact_manifest_version": 1,
   "kind": "rq1-artifact-skeleton-manifest",
-  "stage": "M1-toy-partial-1545",
+  "stage": "M1-toy-partial-1694",
   "generated": true,
   "generated_by": "artifact/verify.py",
-  "note": "Skeleton verification manifest (non-AnTT). Manifest version 0 section11 fields are design-stage and NOT the generated P3.5 STACK-BOUNDED.json. All 1545/24 counts are static scan matching reported per-module AnTT counts; verify.py never runs antt. Evaluation rows are dry-run only and not paper results.",
+  "note": "Skeleton verification manifest (non-AnTT). Manifest version 0 section11 fields are design-stage and NOT the generated P3.5 STACK-BOUNDED.json. All 1694/27 counts are static scan matching reported per-module AnTT counts; verify.py never runs antt. Evaluation rows are dry-run only and not paper results.",
   "tools": {
     "python": {
       "version": "3.13.14",
@@ -43,18 +43,18 @@
     },
     "toy_library": {
       "path": "m1/rattle/logic/stack/src",
-      "modules": 24,
-      "declarations_static_total": 1545,
-      "declarations_expected": 1545
+      "modules": 27,
+      "declarations_static_total": 1694,
+      "declarations_expected": 1694
     }
   },
   "checks": [
     {
       "id": "library-static",
       "status": "pass",
-      "expected": "24 modules, 1545 declarations (static scan matches reported per-module counts)",
-      "actual": "24 modules, 1545 declarations",
-      "detail": "Lib exports 23 modules; mismatches=none"
+      "expected": "27 modules, 1694 declarations (static scan matches reported per-module counts)",
+      "actual": "27 modules, 1694 declarations",
+      "detail": "Lib exports 26 modules; mismatches=none"
     },
     {
       "id": "library-hygiene",
@@ -80,8 +80,8 @@
     {
       "id": "manifest-generator",
       "status": "pass",
-      "expected": "exit 0; modules_declared 23 (+Lib = 24); log_used False; residual_channels present",
-      "actual": "exit 0; modules_declared=23; log_used=False; source_scan_sum=1515 (heuristic; calibrated scan=1545)",
+      "expected": "exit 0; modules_declared 26 (+Lib = 27); log_used False; residual_channels present",
+      "actual": "exit 0; modules_declared=26; log_used=False; source_scan_sum=1663 (heuristic; calibrated scan=1694)",
       "detail": "stage label=M1-toy-L3 (stale 'M1-toy-L3' label from generator); stack_overflow=OPEN_PENDING_HAS_RES"
     },
     {
@@ -94,7 +94,7 @@
     {
       "id": "antt-check",
       "status": "info",
-      "expected": "manual only: 24 modules, 1545 declarations admitted, 0 rejected, 0 holes (expected; NOT run here)",
+      "expected": "manual only: 27 modules, 1694 declarations admitted, 0 rejected, 0 holes (expected; NOT run here)",
       "actual": "NOT RUN by verify.py (antt never invoked)",
       "detail": "manual wrapper: powershell -NoProfile -File D:\\rq1-work\\check-stack.ps1 -Tree D:\\rq1-work\\rattle-src\\rattle"
     },
@@ -107,8 +107,8 @@
   ],
   "library": {
     "source_dir": "m1/rattle/logic/stack/src",
-    "module_count": 24,
-    "lib_exported_modules": 23,
+    "module_count": 27,
+    "lib_exported_modules": 26,
     "lib_exported": [
       "Allow",
       "Check",
@@ -119,11 +119,14 @@
       "L2Sim",
       "L2SimInhabit",
       "L3",
+      "L3Closure",
       "LeafClose",
+      "P03Concrete",
       "PortR",
       "PortR2",
       "Replay",
       "ResJudge",
+      "ResourcesInst",
       "StackMachine",
       "Term",
       "Theorem1",
@@ -145,12 +148,15 @@
       "L2Sim": 54,
       "L2SimInhabit": 47,
       "L3": 50,
+      "L3Closure": 49,
       "LeafClose": 80,
       "Lib": 0,
+      "P03Concrete": 83,
       "PortR": 171,
       "PortR2": 124,
       "Replay": 85,
       "ResJudge": 4,
+      "ResourcesInst": 17,
       "StackMachine": 72,
       "Term": 70,
       "Theorem1": 16,
@@ -171,12 +177,15 @@
       "L2Sim": 54,
       "L2SimInhabit": 47,
       "L3": 50,
+      "L3Closure": 49,
       "LeafClose": 80,
       "Lib": 0,
+      "P03Concrete": 83,
       "PortR": 171,
       "PortR2": 124,
       "Replay": 85,
       "ResJudge": 4,
+      "ResourcesInst": 17,
       "StackMachine": 72,
       "Term": 70,
       "Theorem1": 16,
@@ -187,8 +196,8 @@
       "Vacuity": 92,
       "Witness": 57
     },
-    "declarations_static_total": 1545,
-    "expected_declarations_total": 1545,
+    "declarations_static_total": 1694,
+    "expected_declarations_total": 1694,
     "mismatch": {},
     "extra_files": [],
     "static_ok": true,
@@ -1043,9 +1052,9 @@
     "command": "python prototype/manifest/gen_manifest.py --tree m1/rattle --log <nonexistent> --out <tmp>",
     "exit_code": 0,
     "log_used": false,
-    "modules_declared": 23,
+    "modules_declared": 26,
     "stage": "M1-toy-L3",
-    "gen_source_declarations_sum": 1515,
+    "gen_source_declarations_sum": 1663,
     "note": "generator regex undercounts Allow/Check/StackMachine; static scan above is calibrated",
     "residual_channels_present": true,
     "stack_overflow_status": "OPEN_PENDING_HAS_RES"
@@ -1318,13 +1327,13 @@
     },
     "README.md": {
       "category": "reports",
-      "sha256": "dac60fe693d1eb70b5fab931b266be3609e3ab5e8d25eb87404a3e6b4f94480f",
-      "bytes": 74872
+      "sha256": "34c2b90150581b404cd9d10304b93f48eb2233f33bfb4aad5fc3396c9ac97f15",
+      "bytes": 98160
     },
     "STACK-BOUNDED.md": {
       "category": "reports",
-      "sha256": "2b457101e6499db732f3a8b13caa9aba5aad74fbf9dbba334fb06228c97532fe",
-      "bytes": 132625
+      "sha256": "ccb0d6845c861dd163d3662edf830513363fe99d90745dbff7e42fb297c4a70d",
+      "bytes": 170933
     },
     "design-decisions.md": {
       "category": "reports",
@@ -1333,8 +1342,8 @@
     },
     "evaluation-plan.md": {
       "category": "reports",
-      "sha256": "56264e7f97b96567f7b1fec431712ee9ecb423ef400f0eb9afd6302001312123",
-      "bytes": 135976
+      "sha256": "d22131554b66e6860cec2d702d9bd8d66c8a3fe94c8679fffb78261994fa55e8",
+      "bytes": 144041
     },
     "first-actions.md": {
       "category": "reports",
@@ -1348,8 +1357,8 @@
     },
     "m1-status.md": {
       "category": "reports",
-      "sha256": "7ee36f9516f89441bb220c3b61056e3c10abf404937a39edab1bc62e0d638d70",
-      "bytes": 153114
+      "sha256": "00b477ae9a352cd8f2ab21ff8e43724f342e78c078029ab29cc3de0306fc711b",
+      "bytes": 186601
     },
     "p0-budget-interface.md": {
       "category": "reports",
@@ -1358,8 +1367,8 @@
     },
     "paper-outline.md": {
       "category": "reports",
-      "sha256": "e1bd85c003d7e9c6e481b432e36dc8ad78393b8ca5affbc16c3edb6b48360c3c",
-      "bytes": 70077
+      "sha256": "97d918380cd332da0d7120d038c7ae20089dedc950c40f9311559d5909784ee5",
+      "bytes": 91420
     },
     "proof-obligations.md": {
       "category": "reports",
@@ -1368,8 +1377,8 @@
     },
     "research/README.md": {
       "category": "reports",
-      "sha256": "f84d5cafc1a894538036b4d9036cfeb66de1866dca23e92bf2017808dae7cd33",
-      "bytes": 51396
+      "sha256": "0900eba2972e2418f7bed001d954d93f0838a3473b6448e0ad0538e862cc455c",
+      "bytes": 67432
     },
     "research/allow-h1-design-2026-12-23.md": {
       "category": "reports",
@@ -1406,6 +1415,16 @@
       "sha256": "8fc1749524c52797b2bc64c5a70a55a13e1ad31d3e91b9c52c88e10ca4edf72a",
       "bytes": 15559
     },
+    "research/docs-1545-2026-12-25.md": {
+      "category": "reports",
+      "sha256": "f891575cdc199e2461be5d61a857335fd1ae31d3776967622609df94bc37e345",
+      "bytes": 14248
+    },
+    "research/docs-1611-2026-12-25.md": {
+      "category": "reports",
+      "sha256": "478fc382a29da13eddaef163fa958b971c01bcaf418c22322215bd30914d400a",
+      "bytes": 21543
+    },
     "research/docs-729-2026-12-24.md": {
       "category": "reports",
       "sha256": "6914f0cf51c24f26d857a6c61cfe663554b298de383ed4998c870519c5c83a20",
@@ -1421,6 +1440,11 @@
       "sha256": "98290da12945ae66fbe82c702983dc40b88be050b4ed867eb3349597c310cfeb",
       "bytes": 12157
     },
+    "research/docs-cleanup-2026-12-25.md": {
+      "category": "reports",
+      "sha256": "7131df079e3cb6cc09fd90e0f861c7b373890cc3607902a6f67823d516b36e21",
+      "bytes": 12840
+    },
     "research/esig-probing-memo-2026-12-23.md": {
       "category": "reports",
       "sha256": "09174795fff3234c344e6137e1b5c5492b616c830ddbcb71175c6a7d1500b7a4",
@@ -1435,6 +1459,11 @@
       "category": "reports",
       "sha256": "6805ac5a8cb934296e7469fe72688e320ce9dd5f5cc293644e72b52027c26240",
       "bytes": 94574
+    },
+    "research/final-audit-2026-12-25.md": {
+      "category": "reports",
+      "sha256": "8180bfec5443b192ca86c8c1c9d24a6ebaba348313a5c6abbf81e95994916507",
+      "bytes": 23270
     },
     "research/hasres-2026-12-24.md": {
       "category": "reports",
@@ -1471,6 +1500,11 @@
       "sha256": "2715ec30c8b9bd1ac02cfa826f17185b922ad2dff668259dda05f47b1e98f96d",
       "bytes": 26183
     },
+    "research/l3model-2026-12-25.md": {
+      "category": "reports",
+      "sha256": "7c64ce5db4ed29a0516b2eac46f1f132586df8b9afc749f59a0fdb532c96ee3d",
+      "bytes": 21077
+    },
     "research/leaf-close-2026-12-24.md": {
       "category": "reports",
       "sha256": "576a63ee2e1f71ea7c9219c89f7b9d924b0ee259fc575fa13482ac23c2ecaa16",
@@ -1490,6 +1524,11 @@
       "category": "reports",
       "sha256": "349b9d892309f550725a41112549a3f87479882716781549dc7bce69861d6639",
       "bytes": 6582
+    },
+    "research/p03-intoyr-2026-12-25.md": {
+      "category": "reports",
+      "sha256": "c8787cc39f564beff381bf00a9f6bf956a9040d31318ac3199650ff25e977f2e",
+      "bytes": 26936
     },
     "research/port-intoyr-2026-12-24.md": {
       "category": "reports",
@@ -1515,6 +1554,11 @@
       "category": "reports",
       "sha256": "d67db2f95b5f1eaa7d215b349288eb160f84d1401379803b254aecf2be3ce9f9",
       "bytes": 19453
+    },
+    "research/resources-instance-2026-12-25.md": {
+      "category": "reports",
+      "sha256": "29414dbf4662ed275ea6f58ef67e72b696b6a5d00f2406eb009fa04b54f8dadf",
+      "bytes": 15297
     },
     "research/reviewer-audit-2026-12-22.md": {
       "category": "reports",
@@ -1588,8 +1632,8 @@
     },
     "m1/rattle/logic/stack/src/ConcreteT1.antt": {
       "category": "toy_library",
-      "sha256": "3bac0217acb7644b4ea67bbc9f9153233582ed82578e7d27739cac9da22fff43",
-      "bytes": 30009
+      "sha256": "93a537abc8bef76987c3e98fa9901caf6ed82abb3d72157cba14e49abc7a6afc",
+      "bytes": 30021
     },
     "m1/rattle/logic/stack/src/HasRes.antt": {
       "category": "toy_library",
@@ -1598,8 +1642,8 @@
     },
     "m1/rattle/logic/stack/src/InToyFix.antt": {
       "category": "toy_library",
-      "sha256": "35d051f1f69f206af9c5c3559592c1d282f65b15580b574ddfe8bae0b42a0dce",
-      "bytes": 26584
+      "sha256": "5f263e301accbaf7b8182c1e42ff1d7733f1acc391e0fdd26505b2e6563b87eb",
+      "bytes": 26588
     },
     "m1/rattle/logic/stack/src/KeepBE.antt": {
       "category": "toy_library",
@@ -1621,15 +1665,25 @@
       "sha256": "dee4de0b4e1ef6ff7ac022648cd28f05d5be283eac720933ee5f27665bae321b",
       "bytes": 15437
     },
+    "m1/rattle/logic/stack/src/L3Closure.antt": {
+      "category": "toy_library",
+      "sha256": "104177e717184cc7fa5ea1de35936fba0ebebd6b0a2baead1a6a7e3c26689ca7",
+      "bytes": 18986
+    },
     "m1/rattle/logic/stack/src/LeafClose.antt": {
       "category": "toy_library",
-      "sha256": "db8d0f72b9f260d45a169f00ac79aa770044d420efa5afd111fd7ac974f0d5a0",
-      "bytes": 39871
+      "sha256": "b4a547cfbc9d03c906b9066102d7bc5e8323c52c2b54fb415770660100b0a575",
+      "bytes": 39899
     },
     "m1/rattle/logic/stack/src/Lib.antt": {
       "category": "toy_library",
-      "sha256": "742a4cbaec614219391cd682a924b07aeefd7db0cc43afbc6d809df255a226fc",
-      "bytes": 507
+      "sha256": "8b3d078844baed5368551137972d2cbeaa1d4bce3daef1eb928ae8e6e21c14c8",
+      "bytes": 567
+    },
+    "m1/rattle/logic/stack/src/P03Concrete.antt": {
+      "category": "toy_library",
+      "sha256": "8abdeea451ccad8d9cb1659adc00067e41935d573d9540df9a8c88af4b60cfc4",
+      "bytes": 34099
     },
     "m1/rattle/logic/stack/src/PortR.antt": {
       "category": "toy_library",
@@ -1638,8 +1692,8 @@
     },
     "m1/rattle/logic/stack/src/PortR2.antt": {
       "category": "toy_library",
-      "sha256": "72a1934ffb6ac754e8385579eeb5abdedda7a4705e3a7945513f8610ba4cb599",
-      "bytes": 110056
+      "sha256": "11f1fcddfa776c55589b3438dfc7eb49441ba09e5157353c8d9dc9744022e569",
+      "bytes": 110060
     },
     "m1/rattle/logic/stack/src/Replay.antt": {
       "category": "toy_library",
@@ -1650,6 +1704,11 @@
       "category": "toy_library",
       "sha256": "7ca14f63e08eb3f21a4d37f8e04a91c907a5cc5cb537f66cf3c5abdb69ed11c3",
       "bytes": 3845
+    },
+    "m1/rattle/logic/stack/src/ResourcesInst.antt": {
+      "category": "toy_library",
+      "sha256": "d75f83349b5ac31c82ade57b6e4aa9e56ecc5ce0e78dd992d2b64aa688ec3850",
+      "bytes": 4137
     },
     "m1/rattle/logic/stack/src/StackMachine.antt": {
       "category": "toy_library",
@@ -1701,7 +1760,7 @@
     {
       "id": "library-static",
       "status": "pass",
-      "note": "24 modules, 1545 declarations (static scan matches reported per-module AnTT counts; NOT a typecheck)"
+      "note": "27 modules, 1694 declarations (static scan matches reported per-module AnTT counts; NOT a typecheck)"
     },
     {
       "id": "library-hygiene",
@@ -1721,7 +1780,7 @@
     {
       "id": "manifest-generator",
       "status": "pass",
-      "note": "gen_manifest.py exit 0; 23 declared modules + Lib; log_used False; residual ledger present"
+      "note": "gen_manifest.py exit 0; 26 declared modules + Lib; log_used False; residual ledger present"
     },
     {
       "id": "eval-harness-dry-run",
@@ -1731,7 +1790,7 @@
     {
       "id": "file-hashes",
       "status": "pass",
-      "note": "129 files hashed into manifest.json and checksums.sha256"
+      "note": "139 files hashed into manifest.json and checksums.sha256"
     }
   ],
   "assumed": [
@@ -1753,15 +1812,15 @@
     },
     {
       "id": "Theorem1.T1Hyp.is_built/table_agree/handshake_code/sequential/total/no_residual/side_w",
-      "note": "named premises; only leaf instances in ConcreteT1, universal forms not proved; LeafClose refutes universal is_built/handshake_code at the leaf (lcNotUniversalBuilt/lcNotUniversalHandshake) and proves IsBuiltFrom_phi -> Handshake_code (lcIsBuiltToHandshake)."
+      "note": "named premises; only leaf instances in ConcreteT1, universal forms not proved; LeafClose refutes universal is_built/handshake_code at the leaf (lcNotUniversalBuilt/lcNotUniversalHandshake) and proves IsBuiltFrom_phi -> Handshake_code (lcIsBuiltToHandshake); L3Closure refutes universal HypToyL3R/HypL3R at the leaf (l3cNotHypToyL3R/l3cNotHypL3R) and inhabits pointed LeafHypPointed/T1CoreR."
     },
     {
       "id": "InToyR port scope",
-      "note": "PortR proves toy match/HasRes/Keep_BR for K_toy over InToyR; PortR2 ports replay/Keep_BR/fairness/Theorem1R over InToyR (table exhaust replayed as old table_exhausts); LeafClose adds the closed leaf theorem and concrete leaf MIRRun/FairMIR/IsFair/Starts_B/replay; legacy KeepBE/Theorem1/Theorem1Closed/Theorem1L3 still take legacy (empty) InToy; only leaf inhabited; no P0-P3 InToyR inhabitants."
+      "note": "PortR proves toy match/HasRes/Keep_BR for K_toy over InToyR; PortR2 ports replay/Keep_BR/fairness/Theorem1R over InToyR (table exhaust replayed as old table_exhausts); LeafClose adds the closed leaf theorem and concrete leaf MIRRun/FairMIR/IsFair/Starts_B/replay; ResourcesInst constructs concrete modelR/modelT and grounds P0_model/leaf_keep_R_model/has_res_model (P1-P3 model instances reverted at the 16 GiB cap); L3Closure refutes universal HypToyL3R/L3ModelL3R/SequentialSubset at the leaf and inhabits pointed variants, MeetsClaim_\u03c6 and SequentialSubset leaf; P03Concrete defines concrete p0Program with exact denotation, proves p0_not_intoy_nil, blocks old codeP0-codeP3 (handled-call continuation; P3 choose (fin 1) not MIR-producible), and supplies a new non-empty-argument InToyR inhabitant puInToy with puRequires/puResProof/pu_keep_R (all B)/puHasRes (P0-P3 threshold realizations not achieved); legacy KeepBE/Theorem1/Theorem1Closed/Theorem1L3 still take legacy (empty) InToy; leaf and puProgram are the concrete InToyR inhabitants; old codeP0-codeP3 have no InToyR inhabitants."
     },
     {
       "id": "ConcreteT1.leaf_toy",
-      "note": "theorem1_leaf_toy (legacy) and theorem1_leaf_toy_R_core (PortR2, InToyR) hold for the concrete leaf instance; LeafClose closes the remaining hypothesis NoResidualAbort K_toy leafProgram (lcLeafNoResidual) and proves fully closed theorem1_leaf_toy_R_closed / theorem1_leaf_toy_R_closed_keep (no remaining hypotheses beyond R, T, it); theorem1_leaf_toy_R universal-field route is not closed (universals refuted); universal T1HypR_toy fields and L3ModelL3R/HypToyL3R remain open."
+      "note": "theorem1_leaf_toy (legacy) and theorem1_leaf_toy_R_core (PortR2, InToyR) hold for the concrete leaf instance; LeafClose closes the remaining hypothesis NoResidualAbort K_toy leafProgram (lcLeafNoResidual) and proves fully closed theorem1_leaf_toy_R_closed / theorem1_leaf_toy_R_closed_keep (no remaining hypotheses beyond R, T, it); theorem1_leaf_toy_R universal-field route is not closed (universals refuted); L3Closure refutes universal T1HypR_toy/HypToyL3R/L3ModelL3R at the leaf, inhabits pointed LeafHypPointed/T1CoreR, MeetsClaim_\u03c6 and SequentialSubset leaf, and inhabits L3ModelL3R restricted to returned leaf runs; arbitrary-program L3ModelL3R and unrestricted legacy L3ModelL3 remain open."
     },
     {
       "id": "Vacuity",
@@ -1773,7 +1832,7 @@
     },
     {
       "id": "Allow model",
-      "note": "no concrete semantic Resources/Table instance; Allow is section-parameterized."
+      "note": "ResourcesInst constructs concrete modelR/modelT from build_model (a_table \u2115 zero) and grounds P0_model/leaf_keep_R_model/has_res_model; H1 semantic link (Allow modelT n vs StackThread.used/B/w) remains open; P1-P3 model instances reverted at the 16 GiB cap."
     },
     {
       "id": "cert-checker",
@@ -1789,7 +1848,7 @@
     },
     {
       "id": "status docs",
-      "note": "status docs (README.md, STACK-BOUNDED.md, m1-status.md, m1/README.md, research/README.md) still describe the 1465 declarations / 23 modules state; only artifact/ and research/leaf-close-2026-12-24.md reflect 1545/24; hashed at snapshot."
+      "note": "status docs were reconciled to 1545/24 in 350bd44 and some concurrently to 1611/26 (m1-status.md, STACK-BOUNDED.md, m1/README.md); artifact/ and research reports (resources-instance, l3model, p03-intoyr-2026-12-25.md) reflect the current 1694/27 state; hashed at snapshot."
     }
   ],
   "residual_channels": [
@@ -1797,7 +1856,7 @@
       "kind": "stack_overflow",
       "status": "OPEN_PENDING_HAS_RES",
       "blocks_progress": "pending_has_res",
-      "note": "Keep_B forbids StackFault and aborted stack_overflow. PortR proves has_res over inhabited InToyR for K_toy; PortR2 ports replay/Keep_BR/fairness/Theorem1R and proves the concrete leaf theorem1_leaf_toy_R_core (one hypothesis: NoResidualAbort K_toy leafProgram) and leaf Keep_BR for 64 <= B; LeafClose closes NoResidualAbort K_toy leafProgram (lcLeafNoResidual), constructs concrete leaf MIRRun/FairMIR/IsFair/Starts_B (lcMirRun/lcFairMIR/lcFairRun/lcStartsB) and lcLeafReplay, and proves the fully closed theorem1_leaf_toy_R_closed / theorem1_leaf_toy_R_closed_keep; LeafClose also refutes universal is_built/handshake_code (lcNotUniversalBuilt/lcNotUniversalHandshake); legacy InToy is uninhabited (ToyProgram.intoy_uninhabited) so legacy-InToy theorems are vacuous; Vacuity proves T1Hyp/T1Hyp_toy empty; HasRes for arbitrary K remains open; L3ModelL3R/HypToyL3R remain open; legacy KeepBE/Theorem1/Theorem1Closed/Theorem1L3 still use legacy InToy. Status stays OPEN_PENDING_HAS_RES."
+      "note": "Keep_B forbids StackFault and aborted stack_overflow. PortR proves has_res over inhabited InToyR for K_toy; PortR2 ports replay/Keep_BR/fairness/Theorem1R and proves the concrete leaf theorem1_leaf_toy_R_core and leaf Keep_BR for 64 <= B; LeafClose closes NoResidualAbort K_toy leafProgram (lcLeafNoResidual), constructs concrete leaf MIRRun/FairMIR/IsFair/Starts_B (lcMirRun/lcFairMIR/lcFairRun/lcStartsB) and lcLeafReplay, proves the fully closed theorem1_leaf_toy_R_closed / theorem1_leaf_toy_R_closed_keep, and refutes universal is_built/handshake_code (lcNotUniversalBuilt/lcNotUniversalHandshake); ResourcesInst constructs concrete modelR/modelT from build_model (a_table \u2115 zero) and grounds P0_model/leaf_keep_R_model/has_res_model (P1-P3 model instances reverted at the 16 GiB cap); L3Closure refutes universal HypToyL3R/HypL3R/L3ModelL3R/SequentialSubset at the leaf, inhabits pointed LeafHypPointed/T1CoreR, MeetsClaim_\u03c6 and SequentialSubset leaf, and inhabits L3ModelL3R restricted to returned leaf runs; legacy InToy is uninhabited (ToyProgram.intoy_uninhabited) so legacy-InToy theorems are vacuous; Vacuity proves T1Hyp/T1Hyp_toy empty; HasRes for arbitrary K remains open; arbitrary-program L3ModelL3R and unrestricted legacy L3ModelL3 remain open; P03Concrete defines concrete p0Program with exact denotation and proves p0_not_intoy_nil, blocks old codeP0-codeP3 (handled-call continuation; P3 choose (fin 1) not MIR-producible), and supplies a new non-empty-argument InToyR inhabitant puInToy with puRequires/puResProof/pu_keep_R for all B/puHasRes (P0-P3 threshold realizations still not achieved); legacy KeepBE/Theorem1/Theorem1Closed/Theorem1L3 still use legacy InToy. Status stays OPEN_PENDING_HAS_RES."
     },
     {
       "kind": "heap_overflow",
@@ -1857,7 +1916,7 @@
     },
     {
       "id": "concrete-universal-hypotheses",
-      "note": "LeafClose closes NoResidualAbort K_toy leafProgram and constructs concrete leaf MIRRun/FairMIR/IsFair/Starts_B/replay, proving theorem1_leaf_toy_R_closed and theorem1_leaf_toy_R_closed_keep; theorem1_leaf_toy_R (universal is_built/handshake_code route) and theorem1_with_mir_keep_R are not closed (universals refuted by lcNotUniversalBuilt/lcNotUniversalHandshake); L3ModelL3R and HypToyL3R remain open."
+      "note": "LeafClose closes NoResidualAbort K_toy leafProgram and constructs concrete leaf MIRRun/FairMIR/IsFair/Starts_B/replay, proving theorem1_leaf_toy_R_closed and theorem1_leaf_toy_R_closed_keep; theorem1_leaf_toy_R (universal is_built/handshake_code route) and theorem1_with_mir_keep_R are not closed (universals refuted by lcNotUniversalBuilt/lcNotUniversalHandshake); L3Closure refutes universal HypToyL3R/HypL3R/L3ModelL3R/SequentialSubset at the leaf, inhabits pointed LeafHypPointed/T1CoreR, MeetsClaim_\u03c6 and SequentialSubset leaf, and inhabits L3ModelL3R restricted to returned leaf runs; arbitrary-program L3ModelL3R and unrestricted legacy L3ModelL3 remain open."
     },
     {
       "id": "leaf-Keep_B",
@@ -1869,7 +1928,7 @@
     },
     {
       "id": "Allow-model-instance",
-      "note": "no concrete semantic Resources/Table instance; generic Rule.Logic/Leads/Measure not built."
+      "note": "ResourcesInst constructs concrete modelR/modelT from build_model (a_table \u2115 zero) and grounds P0_model/leaf_keep_R_model/has_res_model; H1 semantic link (Allow modelT n vs StackThread.used/B/w) and P1-P3 model instances remain open (P1-P3 reverted at the 16 GiB cap); generic Rule.Logic/Leads/Measure not built."
     },
     {
       "id": "run-hypotheses",
@@ -1885,21 +1944,21 @@
     },
     {
       "id": "eval-blocked-rows",
-      "note": "56/125 dry-run rows blocked (E1',E2',E3',E5',E7'-real,E8',E9',E10',E11' H-1..H-10, E12'); captured toy log is 753/15 not 1545/24."
+      "note": "56/125 dry-run rows blocked (E1',E2',E3',E5',E7'-real,E8',E9',E10',E11' H-1..H-10, E12'); captured toy log is 753/15 not 1694/27."
     },
     {
-      "id": "antt-1545-check-manual",
-      "note": "AnTT check of the 24-module/1545-declaration tree is expected but NOT run by verify.py; run the 8GiB wrapper manually (16 GiB Job Object cap; never 32GiB)."
+      "id": "antt-1694-check-manual",
+      "note": "AnTT check of the 27-module/1694-declaration tree is expected but NOT run by verify.py; run the 8GiB wrapper manually (18 GiB Job Object cap; never 32GiB)."
     },
     {
       "id": "status-doc-drift",
-      "note": "status docs (STACK-BOUNDED.md, m1-status.md, README.md, m1/README.md, research/README.md) still describe 1465/23; gen_manifest stage label is stale 'M1-toy-L3' and its regex undercounts Allow/Check/StackMachine (heuristic sum 1515 vs 1545)."
+      "note": "status docs were reconciled to 1545/24 in 350bd44 and some concurrently to 1611/26 (m1-status.md, STACK-BOUNDED.md, m1/README.md); README.md, research/README.md, paper-outline.md and evaluation-plan.md still describe 1545/24, and none yet reflect 1694/27; gen_manifest stage label is stale 'M1-toy-L3' and its regex undercounts Allow/Check/StackMachine/ResourcesInst (heuristic sum 1663 vs 1694, P03Concrete counted exactly)."
     }
   ],
   "section11": {
     "manifest_version": 0,
     "kind": "section11-shaped design-stage fields (NOT the P3.5 generated STACK-BOUNDED.json)",
-    "stage": "M1-toy-partial-1545",
+    "stage": "M1-toy-partial-1694",
     "reconciled": "2026-12-25",
     "generated": false,
     "rattle_commit": "3237c14",
@@ -2008,9 +2067,9 @@
       "side_conditions_ok": null,
       "side_condition_scope": "toy explicit N <= premises on P0-P3; universal P2 threshold 8256; no forall-x Side instantiation",
       "has_res_status": "unproved",
-      "has_res_status_detail": "proved for K_toy over legacy InToy (vacuous) and over inhabited InToyR (PortR; concrete leaf Keep_BR); PortR2 proves replay_has_res_R/replay_has_res_fair_R and leaf Keep_BR for 64 <= B; LeafClose closes NoResidualAbort K_toy leafProgram, constructs concrete leaf MIRRun/FairMIR/IsFair/Starts_B and lcLeafReplay, and proves theorem1_leaf_toy_R_closed / theorem1_leaf_toy_R_closed_keep; arbitrary-K HasRes open",
+      "has_res_status_detail": "proved for K_toy over legacy InToy (vacuous) and over inhabited InToyR (PortR; concrete leaf Keep_BR); PortR2 proves replay_has_res_R/replay_has_res_fair_R and leaf Keep_BR for 64 <= B; LeafClose closes NoResidualAbort K_toy leafProgram, constructs concrete leaf MIRRun/FairMIR/IsFair/Starts_B and lcLeafReplay, and proves theorem1_leaf_toy_R_closed / theorem1_leaf_toy_R_closed_keep; ResourcesInst constructs concrete modelR/modelT and grounds P0_model/leaf_keep_R_model/has_res_model (P1-P3 reverted at the 16 GiB cap); L3Closure refutes universal HypToyL3R/HypL3R/L3ModelL3R/SequentialSubset at the leaf, inhabits pointed variants, MeetsClaim_\u03c6 and SequentialSubset leaf, and inhabits L3ModelL3R restricted to returned leaf runs; P03Concrete defines concrete p0Program with exact denotation, proves p0_not_intoy_nil, blocks old codeP0-codeP3 (handled-call continuation; P3 choose (fin 1) not MIR-producible), and supplies non-empty-argument InToyR inhabitant puInToy with puRequires/puResProof/pu_keep_R (all B)/puHasRes; arbitrary-K HasRes open",
       "keep_b_link": false,
-      "status": "ToyProgram.intoy_uninhabited makes legacy-InToy theorems vacuous; PortR proves K_toy HasRes/Keep_BR over InToyR; PortR2 ports replay/Keep_BR/fairness/Theorem1R and proves theorem1_leaf_toy_R_core; LeafClose closes its NoResidualAbort hypothesis (lcLeafNoResidual), supplies concrete leaf MIRRun/IsFair/Starts_B/replay, proves the fully closed theorem1_leaf_toy_R_closed and theorem1_leaf_toy_R_closed_keep, and refutes universal is_built/handshake_code; ConcreteT1 proves legacy leaf theorem1_leaf_toy; Vacuity proves T1Hyp empty and Keep_BE leaf false; legacy restricted Theorem1 still conditional on empty legacy InToy hyp; L3ModelL3R/HypToyL3R and arbitrary-K HasRes remain open"
+      "status": "ToyProgram.intoy_uninhabited makes legacy-InToy theorems vacuous; PortR proves K_toy HasRes/Keep_BR over InToyR; PortR2 ports replay/Keep_BR/fairness/Theorem1R and proves theorem1_leaf_toy_R_core; LeafClose closes its NoResidualAbort hypothesis (lcLeafNoResidual), supplies concrete leaf MIRRun/IsFair/Starts_B/replay, proves the fully closed theorem1_leaf_toy_R_closed and theorem1_leaf_toy_R_closed_keep, and refutes universal is_built/handshake_code; ResourcesInst constructs concrete modelR/modelT and grounds P0_model/leaf_keep_R_model/has_res_model; L3Closure refutes universal HypToyL3R/HypL3R/L3ModelL3R/SequentialSubset at the leaf, inhabits pointed LeafHypPointed/T1CoreR, MeetsClaim_\u03c6 and SequentialSubset leaf, and inhabits L3ModelL3R restricted to returned leaf runs; P03Concrete defines concrete p0Program with exact denotation, proves p0_not_intoy_nil, blocks old codeP0-codeP3, and supplies new non-empty-argument InToyR inhabitant puInToy with pu_requires/puResProof/pu_keep_R (all B)/puHasRes; ConcreteT1 proves legacy leaf theorem1_leaf_toy; Vacuity proves T1Hyp empty and Keep_BE leaf false; legacy restricted Theorem1 still conditional on empty legacy InToy hyp; arbitrary-program L3ModelL3R, unrestricted legacy L3ModelL3, P0-P3 threshold realizations for concrete programs and arbitrary-K HasRes remain open"
     },
     "calls": {
       "syscall_table_sha256": null,
@@ -2055,15 +2114,15 @@
       },
       {
         "id": "Theorem1.T1Hyp.is_built/table_agree/handshake_code/sequential/total/no_residual/side_w",
-        "note": "named premises; only leaf instances in ConcreteT1, universal forms not proved; LeafClose refutes universal is_built/handshake_code at the leaf (lcNotUniversalBuilt/lcNotUniversalHandshake) and proves IsBuiltFrom_phi -> Handshake_code (lcIsBuiltToHandshake)."
+        "note": "named premises; only leaf instances in ConcreteT1, universal forms not proved; LeafClose refutes universal is_built/handshake_code at the leaf (lcNotUniversalBuilt/lcNotUniversalHandshake) and proves IsBuiltFrom_phi -> Handshake_code (lcIsBuiltToHandshake); L3Closure refutes universal HypToyL3R/HypL3R at the leaf (l3cNotHypToyL3R/l3cNotHypL3R) and inhabits pointed LeafHypPointed/T1CoreR."
       },
       {
         "id": "InToyR port scope",
-        "note": "PortR proves toy match/HasRes/Keep_BR for K_toy over InToyR; PortR2 ports replay/Keep_BR/fairness/Theorem1R over InToyR (table exhaust replayed as old table_exhausts); LeafClose adds the closed leaf theorem and concrete leaf MIRRun/FairMIR/IsFair/Starts_B/replay; legacy KeepBE/Theorem1/Theorem1Closed/Theorem1L3 still take legacy (empty) InToy; only leaf inhabited; no P0-P3 InToyR inhabitants."
+        "note": "PortR proves toy match/HasRes/Keep_BR for K_toy over InToyR; PortR2 ports replay/Keep_BR/fairness/Theorem1R over InToyR (table exhaust replayed as old table_exhausts); LeafClose adds the closed leaf theorem and concrete leaf MIRRun/FairMIR/IsFair/Starts_B/replay; ResourcesInst constructs concrete modelR/modelT and grounds P0_model/leaf_keep_R_model/has_res_model (P1-P3 model instances reverted at the 16 GiB cap); L3Closure refutes universal HypToyL3R/L3ModelL3R/SequentialSubset at the leaf and inhabits pointed variants, MeetsClaim_\u03c6 and SequentialSubset leaf; P03Concrete defines concrete p0Program with exact denotation, proves p0_not_intoy_nil, blocks old codeP0-codeP3 (handled-call continuation; P3 choose (fin 1) not MIR-producible), and supplies a new non-empty-argument InToyR inhabitant puInToy with puRequires/puResProof/pu_keep_R (all B)/puHasRes (P0-P3 threshold realizations not achieved); legacy KeepBE/Theorem1/Theorem1Closed/Theorem1L3 still take legacy (empty) InToy; leaf and puProgram are the concrete InToyR inhabitants; old codeP0-codeP3 have no InToyR inhabitants."
       },
       {
         "id": "ConcreteT1.leaf_toy",
-        "note": "theorem1_leaf_toy (legacy) and theorem1_leaf_toy_R_core (PortR2, InToyR) hold for the concrete leaf instance; LeafClose closes the remaining hypothesis NoResidualAbort K_toy leafProgram (lcLeafNoResidual) and proves fully closed theorem1_leaf_toy_R_closed / theorem1_leaf_toy_R_closed_keep (no remaining hypotheses beyond R, T, it); theorem1_leaf_toy_R universal-field route is not closed (universals refuted); universal T1HypR_toy fields and L3ModelL3R/HypToyL3R remain open."
+        "note": "theorem1_leaf_toy (legacy) and theorem1_leaf_toy_R_core (PortR2, InToyR) hold for the concrete leaf instance; LeafClose closes the remaining hypothesis NoResidualAbort K_toy leafProgram (lcLeafNoResidual) and proves fully closed theorem1_leaf_toy_R_closed / theorem1_leaf_toy_R_closed_keep (no remaining hypotheses beyond R, T, it); theorem1_leaf_toy_R universal-field route is not closed (universals refuted); L3Closure refutes universal T1HypR_toy/HypToyL3R/L3ModelL3R at the leaf, inhabits pointed LeafHypPointed/T1CoreR, MeetsClaim_\u03c6 and SequentialSubset leaf, and inhabits L3ModelL3R restricted to returned leaf runs; arbitrary-program L3ModelL3R and unrestricted legacy L3ModelL3 remain open."
       },
       {
         "id": "Vacuity",
@@ -2075,7 +2134,7 @@
       },
       {
         "id": "Allow model",
-        "note": "no concrete semantic Resources/Table instance; Allow is section-parameterized."
+        "note": "ResourcesInst constructs concrete modelR/modelT from build_model (a_table \u2115 zero) and grounds P0_model/leaf_keep_R_model/has_res_model; H1 semantic link (Allow modelT n vs StackThread.used/B/w) remains open; P1-P3 model instances reverted at the 16 GiB cap."
       },
       {
         "id": "cert-checker",
@@ -2091,7 +2150,7 @@
       },
       {
         "id": "status docs",
-        "note": "status docs (README.md, STACK-BOUNDED.md, m1-status.md, m1/README.md, research/README.md) still describe the 1465 declarations / 23 modules state; only artifact/ and research/leaf-close-2026-12-24.md reflect 1545/24; hashed at snapshot."
+        "note": "status docs were reconciled to 1545/24 in 350bd44 and some concurrently to 1611/26 (m1-status.md, STACK-BOUNDED.md, m1/README.md); artifact/ and research reports (resources-instance, l3model, p03-intoyr-2026-12-25.md) reflect the current 1694/27 state; hashed at snapshot."
       }
     ],
     "residual_channels": [
@@ -2099,7 +2158,7 @@
         "kind": "stack_overflow",
         "status": "OPEN_PENDING_HAS_RES",
         "blocks_progress": "pending_has_res",
-        "note": "Keep_B forbids StackFault and aborted stack_overflow. PortR proves has_res over inhabited InToyR for K_toy; PortR2 ports replay/Keep_BR/fairness/Theorem1R and proves the concrete leaf theorem1_leaf_toy_R_core (one hypothesis: NoResidualAbort K_toy leafProgram) and leaf Keep_BR for 64 <= B; LeafClose closes NoResidualAbort K_toy leafProgram (lcLeafNoResidual), constructs concrete leaf MIRRun/FairMIR/IsFair/Starts_B (lcMirRun/lcFairMIR/lcFairRun/lcStartsB) and lcLeafReplay, and proves the fully closed theorem1_leaf_toy_R_closed / theorem1_leaf_toy_R_closed_keep; LeafClose also refutes universal is_built/handshake_code (lcNotUniversalBuilt/lcNotUniversalHandshake); legacy InToy is uninhabited (ToyProgram.intoy_uninhabited) so legacy-InToy theorems are vacuous; Vacuity proves T1Hyp/T1Hyp_toy empty; HasRes for arbitrary K remains open; L3ModelL3R/HypToyL3R remain open; legacy KeepBE/Theorem1/Theorem1Closed/Theorem1L3 still use legacy InToy. Status stays OPEN_PENDING_HAS_RES."
+        "note": "Keep_B forbids StackFault and aborted stack_overflow. PortR proves has_res over inhabited InToyR for K_toy; PortR2 ports replay/Keep_BR/fairness/Theorem1R and proves the concrete leaf theorem1_leaf_toy_R_core and leaf Keep_BR for 64 <= B; LeafClose closes NoResidualAbort K_toy leafProgram (lcLeafNoResidual), constructs concrete leaf MIRRun/FairMIR/IsFair/Starts_B (lcMirRun/lcFairMIR/lcFairRun/lcStartsB) and lcLeafReplay, proves the fully closed theorem1_leaf_toy_R_closed / theorem1_leaf_toy_R_closed_keep, and refutes universal is_built/handshake_code (lcNotUniversalBuilt/lcNotUniversalHandshake); ResourcesInst constructs concrete modelR/modelT from build_model (a_table \u2115 zero) and grounds P0_model/leaf_keep_R_model/has_res_model (P1-P3 model instances reverted at the 16 GiB cap); L3Closure refutes universal HypToyL3R/HypL3R/L3ModelL3R/SequentialSubset at the leaf, inhabits pointed LeafHypPointed/T1CoreR, MeetsClaim_\u03c6 and SequentialSubset leaf, and inhabits L3ModelL3R restricted to returned leaf runs; legacy InToy is uninhabited (ToyProgram.intoy_uninhabited) so legacy-InToy theorems are vacuous; Vacuity proves T1Hyp/T1Hyp_toy empty; HasRes for arbitrary K remains open; arbitrary-program L3ModelL3R and unrestricted legacy L3ModelL3 remain open; P03Concrete defines concrete p0Program with exact denotation and proves p0_not_intoy_nil, blocks old codeP0-codeP3 (handled-call continuation; P3 choose (fin 1) not MIR-producible), and supplies a new non-empty-argument InToyR inhabitant puInToy with puRequires/puResProof/pu_keep_R for all B/puHasRes (P0-P3 threshold realizations still not achieved); legacy KeepBE/Theorem1/Theorem1Closed/Theorem1L3 still use legacy InToy. Status stays OPEN_PENDING_HAS_RES."
       },
       {
         "kind": "heap_overflow",
