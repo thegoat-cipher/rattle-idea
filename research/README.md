@@ -137,7 +137,7 @@ Landed:
 | [`vacuity-audit-2026-12-24.md`](vacuity-audit-2026-12-24.md) | `Vacuity.antt` (92, `d75d952`): emptiness `t1hyp_empty`/`t1hyp_toy_empty` (`HypL3`/`HypToyL3` empty), `keepBE_leaf_false` (`Keep_BE leafProgram toy_w K B → ⊥` for all `K`/`B`), `keepB_leaf_zero_false` (`Keep_B` at `B = 0`), `enter_leaf_never_abortTree` (leaf `henter` empty); vacuous `theorem1Statement_witness`/`hasRes_witness`/`hasResNoFaults_witness`; inhabited `Starts_B`/`RunB`/`FairB`/`Runs_B`/`Ends`/`NoStackFault`/`NoStackAbort`/`RequiresToy`/`ToyArgs`/`ResProof`/`Res`/`ResRow`/`ResMatch`/`ResCtx`/`LiveMatch`/`MatchState`/L3 records/`Term` fuel records; unknown: `SequentialSubset`/`RunOf` (inhabited at leaf by `ConcreteT1`), `NoResidualAbort`, `MeetsClaim_φ`, `L3Model`, general `henter`, `Keep_B` high `B`; **1341 declarations in 22 modules** |
 | [`docs-1341-2026-12-24.md`](docs-1341-2026-12-24.md) | Status-doc reconciliation to the 1341 state: files changed, old→new claims, unresolved items |
 | [`portr2-2026-12-24.md`](portr2-2026-12-24.md) | `PortR2.antt` (124, `1f3068e`): `InToyR` port of the old-only replay/`Keep_BR`/fairness/Theorem 1 wiring; `ToyCallersR`/`ToyThreadR`/`ToyStateInvR`, `toy_step_inv_R`/`toy_inv_start_R`/`toy_run_inv_R`/`toy_run_old_R`/`toy_no_spawn_R`, `ToyOldStep`/`replay_step_R` (table-overflow exhaust replayed as old `table_exhausts`), `toy_step_old_MIR_R`/`toy_run_old_MIR_R` under `¬ TableExhaustStep`, `replay_run_res_R`/`replay_has_res_R`/`has_res_old_keep_BE_R`/`replay_has_res_fair_R`, `fair_to_fairMIR_R`/`fairMIR_to_fairBE_R`/`fair_to_fairBE_R`/`fair_to_fairBE_may_block_R`, `Keep_BE_R`/`keep_BE_R_false`, `T1HypR`/`T1HypR_toy`/`T1CoreR`/`T1HypR_close`/`theorem1_restricted_R`/`theorem1_restricted_closed_R`/`theorem1_at_witness_R`/`_core_R`/`_toy_R`/`theorem1_with_mir_keep_R`, `theorem1_l3_R`/`theorem1_l3_toy_R`, concrete leaf `leaf_keep_toyw_R : (B) → 64 ≤ B → Keep_BR PortNilArgs leafProgram toy_w K_toy B`, `leafWitnessR`, `leafHypR_toy_from`, `leafT1CoreR_from`, `theorem1_leaf_toy_R_core` (all concrete except `NoResidualAbort K_toy leafProgram`), `theorem1_leaf_toy_R` (also `is_built`/`handshake_code` universal over `Exec`), `leaf_concl_inv_R`/`leaf_concl_run_R` (`refl`), `theorem1_leaf_toy_R_from_L3`, `witness_fails_keep_BR`/`witness_fails_keep_BR_leaf` (`Keep_BR` empty for `B < 64`; threshold sharp at 64); visibility-only `pub` in `PortR`/`ConcreteT1`/`Theorem1L3`/`Witness`, `pub mod PortR2`; legacy modules intact; **1465 declarations in 23 modules** |
-| [`artifact-2026-12-24.md`](artifact-2026-12-24.md) | Initial `artifact/` package skeleton report (commit `9cc291f`; superseded by the refresh reports): current package is the **1545/24 snapshot**, refreshed in `a43e8fd` (129 checksum entries, `RESULT: PASS`); `verify.py` does the static 24-module/1545 scan, 27/27 budget tests, 79/79 cert-checker tests, dry-run eval 125 rows 69 pass/0 fail/56 blocked, and manifest generation; never invokes `antt`; not P3.5 build output or paper results |
+| [`artifact-2026-12-24.md`](artifact-2026-12-24.md) | Initial `artifact/` package skeleton report (commit `9cc291f`; superseded by the refresh reports): package was refreshed to 1545/24 in `a43e8fd` (129 checksum entries, `RESULT: PASS`) and has since been refreshed separately to the later 1694/27 state (`M1-toy-partial-1694` with `P03Concrete` 83; see `artifact/README.md`); `verify.py` scans the current tree statically (24 modules/1545 at that refresh; now 27/1694), 27/27 budget tests, 79/79 cert-checker tests, dry-run eval 125 rows 69 pass/0 fail/56 blocked, and manifest generation; never invokes `antt`; not P3.5 build output or paper results |
 | [`docs-1465-2026-12-24.md`](docs-1465-2026-12-24.md) | Status-doc reconciliation to the 1465 state (PortR2 + artifact package): files changed, old→new claims, unresolved items |
 | [`leaf-close-2026-12-24.md`](leaf-close-2026-12-24.md) | `LeafClose.antt` (80, `8f8487a`): `lcLeafNoResidual : NoResidualAbort K_toy leafProgram` via finite reachability (`LcReach`, `lcStepReach`, `lcStepsReach`, `lcStartEq`, `lcNoAbortKind`, `lcNoAbortAt`); universal `is_built`/`handshake_code` refuted (`lcNotUniversalBuilt`, `lcNotUniversalHandshake`, exact obstruction `lcEmptyPreambleNoHandshake`, strongest variant `lcIsBuiltToHandshake`); concrete leaf `lcMirRun`/`lcFairMIR`/`lcFairRun`/`lcStartsB`/`lcMirNoStackExhaust`; `lcLeafReplay`; fully closed `theorem1_leaf_toy_R_closed`/`theorem1_leaf_toy_R_closed_keep` (no remaining hypotheses beyond `R`, `T`, `it`); **1545 declarations in 24 modules** |
 | [`docs-1545-2026-12-25.md`](docs-1545-2026-12-25.md) | Status-doc reconciliation to the 1545 state (LeafClose): files changed, old→new claims, unresolved items |
@@ -257,7 +257,7 @@ New since the 989 pass:
 | [`vacuity-audit-2026-12-24.md`](vacuity-audit-2026-12-24.md) | `Vacuity.antt` (92, `d75d952`): emptiness `t1hyp_empty`/`t1hyp_toy_empty` (`HypL3`/`HypToyL3` empty), `keepBE_leaf_false` (`Keep_BE leafProgram toy_w K B → ⊥` for all `K`/`B`), `keepB_leaf_zero_false` (`Keep_B` at `B = 0`), `enter_leaf_never_abortTree` (leaf `henter` empty); vacuous `theorem1Statement_witness`/`hasRes_witness`/`hasResNoFaults_witness`; inhabited `Starts_B`/`RunB`/`FairB`/`Runs_B`/`Ends`/`NoStackFault`/`NoStackAbort`/`RequiresToy`/`ToyArgs`/`ResProof`/`Res`/`ResRow`/`ResMatch`/`ResCtx`/`LiveMatch`/`MatchState`/L3 records/`Term` fuel records; unknown: `SequentialSubset`/`RunOf` (inhabited at leaf by `ConcreteT1`), `NoResidualAbort`, `MeetsClaim_φ`, `L3Model`, general `henter`, `Keep_B` high `B`; **1341 declarations in 22 modules** |
 | [`docs-1341-2026-12-24.md`](docs-1341-2026-12-24.md) | Status-doc reconciliation to the 1341 state: files changed, old→new claims, unresolved items |
 | [`portr2-2026-12-24.md`](portr2-2026-12-24.md) | `PortR2.antt` (124, `1f3068e`): `InToyR` port of the old-only replay/`Keep_BR`/fairness/Theorem 1 wiring; `ToyCallersR`/`ToyThreadR`/`ToyStateInvR`, `toy_step_inv_R`/`toy_inv_start_R`/`toy_run_inv_R`/`toy_run_old_R`/`toy_no_spawn_R`, `ToyOldStep`/`replay_step_R` (table-overflow exhaust replayed as old `table_exhausts`), `toy_step_old_MIR_R`/`toy_run_old_MIR_R` under `¬ TableExhaustStep`, `replay_run_res_R`/`replay_has_res_R`/`has_res_old_keep_BE_R`/`replay_has_res_fair_R`, `fair_to_fairMIR_R`/`fairMIR_to_fairBE_R`/`fair_to_fairBE_R`/`fair_to_fairBE_may_block_R`, `Keep_BE_R`/`keep_BE_R_false`, `T1HypR`/`T1HypR_toy`/`T1CoreR`/`T1HypR_close`/`theorem1_restricted_R`/`theorem1_restricted_closed_R`/`theorem1_at_witness_R`/`_core_R`/`_toy_R`/`theorem1_with_mir_keep_R`, `theorem1_l3_R`/`theorem1_l3_toy_R`, concrete leaf `leaf_keep_toyw_R : (B) → 64 ≤ B → Keep_BR PortNilArgs leafProgram toy_w K_toy B`, `leafWitnessR`, `leafHypR_toy_from`, `leafT1CoreR_from`, `theorem1_leaf_toy_R_core` (all concrete except `NoResidualAbort K_toy leafProgram`), `theorem1_leaf_toy_R` (also `is_built`/`handshake_code` universal over `Exec`), `leaf_concl_inv_R`/`leaf_concl_run_R` (`refl`), `theorem1_leaf_toy_R_from_L3`, `witness_fails_keep_BR`/`witness_fails_keep_BR_leaf` (`Keep_BR` empty for `B < 64`; threshold sharp at 64); visibility-only `pub` in `PortR`/`ConcreteT1`/`Theorem1L3`/`Witness`, `pub mod PortR2`; legacy modules intact; **1465 declarations in 23 modules** |
-| [`artifact-2026-12-24.md`](artifact-2026-12-24.md) | Initial `artifact/` package skeleton report (commit `9cc291f`; superseded by the refresh reports): current package is the **1545/24 snapshot**, refreshed in `a43e8fd` (129 checksum entries, `RESULT: PASS`); `verify.py` does the static 24-module/1545 scan, 27/27 budget tests, 79/79 cert-checker tests, dry-run eval 125 rows 69 pass/0 fail/56 blocked, and manifest generation; never invokes `antt`; not P3.5 build output or paper results |
+| [`artifact-2026-12-24.md`](artifact-2026-12-24.md) | Initial `artifact/` package skeleton report (commit `9cc291f`; superseded by the refresh reports): package was refreshed to 1545/24 in `a43e8fd` (129 checksum entries, `RESULT: PASS`) and has since been refreshed separately to the later 1694/27 state (`M1-toy-partial-1694` with `P03Concrete` 83; see `artifact/README.md`); `verify.py` scans the current tree statically (24 modules/1545 at that refresh; now 27/1694), 27/27 budget tests, 79/79 cert-checker tests, dry-run eval 125 rows 69 pass/0 fail/56 blocked, and manifest generation; never invokes `antt`; not P3.5 build output or paper results |
 | [`docs-1465-2026-12-24.md`](docs-1465-2026-12-24.md) | Status-doc reconciliation to the 1465 state (PortR2 + artifact package): files changed, old→new claims, unresolved items |
 2026-12-24 closing status (1341):
 
@@ -321,7 +321,7 @@ New since the 1341 pass:
 | File | Scope |
 |---|---|
 | [`portr2-2026-12-24.md`](portr2-2026-12-24.md) | `PortR2.antt` (124, `1f3068e`): `InToyR` toy invariant and old-only steps (`ToyCallersR`/`ToyThreadR`/`ToyStateInvR`, `toy_step_inv_R`/`toy_inv_start_R`/`toy_run_inv_R`/`toy_run_old_R`/`toy_no_spawn_R`, `ToyOldStep`/`replay_step_R` replaying a `for_tables` exhaust as old `table_exhausts`, `toy_step_old_MIR_R`/`toy_run_old_MIR_R` under `¬ TableExhaustStep`); replay/`Keep_BR`/fairness (`replay_run_res_R`/`replay_has_res_R`/`has_res_old_keep_BE_R`/`replay_has_res_fair_R`, `fair_to_fairMIR_R`/`fairMIR_to_fairBE_R`/`fair_to_fairBE_R`/`fair_to_fairBE_may_block_R`, `Keep_BE_R`/`keep_BE_R_false`); Theorem 1R (`T1HypR`/`T1HypR_toy`/`T1CoreR`/`T1HypR_close`, `theorem1_restricted_R`/`theorem1_restricted_closed_R`/`theorem1_at_witness_R`/`theorem1_at_witness_core_R`/`theorem1_at_witness_toy_R`/`theorem1_with_mir_keep_R`, `HypL3R`/`HypToyL3R`/`L3ModelL3R`/`ConclL3R`/`theorem1_l3_R`/`theorem1_l3_toy_R`); concrete leaf (`leaf_keep_toyw_R : (B) → 64 ≤ B → Keep_BR PortNilArgs leafProgram toy_w K_toy B`, `leafWitnessR`, `leafHypR_toy_from`, `leafT1CoreR_from`, `theorem1_leaf_toy_R_core` with only `NoResidualAbort K_toy leafProgram`, `theorem1_leaf_toy_R`, `leaf_concl_inv_R`/`leaf_concl_run_R` (`refl`), `theorem1_leaf_toy_R_from_L3`); witness (`witness_fails_keep_BR`/`witness_fails_keep_BR_leaf`, `Keep_BR` empty for `B < 64`, threshold sharp at 64); visibility-only `pub` in `PortR`/`ConcreteT1`/`Theorem1L3`/`Witness`; **1465 declarations in 23 modules** |
-| [`artifact-2026-12-24.md`](artifact-2026-12-24.md) + [`../artifact/`](../artifact/) | Initial `artifact/` package skeleton report (commit `9cc291f`; superseded by the refresh reports): current package is the **1545/24 snapshot**, refreshed in `a43e8fd` (129 checksum entries, `RESULT: PASS`); `verify.py` does the static 24-module/1545 scan, 27/27 budget tests, 79/79 cert-checker tests, dry-run eval 125 rows 69 pass/0 fail/56 blocked, manifest generation; never invokes `antt`; not P3.5 build output or paper results |
+| [`artifact-2026-12-24.md`](artifact-2026-12-24.md) + [`../artifact/`](../artifact/) | Initial `artifact/` package skeleton report (commit `9cc291f`; superseded by the refresh reports): package was refreshed to 1545/24 in `a43e8fd` (129 checksum entries, `RESULT: PASS`) and has since been refreshed separately to the later 1694/27 state (`M1-toy-partial-1694` with `P03Concrete` 83; see `artifact/README.md`); `verify.py` scans the current tree statically (24 modules/1545 at that refresh; now 27/1694), 27/27 budget tests, 79/79 cert-checker tests, dry-run eval 125 rows 69 pass/0 fail/56 blocked, manifest generation; never invokes `antt`; not P3.5 build output or paper results |
 | [`docs-1465-2026-12-24.md`](docs-1465-2026-12-24.md) | Status-doc reconciliation to the 1465 state: files changed, old→new claims, unresolved items |
 
 2026-12-24 wrap-up status (1465):
@@ -397,11 +397,15 @@ Landed:
 | File | Scope |
 |---|---|
 | [`leaf-close-2026-12-24.md`](leaf-close-2026-12-24.md) | `LeafClose.antt` (80, commit `8f8487a`): finite-reachability `lcLeafNoResidual : NoResidualAbort K_toy leafProgram` (`LcReach` `lr0`–`lr5`, `lcStepReach`, `lcStepsReach`, `lcStartEq`, `lcNoAbortKind`, `lcNoAbortAt`; only allowed halt beyond `returned ret0v` is `aborted stack_overflow`; heap/table/type/user aborts unreachable); universal `is_built`/`handshake_code` refuted (`lcNotUniversalBuilt`, `lcNotUniversalHandshake`, exact obstruction `lcEmptyPreambleNoHandshake`, strongest variant `lcIsBuiltToHandshake : IsBuiltFrom_φ … → Handshake_code …`); concrete leaf `lcMirRun : MIRRun leafProgram worldEmpty inv0`, `lcFairMIR : FairMIR lcMirRun`, `lcFairRun : (it) → IsFair (may_block it) (runOfR T lcMirRun)`, `lcStartsB`, `lcMirNoStackExhaust`; `lcLeafReplay : (it : Assumptions) → …` instantiates `replay_has_res_fair_R` with all six output fields concrete; fully closed `theorem1_leaf_toy_R_closed : ConclL3R T … leafExec leafErun` and `theorem1_leaf_toy_R_closed_keep` (conclusion + replay package, no remaining hypotheses beyond `R`, `T`, `it`); `pub mod LeafClose` in `Lib`; **1545 declarations in 24 modules**, 0 rejected, 0 holes |
-| [`docs-1545-2026-12-25.md`](docs-1545-2026-12-25.md) | Status-doc reconciliation to the 1545 state (LeafClose): files changed, old→new claims, unresolved items |
+| [`docs-1545-2026-12-25.md`](docs-1545-2026-12-25.md) | Status-doc reconciliation to the 1545/24 state (LeafClose): files changed, old→new claims, unresolved items |
+| [`resources-instance-2026-12-25.md`](resources-instance-2026-12-25.md) | `ResourcesInst.antt` (17, commit `30e077f`): concrete closed `modelW`/`model`/`modelR`/`modelResources`/`modelT` from trusted `RattleSep.Proofs.Model.build_model (a_table ℕ zero)`; `allowModel`/`allowModel_zero`, `allow_spend_model`/`allow_split_model`/`allow_rejoin_model` and ground 96/32 moves; `res_ret_model`, `P0_model`, `leaf_keep_R_model`, `has_res_model`; H1 "no semantic `Resources`/`Table` model instance" residual closed; still open: semantic link `Allow modelT n` ↔ `StackThread.used`/`B`/`w`, `P1_model`–`P3_model`/`rowP0_model` (P-code batch OOM at 16 GiB cap, `res_ret_model` passed at 16,376.4 MB, retry at 18 GiB possible); dependency modules 180 → 229; **1562 declarations in 25 modules** |
+| [`l3model-2026-12-25.md`](l3model-2026-12-25.md) | `L3Closure.antt` (49, commit `aaabd75`): at the leaf, `HypToyL3R`/`HypL3R` refuted by the empty-preamble `lcBadExec` (`l3cNotHypToyL3R`/`l3cNotHypToyL3R_handshake`/`l3cNotHypL3R`), `L3ModelL3R` refuted via the aborting run `l3cErunAbort` (`l3cNotL3ModelL3R`), `LeafHypPointed`/`T1CoreR` inhabited (`l3cLeafHypPointed`/`l3cLeafCore`), `SequentialSubset leafProgram` (`l3cSequential`; universal refuted `l3cNotUniversalSequential`), `MeetsClaim_φ leafProgram zero K_toy 64 leafExec` (`l3cMeetsClaim`), returned-run-restricted `l3cModelR_returned`/`l3cLegacyModel_returned`/`l3cLeafWitnessLegacy`; `l3cLeafConcl`/`l3cTheorem1_leaf_from_L3m_only`/`l3cTheorem1_l3_toy_R_leaf`/`l3cLeafFromL3_empty`; still open: unrestricted legacy `L3ModelL3` at the leaf, arbitrary-program `L3ModelL3R`, arbitrary-`K` `Keep_B`/`HasRes`, `L2Sim` bridge; **49 declarations** |
+| [`docs-cleanup-2026-12-25.md`](docs-cleanup-2026-12-25.md) | Post-`904c267` docs cleanup: `paper-outline.md`/`evaluation-plan.md` updated to 1545/24, `STACK-BOUNDED.md` links repaired, `artifact/README.md` & index fixes, remaining issues (artifact refreshed separately to the later 1694/27 state; see `artifact/README.md`) |
+| [`docs-1611-2026-12-25.md`](docs-1611-2026-12-25.md) | Status-doc reconciliation to the 1611/26 state (`ResourcesInst` + `L3Closure`, library commits `30e077f` + `aaabd75`, docs at `350bd44`): files changed, old→new claims, unresolved items, artifact refreshed separately (now 1694/27 with `P03Concrete` 83) |
 | [`artifact-refresh-2026-12-24.md`](artifact-refresh-2026-12-24.md) | Artifact package refresh to 1465/23 (`M1-toy-partial-1465`; 126 checksum entries; `verify.py` `RESULT: PASS`; `antt` not run; superseded by the 1545 refresh) |
 | [`artifact-refresh-1545-2026-12-25.md`](artifact-refresh-1545-2026-12-25.md) | Artifact package refresh to 1545/24 (`M1-toy-partial-1545`; 129 checksum entries; `verify.py` `RESULT: PASS`; never invokes `antt`; supersedes the 1465 refresh) |
+| [`artifact-refresh-1611-2026-12-25.md`](artifact-refresh-1611-2026-12-25.md) | Artifact package refresh to 1611/26 (`M1-toy-partial-1611`; 136 checksum entries; `verify.py` `RESULT: PASS`; never invokes `antt`; later superseded by the separate 1694/27 artifact refresh) |
 | [`final-audit-2026-12-25.md`](final-audit-2026-12-25.md) | Independent consistency/overclaim audit at `8f8487a` plus "still open after `904c267`"; findings F1–F18 and prioritized fix list (read-only, no `antt`) |
-| [`docs-cleanup-2026-12-25.md`](docs-cleanup-2026-12-25.md) | Post-`904c267` docs cleanup: `paper-outline.md`/`evaluation-plan.md` updated to 1545/24, `STACK-BOUNDED.md` links repaired, `artifact/README.md` & index fixes, remaining issues |
 
 2026-12-25 status (1545):
 
@@ -431,8 +435,86 @@ Landed:
   constant `callR`, pure-stutter `stutterRun`); `NotStackExhaustStep`; executable/MIR
   correspondence (`RunOf`/`Explanation` → `MIRRun`); `valid_sound` → `Keep_B`; concrete
   semantic `Resources`/`Table` instance for `Allow`; `MeetsClaim_φ`/`L3Model` unknown;
-  artifact package is the **1545/24 snapshot** refreshed in commit `a43e8fd` (129 checksum
-  entries, `verify.py` `RESULT: PASS`) and never
+  artifact package was refreshed to 1545/24 in commit `a43e8fd` (129 checksum entries,
+  `verify.py` `RESULT: PASS`) and has since been refreshed separately to the later 1694/27
+  state (`M1-toy-partial-1694` with `P03Concrete` 83; see `artifact/README.md`); it never
   invokes `antt`; `prototype/eval/` remains a dry-run harness (125 rows: 69 pass, 0 fail, 56
   blocked; not paper results). Runtime copies unbuilt/unproved; no proved analyzer, real x86
   checker, runtime preamble or executable evaluation. M1 is not green.
+
+---
+
+## 2026-12-25 second batch (1562 → 1611: `ResourcesInst` + `L3Closure`)
+
+New since the 1545 pass:
+
+| File | Scope |
+|---|---|
+| [`resources-instance-2026-12-25.md`](resources-instance-2026-12-25.md) | `ResourcesInst.antt` (17, commit `30e077f`): concrete closed `modelW`/`model`/`modelR`/`modelResources`/`modelT` from trusted `RattleSep.Proofs.Model.build_model (a_table ℕ zero)`; `allowModel`/`allowModel_zero`; `allow_spend_model`/`allow_split_model`/`allow_rejoin_model` and ground 96/32 moves; `res_ret_model`, `P0_model`, `leaf_keep_R_model`, `has_res_model`; H1 "no semantic `Resources`/`Table` model instance" residual closed; still open: semantic link `Allow modelT n` ↔ `StackThread.used`/`B`/`w` and `P1_model`–`P3_model`/`rowP0_model` (P-code batch OOM at 16 GiB cap, `res_ret_model` passed at 16,376.4 MB, retry at 18 GiB possible); dependency modules 180 → 229; **1562 declarations in 25 modules** |
+| [`l3model-2026-12-25.md`](l3model-2026-12-25.md) | `L3Closure.antt` (49, commit `aaabd75`): at the leaf, `HypToyL3R`/`HypL3R` refuted by the empty-preamble `lcBadExec` (`l3cNotHypToyL3R`/`l3cNotHypToyL3R_handshake`/`l3cNotHypL3R`), `L3ModelL3R` refuted via the aborting MIR run `l3cErunAbort` (`l3cNotL3ModelL3R`, `l3cNoWitnessAbort`), `LeafHypPointed`/`T1CoreR` inhabited (`l3cLeafHypPointed`/`l3cLeafCore`), `SequentialSubset leafProgram` (`l3cSequential`; universal refuted `l3cNotUniversalSequential`), `MeetsClaim_φ leafProgram zero K_toy 64 leafExec` (`l3cMeetsClaim`), returned-run-restricted `l3cModelR_returned`/`l3cLegacyModel_returned`/`l3cLeafWitnessLegacy`, `l3cLeafConcl`/`l3cTheorem1_leaf_from_L3m_only`/`l3cTheorem1_l3_toy_R_leaf`/`l3cLeafFromL3_empty`; still open: unrestricted legacy `L3ModelL3` at the leaf, arbitrary-program `L3ModelL3R`, arbitrary-`K` `Keep_B`/`HasRes`, `L2Sim` bridge; **49 declarations** |
+| [`docs-cleanup-2026-12-25.md`](docs-cleanup-2026-12-25.md) | Post-`904c267` docs cleanup: `paper-outline.md`/`evaluation-plan.md` updated to 1545/24, `STACK-BOUNDED.md` links repaired, `artifact/README.md` & index fixes, remaining issues (artifact refreshed separately to the later 1694/27 state; see `artifact/README.md`) |
+| [`docs-1611-2026-12-25.md`](docs-1611-2026-12-25.md) | Status-doc reconciliation to the 1611/26 state (`ResourcesInst` + `L3Closure`, library commits `30e077f` + `aaabd75`, docs at `350bd44`): files changed, old→new claims, unresolved items, artifact refreshed separately (now 1694/27 with `P03Concrete` 83) |
+
+2026-12-25 second-batch status (1611):
+
+- **Library is green at 1611 declarations in 26 modules** (Allow 6, Check 111, ConcreteT1 87,
+  HasRes 90, InToyFix 62, KeepBE 89, L2Sim 54, L2SimInhabit 47, L3 50, L3Closure 49, LeafClose
+  80, Lib 0, PortR 171, PortR2 124, Replay 85, ResJudge 4, ResourcesInst 17, StackMachine 72,
+  Term 70, Theorem1 16, Theorem1Closed 12, Theorem1L3 7, Toy 124, ToyProgram 35, Vacuity 92,
+  Witness 57; sum 1611), 0 rejected, 0 holes; 229 dependency modules; repo and checker tree
+  byte-identical, LF-only, no BOM, no `axiom`/`postulate`/`opaque`/`sorry`/`admit`. Exact
+  command: `antt.exe check --arena-nodes 33554432 --memory-limit 8GiB --no-cache -j 1
+  logic\stack\src` (exit 0, ~13 s; warnings unused-import only; verified at library commits
+  `30e077f` + `aaabd75`, docs at `350bd44`). The safe wrapper `D:\rq1-work\check-stack.ps1`
+  now defaults to an 18 GiB Job Object cap because a 16 GiB cap OOMs at this size; the
+  `antt.exe` command keeps `--memory-limit 8GiB`.
+- **History:** 1545 (`8f8487a`) → `ResourcesInst.antt` 17 → 1562 (`30e077f`) → `L3Closure.antt`
+  49 → 1611 (`aaabd75`). `ResourcesInst` imports `RattleSep.Proofs.Model`, raising the
+  dependency count from 180 to 229 modules; `L3Closure` keeps 229. `Lib.antt` adds
+  `pub mod ResourcesInst` and `pub mod L3Closure` (25 re-exported modules; `Lib` is module 26).
+  Visibility-only `pub` marks were added in `ConcreteT1` (`leafHandshakeCode`, `leafBuilt`,
+  `leafEndsShape`), `LeafClose` (`lcS0`, `lcStepReach`, `lcStepsReach`, `lcStartEq`,
+  `lcLeafNoResidual`, `lcNotUniversalHandshake`, `lcNotUniversalBuilt`) and `PortR2`
+  (`HypL3R`); no trusted `logic/semantics`, `logic/triples`, `logic/guarantees` or `logic/sep`
+  file was edited; no `axiom`/postulate/opaque/sorry/admit added.
+- **`ResourcesInst.antt` (17)** constructs closed `modelR : Resources` and `modelT : Table
+  ⦃R = modelR⦄ ℕ` from the trusted `RattleSep.Proofs.Model.build_model (a_table ℕ zero)`,
+  with `allowModel`/`allowModel_zero`, `allow_spend_model`/`allow_split_model`/
+  `allow_rejoin_model` and ground 96/32 moves, `res_ret_model`, `P0_model`,
+  `leaf_keep_R_model : Keep_BR PortNilArgs leafProgram port_zero_w K_toy 64` and
+  `has_res_model : HasRes ⦃R = modelR⦄ modelT p w code K_toy B`. This closes H1's specific
+  audit residual "no semantic `Resources`/`Table` model instance is constructed"; still open:
+  no theorem links `Allow modelT n` to `StackThread.used`/`B`/`w` (the model is the trusted
+  generic model, not a bespoke interpretation of the toy's allowance cells), and
+  `P1_model`/`P2_model`/`P3_model`/`rowP0_model` are not in the tree (an attempt adding them
+  with `res_ret_model` hit the 16 GiB cap and was reverted; `res_ret_model` alone passed at
+  16,376.4 MB; a retry at the 18 GiB cap is possible). Legacy `InToy` remains vacuous.
+- **`L3Closure.antt` (49)** settles the leaf L3 hypotheses: `HypToyL3R`/`HypL3R` are refuted
+  by the empty-preamble `lcBadExec` (`l3cNotHypToyL3R`/`l3cNotHypToyL3R_handshake`/
+  `l3cNotHypL3R`); `LeafHypPointed`/`l3cLeafHypPointed` (strongest inhabitable pointed variant)
+  and `T1CoreR`/`l3cLeafCore` are inhabited; `L3ModelL3R` at the leaf is refuted
+  (`l3cNotL3ModelL3R`) via the aborting run `l3cErunAbort` (`l3cNoWitnessAbort` against
+  `leaf_keep_toyw_R T 64 omega`); returned-run-restricted `l3cModelR_returned` and
+  `l3cLegacyModel_returned` (with `l3cLeafWitnessLegacy`) are supplied; `SequentialSubset
+  leafProgram` (`l3cSequential`) and `MeetsClaim_φ leafProgram zero K_toy 64 leafExec`
+  (`l3cMeetsClaim`, via finite `LcReach`/`l3cMayEndAs`) are inhabited while universal
+  `SequentialSubset` is refuted (`l3cNotUniversalSequential`); `l3cLeafConcl` re-exports
+  `theorem1_leaf_toy_R_closed`, `l3cTheorem1_leaf_from_L3m_only` reduces the leaf conclusion
+  to `L3m` alone, `l3cTheorem1_l3_toy_R_leaf` instantiates `theorem1_l3_toy_R` at the leaf,
+  and `l3cLeafFromL3_empty` shows both premises are empty at the leaf. Still open: unrestricted
+  legacy `L3ModelL3` at the leaf is not refuted (missing `Runs_B`-uninhabited for singleton
+  `ToyArgs`; the fault-after-frame run fails `FairB`); arbitrary-program `L3ModelL3R`,
+  arbitrary-`K` `Keep_B`/`HasRes`, and the `L2Sim` bridge remain open.
+- **Artifact/prototype status:** `artifact/` was refreshed to 1545/24 in commit `a43e8fd`
+  and has since been refreshed separately beyond that snapshot: the 1611/26 refresh
+  (`M1-toy-partial-1611`, 136 checksums, `RESULT: PASS`) is recorded in
+  `artifact-refresh-1611-2026-12-25.md`, and at final check `artifact/README.md` reports the
+  later `M1-toy-partial-1694` (1694 declarations / 27 modules including `P03Concrete` 83,
+  139 checksum entries, `RESULT: PASS`, never invokes `antt`), so it no longer describes the
+  1611/26 pin of this batch. `prototype/eval/` remains
+  a dry-run harness (125 rows: 69 pass, 0 fail, 56 blocked; not paper results);
+  `prototype/budget/` 27/27 tests; `prototype/cert-checker/` 79/79 tests (reference model
+  only); `prototype/manifest/` sample only. Runtime copies
+  `D:\rq1-work\runtime-handshake` and `D:\rq1-work\work-runtime` remain unbuilt/unproved. No
+  proved analyzer, real x86 checker, runtime preamble or executable evaluation exists; M1 is
+  not green.
