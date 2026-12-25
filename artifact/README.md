@@ -73,7 +73,7 @@ per-module checks merged into `m1/rattle/logic/stack/src` (including `PortR2` at
 powershell -NoProfile -File D:\rq1-work\check-stack.ps1 -Tree D:\rq1-work\rattle-src\rattle
 ```
 
-Underlying command (same flags, **never** the old larger memory limit / never 32 GiB):
+Underlying command (same flags, **never** the old larger memory-limit value):
 
 ```powershell
 Set-Location D:\rq1-work\rattle-src\rattle
@@ -106,9 +106,13 @@ python eval\make_manifest.py --verify out\manifest.json
 ```
 
 The generator's `--log` default is `prototype/manifest/sample-check.log`, which is a historical
-**753-declaration / 15-module** capture; using it prints `admitted_total: 507` for the current
-tree. Pass a nonexistent log path (as above) for static source counts, or pass a fresh captured
-1545/24 log once the manual AnTT check has been run. The generator's regex undercounts
+**507-declaration / 10-module** capture (a `work-l3` log; its last line says
+`10 module(s), 507 declaration(s)` and `sample-manifest.yaml` records `admitted_total: 507`);
+using it prints `admitted_total: 507` from that log, not from the current tree. Pass a
+nonexistent log path (as above) for static source counts, or pass a fresh captured
+1545/24 log once the manual AnTT check has been run. (The 753-declaration / 15-module capture
+is the separate `prototype/eval/eval/artifacts/toy_check_753.txt` used by the dry-run eval
+harness.) The generator's regex undercounts
 `Allow`/`Check`/`StackMachine` (source scan sum 1515 vs 1545); the `verify.py` static scanner is
 calibrated to the reported per-module counts.
 
@@ -147,7 +151,7 @@ Theorem1 16, Theorem1Closed 12, Theorem1L3 7, Toy 124, ToyProgram 35, Vacuity 92
 - Manual AnTT check must go through `D:\rq1-work\check-stack.ps1`: global mutex
   `antt-check-rq1`, **16 GiB Job Object memory cap** (`-CapGb 16` default), and antt flags
   `--arena-nodes 33554432 --memory-limit 8GiB --no-cache -j 1`.
-- **Never use 32 GiB** (or the old larger `--memory-limit` value): it caused host commit spikes
+- **Never use the old larger `--memory-limit` value**: it caused host commit spikes
   and is stale. `check-stack.ps1` sets `ANTT_CAP_STATS=1`.
 - The eval staging run copies `prototype/eval/eval` (excluding `out/`) plus the two prototypes
   into a temp dir, runs, and removes it. No files in the main repo or `rattle-src` are modified.
@@ -197,8 +201,8 @@ Theorem1 16, Theorem1Closed 12, Theorem1L3 7, Toy 124, ToyProgram 35, Vacuity 92
   `theorem1_leaf_toy_R_closed` / `theorem1_leaf_toy_R_closed_keep`. The universal-field route
   `theorem1_leaf_toy_R` / `theorem1_with_mir_keep_R` is not closed and cannot be: universal
   `is_built`/`handshake_code` over `Exec` are refuted (`lcNotUniversalBuilt`,
-  `lcNotUniversalHandshake`). Universal `T1HypR_toy` fields, `L3ModelL3`/`L3ModelL3R` and
-  `HypToyL3R` remain open.
+  `lcNotUniversalHandshake`). The leaf `no_residual` field is proved (`lcLeafNoResidual`);
+  `L3ModelL3R` and `HypToyL3R` remain open.
 - **Vacuity findings.** `Keep_BE leafProgram toy_w K B` is false for all `K,B`; `Keep_B
   leafProgram toy_w K 0` is false; `Keep_BR` for the leaf at `B ≥ 64` is proved
   (`leaf_keep_toyw_R`), while legacy `Keep_B` for the leaf at `B ≥ 64` is open (not inhabited).
@@ -221,13 +225,16 @@ Theorem1 16, Theorem1Closed 12, Theorem1L3 7, Toy 124, ToyProgram 35, Vacuity 92
   no widening/dynamic/register jump tables), not the proved executable checker. No external
   baseline (aiT/StackAnalyzer, QCC, `cargo-call-stack`, `-fstack-usage`) was run.
 - **Evaluation rows are dry-run only.** 125 rows (69 pass, 0 fail, 56 blocked) are harness
-  shape checks, not paper results. The harness parses a captured **753-declaration / 15-module**
-  log, not the current 1545/24 tree. Blocked rows cover E1', E2', E3', E5', E7' real ELF, E8',
+  shape checks, not paper results. The harness parses the captured **753-declaration / 15-module**
+  log `prototype/eval/eval/artifacts/toy_check_753.txt`, not the current 1545/24 tree. Blocked rows cover E1', E2', E3', E5', E7' real ELF, E8',
   E9', E10', E11' H-1..H-10 and E12' full replication. `prototype/manifest` output is a sample
   only (`manifest_version: 0`), not P3.5.
-- **Documentation drift.** Status docs (`STACK-BOUNDED.md`, `m1-status.md`, `README.md`,
-  `m1/README.md`, `research/README.md`) still describe the **1465 declarations / 23 modules**
-  state; only `artifact/` and `research/leaf-close-2026-12-24.md` reflect 1545/24.
-  `gen_manifest.py` still emits the stale stage label `M1-toy-L3`; its source declaration regex
-  undercounts `Allow`/`Check`/`StackMachine` (heuristic sum 1515 vs 1545). `STACK-BOUNDED.md`
-  keeps `stack_overflow: OPEN_PENDING_HAS_RES`.
+- **Documentation notes.** Status docs were reconciled to the **1545 declarations / 24 modules**
+  state in commit `904c267` (after the `a43e8fd` artifact refresh; the 1545/24 snapshot is
+  current). Historical `leaf-close-2026-12-24.md` reports the LeafClose results, and
+  `docs-1545-2026-12-25.md` records the status-doc pass. `verify.py`/`manifest.json` still
+  carry an embedded stale drift note saying the status docs describe 1465/23; treat that as a
+  snapshot of the earlier state. `gen_manifest.py` still emits the stale stage label
+  `M1-toy-L3`; its source declaration regex undercounts `Allow`/`Check`/`StackMachine`
+  (heuristic sum 1515 vs 1545). `STACK-BOUNDED.md` keeps
+  `stack_overflow: OPEN_PENDING_HAS_RES`.

@@ -105,7 +105,7 @@ a Python `rq1-stack-cert/1` checker prototype, a **dry-run** evaluation harness
 (`prototype/eval/`: 125 rows, 69 pass, 0 fail, 56 blocked; harness shape only, not paper
 results; no `antt` run) and an [`artifact/`](artifact/) package skeleton (commit `9cc291f`;
 `verify.py`, `reproduce.ps1`, `manifest.json`, `checksums.sha256`, README; 1545/24 snapshot,
-never invokes `antt`, refreshed to 1545 in commit `a43e8fd`, not yet refreshed to 1545) — see [`m1-status.md`](m1-status.md). No proved
+never invokes `antt`; refreshed to 1545 in commit `a43e8fd`, 129 checksum entries, `RESULT: PASS`) — see [`m1-status.md`](m1-status.md). No proved
 analyzer, real x86 checker or runtime preamble is built; the runtime handshake edits exist
 only as unbuilt source-level work in private copies (`D:\rq1-work\runtime-handshake`, fixed
 copy `D:\rq1-work\work-runtime`, still needing re-proof/regeneration before merge), the
@@ -207,10 +207,10 @@ allocating, panicking, multithreaded, or FFI code.
 | [related-work-notes.md](related-work-notes.md) | Primary-source capability table (CompCert, Quantitative CompCert, Stack-Aware CompCert, CompCertELF, CakeML space cost, CerCo, Atmosphere, verifier/resource systems, stack analyzers), novelty framing, BibTeX. |
 | [runtime-notes.md](runtime-notes.md) | Grounded Rattle runtime startup trace (`run_program`, `claim_stack`, `r15`, `main_thunk`), handshake placement, exit statuses, `RuntimeConfig` field/test wiring. |
 | [witness-notes.md](witness-notes.md) | Exact surface syntax, 16 MiB local-array and recursion candidate witnesses, `tests/programs` scan and anchors. |
-| [research/](research/README.md) | 2026-12-22 expansion (related-work audit, hostile review, evaluation design, Rattle source verification), the 2026-12-23 batch (draft reports, certificate-checker, `NoResidualAbort`, `E_sig`/probing, runtime handshake, P0 prototype, witness reproduction, bibliography) and the 2026-12-24 batch (`merge-round3`, `status-reconciliation`, `l3`, `l2sim`, `replay`, `hasres`, `thm1-wire`, `runtime-fixes`, `cert-checker`, `docs-729`, `docs-753`, `l2sim-inhabit`, `intoy-fix`, `keepbe`, `eval-harness`, `docs-989`, `concrete-t1`, `port-intoyr`, `vacuity-audit`, `docs-1341`, `portr2`, `artifact`, `docs-1465`, `leaf-close`, `docs-1545`). Index in `research/README.md`. |
+| [research/](research/README.md) | 2026-12-22 expansion (related-work audit, hostile review, evaluation design, Rattle source verification), the 2026-12-23 batch (draft reports, certificate-checker, `NoResidualAbort`, `E_sig`/probing, runtime handshake, P0 prototype, witness reproduction, bibliography) and the 2026-12-24 batch (`merge-round3`, `status-reconciliation`, `l3`, `l2sim`, `replay`, `hasres`, `thm1-wire`, `runtime-fixes`, `cert-checker`, `docs-729`, `docs-753`, `l2sim-inhabit`, `intoy-fix`, `keepbe`, `eval-harness`, `docs-989`, `concrete-t1`, `port-intoyr`, `vacuity-audit`, `docs-1341`, `portr2`, `artifact`, `docs-1465`, `leaf-close`, `docs-1545`, `artifact-refresh-2026-12-24`, `artifact-refresh-1545-2026-12-25`, `final-audit-2026-12-25`, `docs-cleanup-2026-12-25`). Index in `research/README.md`. |
 | [research/drafts/](research/drafts/) | Historical isolated-check snapshots of the layers merged in round 3 (`Term.antt` 70, `Witness.antt` 57 + `Theorem1.antt` 13, `Allow.antt` pile); the checked library is under `m1/rattle/logic/stack/src/` at 1545 declarations in 24 modules. L2 additions were never a separate draft file. |
 | [audit/](audit/) | 2026-12-22 audits (consistency, deep M1 library audit, implementation round 1) and 2026-12-23 reports (`doc-corrections`, `paper-eval-revision`, `implementation-round-2`); round-3 merge check in `research/merge-round3-2026-12-24.md` (457 declarations), the 2026-12-24 module reports in `research/` (729 → 753 declarations), the 989 batch reports (`l2sim-inhabit`, `intoy-fix`, `keepbe`, `eval-harness`; 989 declarations) the 1341 batch reports (`concrete-t1`, `port-intoyr`, `vacuity-audit`; 1341 declarations), the 1465 batch (`portr2`, `artifact`, `docs-1465`; 1465 declarations in 23 modules), and the 1545 batch (`leaf-close`, `docs-1545`; 1545 declarations in 24 modules). |
-| [artifact/](artifact/README.md) | Artifact package skeleton (commit `9cc291f`): `verify.py` (static 24-module/1545 toy-library scan, 27/27 budget and 79/79 cert-checker tests, dry-run eval harness, manifest generator, hashes; never invokes `antt`), `reproduce.ps1`, `manifest.json`, `checksums.sha256`, `verify-output.txt`, README; stage `M1-toy-partial-1545`, `RESULT: PASS`; **1545/24 snapshot, refreshed in commit `3528e68`, not yet refreshed to 1545**; not the P3.5 build output and not paper results. See [`research/artifact-2026-12-24.md`](research/artifact-2026-12-24.md). |
+| [artifact/](artifact/README.md) | Artifact package skeleton (commit `9cc291f`): `verify.py` (static 24-module/1545 toy-library scan, 27/27 budget and 79/79 cert-checker tests, dry-run eval harness, manifest generator, hashes; never invokes `antt`), `reproduce.ps1`, `manifest.json`, `checksums.sha256`, `verify-output.txt`, README; stage `M1-toy-partial-1545`, `RESULT: PASS`; **1545/24 snapshot, refreshed in commit `a43e8fd`, 129 checksum entries**; not the P3.5 build output and not paper results. See [`research/artifact-2026-12-24.md`](research/artifact-2026-12-24.md). |
 | [prototype/budget/](prototype/budget/README.md) | P0 canonical budget Python stdlib prototype: parser, normalizer, hashing, evaluator, CLI, 27/27 passing tests; not a P0 implementation. |
 | [prototype/manifest/](prototype/manifest/) | Manifest-generator prototype (`gen_manifest.py`, README, sample check log and sample manifest; Python stdlib); sample output only, not the P3.5 generated manifest. |
 | [prototype/eval/](prototype/eval/) | Dry-run E1'–E12' evaluation harness skeleton: runner, manifest generator/verifier, static preregistration tables, captured 753/15 toy check log; 125 rows (69 pass, 0 fail, 56 blocked); deterministic manifest; parses a captured log and never invokes `antt`; harness-shape checks only, not paper results and not an E1–E10 execution. |
@@ -580,7 +580,9 @@ and repair order.
   [`STACK-BOUNDED.md`](STACK-BOUNDED.md) is a design-stage partial manifest; a Python stdlib
   manifest-generator prototype is at [`prototype/manifest/`](prototype/manifest/)); a
   refreshed artifact package (the [`artifact/`](artifact/) skeleton is a 1545/24 snapshot
-  that never invokes `antt`; report [`research/artifact-2026-12-24.md`](research/artifact-2026-12-24.md)); a P0
+  refreshed in commit `a43e8fd` — 129 checksum entries, `RESULT: PASS` — that never invokes
+  `antt`; report [`research/artifact-2026-12-24.md`](research/artifact-2026-12-24.md) and
+  [`research/artifact-refresh-1545-2026-12-25.md`](research/artifact-refresh-1545-2026-12-25.md)); a P0
   implementation of [`p0-budget-interface.md`](p0-budget-interface.md) (the
   `prototype/budget/` Python prototype passes 27/27 tests but is not P0). The
   `prototype/cert-checker/` Python 3 stdlib `rq1-stack-cert/1` checker prototype (79/79
@@ -863,7 +865,7 @@ and repair order.
    shape only, not paper results); an [`artifact/`](artifact/) package skeleton exists
    (commit `9cc291f`: `verify.py`, `reproduce.ps1`, `manifest.json`, `checksums.sha256`,
    README; 1545/24 snapshot, never invokes `antt`, refreshed to 1545 in commit `a43e8fd`,
-   not yet refreshed to 1545).**
+   129 checksum entries).**
 
 If those fail inside the time box, stop and rescope before building the analyzer. Per the
 stop rule, do not build the analyzer, real x86 checker, runtime preamble or E1–E10 harness
@@ -884,12 +886,15 @@ the 32-week (~7.5-month) breakdown are in [`m1-killgate.md`](m1-killgate.md) §6
 - M1 AnTT library verified on Windows with a locally built `antt` from the `antt/` directory
   at `3237c14`; environment notes and check commands are in [`m1/README.md`](m1/README.md).
 - This repository is a standalone research working set; it does not modify the Rattle tree.
-- Commit identity for this repository: `cipher` (`user.email = "silver wolf"`). Current
-  `main` @ `8f8487a` ("LeafClose: NoResidualAbort leaf, concrete MIRRun/IsFair/Starts_B,
-  fully closed theorem1_leaf_toy_R_closed (1545 decls)", 2026-12-25) on top of `1f3068e`
+- Commit identity for this repository: `cipher` (`user.email = "silver wolf"`). This 1545/24
+  docs pass was written against `904c267` ("Docs: reconcile to 1545-declaration library;
+  artifact refreshed to 1545/24", 2026-12-25) on top of `a43e8fd` (artifact refresh to
+  1545/24: verify, manifest, 129 checksum entries), `8f8487a` ("LeafClose: NoResidualAbort
+  leaf, concrete MIRRun/IsFair/Starts_B, fully closed theorem1_leaf_toy_R_closed (1545
+  decls)", 2026-12-25) and `1f3068e`
   ("PortR2: InToyR replay/Keep_BR/fairness/Theorem1R/witness layer,
   concrete leaf theorem (1465 decls)", 2026-12-24), `9cc291f` (artifact package:
-  `artifact/`, 1545/24 snapshot), `d75d952` ("Vacuity audit", 1341 decls), `a116825`
+  `artifact/` skeleton), `d75d952` ("Vacuity audit", 1341 decls), `a116825`
   (PortR: `InToyR` port, 1249 decls),
   `ff8908f` (ConcreteT1, 1076 decls), `503de89` ("KeepBE old-only replay/Keep_BE/fairness;
   InToyFix repaired inhabited InToyR (989 decls)", 2026-12-24), `9e0d50b` (ToyProgram/L2SimInhabit, 835 decls),
@@ -924,6 +929,13 @@ the 32-week (~7.5-month) breakdown are in [`m1-killgate.md`](m1-killgate.md) §6
   and this 1545 pass (verified at `8f8487a`: 1545 declarations / 24 modules; `LeafClose` 80
   adds `lcLeafNoResidual`, refutation of the universal `is_built`/`handshake_code` fields,
   concrete leaf `lcMirRun`/`lcFairMIR`/`lcFairRun`/`lcStartsB`/`lcMirNoStackExhaust`,
-  `lcLeafReplay`, and fully closed `theorem1_leaf_toy_R_closed`/`_closed_keep`; artifact
-  package still a 1545/24 snapshot) in
-  [`research/docs-1545-2026-12-25.md`](research/docs-1545-2026-12-25.md).
+  `lcLeafReplay`, and fully closed `theorem1_leaf_toy_R_closed`/`_closed_keep`) in
+  [`research/docs-1545-2026-12-25.md`](research/docs-1545-2026-12-25.md); the artifact
+  refreshes are reported in
+  [`research/artifact-refresh-2026-12-24.md`](research/artifact-refresh-2026-12-24.md) and
+  [`research/artifact-refresh-1545-2026-12-25.md`](research/artifact-refresh-1545-2026-12-25.md),
+  and the consistency audit in
+  [`research/final-audit-2026-12-25.md`](research/final-audit-2026-12-25.md). A later commit
+  `30e077f` (`ResourcesInst`: concrete `modelR`/`modelT` instance, 1562 declarations) and
+  concurrent working-tree changes landed after this 1545/24 docs pass; they are not reflected
+  in the 1545/24 counts above.

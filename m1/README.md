@@ -62,15 +62,18 @@ round-3 merge, [`../research/l3-2026-12-24.md`](../research/l3-2026-12-24.md),
 [`../research/artifact-2026-12-24.md`](../research/artifact-2026-12-24.md),
 [`../research/docs-1465-2026-12-24.md`](../research/docs-1465-2026-12-24.md),
 [`../research/leaf-close-2026-12-24.md`](../research/leaf-close-2026-12-24.md),
-[`../research/docs-1545-2026-12-25.md`](../research/docs-1545-2026-12-25.md) for the
+[`../research/docs-1545-2026-12-25.md`](../research/docs-1545-2026-12-25.md),
+[`../research/artifact-refresh-2026-12-24.md`](../research/artifact-refresh-2026-12-24.md),
+[`../research/artifact-refresh-1545-2026-12-25.md`](../research/artifact-refresh-1545-2026-12-25.md),
+[`../research/final-audit-2026-12-25.md`](../research/final-audit-2026-12-25.md) for the
 2026-12-24 modules, 989 batch, late batch, 1341 batch, 1465 batch and 1545 batch,
 [`../audit/implementation-round-2-2026-12-23.md`](../audit/implementation-round-2-2026-12-23.md)
 for round 2 (and [`../audit/implementation-round-1-2026-12-22.md`](../audit/implementation-round-1-2026-12-22.md)
 for round 1), and [`../STACK-BOUNDED.md`](../STACK-BOUNDED.md) for the checked-versus-assumed
 manifest. The 2026-12-23 and 2026-12-24 batches are indexed in
 [`../research/README.md`](../research/README.md). The [`../artifact/`](../artifact/) package
-skeleton is a 1545/24 snapshot (never invokes `antt`, refreshed to 1545 in commit `a43e8fd`,
-not yet refreshed to 1545).
+skeleton is a 1545/24 snapshot (never invokes `antt`; refreshed to 1545 in commit `a43e8fd`,
+129 checksum entries, `RESULT: PASS`).
 
 ## Contents
 
@@ -219,8 +222,8 @@ Reports: `../research/merge-round3-2026-12-24.md`,
 non-library artifacts: `../artifact/` (commit `9cc291f`: `verify.py`,
 `reproduce.ps1`, `manifest.json`, `checksums.sha256`, `verify-output.txt`, README; stage
 `M1-toy-partial-1545`, 24-module/1545 static scan, 129 checksum entries, `RESULT: PASS`;
-never invokes `antt`; 1545/24 snapshot, refreshed in commit `3528e68`, not yet refreshed to
-1545), `../prototype/budget/` (Python stdlib prototype, 27/27 tests pass, not
+never invokes `antt`; 1545/24 snapshot refreshed in commit `a43e8fd`, 129 checksum entries),
+`../prototype/budget/` (Python stdlib prototype, 27/27 tests pass, not
 a P0 implementation); `../prototype/manifest/` (Python stdlib manifest-generator prototype,
 sample log/manifest, not the P3.5 output); `../prototype/eval/` (dry-run E1'–E12' harness:
 125 rows, 69 pass, 0 fail, 56 blocked; manifest generator; deterministic; parses captured
