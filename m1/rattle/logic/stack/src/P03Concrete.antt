@@ -1,0 +1,787 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- RQ1 M1: concrete P0 MIR program and its exact denotation; the handled-call
+-- obstruction to the idealised P0 code table; and a new concrete `InToyR`
+-- inhabitant with a non-empty admitted-argument family (`OneU8`).
+
+mod P03Concrete where
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌, ◌≤◌
+from RattleDenotation.Denotation use
+    denotation, prologue, context_of, goes_on, check_result, run_statement, finish_with, or_fault,
+    aborting, run_body, and_then, Flow, returned_value, returning, normally, run_function,
+    reserving
+from RattleDenotation.Tables use late_method, builds_tables
+from RattleDenotation.Program use Program, enter, tree_for
+from RattleDenotation.Operations use
+    call, Invocation, Op, Call, for_frame, for_tables, reserve
+from RattleDenotation.Context use Context, concrete, has_type, have_types
+from RattleDenotation.Expressions use read, read_callee, callee_too_deep, update
+from RattleLanguage.Options use bind, traverse, is_some, only_if
+from RattleLanguage.Syntax use
+    Body, Function, FunctionId, Generics, Local, Statement, Ty, call, constant, function, local_types,
+    return, seq, skip, u8, type_overflow
+from RattleLanguage.Types use Concrete, Declarations
+from RattleLanguage.Value use Value, Callee, bool
+from RattleAssertions.Assertion {0} use Resources
+from RattleAssertions.Ghost {0} use Table
+from RattleStack.ToyProgram {0} use leafDecls, leafFunction, leafProgram
+from RattleStack.Toy {0} use
+    callee_of, call_tree, frame, ret0, ret0v, u8c, ToyId, K_toy
+from RattleStack.InToyFix {0} use
+    InToyR, ToyCodeA, tw_ret, ta_ret, ta_frame, ta_tables, ta_choose0, ta_choose1, ta_call, wrap
+from RattleStack.ResJudge {0} use CodeTable, ResProof, ResRow, d_ret
+from RattleStack.PortR {0} use
+    Keep_BR, RequiresToyR, HasResR, has_res, has_res_HasRes
+from native.Bool use ltb, ltb-eq-false_iff
+from RattleTrees.Node use Node, op, ret, fin, fault, choose, ◌⊕◌
+from RattleTrees.Tree use Tree, node, pure, trigger, root, ◌>>=◌
+from RattleTrees.Proofs.Tree use pure-bind, trigger-bind, node-bind, fault-bind, root-node
+from native.List use get_elem?
+from std.Bool use true, false, cond, ◌&&◌
+from std.List use List, [], ◌∷◌
+from std.Logic use inr, inl, ◌⊎◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev fp0 : Function
+fp0 = record {
+  generics = record { parameter_count = zero; terms = [] };
+  parameters = [];
+  result = Ty.int u8;
+  variables = [ Ty.int u8 ];
+  body = seq (call zero (function (suc zero) []) [])
+      (seq (return (constant (Ty.int u8) zero)) skip);
+}
+
+abbrev pcCtx : Context
+pcCtx = record { declarations = leafDecls; environment = [] }
+
+abbrev pcLocals : Local → Option Value
+pcLocals = get_elem? []
+
+abbrev pcTypes : List Ty
+pcTypes = [ Ty.int u8 ]
+
+abbrev pc_lt : local_types fp0 ≡ pcTypes
+pc_lt = refl
+
+abbrev t1 : read_callee pcCtx pcLocals (function (suc zero) []) ≡ some (callee_of (suc zero))
+t1 = refl
+
+abbrev t2 : traverse (read pcCtx pcLocals) [] ≡ some []
+t2 = refl
+
+abbrev t3 : get_elem? pcTypes zero ≡ some (Ty.int u8)
+t3 = refl
+
+abbrev t4 : concrete pcCtx (Ty.int u8) ≡ some u8c
+t4 = refl
+
+abbrev t5 : callee_too_deep pcCtx pcLocals (function (suc zero) []) ≡ false
+t5 = refl
+
+abbrev pc_calstep :
+    cond (callee_too_deep pcCtx pcLocals (function (suc zero) []))
+      (aborting type_overflow)
+      (or_fault (read_callee pcCtx pcLocals (function (suc zero) [])))
+    ≡ pure (callee_of (suc zero))
+pc_calstep = refl
+
+abbrev pc_valstep :
+    or_fault (traverse (read pcCtx pcLocals) []) ≡ pure []
+pc_valstep = refl
+
+abbrev pc_resstep :
+    or_fault (bind (get_elem? pcTypes zero) (concrete pcCtx)) ≡ pure u8c
+pc_resstep = refl
+
+abbrev pc_callstmt : Statement
+pc_callstmt = call zero (function (suc zero) []) []
+
+abbrev pc_rest : Body
+pc_rest = seq (return (constant (Ty.int u8) zero)) skip
+
+abbrev pc_trigger_bind :
+    (trigger (inr (call (callee_of (suc zero)) [] u8c))
+        >>= finish_with pcCtx pcTypes pcLocals zero)
+    ≡ node (op (inr (call (callee_of (suc zero)) [] u8c))
+        (finish_with pcCtx pcTypes pcLocals zero))
+pc_trigger_bind = trigger-bind (inr (call (callee_of (suc zero)) [] u8c))
+    (finish_with pcCtx pcTypes pcLocals zero)
+
+abbrev pc_runstmt :
+    run_statement pcCtx pcTypes pc_callstmt pcLocals
+    ≡ node (op (inr (call (callee_of (suc zero)) [] u8c))
+        (finish_with pcCtx pcTypes pcLocals zero))
+pc_runstmt =
+  let calleeStep : Tree (Op ⊕ Call) Callee =
+    cond (callee_too_deep pcCtx pcLocals (function (suc zero) []))
+      (aborting type_overflow)
+      (or_fault (read_callee pcCtx pcLocals (function (suc zero) []))) in
+  let Kcal : Callee → Tree (Op ⊕ Call) Flow = λ callee.
+    or_fault (traverse (read pcCtx pcLocals) []) >>= λ values.
+    or_fault (bind (get_elem? pcTypes zero) (concrete pcCtx)) >>= λ result.
+    trigger (inr (call callee values result))
+      >>= finish_with pcCtx pcTypes pcLocals zero in
+  let h1 : run_statement pcCtx pcTypes pc_callstmt pcLocals ≡ (calleeStep >>= Kcal) =
+    refl in
+  let h2 : (calleeStep >>= Kcal) ≡ (pure (callee_of (suc zero)) >>= Kcal) =
+    ap (λ t. t >>= Kcal) pc_calstep in
+  let h3 : (pure (callee_of (suc zero)) >>= Kcal) ≡ Kcal (callee_of (suc zero)) =
+    pure-bind (callee_of (suc zero)) Kcal in
+  let valStep : Tree (Op ⊕ Call) (List Value) =
+    or_fault (traverse (read pcCtx pcLocals) []) in
+  let Kval : List Value → Tree (Op ⊕ Call) Flow = λ values.
+    or_fault (bind (get_elem? pcTypes zero) (concrete pcCtx)) >>= λ result.
+    trigger (inr (call (callee_of (suc zero)) values result))
+      >>= finish_with pcCtx pcTypes pcLocals zero in
+  let h4 : Kcal (callee_of (suc zero)) ≡ (valStep >>= Kval) = refl in
+  let h5 : (valStep >>= Kval) ≡ (pure [] >>= Kval) =
+    ap (λ t. t >>= Kval) pc_valstep in
+  let h6 : (pure [] >>= Kval) ≡ Kval [] = pure-bind [] Kval in
+  let resStep : Tree (Op ⊕ Call) Concrete =
+    or_fault (bind (get_elem? pcTypes zero) (concrete pcCtx)) in
+  let Kres : Concrete → Tree (Op ⊕ Call) Flow = λ result.
+    trigger (inr (call (callee_of (suc zero)) [] result))
+      >>= finish_with pcCtx pcTypes pcLocals zero in
+  let h7 : Kval [] ≡ (resStep >>= Kres) = refl in
+  let h8 : (resStep >>= Kres) ≡ (pure u8c >>= Kres) =
+    ap (λ t. t >>= Kres) pc_resstep in
+  let h9 : (pure u8c >>= Kres) ≡ Kres u8c = pure-bind u8c Kres in
+  h1 ∙ h2 ∙ h3 ∙ h4 ∙ h5 ∙ h6 ∙ h7 ∙ h8 ∙ h9 ∙ pc_trigger_bind
+
+abbrev pc_late : is_some (late_method pc_callstmt) ≡ false
+pc_late = refl
+
+abbrev pc_hastype_ret0 : has_type pcCtx ret0v (Ty.int u8) ≡ true
+pc_hastype_ret0 = refl
+
+abbrev pc_hastype_bool : has_type pcCtx (bool true) (Ty.int u8) ≡ false
+pc_hastype_bool = refl
+
+abbrev pc_retval : returned_value pcCtx (Ty.int u8) (returning ret0v) ≡ some ret0v
+pc_retval = refl
+
+abbrev pc_read_const : (locals : Local → Option Value)
+    → read pcCtx locals (constant (Ty.int u8) zero) ≡ some ret0v
+pc_read_const locals = refl
+
+abbrev pc_runret : (locals : Local → Option Value)
+    → run_statement pcCtx pcTypes (return (constant (Ty.int u8) zero)) locals
+      ≡ pure (returning ret0v)
+pc_runret locals = refl
+
+abbrev pc_rest_ok : (locals : Local → Option Value)
+    → run_body pcCtx pcTypes pc_rest locals ≡ pure (returning ret0v)
+pc_rest_ok locals =
+  let k : Flow → Tree (Op ⊕ Call) Flow =
+    and_then (run_body pcCtx pcTypes skip) in
+  let h1 : run_body pcCtx pcTypes pc_rest locals
+      ≡ (run_statement pcCtx pcTypes (return (constant (Ty.int u8) zero)) locals >>= k) =
+    refl in
+  let h2 : (run_statement pcCtx pcTypes (return (constant (Ty.int u8) zero)) locals >>= k)
+      ≡ (pure (returning ret0v) >>= k) =
+    ap (λ t. t >>= k) (pc_runret locals) in
+  let h3 : (pure (returning ret0v) >>= k) ≡ k (returning ret0v) =
+    pure-bind (returning ret0v) k in
+  h1 ∙ h2 ∙ h3
+
+abbrev pc_runbody :
+    run_body pcCtx pcTypes fp0.body pcLocals
+    ≡ node (op (inr (call (callee_of (suc zero)) [] u8c))
+        (λ v. finish_with pcCtx pcTypes pcLocals zero v
+          >>= and_then (run_body pcCtx pcTypes pc_rest)))
+pc_runbody =
+  let kneed : Flow → Tree (Op ⊕ Call) Flow =
+    and_then (run_body pcCtx pcTypes pc_rest) in
+  let h1 : run_body pcCtx pcTypes fp0.body pcLocals
+      ≡ (run_statement pcCtx pcTypes pc_callstmt pcLocals >>= kneed) = refl in
+  let h2 : (run_statement pcCtx pcTypes pc_callstmt pcLocals >>= kneed)
+      ≡ (node (op (inr (call (callee_of (suc zero)) [] u8c))
+            (finish_with pcCtx pcTypes pcLocals zero)) >>= kneed) =
+    ap (λ t. t >>= kneed) pc_runstmt in
+  let h3 : (node (op (inr (call (callee_of (suc zero)) [] u8c))
+            (finish_with pcCtx pcTypes pcLocals zero)) >>= kneed)
+      ≡ node (op (inr (call (callee_of (suc zero)) [] u8c))
+          (λ v. finish_with pcCtx pcTypes pcLocals zero v >>= kneed)) =
+    node-bind (op (inr (call (callee_of (suc zero)) [] u8c))
+        (finish_with pcCtx pcTypes pcLocals zero)) kneed in
+  h1 ∙ h2 ∙ h3
+
+abbrev pc_localsstep :
+    or_fault (only_if (have_types pcCtx [] []) (get_elem? [])) ≡ pure pcLocals
+pc_localsstep = refl
+
+abbrev pc_fin_bool :
+    finish_with pcCtx pcTypes pcLocals zero (bool true) ≡ node fault
+pc_fin_bool = refl
+
+abbrev pc_fin_ret0 :
+    finish_with pcCtx pcTypes pcLocals zero ret0v
+    ≡ pure (normally (update pcLocals zero ret0v))
+pc_fin_ret0 = refl
+
+abbrev pc_Cfinal : (v : Value) → Tree (Op ⊕ Call) Value
+pc_Cfinal v =
+  (finish_with pcCtx pcTypes pcLocals zero v
+    >>= and_then (run_body pcCtx pcTypes pc_rest))
+  >>= λ flow. or_fault (returned_value pcCtx (Ty.int u8) flow)
+
+abbrev pc_runfunction :
+    run_function pcCtx fp0 []
+    ≡ node (op (inr (call (callee_of (suc zero)) [] u8c))
+        (λ v. pc_Cfinal v))
+pc_runfunction =
+  let localsStep : Tree (Op ⊕ Call) (Local → Option Value) =
+    or_fault (only_if (have_types pcCtx [] []) (get_elem? [])) in
+  let Krun : (Local → Option Value) → Tree (Op ⊕ Call) Value = λ locals.
+    run_body pcCtx pcTypes fp0.body locals >>= λ flow.
+    or_fault (returned_value pcCtx (Ty.int u8) flow) in
+  let h1 : run_function pcCtx fp0 [] ≡ (localsStep >>= Krun) = refl in
+  let h2 : (localsStep >>= Krun) ≡ (pure pcLocals >>= Krun) =
+    ap (λ t. t >>= Krun) pc_localsstep in
+  let h3 : (pure pcLocals >>= Krun) ≡ Krun pcLocals =
+    pure-bind pcLocals Krun in
+  let Kret : Flow → Tree (Op ⊕ Call) Value = λ flow.
+    or_fault (returned_value pcCtx (Ty.int u8) flow) in
+  let h4 : Krun pcLocals ≡
+      (run_body pcCtx pcTypes fp0.body pcLocals >>= Kret) = refl in
+  let h5 : (run_body pcCtx pcTypes fp0.body pcLocals >>= Kret)
+      ≡ (node (op (inr (call (callee_of (suc zero)) [] u8c))
+            (λ v. finish_with pcCtx pcTypes pcLocals zero v
+              >>= and_then (run_body pcCtx pcTypes pc_rest))) >>= Kret) =
+    ap (λ t. t >>= Kret) pc_runbody in
+  let h6 : (node (op (inr (call (callee_of (suc zero)) [] u8c))
+            (λ v. finish_with pcCtx pcTypes pcLocals zero v
+              >>= and_then (run_body pcCtx pcTypes pc_rest))) >>= Kret)
+      ≡ node (op (inr (call (callee_of (suc zero)) [] u8c))
+          (λ v. pc_Cfinal v)) =
+    node-bind (op (inr (call (callee_of (suc zero)) [] u8c))
+        (λ v. finish_with pcCtx pcTypes pcLocals zero v
+          >>= and_then (run_body pcCtx pcTypes pc_rest))) Kret in
+  h1 ∙ h2 ∙ h3 ∙ h4 ∙ h5 ∙ h6
+
+abbrev pc_Cfinal_bool : pc_Cfinal (bool true) ≡ node fault
+pc_Cfinal_bool =
+  let k1 : Flow → Tree (Op ⊕ Call) Flow =
+    and_then (run_body pcCtx pcTypes pc_rest) in
+  let Kret : Flow → Tree (Op ⊕ Call) Value = λ flow.
+    or_fault (returned_value pcCtx (Ty.int u8) flow) in
+  let h1 : ((finish_with pcCtx pcTypes pcLocals zero (bool true) >>= k1) >>= Kret)
+      ≡ ((node fault >>= k1) >>= Kret) =
+    ap (λ t. (t >>= k1) >>= Kret) pc_fin_bool in
+  let h2 : ((node fault >>= k1) >>= Kret) ≡ (node fault >>= Kret) =
+    ap (λ t. t >>= Kret) (fault-bind k1) in
+  let h3 : (node fault >>= Kret) ≡ node fault = fault-bind Kret in
+  h1 ∙ h2 ∙ h3
+
+abbrev pc_Cfinal_ret0 : pc_Cfinal ret0v ≡ ret0
+pc_Cfinal_ret0 =
+  let chg : Local → Option Value = update pcLocals zero ret0v in
+  let k1 : Flow → Tree (Op ⊕ Call) Flow =
+    and_then (run_body pcCtx pcTypes pc_rest) in
+  let Kret : Flow → Tree (Op ⊕ Call) Value = λ flow.
+    or_fault (returned_value pcCtx (Ty.int u8) flow) in
+  let h1 : ((finish_with pcCtx pcTypes pcLocals zero ret0v >>= k1) >>= Kret)
+      ≡ ((pure (normally chg) >>= k1) >>= Kret) =
+    ap (λ t. (t >>= k1) >>= Kret) pc_fin_ret0 in
+  let h2 : ((pure (normally chg) >>= k1) >>= Kret) ≡ (k1 (normally chg) >>= Kret) =
+    ap (λ t. t >>= Kret) (pure-bind (normally chg) k1) in
+  let h3 : k1 (normally chg) ≡ pure (returning ret0v) = pc_rest_ok chg in
+  let h4 : (k1 (normally chg) >>= Kret) ≡ (pure (returning ret0v) >>= Kret) =
+    ap (λ t. t >>= Kret) h3 in
+  let h5 : (pure (returning ret0v) >>= Kret) ≡ Kret (returning ret0v) =
+    pure-bind (returning ret0v) Kret in
+  let h6 : Kret (returning ret0v) ≡ ret0 = refl in
+  h1 ∙ h2 ∙ h4 ∙ h5 ∙ h6
+
+abbrev pc_builds_false : builds_tables fp0 ≡ false
+pc_builds_false = refl
+
+abbrev pc_of : or_fault (context_of leafDecls fp0 []) ≡ pure pcCtx
+pc_of = refl
+
+abbrev pc_orcheck : or_fault (check_result pcCtx fp0 u8c) ≡ pure tt
+pc_orcheck = refl
+
+abbrev pc_denotation :
+    denotation leafDecls fp0 [] [] u8c
+    ≡ frame (node (op (inr (call (callee_of (suc zero)) [] u8c))
+        (λ v. pc_Cfinal v)))
+pc_denotation =
+  let Kctx : Context → Tree (Op ⊕ Call) Value = λ context.
+    cond (goes_on context fp0 [] u8c)
+      (or_fault (check_result context fp0 u8c) >>= λ _. run_function context fp0 [])
+      (aborting type_overflow) in
+  let inner : Tree (Op ⊕ Call) Value =
+    or_fault (context_of leafDecls fp0 []) >>= Kctx in
+  let h1 : denotation leafDecls fp0 [] [] u8c
+      ≡ reserving true for_frame (reserving (builds_tables fp0) for_tables inner) =
+    refl in
+  let h2 : inner ≡ (pure pcCtx >>= Kctx) = ap (λ t. t >>= Kctx) pc_of in
+  let h3 : (pure pcCtx >>= Kctx) ≡ Kctx pcCtx = pure-bind pcCtx Kctx in
+  let h4 : Kctx pcCtx ≡
+      (or_fault (check_result pcCtx fp0 u8c) >>= λ _. run_function pcCtx fp0 []) =
+    refl in
+  let h5 : (or_fault (check_result pcCtx fp0 u8c) >>= λ _. run_function pcCtx fp0 [])
+      ≡ (pure tt >>= λ _. run_function pcCtx fp0 []) =
+    ap (λ t. t >>= λ _. run_function pcCtx fp0 []) pc_orcheck in
+  let h6 : (pure tt >>= λ _. run_function pcCtx fp0 [])
+      ≡ run_function pcCtx fp0 [] =
+    pure-bind tt (λ _. run_function pcCtx fp0 []) in
+  let h7 : run_function pcCtx fp0 []
+      ≡ node (op (inr (call (callee_of (suc zero)) [] u8c))
+          (λ v. pc_Cfinal v)) = pc_runfunction in
+  let hinner : inner ≡ node (op (inr (call (callee_of (suc zero)) [] u8c))
+          (λ v. pc_Cfinal v)) = h2 ∙ h3 ∙ h4 ∙ h5 ∙ h6 ∙ h7 in
+  let h8 : reserving true for_frame (reserving (builds_tables fp0) for_tables inner)
+      ≡ reserving true for_frame (reserving false for_tables inner) =
+    ap (λ b. reserving true for_frame (reserving b for_tables inner)) pc_builds_false in
+  let h9 : reserving true for_frame (reserving false for_tables inner)
+      ≡ reserving true for_frame inner = refl in
+  let h10 : reserving true for_frame inner
+      ≡ frame (node (op (inr (call (callee_of (suc zero)) [] u8c))
+          (λ v. pc_Cfinal v))) =
+    ap (λ t. reserving true for_frame t) hinner in
+  h1 ∙ h8 ∙ h9 ∙ h10
+
+abbrev p0Functions : FunctionId → Option Function
+p0Functions zero = some fp0
+p0Functions (suc _) = some leafFunction
+
+abbrev p0Program : Program
+p0Program = record {
+  declarations = leafDecls;
+  functions = p0Functions;
+  statics = [];
+  system_calls = λ _. none;
+  foreign = λ _ _ _. node fault;
+}
+
+abbrev p0_enter_eq :
+    enter p0Program (call (callee_of zero) [] u8c)
+    ≡ frame (node (op (inr (call (callee_of (suc zero)) [] u8c))
+        (λ v. pc_Cfinal v)))
+p0_enter_eq = pc_denotation
+
+abbrev pcNodeTag : Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value) → ℕ
+pcNodeTag (ret _) = zero
+pcNodeTag fault = suc zero
+pcNodeTag (choose _ _) = suc (suc zero)
+pcNodeTag (op _ _) = suc (suc (suc zero))
+
+abbrev pc_fault_ne_ret0 : node fault ≡ ret0 → ⊥
+pc_fault_ne_ret0 h =
+  let hr : root (node fault) ≡ root ret0 = ap root h in
+  let e : fault ≡ ret (ret0v) =
+    sym (root-node fault) ∙ hr ∙ root-node (ret ret0v) in
+  let htag : suc zero ≡ zero = ap pcNodeTag e in
+  omega htag
+
+abbrev pcFrameChild :
+    Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value) → Tree (Op ⊕ Call) Value
+pcFrameChild (op (inl (reserve for_frame)) f) = f tt
+pcFrameChild _ = ret0
+
+abbrev pcFrameChildTree : Tree (Op ⊕ Call) Value → Tree (Op ⊕ Call) Value
+pcFrameChildTree t = pcFrameChild (root t)
+
+abbrev pc_frame_child_eq :
+    {x y : Tree (Op ⊕ Call) Value} → frame x ≡ frame y → x ≡ y
+pc_frame_child_eq {x = x} {y = y} e =
+  let hx : pcFrameChildTree (frame x) ≡ x =
+    ap pcFrameChild (root-node (op (inl (reserve for_frame)) (λ _. x))) in
+  let hy : pcFrameChildTree (frame y) ≡ y =
+    ap pcFrameChild (root-node (op (inl (reserve for_frame)) (λ _. y))) in
+  sym hx ∙ ap pcFrameChildTree e ∙ hy
+
+abbrev pcCallNext :
+    Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value) → (Value → Tree (Op ⊕ Call) Value)
+pcCallNext (op (inr (call _ _ _)) f) = f
+pcCallNext _ = λ _. ret0
+
+abbrev p0_no_codeP0 :
+    ¬ (enter p0Program (call (callee_of zero) [] u8c)
+        ≡ frame (call_tree (suc zero) [] (λ _. ret0)))
+p0_no_codeP0 e =
+  let X : Tree (Op ⊕ Call) Value =
+    node (op (inr (call (callee_of (suc zero)) [] u8c)) (λ v. pc_Cfinal v)) in
+  let Y : Tree (Op ⊕ Call) Value =
+    call_tree (suc zero) [] (λ _. ret0) in
+  let ef : frame X ≡ frame Y = sym p0_enter_eq ∙ e in
+  let exy : X ≡ Y = pc_frame_child_eq ef in
+  let hroot : root X ≡ root Y = ap root exy in
+  let hX : root X ≡ op (inr (call (callee_of (suc zero)) [] u8c))
+      (λ v. pc_Cfinal v) =
+    root-node (op (inr (call (callee_of (suc zero)) [] u8c))
+      (λ v. pc_Cfinal v)) in
+  let hY : root Y ≡ op (inr (call (callee_of (suc zero)) [] u8c))
+      (λ _. ret0) =
+    root-node (op (inr (call (callee_of (suc zero)) [] u8c))
+      (λ _. ret0)) in
+  let hnext : ((λ (v : Value). pc_Cfinal v) ≡ (λ (_ : Value). ret0)) =
+    ap pcCallNext (sym hX ∙ hroot ∙ hY) in
+  let hb : pc_Cfinal (bool true) ≡ ret0 = ap (λ f. f (bool true)) hnext in
+  let ebad : node fault ≡ ret0 = sym pc_Cfinal_bool ∙ hb in
+  pc_fault_ne_ret0 ebad
+
+abbrev pcOpShape : Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value) → ℕ
+pcOpShape (ret _) = zero
+pcOpShape (choose _ _) = suc zero
+pcOpShape (op (inl _) _) = suc (suc zero)
+pcOpShape (op (inr _) _) = suc (suc (suc zero))
+pcOpShape fault = suc (suc (suc (suc zero)))
+
+abbrev pcA_root :
+    {Admitted : List Value → Type 0} {t : Tree (Op ⊕ Call) Value}
+    → ToyCodeA Admitted t → Node (Op ⊕ Call) Value (Tree (Op ⊕ Call) Value)
+pcA_root ta_ret = ret ret0v
+pcA_root (ta_frame {t = t0} tc0) = op (inl (reserve for_frame)) (λ _. t0)
+pcA_root (ta_tables {t = t0} tc0) = op (inl (reserve for_tables)) (λ _. t0)
+pcA_root (ta_choose0 {t = t0} tc0) = choose (fin 0) (λ _. t0)
+pcA_root (ta_choose1 {next = next} tcs) = choose (fin 1) next
+pcA_root (ta_call {g = g} {args = args} {t = t0} toyid hadm tc0) =
+  op (inr (call (callee_of g) args u8c)) (λ _. t0)
+
+abbrev pcA_root_eq :
+    {Admitted : List Value → Type 0} {t : Tree (Op ⊕ Call) Value}
+    (tc : ToyCodeA Admitted t) → root t ≡ pcA_root tc
+pcA_root_eq ta_ret = root-node (ret ret0v)
+pcA_root_eq (ta_frame {t = t0} tc0) =
+  root-node (op (inl (reserve for_frame)) (λ _. t0))
+pcA_root_eq (ta_tables {t = t0} tc0) =
+  root-node (op (inl (reserve for_tables)) (λ _. t0))
+pcA_root_eq (ta_choose0 {t = t0} tc0) =
+  root-node (choose (fin 0) (λ _. t0))
+pcA_root_eq (ta_choose1 {next = next} tcs) =
+  root-node (choose (fin 1) next)
+pcA_root_eq (ta_call {g = g} {args = args} {t = t0} toyid hadm tc0) =
+  root-node (op (inr (call (callee_of g) args u8c)) (λ _. t0))
+
+abbrev p0SomeIs : {A : Type 0} → A → Option A → Type 0
+p0SomeIs x (some y) = x ≡ y
+p0SomeIs x none = ⊥
+
+abbrev p0_some_inj : {A : Type 0} {x y : A} → some x ≡ some y → x ≡ y
+p0_some_inj {x = x} p = subst (p0SomeIs x) p refl
+
+abbrev pc_no_toyA_at_call :
+    (Admitted : List Value → Type 0) {t : Tree (Op ⊕ Call) Value}
+    (tc : ToyCodeA Admitted t)
+    → root t ≡ op (inr (call (callee_of (suc zero)) [] u8c))
+        (λ v. pc_Cfinal v)
+    → ⊥
+pc_no_toyA_at_call Admitted ta_ret h =
+  let hs : pcA_root {Admitted = Admitted} ta_ret ≡
+      op (inr (call (callee_of (suc zero)) [] u8c)) (λ v. pc_Cfinal v) =
+    sym (pcA_root_eq {Admitted = Admitted} ta_ret) ∙ h in
+  omega (ap pcOpShape hs)
+pc_no_toyA_at_call Admitted (ta_frame {t = t0} tc0) h =
+  let hs : pcA_root {Admitted = Admitted} (ta_frame {t = t0} tc0) ≡
+      op (inr (call (callee_of (suc zero)) [] u8c)) (λ v. pc_Cfinal v) =
+    sym (pcA_root_eq {Admitted = Admitted} (ta_frame {t = t0} tc0)) ∙ h in
+  omega (ap pcOpShape hs)
+pc_no_toyA_at_call Admitted (ta_tables {t = t0} tc0) h =
+  let hs : pcA_root {Admitted = Admitted} (ta_tables {t = t0} tc0) ≡
+      op (inr (call (callee_of (suc zero)) [] u8c)) (λ v. pc_Cfinal v) =
+    sym (pcA_root_eq {Admitted = Admitted} (ta_tables {t = t0} tc0)) ∙ h in
+  omega (ap pcOpShape hs)
+pc_no_toyA_at_call Admitted (ta_choose0 {t = t0} tc0) h =
+  let hs : pcA_root {Admitted = Admitted} (ta_choose0 {t = t0} tc0) ≡
+      op (inr (call (callee_of (suc zero)) [] u8c)) (λ v. pc_Cfinal v) =
+    sym (pcA_root_eq {Admitted = Admitted} (ta_choose0 {t = t0} tc0)) ∙ h in
+  omega (ap pcOpShape hs)
+pc_no_toyA_at_call Admitted (ta_choose1 {next = next} tcs) h =
+  let hs : pcA_root {Admitted = Admitted} (ta_choose1 {next = next} tcs) ≡
+      op (inr (call (callee_of (suc zero)) [] u8c)) (λ v. pc_Cfinal v) =
+    sym (pcA_root_eq {Admitted = Admitted} (ta_choose1 {next = next} tcs)) ∙ h in
+  omega (ap pcOpShape hs)
+pc_no_toyA_at_call Admitted (ta_call {g = g} {args = args} {t = t0} toyid hadm tc0) h =
+  let hs : pcA_root {Admitted = Admitted}
+      (ta_call {g = g} {args = args} {t = t0} toyid hadm tc0) ≡
+      op (inr (call (callee_of (suc zero)) [] u8c)) (λ v. pc_Cfinal v) =
+    sym (pcA_root_eq {Admitted = Admitted}
+      (ta_call {g = g} {args = args} {t = t0} toyid hadm tc0)) ∙ h in
+  let hnext : ((λ (_ : Value). t0) ≡ (λ (v : Value). pc_Cfinal v)) =
+    ap pcCallNext hs in
+  let hb : t0 ≡ node fault =
+    ap (λ f. f (bool true)) hnext ∙ pc_Cfinal_bool in
+  let hr : t0 ≡ ret0 =
+    ap (λ f. f ret0v) hnext ∙ pc_Cfinal_ret0 in
+  let ebad : node fault ≡ ret0 = sym hb ∙ hr in
+  pc_fault_ne_ret0 ebad
+
+abbrev p0_not_intoy_nil :
+    (code : CodeTable) (Admitted : List Value → Type 0)
+    → (hnil : Admitted []) → InToyR p0Program code Admitted → ⊥
+p0_not_intoy_nil code Admitted hnil hin =
+  let fm = hin.main_fn in
+  let f : Function = fm.0 in
+  let hfun0 : p0Program.functions zero ≡ some f = fm.1 in
+  let hfun : p0Program.functions zero ≡ some fp0 = refl in
+  let e : fp0 ≡ f = p0_some_inj (sym hfun ∙ hfun0) in
+  let hb : builds_tables f ≡ false =
+    subst (λ x. builds_tables x ≡ false) e pc_builds_false in
+  let X : Tree (Op ⊕ Call) Value =
+    node (op (inr (call (callee_of (suc zero)) [] u8c)) (λ v. pc_Cfinal v)) in
+  let hent : enter p0Program (call (callee_of zero) [] u8c)
+      ≡ wrap (builds_tables f) (code zero []) =
+    hin.enter_agree zero [] (inl refl) f hfun0 hnil in
+  let hframe : frame X ≡ wrap (builds_tables f) (code zero []) =
+    sym p0_enter_eq ∙ hent in
+  let hw : wrap (builds_tables f) (code zero [])
+      ≡ frame (code zero []) =
+    ap (λ b. wrap b (code zero [])) hb ∙ refl in
+  let ef : frame X ≡ frame (code zero []) = hframe ∙ hw in
+  let hxc : X ≡ code zero [] = pc_frame_child_eq ef in
+  let tcid : ToyId zero = inl refl in
+  let hca : ToyCodeA Admitted (code zero []) = hin.code_adm zero [] tcid in
+  let hcaX : ToyCodeA Admitted X =
+    subst (λ t. ToyCodeA Admitted t) (sym hxc) hca in
+  let hroot : root X ≡ op (inr (call (callee_of (suc zero)) [] u8c))
+      (λ v. pc_Cfinal v) =
+    root-node (op (inr (call (callee_of (suc zero)) [] u8c))
+      (λ v. pc_Cfinal v)) in
+  pc_no_toyA_at_call Admitted hcaX hroot
+
+-- ---- High-level modules are at level 0; this probe carries {𝓁}, so tests below
+-- are adapted to the same level only when needed.
+
+abbrev puFunction : Function
+puFunction = record {
+  generics = record { parameter_count = zero; terms = [] };
+  parameters = [ Ty.int u8 ];
+  result = Ty.int u8;
+  variables = [];
+  body = pc_rest;
+}
+
+abbrev puBody : CodeTable
+puBody _ _ = ret0
+
+abbrev OneU8 : List Value → Type 0
+OneU8 args = args ≡ (ret0v ∷ [])
+
+abbrev puProgram : Program
+puProgram = record {
+  declarations = leafDecls;
+  functions = λ g. cond (ltb g 6) (some puFunction) none;
+  statics = [];
+  system_calls = λ _. none;
+  foreign = λ _ _ _. node fault;
+}
+
+abbrev puLocals : Local → Option Value
+puLocals = get_elem? (ret0v ∷ [])
+
+abbrev pu_lt : local_types puFunction ≡ pcTypes
+pu_lt = refl
+
+abbrev pu_builds_false : builds_tables puFunction ≡ false
+pu_builds_false = refl
+
+abbrev pu_of : or_fault (context_of leafDecls puFunction []) ≡ pure pcCtx
+pu_of = refl
+
+abbrev pu_goes : goes_on pcCtx puFunction (ret0v ∷ []) u8c ≡ true
+pu_goes = refl
+
+abbrev pu_orcheck : or_fault (check_result pcCtx puFunction u8c) ≡ pure tt
+pu_orcheck = refl
+
+abbrev pu_localsstep :
+    or_fault (only_if (have_types pcCtx (ret0v ∷ []) [ Ty.int u8 ]) (get_elem? (ret0v ∷ [])))
+    ≡ pure puLocals
+pu_localsstep = refl
+
+abbrev pu_runfunction : run_function pcCtx puFunction (ret0v ∷ []) ≡ ret0
+pu_runfunction =
+  let localsStep : Tree (Op ⊕ Call) (Local → Option Value) =
+    or_fault (only_if (have_types pcCtx (ret0v ∷ []) [ Ty.int u8 ])
+      (get_elem? (ret0v ∷ []))) in
+  let Krun : (Local → Option Value) → Tree (Op ⊕ Call) Value = λ locals.
+    run_body pcCtx pcTypes puFunction.body locals >>= λ flow.
+    or_fault (returned_value pcCtx (Ty.int u8) flow) in
+  let h1 : run_function pcCtx puFunction (ret0v ∷ []) ≡ (localsStep >>= Krun) = refl in
+  let h2 : (localsStep >>= Krun) ≡ (pure puLocals >>= Krun) =
+    ap (λ t. t >>= Krun) pu_localsstep in
+  let h3 : (pure puLocals >>= Krun) ≡ Krun puLocals = pure-bind puLocals Krun in
+  let Kret : Flow → Tree (Op ⊕ Call) Value = λ flow.
+    or_fault (returned_value pcCtx (Ty.int u8) flow) in
+  let h4 : Krun puLocals ≡
+      (run_body pcCtx pcTypes puFunction.body puLocals >>= Kret) = refl in
+  let h5 : run_body pcCtx pcTypes puFunction.body puLocals ≡ pure (returning ret0v) =
+    pc_rest_ok puLocals in
+  let h6 : (run_body pcCtx pcTypes puFunction.body puLocals >>= Kret)
+      ≡ (pure (returning ret0v) >>= Kret) =
+    ap (λ t. t >>= Kret) h5 in
+  let h7 : (pure (returning ret0v) >>= Kret) ≡ Kret (returning ret0v) =
+    pure-bind (returning ret0v) Kret in
+  let h8 : Kret (returning ret0v) ≡ ret0 = refl in
+  h1 ∙ h2 ∙ h3 ∙ h4 ∙ h6 ∙ h7 ∙ h8
+
+abbrev pu_denotation :
+    denotation leafDecls puFunction [] (ret0v ∷ []) u8c ≡ frame ret0
+pu_denotation =
+  let Kctx : Context → Tree (Op ⊕ Call) Value = λ context.
+    cond (goes_on context puFunction (ret0v ∷ []) u8c)
+      (or_fault (check_result context puFunction u8c) >>= λ _. run_function context puFunction (ret0v ∷ []))
+      (aborting type_overflow) in
+  let inner : Tree (Op ⊕ Call) Value =
+    or_fault (context_of leafDecls puFunction []) >>= Kctx in
+  let h1 : inner ≡ (pure pcCtx >>= Kctx) = ap (λ t. t >>= Kctx) pu_of in
+  let h2 : (pure pcCtx >>= Kctx) ≡ Kctx pcCtx = pure-bind pcCtx Kctx in
+  let h3 : Kctx pcCtx ≡
+      (or_fault (check_result pcCtx puFunction u8c) >>= λ _. run_function pcCtx puFunction (ret0v ∷ [])) =
+    refl in
+  let h4 : (or_fault (check_result pcCtx puFunction u8c)
+        >>= λ _. run_function pcCtx puFunction (ret0v ∷ []))
+      ≡ (pure tt >>= λ _. run_function pcCtx puFunction (ret0v ∷ [])) =
+    ap (λ t. t >>= λ _. run_function pcCtx puFunction (ret0v ∷ [])) pu_orcheck in
+  let h5 : (pure tt >>= λ _. run_function pcCtx puFunction (ret0v ∷ []))
+      ≡ run_function pcCtx puFunction (ret0v ∷ []) =
+    pure-bind tt (λ _. run_function pcCtx puFunction (ret0v ∷ [])) in
+  let h6 : run_function pcCtx puFunction (ret0v ∷ []) ≡ ret0 = pu_runfunction in
+  let hinner : inner ≡ ret0 = h1 ∙ h2 ∙ h3 ∙ h4 ∙ h5 ∙ h6 in
+  ap frame hinner
+
+abbrev pu_wrap_false : (t : Tree (Op ⊕ Call) Value) → wrap false t ≡ frame t
+pu_wrap_false t = refl
+
+abbrev pu_fun : (g : FunctionId) → ToyId g
+    → puProgram.functions g ≡ some puFunction
+pu_fun g toyid =
+  elim toyid [
+  | inl e ↦ subst (λ x. puProgram.functions x ≡ some puFunction) (sym e) refl
+  | inr rest ↦
+    elim rest [
+    | inl e ↦ subst (λ x. puProgram.functions x ≡ some puFunction) (sym e) refl
+    | inr rest2 ↦
+      elim rest2 [
+      | inl e ↦ subst (λ x. puProgram.functions x ≡ some puFunction) (sym e) refl
+      | inr rest3 ↦
+        elim rest3 [
+        | inl e ↦ subst (λ x. puProgram.functions x ≡ some puFunction) (sym e) refl
+        | inr rest4 ↦
+          elim rest4 [
+          | inl e ↦ subst (λ x. puProgram.functions x ≡ some puFunction) (sym e) refl
+          | inr e ↦ subst (λ x. puProgram.functions x ≡ some puFunction) (sym e) refl
+          ]
+        ]
+      ]
+    ]
+  ]
+
+abbrev puSomeIs : {A : Type 0} → A → Option A → Type 0
+puSomeIs x (some y) = x ≡ y
+puSomeIs x none = ⊥
+
+abbrev pu_some_inj : {A : Type 0} {x y : A} → some x ≡ some y → x ≡ y
+pu_some_inj {x = x} p = subst (puSomeIs x) p refl
+
+abbrev pu_params_zero :
+    (g : FunctionId) (toyid : ToyId g) (f : Function)
+    → puProgram.functions g ≡ some f → f.generics.parameter_count ≡ zero
+pu_params_zero g toyid f hfun =
+  let e : puFunction ≡ f = pu_some_inj (sym (pu_fun g toyid) ∙ hfun) in
+  subst (λ x. x.generics.parameter_count ≡ zero) e refl
+
+abbrev pu_enter_agree :
+    (g : FunctionId) (args : List Value) (toyid : ToyId g)
+    → (f : Function) → puProgram.functions g ≡ some f
+    → OneU8 args
+    → enter puProgram (call (callee_of g) args u8c)
+      ≡ wrap (builds_tables f) (puBody g args)
+pu_enter_agree g args toyid f hfun hargs =
+  let hf : puProgram.functions g ≡ some puFunction = pu_fun g toyid in
+  let e : puFunction ≡ f = pu_some_inj (sym hf ∙ hfun) in
+  let hb : builds_tables f ≡ false =
+    subst (λ x. builds_tables x ≡ false) e pu_builds_false in
+  let h1 : enter puProgram (call (callee_of g) args u8c)
+      ≡ denotation leafDecls puFunction [] args u8c =
+    ap (λ o. tree_for puProgram o (call (callee_of g) args u8c)) hf in
+  let h2 : denotation leafDecls puFunction [] args u8c
+      ≡ denotation leafDecls puFunction [] (ret0v ∷ []) u8c =
+    ap (λ a. denotation leafDecls puFunction [] a u8c) hargs in
+  let h3 : denotation leafDecls puFunction [] (ret0v ∷ []) u8c ≡ frame ret0 =
+    pu_denotation in
+  let h4 : frame ret0 ≡ wrap false (puBody g args) =
+    sym (pu_wrap_false (puBody g args)) in
+  let h5 : wrap false (puBody g args)
+      ≡ wrap (builds_tables f) (puBody g args) =
+    ap (λ b. wrap b (puBody g args)) (sym hb) in
+  h1 ∙ h2 ∙ h3 ∙ h4 ∙ h5
+
+abbrev pu_toy_or_ge6 : (g : ℕ) → ToyId g ⊎ (6 ≤ g)
+pu_toy_or_ge6 zero = inl (inl refl)
+pu_toy_or_ge6 (suc zero) = inl (inr (inl refl))
+pu_toy_or_ge6 (suc (suc zero)) = inl (inr (inr (inl refl)))
+pu_toy_or_ge6 (suc (suc (suc zero))) = inl (inr (inr (inr (inl refl))))
+pu_toy_or_ge6 (suc (suc (suc (suc zero)))) = inl (inr (inr (inr (inr (inl refl)))))
+pu_toy_or_ge6 (suc (suc (suc (suc (suc zero))))) = inl (inr (inr (inr (inr (inr refl)))))
+pu_toy_or_ge6 (suc (suc (suc (suc (suc (suc k)))))) = inr (omega)
+
+abbrev pu_ltb_false_of_not_toy : (g : ℕ) → ¬ ToyId g → ltb g 6 ≡ false
+pu_ltb_false_of_not_toy g neg =
+  let ge : 6 ≤ g = elim (pu_toy_or_ge6 g) [
+    | inl t ↦ absurd (neg t)
+    | inr h ↦ h
+  ] in
+  (ltb-eq-false_iff g 6).1 ge
+
+abbrev pu_no_foreign :
+    (g : FunctionId) → ¬ ToyId g → puProgram.functions g ≡ none
+pu_no_foreign g neg =
+  ap (λ b. cond b (some puFunction) none) (pu_ltb_false_of_not_toy g neg)
+
+abbrev puInToy : InToyR puProgram puBody OneU8
+puInToy = record {
+  main_fn = (puFunction, pu_fun zero (inl refl));
+  functions = λ g toyid. (puFunction, pu_fun g toyid);
+  params_zero = pu_params_zero;
+  enter_agree = pu_enter_agree;
+  code_toy = λ g args toyid. tw_ret;
+  code_adm = λ g args toyid. ta_ret;
+  no_foreign = pu_no_foreign;
+  no_system_calls = λ _. refl;
+  no_statics = refl;
+}
+
+abbrev pu_zero_w : FunctionId → ℕ
+pu_zero_w _ = zero
+
+abbrev puInv : Invocation
+puInv = call (callee_of zero) (ret0v ∷ []) u8c
+
+abbrev puRequires : RequiresToyR OneU8 puInv
+puRequires = (refl, refl, refl, refl)
+
+mod _ ⦃R : Resources⦄ (T : Table ℕ) where
+
+  abbrev pu_row : (args : List Value) (h : OneU8 args)
+      → ResRow T pu_zero_w puBody zero args
+  pu_row args h = record {
+    need = zero;
+    body = λ n hn. d_ret {g = zero} n ret0v;
+  }
+
+  abbrev pub puResProof : (B : ℕ)
+      → ResProof T pu_zero_w puBody K_toy OneU8 B
+  puResProof B = record {
+    entry_le = omega;
+    row = pu_row;
+    entry_need = λ args h. omega;
+  }
+
+  abbrev pub pu_keep_R : (B : ℕ)
+      → Keep_BR OneU8 puProgram pu_zero_w K_toy B
+  pu_keep_R B inv hinv r runs =
+    has_res T {p = puProgram} {w = pu_zero_w} {code = puBody}
+      {Admitted = OneU8} {B = B} puInToy (puResProof B) inv hinv r runs
+
+  abbrev pub puHasRes : (B : ℕ)
+      → HasResR T OneU8 puProgram pu_zero_w puBody K_toy B
+  puHasRes B =
+    has_res_HasRes T {p = puProgram} {w = pu_zero_w} {code = puBody}
+      {Admitted = OneU8} {B = B}

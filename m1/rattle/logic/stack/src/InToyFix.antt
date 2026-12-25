@@ -57,7 +57,7 @@ tablesLayer t = node (op (inl (reserve for_tables)) (λ _. t))
 
 -- Mirrors `Denotation.prologue f inner = reserving true for_frame
 -- (reserving (builds_tables f) for_tables inner)` after the flag is known.
-abbrev wrap : Bool → Tree (Op ⊕ Call) Value → Tree (Op ⊕ Call) Value
+abbrev pub wrap : Bool → Tree (Op ⊕ Call) Value → Tree (Op ⊕ Call) Value
 wrap true t = frame (tablesLayer t)
 wrap false t = frame t
 
