@@ -4,7 +4,7 @@ Six independent audits/research passes over the working set, run against the rep
 the Rattle checkout at `3237c14`. Each report is self-contained; none of the root notes were
 modified by the agents. This index records what landed, what it changes, and what to do next.
 
-Current status (2026-12-26, fifth batch): the toy library is green at **1851 declarations in 39 modules** (0 rejected, 0 holes; `TableWitness` 18 new; library commit `d29e743`; cert-checker **168 tests** at `71713cc` on `d29e743`); see the last section, **2026-12-26 fifth batch (1851, cert-checker 168)**, for the latest reports and artifact state.
+Current status (2026-12-26, sixth batch): the toy library is green at **1851 declarations in 39 modules** (0 rejected, 0 holes; `TableWitness` 18 stays; library commit `d29e743`; cert-checker **195 tests** at `7826f32` on `a908441` on `71713cc`); the E11' tabletop documentary report is in `e11-tabletop-2026-12-26.md` (manual mapping only, not execution evidence, not a pass row; `E11-TABLETOP` stays blocked); see the last section, **2026-12-26 sixth batch (cert-checker 195, E11 tabletop report)**, for the latest reports and artifact state.
 
 | Report | Scope | Headline |
 |---|---|---|
@@ -1089,3 +1089,61 @@ on `d60dad8`; library 39 modules / 1851 declarations, cert-checker 168 tests):
   general `MeetsClaim_φ`/`L3Model`; runtime copies unbuilt, **do not merge yet**; no real
   ELF, proved analyzer, real x86 checker, handshake preamble or executable evaluation; M1 is
   not green.
+
+
+---
+
+## 2026-12-26 sixth batch (cert-checker 195, E11 tabletop report)
+
+New reports and artifact state for the sixth 2026-12-26 pass (commit `7826f32` on `a908441`
+on `71713cc`; library unchanged at 39 modules / 1851 declarations, cert-checker 195 tests):
+
+| File | Scope |
+|---|---|
+| [`checker-pointerarith-2026-12-26.md`](checker-pointerarith-2026-12-26.md) | cert-checker 168 → 195 tests (`tests/test_pointer_arith.py`, 27 cases; minimal frozen assertions updated in `tests/test_hardening.py` and `tests/test_frame_restore_provenance.py`, method counts unchanged; `tests/test_certcheck.py` sha256 unchanged `b7f8013c143d`): decoder decodes 64-bit `mov GPR,rbp` as `LeaStackAddr(base="rbp", imm=0, dest_reg=GPR)` (32/16-bit forms still `unsupported_operand`); `Instr` gains `src_reg`/`arith_op`/`arith_imm`; provenance-preserving pointer arithmetic for provenance registers (exact 64-bit `add/sub reg,imm` incl. accumulator `05`/`2D`, `lea reg,[reg+k]`, `inc/dec reg`, pure 64-bit `mov reg2,reg` copies) feeds `LeaStackAddr`-derived accesses, matched frame restores and spilled-slot origins; other writes/unknown arithmetic still invalidate; rbp Top still rejects `fp_unknown`; remaining gaps: indexed/absolute forms, non-exact/unknown pointer arithmetic, drift through unknown writes, `ud2`/`syscall` runtime-only rejects, crude widening, no proved x86 checker |
+| [`e11-tabletop-2026-12-26.md`](e11-tabletop-2026-12-26.md) | Documentary-only mapping of the blocked E11' rows `E11-TABLETOP` and `E11-H-1`..`E11-H-10` to exact toy definitions/lemmas, prototype rules and docs (added in `7826f32`); **manual documentary mapping only — NOT execution evidence, NOT a pass row**; eval row `E11-TABLETOP` stays blocked and eval rows are unchanged (125 = 69/0/56); key gaps: runtime unbuilt/unmerged, no real ELF/P3.5, no execution/measurements for H-1..H-10 (no `E_rt`/`E_sig`/`B_root` values; no TOCTOU/ASLR/signal/vDSO/refusal observations), no manual-row mechanism in `run_eval.py`, B=0 witness threshold 16 caveat, `proposed_not_proved` vs `proposed_not_implemented` wording mismatch |
+| [`docs-195-2026-12-26.md`](docs-195-2026-12-26.md) | Status-doc reconciliation to 39/1851 and checker 195 (sixth 2026-12-26 pass): verified state, pointer arithmetic summary, E11 tabletop report summary, old→new claims, files changed, unresolved items, verification; artifact refresh (`M1-toy-partial-1851`, 39/1851, TableWitness 18, 195 cert tests, 187 checksum entries, `RESULT: PASS`) |
+
+2026-12-26 sixth-batch status (1851 / 39 modules, cert-checker 195):
+
+- **Library unchanged:** 1851 declarations in 39 modules, 0 rejected, 0 holes, 229 dependency
+  modules; canonical check exit 0, peak process/job 18431.2 MB at the 18.0 GB Job Object cap;
+  all 39 `.antt` files byte-identical, LF-only, no BOM, zero CR; `TableWitness` 18 stays;
+  `Lib.antt` 795 bytes / 43 lines / 38 exports.
+- **History:** 39/1851 (`d29e743`) → cert-checker 168, eval refresh, artifact 1851/39 checker
+  168 (`71713cc`) → docs reconcile to 39/1851 and checker 168 (`a908441`; `docs-1851`) →
+  cert-checker 195, eval refresh (`E7-SUITE` 195), E11-tabletop documentary report, artifact
+  1851/39 checker 195 (`7826f32`) → docs reconcile to checker 195 + tabletop report (this
+  pass; `docs-195`).
+- **Cert-checker:** 195/195 tests (`prototype/cert-checker`); new
+  `tests/test_pointer_arith.py` (27 cases); minimal frozen assertions updated in
+  `tests/test_hardening.py` and `tests/test_frame_restore_provenance.py` (method counts
+  unchanged); `tests/test_certcheck.py` unchanged (`b7f8013c143d`); 64-bit `mov GPR,rbp`
+  copy origins and provenance-preserving pointer arithmetic for `LeaStackAddr`-derived
+  accesses, matched restores and spilled-slot origins; remaining gaps unchanged (indexed/
+  absolute forms, non-exact/unknown pointer arithmetic, drift through unknown writes,
+  `ud2`/`syscall` runtime-only rejects, crude widening, no proved x86 checker).
+- **Eval refresh:** 125 rows = 69 pass / 0 fail / 56 blocked; `run_eval.py` `E7-SUITE`
+  expected `"Ran 195 tests, OK (exit 0)"` and `n == 195`; results sha256
+  `818d170019e46e694030222a3915363ead2d2b9f895479963890c74d2174d12f`, manifest sha256
+  `7c99a8565d0ec9ac4e05d3974a22ed751dbc184291dbd20e767efe84ab16f332`.
+- **E11' tabletop:** documentary-only mapping report; no eval row change, `E11-TABLETOP`
+  stays blocked, no execution evidence; full gap list in
+  [`e11-tabletop-2026-12-26.md`](e11-tabletop-2026-12-26.md).
+- **Artifact/prototype status:** `artifact/` refreshed to 1851/39 (`M1-toy-partial-1851`,
+  1851 declarations / 39 modules including `TableWitness` 18; 195 cert tests, 187 checksum
+  entries, `RESULT: PASS`, never invokes `antt`; static scan only; `Lib.antt` exports 38
+  modules; generator `modules_declared: 38` + `Lib` = 39). `prototype/eval/` remains a
+  dry-run harness (125 rows: 69 pass, 0 fail, 56 blocked; refreshed hashes `818d1700...` /
+  `7c99a856...`; not paper results); `prototype/budget/` 27/27 tests;
+  `prototype/cert-checker/` 195/195 tests (reference model only, synthesized fixtures);
+  `prototype/manifest/` sample only.
+- **Still open:** unchanged from the fifth batch (arbitrary-`K` `HasRes`/`Keep_BR` without a
+  K-side `ensures` assumption; arbitrary-program `L3ModelL3R`/`HypToyL3R`; old
+  `codeP0`–`codeP3` concrete `InToyR` inhabitants; legacy `Replay`/`KeepBE`/`Theorem1*` on
+  legacy `InToy`; `L2SimBridge` guards and compiled flat/tree simulation;
+  `NotStackExhaustStep`; executable/MIR correspondence; `valid_sound` → `Keep_B`; H1
+  cell-level iff/countermodel and concrete-state `AllowSound` threading; general
+  `MeetsClaim_φ`/`L3Model`; runtime copies unbuilt, **do not merge yet**; no real ELF,
+  proved analyzer, real x86 checker, handshake preamble or executable evaluation; E11'
+  tabletop rows stay blocked; M1 is not green).

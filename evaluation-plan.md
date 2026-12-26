@@ -5,10 +5,10 @@ Status: revised draft (2026-12-26) for the paper's §7 and the P3.5 artifact. Pa
 **[check]** = depends on how the prototype/M1 lands. All numbers marked *envelope* are
 planning targets, **not results**. No proved analyzer, executable checker, real x86-64 ELF
 checker, or runtime preamble exists; a Python reference checker prototype
-(`prototype/cert-checker/`, 168/168 tests after the 2026-12-26 hardening, reference model only) and a **dry-run** E1'–E12'
+(`prototype/cert-checker/`, 195/195 tests after the 2026-12-26 hardening, reference model only) and a **dry-run** E1'–E12'
 harness (`prototype/eval/`: 125 rows, 69 pass, 0 fail, 56 blocked; harness-shape only, not
 paper results) exist, as do `prototype/budget/` (27/27 tests), `prototype/manifest/` (sample
-only), and an `artifact/` skeleton (refreshed to 1851/39 (`M1-toy-partial-1851`, 1851 declarations / 39 modules including `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-26 pass, 183 checksum entries, `RESULT: PASS`)). **M1 is not green** — 1851 declarations in 39
+only), and an `artifact/` skeleton (refreshed to 1851/39 (`M1-toy-partial-1851`, 1851 declarations / 39 modules including `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-26 pass, 187 checksum entries, `RESULT: PASS`)). **M1 is not green** — 1851 declarations in 39
 modules (0 rejected, 0 holes; `has_res` is proved for `K_toy` over the inhabited wrapper-aware
 `InToyR` in `PortR` and vacuously under legacy `InToy`, which `ToyProgram.intoy_uninhabited`
 proves uninhabited; `LeafClose` closes `NoResidualAbort K_toy leafProgram`, supplies concrete
@@ -53,7 +53,7 @@ table-overflow inevitability/refutation not claimed); it advances `prototype/cer
 145 → **168 tests** (cross-base spilled restore slots canonicalized via the tracked in-block
 rbp-rsp gap and exact static rsp drift, `LeaStackAddr`-derived stack accesses) and refreshes
 the dry-run eval outputs (125 rows = 69 pass / 0 fail / 56 blocked; `E7-SUITE` 168; results
-sha256 `824f6fc6...`, manifest `52edc9ab...`); `H1Link` (33, commit
+sha256 `824f6fc6...`, manifest `52edc9ab...`); the sixth 2026-12-26 batch (`7826f32` on `a908441` on `71713cc`) leaves the library unchanged at **1851 declarations in 39 modules** (`TableWitness` 18 stays) and advances `prototype/cert-checker` 168 → **195 tests** (`tests/test_pointer_arith.py`, 27 cases; minimal frozen assertions updated in `tests/test_hardening.py` and `tests/test_frame_restore_provenance.py`, method counts unchanged): 64-bit `mov GPR,rbp` copy origins, `Instr` `src_reg`/`arith_op`/`arith_imm`, and provenance-preserving pointer arithmetic (exact 64-bit `add/sub reg,imm` incl. accumulator `05`/`2D`, `lea reg,[reg+k]`, `inc/dec reg`, pure 64-bit `mov reg2,reg` copies) feeding `LeaStackAddr`-derived accesses, matched frame restores and spilled-slot origins; it refreshes the dry-run eval outputs (125 rows = 69/0/56; `E7-SUITE` 195; results sha256 `818d1700...`, manifest `7c99a856...`), adds `research/checker-pointerarith-2026-12-26.md` and the documentary-only `research/e11-tabletop-2026-12-26.md` (manual mapping of blocked `E11-TABLETOP`/`E11-H-1`..`E11-H-10`; not execution evidence, not a pass row; `E11-TABLETOP` stays blocked; eval rows unchanged), and refreshes the artifact to 1851/39 (195 cert tests, 187 checksum entries, `RESULT: PASS`); `H1Link` (33, commit
 `76e1a9f`) adds concrete carrier semantics `AllowHolds n g` on `modelR.Carrier`,
 `AllowPossible`/`allow_possible`, carrier moves, credit `AllowCredit_calls`/`AllowSound`/
 `AllowSoundSt`/`AllowSoundSt_calls`/`model_live_sound`, and the `Saved`/`CtxPossible`
@@ -142,13 +142,16 @@ evaluation table):
 - **toy E3' mutation replay**: 20 operators on `fixtCert`/`certN1`, 6 functions, ~20 mutants;
   every non-equivalent mutant rejects; equivalent mutants classified;
 - **E11' tabletop**: map H-1..H-10 to the corrected handshake algebra and `runtime-notes`
-  (each marked `has code` / `no code`); no execution claim;
+  (each marked `has code` / `no code`); no execution claim; a documentary-only mapping report
+  exists at `research/e11-tabletop-2026-12-26.md` (manual mapping of `E11-TABLETOP` and
+  `E11-H-1`..`E11-H-10`; not execution evidence, not a pass row; `E11-TABLETOP` stays blocked;
+  eval rows unchanged);
 - freeze `preregistration.md`, `golden/pass_fail.tsv`, and the record schema.
 
 Existing M1 dry-run artifacts (shape checks only, not paper results): `prototype/eval/`
 implements the labelled E1'–E12' dry-run harness (125 rows: 69 pass, 0 fail, 56 blocked;
 deterministic manifest; parses captured 753/15 log; never invokes `antt`);
-`prototype/budget/` passes 27/27 tests; `prototype/cert-checker/` passes 168/168 tests (Python
+`prototype/budget/` passes 27/27 tests; `prototype/cert-checker/` passes 195/195 tests (Python
 reference model only; hardened 2026-12-26: decoder forms, P2 window in claim/explicit,
 dynamic-edge tests, synthesized realistic ELF fixtures, Rattle frame shape with
 `LeaStackAddr`/non-VEX `movaps`/above-entry callee-saved frame saves/protected return slot
@@ -157,11 +160,14 @@ jump-table CFG edges for resolved `jmp [rip+slot]` read-only slots, explicit pro
 for matched restore drops >= 4096, 64-bit `mov GPR,rsp` copy origins, spilled stack-pointer
 restore provenance with exact static rsp drift, targeted rbp fallbacks, cross-base spilled
 restore slots canonicalized via the tracked in-block rbp-rsp gap and exact static rsp drift,
-and `LeaStackAddr`-derived stack access resolution; remaining indexed/absolute/rip-base
-accesses, ALU-derived pointer values, drift through unknown writes, `mov GPR,rbp` copies,
-`LeaStackAddr` later GPR accesses unconstrained, indexed jump tables, crude
-widening; not the proved checker);
-`prototype/manifest/` is sample output only; `artifact/` is refreshed to 1851/39 (`M1-toy-partial-1851`, 1851 declarations / 39 modules including `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-26 pass, 183 checksum entries, `RESULT: PASS`); never invokes `antt`).
+`LeaStackAddr`-derived stack access resolution, 64-bit `mov GPR,rbp` copy origins, and
+provenance-preserving pointer arithmetic (exact 64-bit add/sub reg,imm incl. accumulator
+05/2D, lea reg,[reg+k], inc/dec, pure 64-bit mov reg,reg copies) feeding accesses, matched
+restores and spilled-slot origins; remaining indexed/absolute/rip-base accesses,
+non-exact/unknown pointer arithmetic, drift through unknown writes, indexed jump tables,
+crude widening, `ud2`/`syscall` runtime-only rejects, no proved x86 checker; not the proved
+checker);
+`prototype/manifest/` is sample output only; `artifact/` is refreshed to 1851/39 (`M1-toy-partial-1851`, 1851 declarations / 39 modules including `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-26 pass, 187 checksum entries, `RESULT: PASS`); never invokes `antt`).
 
 Do **not** run E1'/E2'/E8'/E9' on the toy as if they were results: the toy has 6 functions,
 no ELF, no codegen, no analyzer, and no real runtime; percentages would not generalize and
@@ -992,7 +998,9 @@ timeouts; TOCTOU window in H-4 measured and written into threat model; single ac
 unsound case is a stop-the-line bug (R9: stop paper, fix, re-run).
 
 **At M1:** tabletop only — map H-1..H-10 to corrected runtime-notes algebra; each marked
-`has code`/`no code`; no execution claim.
+`has code`/`no code`; no execution claim. A documentary-only mapping report exists at
+`research/e11-tabletop-2026-12-26.md`: manual mapping only, not execution evidence, not a
+pass row; `E11-TABLETOP` stays blocked and eval rows are unchanged.
 **Depends on.** `L3.handshake`, `Handshake_code`, runtime preamble (real); toy none for
 tabletop. **Effort:** 5 pw. **Falsifies:** "the handshake/checker is secure under
 adversarial conditions."
@@ -1674,14 +1682,14 @@ every output `dry-run`:
 | 2. Toy positives | P0–P3 (`Toy.antt`) | P0/P1/P3 universal over `ToyArgs` at 96/112/104; P2 per-`x` at `64+(x+1)·32` and universal at 8256; `P2_threshold : ResProof ... ToyArgs B → 8256 ≤ B`; all derive | `ResProof`/`Admitted` path and threshold reporting |
 | 3. Toy negatives | `N1_rejected`, `drop_rejected`, `jump_probe_rejected_d`, `jump_valid_rejected_all`, stored `no_P0_at_64`/`no_P2_at_96`/`no_P0_at_95`/`no_P1_at_111`/`no_P3_at_103`/`no_P2_x1_at_96`, `no_gaps_desc`; `fixtValid` accepts | All reject (`¬ Valid`/`¬ ResProof`) or accept (`fixtValid` is `Valid` proof fixture); `has_res` is proved for `K_toy` (`HasRes.antt`/`PortR.antt`) and for every `K` with `KZeroOK K` in `ResK.antt`, with unrestricted arbitrary-K `HasResR` refuted at the leaf (`hasresR_leaf_K_bad_false`) | Rejection/acceptance harness and reason codes; do not claim decidable `check` or arbitrary-`K` `has_res` |
 | 4. Toy mutation | 20 operators on `fixtCert`/`certN1`; applicable subset; 6 functions | Every non-equivalent mutant rejects; equivalent mutants classified | Mutation script and equivalence filter on finite object |
-| 5. E11' tabletop | 10 H cases mapped to corrected `runtime-notes` algebra (`Option A/B`, `room_after_claim`, probe/move-first window, vDSO user-code charge, `E_rt` measurement) | Each marked `has code`/`no code`; no execution claim | Handshake test plan without pretending preamble exists |
+| 5. E11' tabletop | 10 H cases mapped to corrected `runtime-notes` algebra (`Option A/B`, `room_after_claim`, probe/move-first window, vDSO user-code charge, `E_rt` measurement); documentary-only report `research/e11-tabletop-2026-12-26.md` exists; `E11-TABLETOP` stays blocked | Each marked `has code`/`no code`; no execution claim | Handshake test plan without pretending preamble exists |
 | 6. Freeze | `preregistration.md`, `golden/pass_fail.tsv`, `out/programs.csv` schema | SHA-256 recorded; predicates only | Artifact reproducibility contract |
 
 Existing dry-run artifacts implement the protocol shape and are labelled `dry-run`:
 `prototype/eval/` (125 rows: 69 pass, 0 fail, 56 blocked; deterministic manifest; parses
 captured 753/15 log; never invokes `antt`; harness-shape checks only, **not paper results**),
-`prototype/budget/` (27/27 tests), `prototype/cert-checker/` (168/168 tests; Python reference
-model, not the proved checker; hardened 2026-12-26), `prototype/manifest/` (sample only) and `artifact/` (refreshed to 1851/39 (`M1-toy-partial-1851`, 1851 declarations / 39 modules including `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-26 pass, 183 checksum entries, `RESULT: PASS`); earlier 1806/32 `M1-toy-partial-1806`, 160 entries, and 1803/31 `M1-toy-partial-1803`, 157 entries).
+`prototype/budget/` (27/27 tests), `prototype/cert-checker/` (195/195 tests; Python reference
+model, not the proved checker; hardened 2026-12-26), `prototype/manifest/` (sample only) and `artifact/` (refreshed to 1851/39 (`M1-toy-partial-1851`, 1851 declarations / 39 modules including `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-26 pass, 187 checksum entries, `RESULT: PASS`); earlier 1806/32 `M1-toy-partial-1806`, 160 entries, and 1803/31 `M1-toy-partial-1803`, 157 entries).
 
 Do **not** run E1'/E2'/E8'/E9' on toy (no ELF, no codegen, 6 functions); percentages would
 be category error. Do not put M1 toy numbers in paper evaluation table; keep in clearly

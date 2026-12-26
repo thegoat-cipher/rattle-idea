@@ -18,9 +18,11 @@ negatives), `ResKReplay` (5: `Keep_BE_R_old`, `has_res_old_BE_K`, `has_res_K_old
 `PortR2`, `LeafClose`, `ResourcesInst` (25), `L3Closure` (49) and `P03Concrete` (83);
 remaining H1 gaps are the cell-level `iff`/countermodel, the trusted `Model` API gap and
 concrete-state `AllowSound` (specific carrier state `g`) threading). The cert-checker
-prototype is at **168/168 tests** (`71713cc`: cross-base spilled restore slots canonicalized
-via the tracked in-block rbp-rsp gap and exact static rsp drift, and `LeaStackAddr`-derived
-stack access resolution; eval `E7-SUITE` 168). This
+prototype is at **195/195 tests** (`7826f32`: 64-bit `mov GPR,rbp` copy origins and
+provenance-preserving pointer arithmetic for `LeaStackAddr`-derived accesses, matched
+restores and spilled-slot origins; eval `E7-SUITE` 195; `research/checker-pointerarith-2026-12-26.md`).
+The E11' tabletop statement map is documentary-only (`research/e11-tabletop-2026-12-26.md`):
+not execution evidence, not a pass row, and `E11-TABLETOP` stays blocked. This
 directory verifies the non-AnTT parts of the RQ1 working set and packages a design-stage
 `STACK-BOUNDED` manifest skeleton. It never invokes `antt`; the toy-library check is printed
 for manual execution.
@@ -45,7 +47,7 @@ The files it hashes and tests live in the working repository, not copied here:
   `L2SimValidR.antt` 1, `L2SimValidRLeaf.antt` 1, `L2SimHalting.antt` 17; `Lib.antt` 795
   bytes / 43 lines);
 - `prototype/budget/` — P0 canonical budget prototype (27 tests);
-- `prototype/cert-checker/` — `rq1-stack-cert/1` Python reference checker (168 tests);
+- `prototype/cert-checker/` — `rq1-stack-cert/1` Python reference checker (195 tests);
 - `prototype/eval/` — dry-run E1'–E12' harness (125 rows: 69 pass, 0 fail, 56 blocked);
 - `prototype/manifest/gen_manifest.py` — toy manifest generator prototype;
 - key root/report docs (`README.md`, `STACK-BOUNDED.md`, `evaluation-plan.md`, `m1-status.md`,
@@ -73,7 +75,7 @@ recorded output is in `verify-output.txt`. It runs, in order:
   match the reported AnTT counts, LF-only/no BOM/no CR, zero
   `axiom|postulate|opaque|sorry|admit`, `m1` tree byte-identical to `rattle-src`;
 - `python -m unittest discover -s tests` in `prototype\budget` → `Ran 27 tests ... OK`;
-- `python -m unittest discover -s tests` in `prototype\cert-checker` → `Ran 168 tests ... OK`;
+- `python -m unittest discover -s tests` in `prototype\cert-checker` → `Ran 195 tests ... OK`;
 - `gen_manifest.py --tree m1\rattle --log <nonexistent> --out <tmp>` → exit 0,
   `modules_declared: 38`, `log_used: False`, `residual_channels` present;
 - eval harness in a temporary staging tree (`eval/` copied from `prototype/eval/eval/`,
@@ -113,7 +115,7 @@ D:\rq1-work\target\debug\antt.exe check --arena-nodes 33554432 --memory-limit 8G
 Set-Location "C:\Users\Avi\Documents\Default Project\prototype\budget"
 python -m unittest discover -s tests
 
-# Certificate-checker prototype: 168/168 (synthesized realistic ELF fixtures; reference model)
+# Certificate-checker prototype: 195/195 (synthesized realistic ELF fixtures; reference model)
 Set-Location "C:\Users\Avi\Documents\Default Project\prototype\cert-checker"
 python -m unittest discover -s tests
 
@@ -157,12 +159,12 @@ sha256sum -c D:\rq1-work\work-artifact\artifact\checksums.sha256
 | Toy library declarations (static scan) | 1851 | PASS |
 | Toy AnTT check (manual) | 39 modules, 1851 admitted, 0 rejected, 0 holes | not run by verifier (wrapper check recorded in `m1-status.md`) |
 | Budget prototype | 27/27 tests OK | PASS |
-| Cert-checker prototype | 168/168 tests OK | PASS |
+| Cert-checker prototype | 195/195 tests OK | PASS |
 | Manifest generator | exit 0; `modules_declared: 38` (+ Lib = 39); `log_used: False` | PASS |
 | Eval harness | 125 rows: 69 pass, 0 fail, 56 blocked | PASS |
 | Eval manifest `--verify` | `manifest OK: 125 rows (69 pass, 0 fail, 56 blocked); residual_channels=8; stack_overflow=OPEN_PENDING_HAS_RES` | PASS |
-| Eval determinism | staged `results.json` sha256 `824f6fc6…` and `manifest.json` sha256 `52edc9ab…` match repo samples | PASS |
-| Checksum entries | 183 files in `checksums.sha256` | PASS |
+| Eval determinism | staged `results.json` sha256 `818d1700…` and `manifest.json` sha256 `7c99a856…` match repo samples | PASS |
+| Checksum entries | 187 files in `checksums.sha256` | PASS |
 
 Per-module expected declarations (all 39 modules):
 `Allow 6, Check 111, ConcreteT1 87, H1Link 33, H1StepMatch 9, H1StepSound 2, HasRes 90, InToyFix 62, KeepBE 89,
@@ -413,7 +415,7 @@ Witness 57` (sum 1851).
   records the failed attempt (no prebuilt artifact; debug `antt.exe` exceeds 12 GiB cap;
   x86-model extracted and mounts ported to Python in `work-elf`; zero blocked eval rows are
   blocked solely on an ELF; P3.5 blocked). `prototype/cert-checker` is a Python reference
-  model (168 tests, synthesized fixtures after the 2026-12-26 hardening: Rattle frame shape
+  model (195 tests, synthesized fixtures after the 2026-12-26 hardening: Rattle frame shape
   with `LeaStackAddr` and non-VEX `movaps`/`movapd`, above-entry callee-saved frame-save rule
   protecting return slot `[0,8)`, matched `mov rsp,reg` restores without `DynEntry`, analyzer
   rbp intervals, analyzer intra-function jump-table CFG edges for resolved `jmp [rip+slot]`
@@ -425,11 +427,12 @@ Witness 57` (sum 1851).
   via the tracked in-block rbp-rsp gap with exact static rsp drift between store and reload,
   and `LeaStackAddr`-derived stack access resolution (`[reg+k]` accesses mapped to stack
   depth with rsp drift tracking; overwrite/branch/call/rbp-write ends provenance; rbp Top
-  rejects `fp_unknown`);
+  rejects `fp_unknown`), 64-bit `mov GPR,rbp` copy origins, and provenance-preserving pointer
+  arithmetic (exact 64-bit add/sub reg,imm incl. accumulator 05/2D, lea reg,[reg+k], inc/dec,
+  pure 64-bit mov reg,reg copies) feeding accesses, matched restores and spilled-slot origins;
   `ud2`/`syscall` remain explicit runtime-only rejections) with known gaps (indexed/
-  absolute forms, ALU-derived pointer copies, drift through unknown writes, `mov GPR,rbp`
-  copies, `LeaStackAddr` later GPR accesses unconstrained, indexed jump tables outside the
-  subset, analyzer widening crude), not the
+  absolute forms, non-exact/unknown pointer arithmetic, drift through unknown writes, indexed
+  jump tables outside the subset, analyzer widening crude, no proved x86 checker), not the
   proved executable checker. No external baseline (aiT/StackAnalyzer, QCC,
   `cargo-call-stack`, `-fstack-usage`) was run.
 - **Evaluation rows are dry-run only.** 125 rows (69 pass, 0 fail, 56 blocked) are harness
@@ -439,11 +442,13 @@ Witness 57` (sum 1851).
   only (`manifest_version: 0`), not P3.5.
 - **Documentation notes.** Status docs (`README.md`, `STACK-BOUNDED.md`, `evaluation-plan.md`,
   `m1-status.md`, `m1/README.md`, `paper-outline.md`, `research/README.md`) are reconciled to
-  the 1851 declarations / 39 modules state and cert-checker 168 in the 2026-12-26 fifth pass
-  (`research/docs-1851-2026-12-26.md`; earlier passes `research/docs-145-2026-12-26.md`,
+  the 1851 declarations / 39 modules state and cert-checker 195 in the 2026-12-26 sixth pass
+  (`research/docs-195-2026-12-26.md`; earlier passes `research/docs-1851-2026-12-26.md`,
+  `research/docs-145-2026-12-26.md`,
   `research/docs-1833-2026-12-26.md`, `research/docs-1806-2026-12-26.md` and
   `research/docs-1803-2026-12-26.md`).
   `table-witness-2026-12-26.md`, `checker-crossbase-lea-2026-12-26.md`,
+  `checker-pointerarith-2026-12-26.md`, `e11-tabletop-2026-12-26.md`,
   `checker-restoreprov-2026-12-26.md`, `reskmodel-2026-12-26.md`,
   `reskreplay-2026-12-26.md`, `reskleaf-2026-12-26.md`,
   `l2sim-generic-2026-12-26.md`, `checker-rattleframe-2026-12-26.md`,
