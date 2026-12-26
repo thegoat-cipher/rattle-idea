@@ -1,10 +1,10 @@
 {
   "artifact_manifest_version": 1,
   "kind": "rq1-artifact-skeleton-manifest",
-  "stage": "M1-toy-partial-1833",
+  "stage": "M1-toy-partial-1851",
   "generated": true,
   "generated_by": "artifact/verify.py",
-  "note": "Skeleton verification manifest (non-AnTT). Manifest version 0 section11 fields are design-stage and NOT the generated P3.5 STACK-BOUNDED.json. All 1833/38 counts are static scan matching reported per-module AnTT counts; verify.py never runs antt. Evaluation rows are dry-run only and not paper results.",
+  "note": "Skeleton verification manifest (non-AnTT). Manifest version 0 section11 fields are design-stage and NOT the generated P3.5 STACK-BOUNDED.json. All 1851/39 counts are static scan matching reported per-module AnTT counts; verify.py never runs antt. Evaluation rows are dry-run only and not paper results.",
   "tools": {
     "python": {
       "version": "3.13.14",
@@ -43,18 +43,18 @@
     },
     "toy_library": {
       "path": "m1/rattle/logic/stack/src",
-      "modules": 38,
-      "declarations_static_total": 1833,
-      "declarations_expected": 1833
+      "modules": 39,
+      "declarations_static_total": 1851,
+      "declarations_expected": 1851
     }
   },
   "checks": [
     {
       "id": "library-static",
       "status": "pass",
-      "expected": "38 modules, 1833 declarations (static scan matches reported per-module counts)",
-      "actual": "38 modules, 1833 declarations",
-      "detail": "Lib exports 37 modules; mismatches=none"
+      "expected": "39 modules, 1851 declarations (static scan matches reported per-module counts)",
+      "actual": "39 modules, 1851 declarations",
+      "detail": "Lib exports 38 modules; mismatches=none"
     },
     {
       "id": "library-hygiene",
@@ -87,8 +87,8 @@
     {
       "id": "manifest-generator",
       "status": "pass",
-      "expected": "exit 0; modules_declared 37 (+Lib = 38); log_used False; residual_channels present",
-      "actual": "exit 0; modules_declared=37; log_used=False; source_scan_sum=1790 (heuristic; calibrated scan=1833)",
+      "expected": "exit 0; modules_declared 38 (+Lib = 39); log_used False; residual_channels present",
+      "actual": "exit 0; modules_declared=38; log_used=False; source_scan_sum=1808 (heuristic; calibrated scan=1851)",
       "detail": "stage label=M1-toy-L3 (stale 'M1-toy-L3' label from generator); stack_overflow=OPEN_PENDING_HAS_RES"
     },
     {
@@ -101,7 +101,7 @@
     {
       "id": "antt-check",
       "status": "info",
-      "expected": "manual only: 38 modules, 1833 declarations admitted, 0 rejected, 0 holes (expected; NOT run here)",
+      "expected": "manual only: 39 modules, 1851 declarations admitted, 0 rejected, 0 holes (expected; NOT run here)",
       "actual": "NOT RUN by verify.py (antt never invoked)",
       "detail": "manual wrapper: powershell -NoProfile -File D:\\rq1-work\\check-stack.ps1 -Tree D:\\rq1-work\\rattle-src\\rattle"
     },
@@ -114,8 +114,8 @@
   ],
   "library": {
     "source_dir": "m1/rattle/logic/stack/src",
-    "module_count": 38,
-    "lib_exported_modules": 37,
+    "module_count": 39,
+    "lib_exported_modules": 38,
     "lib_exported": [
       "Allow",
       "Check",
@@ -146,6 +146,7 @@
       "ResKReplay",
       "ResourcesInst",
       "StackMachine",
+      "TableWitness",
       "Term",
       "Theorem1",
       "Theorem1Closed",
@@ -187,6 +188,7 @@
       "ResKReplay": 5,
       "ResourcesInst": 25,
       "StackMachine": 72,
+      "TableWitness": 18,
       "Term": 70,
       "Theorem1": 16,
       "Theorem1Closed": 12,
@@ -227,6 +229,7 @@
       "ResKReplay": 5,
       "ResourcesInst": 25,
       "StackMachine": 72,
+      "TableWitness": 18,
       "Term": 70,
       "Theorem1": 16,
       "Theorem1Closed": 12,
@@ -236,8 +239,8 @@
       "Vacuity": 92,
       "Witness": 57
     },
-    "declarations_static_total": 1833,
-    "expected_declarations_total": 1833,
+    "declarations_static_total": 1851,
+    "expected_declarations_total": 1851,
     "mismatch": {},
     "extra_files": [],
     "static_ok": true,
@@ -1092,9 +1095,9 @@
     "command": "python prototype/manifest/gen_manifest.py --tree m1/rattle --log <nonexistent> --out <tmp>",
     "exit_code": 0,
     "log_used": false,
-    "modules_declared": 37,
+    "modules_declared": 38,
     "stage": "M1-toy-L3",
-    "gen_source_declarations_sum": 1790,
+    "gen_source_declarations_sum": 1808,
     "note": "generator regex undercounts Allow/Check/StackMachine; static scan above is calibrated",
     "residual_channels_present": true,
     "stack_overflow_status": "OPEN_PENDING_HAS_RES"
@@ -1760,6 +1763,11 @@
       "sha256": "b8ec94689fcb603a126f875143e8b6b777c06233a5d8ee2dd185f55ce795958e",
       "bytes": 23299
     },
+    "research/table-witness-2026-12-26.md": {
+      "category": "reports",
+      "sha256": "36cc42155aea967d4ef4ec8cbe45471e0b9b93109b5a36b714c8ee8733d4f9be",
+      "bytes": 9322
+    },
     "research/termination-endings-draft-2026-12-23.md": {
       "category": "reports",
       "sha256": "61865f9dc083eb60b82cd28441bc4f59950fbbbb8da8f6021d2df75df70cfb8a",
@@ -1892,8 +1900,8 @@
     },
     "m1/rattle/logic/stack/src/Lib.antt": {
       "category": "toy_library",
-      "sha256": "db5eba11c0316f5a29dfadb81881a0038a6fd7f4d7f1d98857b20b144abeb466",
-      "bytes": 774
+      "sha256": "66bf5fd6c47019b0540fff3b5a81a02dfa492ede832dec4c519a74e1a3a4084e",
+      "bytes": 795
     },
     "m1/rattle/logic/stack/src/P03Concrete.antt": {
       "category": "toy_library",
@@ -1950,6 +1958,11 @@
       "sha256": "a2ad08de7ebf7e29773d731ef8c6b27b7a5baf3b728a7fda30edf1294417c26c",
       "bytes": 32805
     },
+    "m1/rattle/logic/stack/src/TableWitness.antt": {
+      "category": "toy_library",
+      "sha256": "933d59aa615051d806ce5022d0186e17812fcb68f037be90da955c4eff0313bb",
+      "bytes": 7329
+    },
     "m1/rattle/logic/stack/src/Term.antt": {
       "category": "toy_library",
       "sha256": "4e67fa4360a12744923d246b7c8fdb30c8b8892a5d86bd0906f9f41e93f3e665",
@@ -1995,7 +2008,7 @@
     {
       "id": "library-static",
       "status": "pass",
-      "note": "38 modules, 1833 declarations (static scan matches reported per-module AnTT counts; NOT a typecheck)"
+      "note": "39 modules, 1851 declarations (static scan matches reported per-module AnTT counts; NOT a typecheck)"
     },
     {
       "id": "library-hygiene",
@@ -2030,7 +2043,7 @@
     {
       "id": "file-hashes",
       "status": "pass",
-      "note": "178 files hashed into manifest.json and checksums.sha256"
+      "note": "180 files hashed into manifest.json and checksums.sha256"
     }
   ],
   "assumed": [
@@ -2088,7 +2101,7 @@
     },
     {
       "id": "status docs",
-      "note": "status docs reconciled to the 1833/38 state and checker 145 at 061c136 (on 9b2bfae on ff924d5); cert-checker 145 tests (saved stack-pointer restore provenance + targeted rbp fallbacks), eval refresh (results sha e2057567.../manifest sha 1fb8c356..., E7-SUITE 145), reports research/checker-restoreprov-2026-12-26.md and research/docs-145-2026-12-26.md; artifact 1833/38 checker 145 (178 checksum entries)."
+      "note": "status docs reconciled to the 1833/38 state and checker 145 at d60dad8 (on 061c136); this working pass advances the library to 39/1851 with TableWitness.antt (18 declarations: concrete for_tables reserve thread, actual table_exhausts StackStep twStep2, concrete twRun/twRuns/twEnds at leafProgramT and twEndClause for any K), report research/table-witness-2026-12-26.md; docs reconcile to 39/1851 and checker 145 follows in the next pass."
     }
   ],
   "residual_channels": [
@@ -2108,7 +2121,7 @@
       "kind": "table_overflow",
       "status": "OPEN",
       "blocks_progress": true,
-      "note": "P3.2; generic/witness tables; table_exhausts classified as aborted table_overflow."
+      "note": "P3.2; generic/witness tables; table_exhausts classified as aborted table_overflow; TableWitness (18) gives a concrete table_exhausts step (twStep2) and concrete twRun/twRuns/twEnds at leafProgramT plus twEndClause for any K."
     },
     {
       "kind": "type_overflow",
@@ -2184,21 +2197,21 @@
     },
     {
       "id": "eval-blocked-rows",
-      "note": "56/125 dry-run rows blocked (E1',E2',E3',E5',E7'-real,E8',E9',E10',E11' H-1..H-10, E12'); captured toy log is 753/15 (not the 1833/38 library count); no row is blocked solely on an ELF (real-elf-2026-12-26)."
+      "note": "56/125 dry-run rows blocked (E1',E2',E3',E5',E7'-real,E8',E9',E10',E11' H-1..H-10, E12'); captured toy log is 753/15 (not the 1851/39 library count); no row is blocked solely on an ELF (real-elf-2026-12-26)."
     },
     {
-      "id": "antt-1833-check-manual",
-      "note": "AnTT check of the 38-module/1833-declaration tree is expected but NOT run by verify.py; run the 8GiB wrapper manually (18 GiB Job Object cap; never 32GiB)."
+      "id": "antt-1851-check-manual",
+      "note": "AnTT check of the 39-module/1851-declaration tree is expected but NOT run by verify.py; run the 8GiB wrapper manually (18 GiB Job Object cap; never 32GiB)."
     },
     {
       "id": "status-doc-drift",
-      "note": "gen_manifest stage label is stale 'M1-toy-L3' and its regex undercounts Allow/Check/StackMachine/ResourcesInst/H1Link/ResK/H1StepMatch/L2SimHalting/H1StepSound/ResKModel/ResKReplay/ResKLeaf/L2SimBridge/L2SimValidR/L2SimValidRLeaf (heuristic scan vs calibrated 1833; P03Concrete counted exactly)."
+      "note": "gen_manifest stage label is stale 'M1-toy-L3' and its regex undercounts Allow/Check/StackMachine/ResourcesInst/H1Link/ResK/H1StepMatch/L2SimHalting/H1StepSound/ResKModel/ResKReplay/ResKLeaf/L2SimBridge/L2SimValidR/L2SimValidRLeaf/TableWitness (heuristic scan vs calibrated 1851; P03Concrete counted exactly)."
     }
   ],
   "section11": {
     "manifest_version": 0,
     "kind": "section11-shaped design-stage fields (NOT the P3.5 generated STACK-BOUNDED.json)",
-    "stage": "M1-toy-partial-1833",
+    "stage": "M1-toy-partial-1851",
     "reconciled": "2026-12-26",
     "generated": false,
     "rattle_commit": "3237c14",
@@ -2390,7 +2403,7 @@
       },
       {
         "id": "status docs",
-        "note": "status docs reconciled to the 1833/38 state and checker 145 at 061c136 (on 9b2bfae on ff924d5); cert-checker 145 tests (saved stack-pointer restore provenance + targeted rbp fallbacks), eval refresh (results sha e2057567.../manifest sha 1fb8c356..., E7-SUITE 145), reports research/checker-restoreprov-2026-12-26.md and research/docs-145-2026-12-26.md; artifact 1833/38 checker 145 (178 checksum entries)."
+        "note": "status docs reconciled to the 1833/38 state and checker 145 at d60dad8 (on 061c136); this working pass advances the library to 39/1851 with TableWitness.antt (18 declarations: concrete for_tables reserve thread, actual table_exhausts StackStep twStep2, concrete twRun/twRuns/twEnds at leafProgramT and twEndClause for any K), report research/table-witness-2026-12-26.md; docs reconcile to 39/1851 and checker 145 follows in the next pass."
       }
     ],
     "residual_channels": [
@@ -2410,7 +2423,7 @@
         "kind": "table_overflow",
         "status": "OPEN",
         "blocks_progress": true,
-        "note": "P3.2; generic/witness tables; table_exhausts classified as aborted table_overflow."
+        "note": "P3.2; generic/witness tables; table_exhausts classified as aborted table_overflow; TableWitness (18) gives a concrete table_exhausts step (twStep2) and concrete twRun/twRuns/twEnds at leafProgramT plus twEndClause for any K."
       },
       {
         "kind": "type_overflow",

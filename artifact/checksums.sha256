@@ -24,7 +24,7 @@ a2134aa0a5c8865ff5e29eeb72f41d48b93c848aaa4bd7e4ef09b899bb18114d  m1/rattle/logi
 dee4de0b4e1ef6ff7ac022648cd28f05d5be283eac720933ee5f27665bae321b  m1/rattle/logic/stack/src/L3.antt
 104177e717184cc7fa5ea1de35936fba0ebebd6b0a2baead1a6a7e3c26689ca7  m1/rattle/logic/stack/src/L3Closure.antt
 14e2601118669305647eff08c7f3ff66ff376c9fbd1ca18f2ebc7b7ab8197c8f  m1/rattle/logic/stack/src/LeafClose.antt
-db5eba11c0316f5a29dfadb81881a0038a6fd7f4d7f1d98857b20b144abeb466  m1/rattle/logic/stack/src/Lib.antt
+66bf5fd6c47019b0540fff3b5a81a02dfa492ede832dec4c519a74e1a3a4084e  m1/rattle/logic/stack/src/Lib.antt
 68db77a451ac94f06e0ef5b6608a48c38c5af678bed08b547ea9ed5f838d1844  m1/rattle/logic/stack/src/P03Concrete.antt
 89c48623fc9df73a888157a66c3009ae5b20fe814e428453cedef82af577a839  m1/rattle/logic/stack/src/PortR.antt
 482a379cc41db1563a8487e767eed4c6d8f4eeecd66de154a559a10d7170901e  m1/rattle/logic/stack/src/PortR2.antt
@@ -36,6 +36,7 @@ d9e8ccc615941d2b64704a304f45d76a3b091239c2810954a897b52bac08bbca  m1/rattle/logi
 8e9a92954bddefb2796292da6b63bbaa4ab1c92c906e015e13c0e1cf9bc0a082  m1/rattle/logic/stack/src/ResKReplay.antt
 a197d1970c89c792910454ae6e5cfb72962c8d6c58f39009230514607ec4a95d  m1/rattle/logic/stack/src/ResourcesInst.antt
 a2ad08de7ebf7e29773d731ef8c6b27b7a5baf3b728a7fda30edf1294417c26c  m1/rattle/logic/stack/src/StackMachine.antt
+933d59aa615051d806ce5022d0186e17812fcb68f037be90da955c4eff0313bb  m1/rattle/logic/stack/src/TableWitness.antt
 4e67fa4360a12744923d246b7c8fdb30c8b8892a5d86bd0906f9f41e93f3e665  m1/rattle/logic/stack/src/Term.antt
 c291940d1fc348c58065e79e90314f6a7422d63c3dc2ca36ce63d4a79358d203  m1/rattle/logic/stack/src/Theorem1.antt
 6bd0ce5873c419e6ac236caa2fecbd25459d357e1dd5e021b3af2c363d070d9b  m1/rattle/logic/stack/src/Theorem1Closed.antt
@@ -169,6 +170,7 @@ db25931c0c2da1cdb0d46a922ddc17e34a21409cad63e0c27d6bcdd3e4470e22  research/reskm
 b4e3d839909b41099a6d1783471b518cbb55cd41fa0a493515247b286bcd2b9e  research/runtime-handshake-impl-2026-12-23.md
 14c0780214b505d392a5fd45aab5a5e53cfba4a3afd2092db8cbba80ec0350ed  research/runtime-integration-2026-12-26.md
 b8ec94689fcb603a126f875143e8b6b777c06233a5d8ee2dd185f55ce795958e  research/status-reconciliation-2026-12-24.md
+36cc42155aea967d4ef4ec8cbe45471e0b9b93109b5a36b714c8ee8733d4f9be  research/table-witness-2026-12-26.md
 61865f9dc083eb60b82cd28441bc4f59950fbbbb8da8f6021d2df75df70cfb8a  research/termination-endings-draft-2026-12-23.md
 f69ccca43683539aeb0e27bde15859042921eca6c6157fc8b235a2758c351b34  research/theorem1-witness-draft-2026-12-23.md
 00e1565130f7f530d4cd8f65b0072b1f9c8f36b5ede41bca42a5e0877a0dd542  research/thm1-wire-2026-12-24.md

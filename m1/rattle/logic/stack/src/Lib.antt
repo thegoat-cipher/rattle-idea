@@ -32,6 +32,7 @@ pub mod ResKModel
 pub mod ResKReplay
 pub mod ResourcesInst
 pub mod StackMachine
+pub mod TableWitness
 pub mod Term
 pub mod Theorem1
 pub mod Theorem1Closed

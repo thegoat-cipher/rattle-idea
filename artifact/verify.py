@@ -2,7 +2,7 @@
 """RQ1 artifact skeleton verifier (Python 3 stdlib only; NEVER runs antt).
 
 Runs the non-AnTT checks from the RQ1 working repository:
-  * static toy-library scan (38 modules, 1833 declarations, LF/no BOM/no forbidden keywords)
+  * static toy-library scan (39 modules, 1851 declarations, LF/no BOM/no forbidden keywords)
   * prototype/budget unittest suite (expected 27/27)
   * prototype/cert-checker unittest suite (expected 145/145)
   * prototype/eval dry-run harness in a temporary staging tree (expected 125 rows:
@@ -13,7 +13,7 @@ Hashes the toy library, prototypes, eval harness and key reports, and writes:
   <artifact>/manifest.json     (§11-shaped fields, tools, hashes, row verdicts, gaps)
   <artifact>/checksums.sha256  (sha256sum -c compatible, repo-relative paths)
 
-The AnTT check of the current 38-module / 1833-declaration library is printed for
+The AnTT check of the current 39-module / 1851-declaration library is printed for
 manual execution and is NOT run by this script.
 """
 
@@ -62,6 +62,7 @@ EXPECTED_MODULES = {
     "ResKReplay": 5,
     "ResourcesInst": 25,
     "StackMachine": 72,
+    "TableWitness": 18,
     "Term": 70,
     "Theorem1": 16,
     "Theorem1Closed": 12,
@@ -71,8 +72,8 @@ EXPECTED_MODULES = {
     "Vacuity": 92,
     "Witness": 57,
 }
-EXPECTED_MODULE_COUNT = 38
-EXPECTED_DECL_TOTAL = 1833
+EXPECTED_MODULE_COUNT = 39
+EXPECTED_DECL_TOTAL = 1851
 EXPECTED_BUDGET_TESTS = 27
 EXPECTED_CERT_TESTS = 145
 EXPECTED_EVAL_ROWS = (125, 69, 0, 56)
@@ -395,11 +396,11 @@ def main() -> int:
         gen_info["residual_channels_present"] = "residual_channels:" in gm_text
         gen_info["stack_overflow_status"] = (
             "OPEN_PENDING_HAS_RES" if "status: OPEN_PENDING_HAS_RES" in gm_text else None)
-        gen_ok = (rc == 0 and gen_info["modules_declared"] == 37
+        gen_ok = (rc == 0 and gen_info["modules_declared"] == 38
                   and gen_info["log_used"] is False
                   and gen_info["residual_channels_present"])
         record("manifest-generator", gen_ok,
-               "exit 0; modules_declared 37 (+Lib = 38); log_used False; residual_channels present",
+               "exit 0; modules_declared 38 (+Lib = 39); log_used False; residual_channels present",
                f"exit {rc}; modules_declared={gen_info['modules_declared']}; log_used={gen_info['log_used']}; "
                f"source_scan_sum={gen_info['gen_source_declarations_sum']} (heuristic; calibrated scan={lib['declarations_static_total']})",
                f"stage label={gen_info['stage']} (stale 'M1-toy-L3' label from generator); stack_overflow={gen_info['stack_overflow_status']}")
@@ -477,7 +478,7 @@ def main() -> int:
         antt_info.update({"exists": True, "sha256": sha256_file(antt_path),
                           "bytes": antt_path.stat().st_size})
     record("antt-check", False,
-           "manual only: 38 modules, 1833 declarations admitted, 0 rejected, 0 holes (expected; NOT run here)",
+           "manual only: 39 modules, 1851 declarations admitted, 0 rejected, 0 holes (expected; NOT run here)",
            "NOT RUN by verify.py (antt never invoked)",
            f"manual wrapper: {WRAPPER_CMD}", info=True)
     record("antt-binary", antt_info["exists"],
@@ -531,7 +532,7 @@ def main() -> int:
         {"kind": "heap_overflow", "status": "OPEN", "blocks_progress": True,
          "note": "P3.2; no real-program relation mechanised."},
         {"kind": "table_overflow", "status": "OPEN", "blocks_progress": True,
-         "note": "P3.2; generic/witness tables; table_exhausts classified as aborted table_overflow."},
+         "note": "P3.2; generic/witness tables; table_exhausts classified as aborted table_overflow; TableWitness (18) gives a concrete table_exhausts step (twStep2) and concrete twRun/twRuns/twEnds at leafProgramT plus twEndClause for any K."},
         {"kind": "type_overflow", "status": "OPEN", "blocks_progress": True,
          "note": "P3.2; layout/type depth remains."},
         {"kind": "user_abort", "status": "OPEN_WHEN_MAY_PANIC", "blocks_progress": "depends_on_claim",
@@ -558,7 +559,7 @@ def main() -> int:
         {"id": "cert-checker", "note": "rq1-stack-cert/1 Python reference model only (synthesized ET_DYN fixtures, 145 tests); not the proved x86 checker; hardened 2026-12-26 with Rattle frame shape (LeaStackAddr lea GPR,[rsp/rbp+disp], non-VEX movaps/movapd, above-entry callee-saved frame-save rule protecting return slot [0,8), matched mov rsp,reg restore typing without DynEntry, analyzer rbp intervals), analyzer intra-function jump-table CFG edges for resolved jmp [rip+slot] read-only slots, explicit probe witnesses for matched restores with drops >= 4096, 64-bit mov reg,rsp copy origins, spilled stack-pointer restore provenance (mov [slot],reg -> mov reg,[same slot] -> mov rsp,reg with exact static rsp drift and strict rejects), and targeted rbp fallbacks (mov rsp,rbp from mov rbp,rsp; lea rsp,[rbp+disp] from in-block lea rbp/mov rbp,rsp when rbp Top, checker+analyzer); ud2/syscall remain explicit runtime-only rejections; cross-base/drifted slots, ALU-derived pointer copies, LeaStackAddr later GPR accesses, crude widening and a proved x86 checker remain open."},
         {"id": "runtime handshake", "note": "RuntimeConfig fields and preamble check exist only as unbuilt source edits in D:\\rq1-work\\runtime-handshake, D:\\rq1-work\\work-runtime and fresh D:\\rq1-work\\work-runtime2 (full 33-file patch + 5 comment markers; missing exit-125 Prepares case and TheConstants listing copy; report runtime-integration-2026-12-26.md); not built, re-proved or merged; do not merge yet."},
         {"id": "evaluation harness", "note": "dry-run harness only; parses a stale captured 753/15 log; 56 rows blocked; not paper results."},
-        {"id": "status docs", "note": "status docs reconciled to the 1833/38 state and checker 145 at 061c136 (on 9b2bfae on ff924d5); cert-checker 145 tests (saved stack-pointer restore provenance + targeted rbp fallbacks), eval refresh (results sha e2057567.../manifest sha 1fb8c356..., E7-SUITE 145), reports research/checker-restoreprov-2026-12-26.md and research/docs-145-2026-12-26.md; artifact 1833/38 checker 145 (178 checksum entries)."},
+        {"id": "status docs", "note": "status docs reconciled to the 1833/38 state and checker 145 at d60dad8 (on 061c136); this working pass advances the library to 39/1851 with TableWitness.antt (18 declarations: concrete for_tables reserve thread, actual table_exhausts StackStep twStep2, concrete twRun/twRuns/twEnds at leafProgramT and twEndClause for any K), report research/table-witness-2026-12-26.md; docs reconcile to 39/1851 and checker 145 follows in the next pass."},
     ]
 
     open_obligations = [
@@ -572,15 +573,15 @@ def main() -> int:
         {"id": "run-hypotheses", "note": "NotStackExhaustStep remains exact; executable/MIR correspondence (RunOf/Explanation -> MIRRun) open; leaf MIRRun/IsFair/Starts_B now concrete (LeafClose), general/universal forms open."},
         {"id": "real-checker-analyzer-ELF", "note": "no proved analyzer, real x86 checker, real Rattle binary, ELF images or codegen pipeline."},
         {"id": "runtime-handshake", "note": "handshake source unbuilt/unproved; stale runtime theory/answer proofs need regeneration."},
-        {"id": "eval-blocked-rows", "note": "56/125 dry-run rows blocked (E1',E2',E3',E5',E7'-real,E8',E9',E10',E11' H-1..H-10, E12'); captured toy log is 753/15 (not the 1833/38 library count); no row is blocked solely on an ELF (real-elf-2026-12-26)."},
-        {"id": "antt-1833-check-manual", "note": "AnTT check of the 38-module/1833-declaration tree is expected but NOT run by verify.py; run the 8GiB wrapper manually (18 GiB Job Object cap; never 32GiB)."},
-        {"id": "status-doc-drift", "note": "gen_manifest stage label is stale 'M1-toy-L3' and its regex undercounts Allow/Check/StackMachine/ResourcesInst/H1Link/ResK/H1StepMatch/L2SimHalting/H1StepSound/ResKModel/ResKReplay/ResKLeaf/L2SimBridge/L2SimValidR/L2SimValidRLeaf (heuristic scan vs calibrated 1833; P03Concrete counted exactly)."},
+        {"id": "eval-blocked-rows", "note": "56/125 dry-run rows blocked (E1',E2',E3',E5',E7'-real,E8',E9',E10',E11' H-1..H-10, E12'); captured toy log is 753/15 (not the 1851/39 library count); no row is blocked solely on an ELF (real-elf-2026-12-26)."},
+        {"id": "antt-1851-check-manual", "note": "AnTT check of the 39-module/1851-declaration tree is expected but NOT run by verify.py; run the 8GiB wrapper manually (18 GiB Job Object cap; never 32GiB)."},
+        {"id": "status-doc-drift", "note": "gen_manifest stage label is stale 'M1-toy-L3' and its regex undercounts Allow/Check/StackMachine/ResourcesInst/H1Link/ResK/H1StepMatch/L2SimHalting/H1StepSound/ResKModel/ResKReplay/ResKLeaf/L2SimBridge/L2SimValidR/L2SimValidRLeaf/TableWitness (heuristic scan vs calibrated 1851; P03Concrete counted exactly)."},
     ]
 
     section11 = {
         "manifest_version": 0,
         "kind": "section11-shaped design-stage fields (NOT the P3.5 generated STACK-BOUNDED.json)",
-        "stage": "M1-toy-partial-1833",
+        "stage": "M1-toy-partial-1851",
         "reconciled": "2026-12-26",
         "generated": False,
         "rattle_commit": "3237c14",
@@ -713,11 +714,11 @@ def main() -> int:
     manifest = {
         "artifact_manifest_version": 1,
         "kind": "rq1-artifact-skeleton-manifest",
-        "stage": "M1-toy-partial-1833",
+        "stage": "M1-toy-partial-1851",
         "generated": True,
         "generated_by": "artifact/verify.py",
         "note": ("Skeleton verification manifest (non-AnTT). Manifest version 0 section11 fields are "
-                 "design-stage and NOT the generated P3.5 STACK-BOUNDED.json. All 1833/38 counts are "
+                 "design-stage and NOT the generated P3.5 STACK-BOUNDED.json. All 1851/39 counts are "
                  "static scan matching reported per-module AnTT counts; verify.py never runs antt. "
                  "Evaluation rows are dry-run only and not paper results."),
         "tools": tools,

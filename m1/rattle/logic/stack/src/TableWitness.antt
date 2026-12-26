@@ -1,0 +1,168 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- RQ1 M1: a concrete non-vacuous witness for `StackStep.table_exhausts`.
+-- The table-building leaf `leafProgramT` enters `frame (tablesLayer ret0)`;
+-- after the frame reserve this reaches a `for_tables` reserve node, whose
+-- `runs_out` is `some table_overflow` by `refl`.
+
+mod TableWitness where
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌<◌, ◌-◌
+from native.Nat use zero-lt-suc
+from RattleDenotation.Expressions use nonzero_addresses
+from RattleDenotation.Operations use
+    Builtin, Call, Invocation, Op, Room, call, for_frame, for_tables, reserve
+from RattleDenotation.Platform use Event
+from RattleDenotation.Program use Program, enter
+from RattleGuarantees.Guarantee use Claim, MayEndAs, Assumptions
+from RattleIntegers.Integer use pos
+from RattleLanguage.Syntax use
+    AbortKind, FunctionId, Ty, heap_overflow, stack_overflow, table_overflow, type_overflow, u8,
+    user_abort
+from RattleLanguage.Target use Target, address_space, x86_64
+from RattleLanguage.Types use Concrete, scalar
+from RattleLanguage.Value use Callee, Value, int
+from RattleMachine.Machine use
+    Outcome, aborted, ending, halted, is_asleep, returned, runs_out
+from RattleMachine.Statics use Placement
+from RattleMachine.Thread use Caller, Computation, Thread, ThreadStep, at_node, new_thread
+from RattleMachine.World use World
+from RattleStack.InToyFix {0} use InToyR, leafInToyTables, leafProgramT, leaf_enter_tables
+from RattleStack.L2SimInhabit {0} use inv0, st0, worldEmpty, awakeEmpty
+from RattleStack.PortR {0} use
+    PortNilArgs, tablesLayerR, port_zero_w, leafInvR
+from RattleStack.StackMachine use
+    Ends, FairB, IsMove, Live, NoStackAbort, NoStackFault, RunB, Runs_B, StackState, StackStep,
+    StackThread, Starts_B, StepB, actual, calls, chooses, halts, halted, live, no_none_some,
+    reserves, returns, stack_fault, stack_new, stutter, table_exhausts, used_eq
+from RattleStack.Toy {0} use K_toy, callee_of, frame, ret0, ret0v, u8c
+from RattleTrees.Node use Node, op, ret
+from RattleTrees.Proofs.Tree use root-node
+from RattleTrees.Tree use Tree, pure, node, root
+from std.Bool use Bool, false, true
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, sym, ◌≡◌, ◌∙◌
+
+abbrev twPlacement : Placement x86_64
+twPlacement = record {
+  of_static = λ _. zero;
+  of_nans = λ _. zero;
+  of_function = λ _ _. (zero, zero-lt-suc (address_space x86_64 - 2));
+  of_table = λ _ _. (zero, zero-lt-suc (address_space x86_64 - 2));
+}
+
+abbrev twStarts : Starts_B leafProgramT inv0 (live st0 worldEmpty)
+twStarts = (twPlacement, refl, refl, refl)
+
+abbrev twRootEnter : root (enter leafProgramT (call (callee_of zero) [] u8c))
+    ≡ op (inl (reserve for_frame)) (λ _. tablesLayerR ret0)
+twRootEnter =
+  ap root (leaf_enter_tables zero (inl refl))
+    ∙ root-node (op (inl (reserve for_frame)) (λ _. tablesLayerR ret0))
+
+abbrev twCall : StackThread
+twCall = record {
+  thread = at_node (root (enter leafProgramT (call (callee_of zero) [] u8c))) (pure ∷ []);
+  frames = [(zero, port_zero_w zero)];
+  used = zero + port_zero_w zero;
+}
+
+abbrev twTablesSt : StackThread
+twTablesSt = record twCall {
+  thread = at_node (op (inl (reserve for_tables)) (λ _. ret0)) (pure ∷ []);
+}
+
+abbrev twTablesRoot : root (tablesLayerR ret0) ≡ op (inl (reserve for_tables)) (λ _. ret0)
+twTablesRoot = root-node (op (inl (reserve for_tables)) (λ _. ret0))
+
+abbrev twAbortTag : AbortKind → ℕ
+twAbortTag user_abort = zero
+twAbortTag stack_overflow = suc zero
+twAbortTag heap_overflow = suc (suc zero)
+twAbortTag type_overflow = suc (suc (suc zero))
+twAbortTag table_overflow = suc (suc (suc (suc zero)))
+
+abbrev twOutcomeAbortTag : Outcome → ℕ
+twOutcomeAbortTag (aborted k) = twAbortTag k
+twOutcomeAbortTag _ = zero
+
+abbrev twEndClause :
+    {K : Claim {0, 0}} {trace : List Event}
+    → ¬ (aborted table_overflow ≡ aborted stack_overflow)
+      × ∥ MayEndAs K (aborted table_overflow) trace ∥₁
+twEndClause {K = K} {trace = trace} =
+  (λ eq. omega (ap twOutcomeAbortTag eq), ∣ tt ∣₁)
+
+abbrev twStep0 : StackStep leafProgramT port_zero_w 64 (live st0 worldEmpty) (live twCall worldEmpty)
+twStep0 = calls {st = st0} {world = worldEmpty} (callee_of zero) [] u8c pure [] (omega) awakeEmpty
+
+abbrev twStep1 : StackStep leafProgramT port_zero_w 64 (live twCall worldEmpty)
+    (live twTablesSt worldEmpty)
+twStep1 =
+  let mid : StackThread = record twCall {
+    thread = at_node (root (tablesLayerR ret0)) (pure ∷ []);
+  } in
+  let base : StackStep leafProgramT port_zero_w 64
+      (live (record twCall {
+        thread = at_node (op (inl (reserve for_frame)) (λ _. tablesLayerR ret0)) (pure ∷ []);
+      }) worldEmpty)
+      (live mid worldEmpty) =
+    reserves {st = twCall} {world = worldEmpty} for_frame (λ _. tablesLayerR ret0) (pure ∷ [])
+      awakeEmpty in
+  let hth : at_node (op (inl (reserve for_frame)) (λ _. tablesLayerR ret0)) (pure ∷ [])
+      ≡ twCall.thread =
+    sym (ap (λ n. at_node n (pure ∷ [])) twRootEnter) in
+  let stepA : StackStep leafProgramT port_zero_w 64 (live twCall worldEmpty) (live mid worldEmpty) =
+    subst (λ th. StackStep leafProgramT port_zero_w 64
+        (live (record twCall { thread = th }) worldEmpty) (live mid worldEmpty))
+      hth base in
+  let hto : at_node (root (tablesLayerR ret0)) (pure ∷ [])
+      ≡ at_node (op (inl (reserve for_tables)) (λ _. ret0)) (pure ∷ []) =
+    ap (λ n. at_node n (pure ∷ [])) twTablesRoot in
+  let hend : mid ≡ twTablesSt = ap (λ th. record twCall { thread = th }) hto in
+  subst (λ st. StackStep leafProgramT port_zero_w 64 (live twCall worldEmpty) (live st worldEmpty))
+    hend stepA
+
+abbrev twStep2 : StackStep leafProgramT port_zero_w 64 (live twTablesSt worldEmpty)
+    (StackState.halted (aborted table_overflow) [])
+twStep2 = table_exhausts {st = twTablesSt} {world = worldEmpty} refl awakeEmpty
+
+abbrev twState : ℕ → StackState
+twState zero = live st0 worldEmpty
+twState (suc zero) = live twCall worldEmpty
+twState (suc (suc zero)) = live twTablesSt worldEmpty
+twState (suc (suc (suc _))) = StackState.halted (aborted table_overflow) []
+
+abbrev twRunStep : (t : ℕ) → StepB leafProgramT port_zero_w 64 (twState t) (twState (suc t))
+twRunStep zero = actual twStep0
+twRunStep (suc zero) = actual twStep1
+twRunStep (suc (suc zero)) = actual twStep2
+twRunStep (suc (suc (suc n))) = stutter
+
+abbrev twRun : RunB leafProgramT port_zero_w 64 inv0
+twRun = record {
+  state = twState;
+  step = twRunStep;
+}
+
+abbrev twFair : FairB twRun
+twFair = record {
+  to_thread = λ now. elim now as
+      (λ k. (later : ℕ) × (k ≤ later)
+        × ((s : StackState) → twRun.state later ≡ s → Live s → IsMove (twRun.step later))) [
+    | zero ↦ (zero, omega, λ s e hl. tt)
+    | suc zero ↦ (suc zero, omega, λ s e hl. tt)
+    | suc (suc zero) ↦ (suc (suc zero), omega, λ s e hl. tt)
+    | suc (suc (suc n)) ↦ (suc (suc (suc n)), omega, λ s e hl.
+        absurd (subst (λ x. Live x) (sym e) hl))
+  ];
+}
+
+abbrev twRuns : Runs_B leafProgramT port_zero_w 64 inv0 twRun
+twRuns = (twStarts, twFair)
+
+abbrev twEnds : Ends twRun (aborted table_overflow) []
+twEnds = (suc (suc (suc zero)), refl)
