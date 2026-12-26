@@ -4,7 +4,7 @@ Six independent audits/research passes over the working set, run against the rep
 the Rattle checkout at `3237c14`. Each report is self-contained; none of the root notes were
 modified by the agents. This index records what landed, what it changes, and what to do next.
 
-Current status (2026-12-26, sixth batch): the toy library is green at **1851 declarations in 39 modules** (0 rejected, 0 holes; `TableWitness` 18 stays; library commit `d29e743`; cert-checker **195 tests** at `7826f32` on `a908441` on `71713cc`); the E11' tabletop documentary report is in `e11-tabletop-2026-12-26.md` (manual mapping only, not execution evidence, not a pass row; `E11-TABLETOP` stays blocked); see the last section, **2026-12-26 sixth batch (cert-checker 195, E11 tabletop report)**, for the latest reports and artifact state.
+Current status (2026-12-26, seventh batch): the toy library is green at **1851 declarations in 39 modules** (0 rejected, 0 holes; `TableWitness` 18 stays; library commit `d29e743`; cert-checker **218 tests** at `d5b4e30` on `ed3fd28` on `7826f32`); rbp-Top gap fallback in checker+analyzer and decoder neutral integer codegen forms; refresh eval outputs (`E7-SUITE` 218; results sha256 `d0ab4336...`, manifest sha256 `bac868b6...`); the E11' tabletop documentary report stays documentary-only (`E11-TABLETOP` blocked); see the last section, **2026-12-26 seventh batch (cert-checker 218, rbp-Top gap fallback + neutral codegen ops)**, for the latest reports and artifact state.
 
 | Report | Scope | Headline |
 |---|---|---|
@@ -1147,3 +1147,58 @@ on `71713cc`; library unchanged at 39 modules / 1851 declarations, cert-checker 
   `MeetsClaim_φ`/`L3Model`; runtime copies unbuilt, **do not merge yet**; no real ELF,
   proved analyzer, real x86 checker, handshake preamble or executable evaluation; E11'
   tabletop rows stay blocked; M1 is not green).
+
+---
+
+## 2026-12-26 seventh batch (cert-checker 218, rbp-Top gap fallback + neutral codegen ops)
+
+New reports and artifact state for the seventh 2026-12-26 pass (commit `d5b4e30` on `ed3fd28`
+on `7826f32`; library unchanged at 39 modules / 1851 declarations, cert-checker 218 tests):
+
+| File | Scope |
+|---|---|
+| [`checker-rbpfallback-ops-2026-12-26.md`](checker-rbpfallback-ops-2026-12-26.md) | cert-checker 195 -> 218 tests (`tests/test_rbp_fallback_ops.py`, 23 cases; one frozen assertion updated in `tests/test_pointer_arith.py` for the in-block `mov rbp,rsp` gap fallback; `tests/test_certcheck.py` unchanged, sha256 `b7f8013c143d`): rbp-Top gap fallback in checker+analyzer (`_rbp_gap_map` tracks in-block gap `rbp - rsp` through `mov rbp,rsp`, `lea rbp,[rsp+d]` and `lea rsp,[rbp+disp]` with exact rsp drift; when claimed rbp is Top but gap known, rbp-based `LeaStackAddr` accesses, direct rbp `StackOp`s, call/jmp `[rbp+disp]`, probe-witness rbp touches, matched restores and rbp-slot spilled origins resolve via rsp depth `eff = gap + disp`, P2 window delta `-(gap + disp)`; unmatched rbp Top still rejects `fp_unknown`), and decoder neutral integer codegen forms (`xchg` accumulator 90–97 with REX.B/66/REX.W and `dest_reg`/`extra_writes`, `98`/`99` cbw/cwde/cdqe and cwd/cdq/cqo GPR-write metadata, `9F` lahf, `9B` wait; `66` allowed on 90–99; bare `F3 90` pause only, REX-prefixed `F3 90` rejected; endbr64 and multi-byte nop covered by tests; `leave` and privileged/runtime forms `syscall`/`ud2`/`hlt`/`int`/`in`/`out`/`rdtsc` still rejected); remaining gaps: indexed/absolute forms, non-exact/unknown pointer arithmetic, drift through unknown writes, leave, crude widening, no proved x86 checker |
+| [`docs-218-2026-12-26.md`](docs-218-2026-12-26.md) | Status-doc reconciliation to 39/1851 and checker 218 (seventh 2026-12-26 pass): verified state, rbp-fallback/neutral-ops summary, old->new claims (218 vs 195; eval hashes `d0ab4336`/`bac868b6` vs `818d1700`/`7c99a856`; checksums 190 vs 187), files changed, unresolved items unchanged, verification; artifact refresh (`M1-toy-partial-1851`, 39/1851, TableWitness 18, 218 cert tests, 190 checksum entries, `RESULT: PASS`) |
+
+2026-12-26 seventh-batch status (1851 / 39 modules, cert-checker 218):
+
+- **Library unchanged:** 1851 declarations in 39 modules, 0 rejected, 0 holes, 229 dependency
+  modules; canonical check exit 0, peak process/job 18431.2 MB at the 18.0 GB Job Object cap;
+  all 39 `.antt` files byte-identical, LF-only, no BOM, zero CR; `TableWitness` 18 stays;
+  `Lib.antt` 795 bytes / 43 lines / 38 exports.
+- **History:** 39/1851 (`d29e743`) -> cert-checker 168, eval refresh, artifact 1851/39 checker
+  168 (`71713cc`) -> docs reconcile to 39/1851 and checker 168 (`a908441`; `docs-1851`) ->
+  cert-checker 195, eval refresh (`E7-SUITE` 195), E11-tabletop documentary report, artifact
+  1851/39 checker 195 (`7826f32`) -> docs reconcile to checker 195 + tabletop report
+  (`ed3fd28`; `docs-195`) -> cert-checker 218, eval refresh (`E7-SUITE` 218), artifact
+  1851/39 checker 218 (`d5b4e30`) -> docs reconcile to checker 218 (this pass; `docs-218`).
+- **Cert-checker:** 218/218 tests (`prototype/cert-checker`); new
+  `tests/test_rbp_fallback_ops.py` (23 cases); one frozen assertion updated in
+  `tests/test_pointer_arith.py` (`test_mov_rbp_direct_restore_known_and_top` now accepts via
+  the in-block `mov rbp,rsp` gap fallback; the no-origin body still rejects `fp_unknown`);
+  `tests/test_certcheck.py` unchanged (`b7f8013c143d`); rbp-Top gap fallback in checker+analyzer;
+  decoder neutral integer codegen forms; remaining gaps unchanged (indexed/absolute forms,
+  non-exact/unknown pointer arithmetic, drift through unknown writes, leave, crude widening,
+  no proved x86 checker).
+- **Eval refresh:** 125 rows = 69 pass / 0 fail / 56 blocked; `run_eval.py` `E7-SUITE`
+  expected `"Ran 218 tests, OK (exit 0)"` and `n == 218`; results sha256
+  `d0ab4336d8e341740bb66d895350d925727d7a655b19688bdf601b7072ce799b`, manifest sha256
+  `bac868b68c80702fe12ea75a8de319dd14681c3a7b9dd1a3d700136830772d94`.
+- **Artifact/prototype status:** `artifact/` refreshed to 1851/39 (`M1-toy-partial-1851`,
+  1851 declarations / 39 modules including `TableWitness` 18; 218 cert tests, 190 checksum
+  entries, `RESULT: PASS`, never invokes `antt`; static scan only; `Lib.antt` exports 38
+  modules; generator `modules_declared: 38` + `Lib` = 39). `prototype/eval/` remains a
+  dry-run harness (125 rows: 69 pass, 0 fail, 56 blocked; refreshed hashes `d0ab4336...` /
+  `bac868b6...`; not paper results); `prototype/budget/` 27/27 tests;
+  `prototype/cert-checker/` 218/218 tests (reference model only, synthesized fixtures);
+  `prototype/manifest/` sample only.
+- **Still open:** unchanged from the sixth batch (arbitrary-`K` `HasRes`/`Keep_BR` without a
+  K-side `ensures` assumption; arbitrary-program `L3ModelL3R`/`HypToyL3R`; old
+  `codeP0`–`codeP3` concrete `InToyR` inhabitants; legacy `Replay`/`KeepBE`/`Theorem1*` on
+  legacy `InToy`; `L2SimBridge` guards and compiled flat/tree simulation;
+  `NotStackExhaustStep`; executable/MIR correspondence; `valid_sound` -> `Keep_B`; H1
+  cell-level iff/countermodel and concrete-state `AllowSound` threading; general
+  `MeetsClaim_φ`/`L3Model`; runtime copies unbuilt, **do not merge yet**; no real ELF,
+  proved analyzer, real x86 checker, handshake preamble or executable evaluation; E11'
+  tabletop rows stay blocked; M1 is not green).
+

@@ -5,10 +5,10 @@ Status: revised draft (2026-12-26) for the paper's §7 and the P3.5 artifact. Pa
 **[check]** = depends on how the prototype/M1 lands. All numbers marked *envelope* are
 planning targets, **not results**. No proved analyzer, executable checker, real x86-64 ELF
 checker, or runtime preamble exists; a Python reference checker prototype
-(`prototype/cert-checker/`, 195/195 tests after the 2026-12-26 hardening, reference model only) and a **dry-run** E1'–E12'
+(`prototype/cert-checker/`, 218/218 tests after the 2026-12-26 hardening, reference model only; rbp-Top gap fallback + neutral integer codegen forms) and a **dry-run** E1'–E12'
 harness (`prototype/eval/`: 125 rows, 69 pass, 0 fail, 56 blocked; harness-shape only, not
 paper results) exist, as do `prototype/budget/` (27/27 tests), `prototype/manifest/` (sample
-only), and an `artifact/` skeleton (refreshed to 1851/39 (`M1-toy-partial-1851`, 1851 declarations / 39 modules including `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-26 pass, 187 checksum entries, `RESULT: PASS`)). **M1 is not green** — 1851 declarations in 39
+only), and an `artifact/` skeleton (refreshed to 1851/39 (`M1-toy-partial-1851`, 1851 declarations / 39 modules including `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-26 pass, 218 cert tests, 190 checksum entries, `RESULT: PASS`)). **M1 is not green** — 1851 declarations in 39
 modules (0 rejected, 0 holes; `has_res` is proved for `K_toy` over the inhabited wrapper-aware
 `InToyR` in `PortR` and vacuously under legacy `InToy`, which `ToyProgram.intoy_uninhabited`
 proves uninhabited; `LeafClose` closes `NoResidualAbort K_toy leafProgram`, supplies concrete
@@ -53,7 +53,7 @@ table-overflow inevitability/refutation not claimed); it advances `prototype/cer
 145 → **168 tests** (cross-base spilled restore slots canonicalized via the tracked in-block
 rbp-rsp gap and exact static rsp drift, `LeaStackAddr`-derived stack accesses) and refreshes
 the dry-run eval outputs (125 rows = 69 pass / 0 fail / 56 blocked; `E7-SUITE` 168; results
-sha256 `824f6fc6...`, manifest `52edc9ab...`); the sixth 2026-12-26 batch (`7826f32` on `a908441` on `71713cc`) leaves the library unchanged at **1851 declarations in 39 modules** (`TableWitness` 18 stays) and advances `prototype/cert-checker` 168 → **195 tests** (`tests/test_pointer_arith.py`, 27 cases; minimal frozen assertions updated in `tests/test_hardening.py` and `tests/test_frame_restore_provenance.py`, method counts unchanged): 64-bit `mov GPR,rbp` copy origins, `Instr` `src_reg`/`arith_op`/`arith_imm`, and provenance-preserving pointer arithmetic (exact 64-bit `add/sub reg,imm` incl. accumulator `05`/`2D`, `lea reg,[reg+k]`, `inc/dec reg`, pure 64-bit `mov reg2,reg` copies) feeding `LeaStackAddr`-derived accesses, matched frame restores and spilled-slot origins; it refreshes the dry-run eval outputs (125 rows = 69/0/56; `E7-SUITE` 195; results sha256 `818d1700...`, manifest `7c99a856...`), adds `research/checker-pointerarith-2026-12-26.md` and the documentary-only `research/e11-tabletop-2026-12-26.md` (manual mapping of blocked `E11-TABLETOP`/`E11-H-1`..`E11-H-10`; not execution evidence, not a pass row; `E11-TABLETOP` stays blocked; eval rows unchanged), and refreshes the artifact to 1851/39 (195 cert tests, 187 checksum entries, `RESULT: PASS`); `H1Link` (33, commit
+sha256 `824f6fc6...`, manifest `52edc9ab...`); the sixth 2026-12-26 batch (`7826f32` on `a908441` on `71713cc`) leaves the library unchanged at **1851 declarations in 39 modules** (`TableWitness` 18 stays) and advances `prototype/cert-checker` 168 → **195 tests** (`tests/test_pointer_arith.py`, 27 cases; minimal frozen assertions updated in `tests/test_hardening.py` and `tests/test_frame_restore_provenance.py`, method counts unchanged): 64-bit `mov GPR,rbp` copy origins, `Instr` `src_reg`/`arith_op`/`arith_imm`, and provenance-preserving pointer arithmetic (exact 64-bit `add/sub reg,imm` incl. accumulator `05`/`2D`, `lea reg,[reg+k]`, `inc/dec reg`, pure 64-bit `mov reg2,reg` copies) feeding `LeaStackAddr`-derived accesses, matched frame restores and spilled-slot origins; it refreshes the dry-run eval outputs (125 rows = 69/0/56; `E7-SUITE` 195; results sha256 `818d1700...`, manifest `7c99a856...`), adds `research/checker-pointerarith-2026-12-26.md` and the documentary-only `research/e11-tabletop-2026-12-26.md` (manual mapping of blocked `E11-TABLETOP`/`E11-H-1`..`E11-H-10`; not execution evidence, not a pass row; `E11-TABLETOP` stays blocked; eval rows unchanged), and refreshes the artifact to 1851/39 (195 cert tests, 187 checksum entries, `RESULT: PASS`); the seventh 2026-12-26 batch (`d5b4e30` on `ed3fd28` on `7826f32`) leaves the library unchanged at **1851 declarations in 39 modules** (`TableWitness` 18 stays) and advances `prototype/cert-checker` 195 → **218 tests** (`tests/test_rbp_fallback_ops.py`, 23 cases; one frozen assertion updated in `tests/test_pointer_arith.py` for the in-block `mov rbp,rsp` gap fallback; `tests/test_certcheck.py` unchanged, sha256 `b7f8013c143d`): rbp-Top gap fallback in checker+analyzer (`_rbp_gap_map` tracks the in-block gap `rbp - rsp`; when rbp is Top but the gap is known, rbp-based `LeaStackAddr` accesses, direct rbp `StackOp`s, `call`/`jmp [rbp+disp]`, probe-witness rbp touches, matched restores and rbp-slot spilled origins resolve via rsp depth `eff = gap + disp`, P2 window delta `-(gap + disp)`; unmatched rbp Top still rejects `fp_unknown`), and decoder neutral codegen forms (`xchg` accumulator 90–97 with REX.B/66/REX.W, `98`/`99` cbw/cwde/cdqe and cwd/cdq/cqo, `9F` lahf, `9B` wait, `66` allowed on 90–99, bare `F3 90` pause only, endbr64/multi-byte nop; `leave` and privileged/runtime forms still rejected); it refreshes eval outputs (125 rows = 69/0/56; `E7-SUITE` 218; results sha256 `d0ab4336...`, manifest `bac868b6...`), adds `research/checker-rbpfallback-ops-2026-12-26.md` and `research/docs-218-2026-12-26.md`, and refreshes the artifact to 1851/39 (218 cert tests, 190 checksum entries, `RESULT: PASS`); `H1Link` (33, commit
 `76e1a9f`) adds concrete carrier semantics `AllowHolds n g` on `modelR.Carrier`,
 `AllowPossible`/`allow_possible`, carrier moves, credit `AllowCredit_calls`/`AllowSound`/
 `AllowSoundSt`/`AllowSoundSt_calls`/`model_live_sound`, and the `Saved`/`CtxPossible`
@@ -151,7 +151,7 @@ evaluation table):
 Existing M1 dry-run artifacts (shape checks only, not paper results): `prototype/eval/`
 implements the labelled E1'–E12' dry-run harness (125 rows: 69 pass, 0 fail, 56 blocked;
 deterministic manifest; parses captured 753/15 log; never invokes `antt`);
-`prototype/budget/` passes 27/27 tests; `prototype/cert-checker/` passes 195/195 tests (Python
+`prototype/budget/` passes 27/27 tests; `prototype/cert-checker/` passes 218/218 tests (Python
 reference model only; hardened 2026-12-26: decoder forms, P2 window in claim/explicit,
 dynamic-edge tests, synthesized realistic ELF fixtures, Rattle frame shape with
 `LeaStackAddr`/non-VEX `movaps`/above-entry callee-saved frame saves/protected return slot
@@ -163,11 +163,14 @@ restore slots canonicalized via the tracked in-block rbp-rsp gap and exact stati
 `LeaStackAddr`-derived stack access resolution, 64-bit `mov GPR,rbp` copy origins, and
 provenance-preserving pointer arithmetic (exact 64-bit add/sub reg,imm incl. accumulator
 05/2D, lea reg,[reg+k], inc/dec, pure 64-bit mov reg,reg copies) feeding accesses, matched
-restores and spilled-slot origins; remaining indexed/absolute/rip-base accesses,
-non-exact/unknown pointer arithmetic, drift through unknown writes, indexed jump tables,
-crude widening, `ud2`/`syscall` runtime-only rejects, no proved x86 checker; not the proved
+restores and spilled-slot origins, rbp-Top gap fallback for rbp-based accesses/restores/spilled
+slots with P2 window delta `-(gap + disp)` (unmatched rbp Top still `fp_unknown`), and decoder
+neutral integer codegen forms (xchg accumulator 90–97, cbw/cwde/cdqe, cwd/cdq/cqo, lahf, wait,
+endbr64, multi-byte nop; `leave` and privileged/runtime forms still rejected); remaining
+indexed/absolute/rip-base accesses, non-exact/unknown pointer arithmetic, drift through unknown
+writes, leave, crude widening, no proved x86 checker; not the proved
 checker);
-`prototype/manifest/` is sample output only; `artifact/` is refreshed to 1851/39 (`M1-toy-partial-1851`, 1851 declarations / 39 modules including `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-26 pass, 187 checksum entries, `RESULT: PASS`); never invokes `antt`).
+`prototype/manifest/` is sample output only; `artifact/` is refreshed to 1851/39 (`M1-toy-partial-1851`, 1851 declarations / 39 modules including `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-26 pass, 218 cert tests, 190 checksum entries, `RESULT: PASS`); never invokes `antt`).
 
 Do **not** run E1'/E2'/E8'/E9' on the toy as if they were results: the toy has 6 functions,
 no ELF, no codegen, no analyzer, and no real runtime; percentages would not generalize and
@@ -1688,8 +1691,9 @@ every output `dry-run`:
 Existing dry-run artifacts implement the protocol shape and are labelled `dry-run`:
 `prototype/eval/` (125 rows: 69 pass, 0 fail, 56 blocked; deterministic manifest; parses
 captured 753/15 log; never invokes `antt`; harness-shape checks only, **not paper results**),
-`prototype/budget/` (27/27 tests), `prototype/cert-checker/` (195/195 tests; Python reference
-model, not the proved checker; hardened 2026-12-26), `prototype/manifest/` (sample only) and `artifact/` (refreshed to 1851/39 (`M1-toy-partial-1851`, 1851 declarations / 39 modules including `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-26 pass, 187 checksum entries, `RESULT: PASS`); earlier 1806/32 `M1-toy-partial-1806`, 160 entries, and 1803/31 `M1-toy-partial-1803`, 157 entries).
+`prototype/budget/` (27/27 tests), `prototype/cert-checker/` (218/218 tests; Python reference
+model, not the proved checker; hardened 2026-12-26: rbp-Top gap fallback + neutral integer codegen
+forms), `prototype/manifest/` (sample only) and `artifact/` (refreshed to 1851/39 (`M1-toy-partial-1851`, 1851 declarations / 39 modules including `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-26 pass, 218 cert tests, 190 checksum entries, `RESULT: PASS`); earlier sixth pass `M1-toy-partial-1851`, 195 cert tests, 187 entries; 1806/32 `M1-toy-partial-1806`, 160 entries, and 1803/31 `M1-toy-partial-1803`, 157 entries).
 
 Do **not** run E1'/E2'/E8'/E9' on toy (no ELF, no codegen, 6 functions); percentages would
 be category error. Do not put M1 toy numbers in paper evaluation table; keep in clearly

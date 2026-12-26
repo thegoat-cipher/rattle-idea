@@ -1410,13 +1410,13 @@
     },
     "README.md": {
       "category": "reports",
-      "sha256": "2edaaf15c14e06448f379a5a8b6df7cf3d1da48d8b87f2d09316178a301c4eb5",
-      "bytes": 153657
+      "sha256": "6a107d916d96d91eab0ae1f9e0faeb9226b826218a4417ac00ac1ed30c2f2cea",
+      "bytes": 158042
     },
     "STACK-BOUNDED.md": {
       "category": "reports",
-      "sha256": "1f7fc0c89974155c9c689a05fefa525794bf8f52d3844a8c131605131097eae1",
-      "bytes": 253871
+      "sha256": "17f5824bab7a10e620456bac4f4eff2da6caf0228ee8d9602c629d57338b9c54",
+      "bytes": 257159
     },
     "design-decisions.md": {
       "category": "reports",
@@ -1425,8 +1425,8 @@
     },
     "evaluation-plan.md": {
       "category": "reports",
-      "sha256": "d8acfbcb63d75f3497f65ae9be7ed2b2334f00ad9bc412f6e4712224142af5cc",
-      "bytes": 160485
+      "sha256": "1659381c8d19d3a252613f7332a62be7a08fcfbf90515bb7894628a71b632aef",
+      "bytes": 162407
     },
     "first-actions.md": {
       "category": "reports",
@@ -1440,8 +1440,8 @@
     },
     "m1-status.md": {
       "category": "reports",
-      "sha256": "c898fad378b229283b2fa8448232c77e1040169f7a50626800b9f080f7147375",
-      "bytes": 247958
+      "sha256": "784d3ad310234c6ff0a3f1b681eb6941a1e0f3110a47a0c39f5fdeaa498ab884",
+      "bytes": 251706
     },
     "p0-budget-interface.md": {
       "category": "reports",
@@ -1450,8 +1450,8 @@
     },
     "paper-outline.md": {
       "category": "reports",
-      "sha256": "75b2ffbf23d885ee4cb20f627feeef33ca22a2139046e3877ed533b0f1e12df9",
-      "bytes": 124402
+      "sha256": "ed76f427391ec083e0e3a445502631f00f0f7b4eea278f657c6a62b49d96c87a",
+      "bytes": 127077
     },
     "proof-obligations.md": {
       "category": "reports",
@@ -1460,8 +1460,8 @@
     },
     "research/README.md": {
       "category": "reports",
-      "sha256": "5f41f7a694822ba11aa5c2f7e968573fa444d5b43b217bb5aebd24d311bc34a0",
-      "bytes": 136491
+      "sha256": "071402339b96973500d935671a5505dd7bae7c74f007eab1282281164e0c4402",
+      "bytes": 142085
     },
     "research/allow-h1-design-2026-12-23.md": {
       "category": "reports",
@@ -1597,6 +1597,11 @@
       "category": "reports",
       "sha256": "2d33a2ebfa434fb702a495d404386d380c401b9b43fe1c011271a9809bb2ab2e",
       "bytes": 15962
+    },
+    "research/docs-218-2026-12-26.md": {
+      "category": "reports",
+      "sha256": "333afa43635856e347b0d39c87936275eb40ff2fcaeef50bd93677a92d7697fb",
+      "bytes": 14284
     },
     "research/docs-729-2026-12-24.md": {
       "category": "reports",
@@ -2088,7 +2093,7 @@
     {
       "id": "file-hashes",
       "status": "pass",
-      "note": "189 files hashed into manifest.json and checksums.sha256"
+      "note": "190 files hashed into manifest.json and checksums.sha256"
     }
   ],
   "assumed": [
@@ -2146,7 +2151,7 @@
     },
     {
       "id": "status docs",
-      "note": "status docs reconciled to the 1851/39 state and checker 195 at ed3fd28 (docs-195); this pass advances cert-checker to 218 tests (rbp-Top gap fallback for rbp-based accesses/spilled slots + neutral integer codegen forms; report research/checker-rbpfallback-ops-2026-12-26.md), eval refresh (results sha d0ab4336.../manifest sha bac868b6..., E7-SUITE 218); docs reconcile to checker 218 follows in the next pass."
+      "note": "status docs reconciled to the 1851/39 state and checker 195 at ed3fd28 (docs-195); this pass advances cert-checker to 218 tests (rbp-Top gap fallback for rbp-based accesses/spilled slots + neutral integer codegen forms; report research/checker-rbpfallback-ops-2026-12-26.md), eval refresh (results sha d0ab4336.../manifest sha bac868b6..., E7-SUITE 218); docs reconciled to checker 218 in research/docs-218-2026-12-26.md; artifact 1851/39 (190 checksums)."
     }
   ],
   "residual_channels": [
@@ -2448,7 +2453,7 @@
       },
       {
         "id": "status docs",
-        "note": "status docs reconciled to the 1851/39 state and checker 195 at ed3fd28 (docs-195); this pass advances cert-checker to 218 tests (rbp-Top gap fallback for rbp-based accesses/spilled slots + neutral integer codegen forms; report research/checker-rbpfallback-ops-2026-12-26.md), eval refresh (results sha d0ab4336.../manifest sha bac868b6..., E7-SUITE 218); docs reconcile to checker 218 follows in the next pass."
+        "note": "status docs reconciled to the 1851/39 state and checker 195 at ed3fd28 (docs-195); this pass advances cert-checker to 218 tests (rbp-Top gap fallback for rbp-based accesses/spilled slots + neutral integer codegen forms; report research/checker-rbpfallback-ops-2026-12-26.md), eval refresh (results sha d0ab4336.../manifest sha bac868b6..., E7-SUITE 218); docs reconciled to checker 218 in research/docs-218-2026-12-26.md; artifact 1851/39 (190 checksums)."
       }
     ],
     "residual_channels": [
