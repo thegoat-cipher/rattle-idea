@@ -1415,13 +1415,13 @@
     },
     "README.md": {
       "category": "reports",
-      "sha256": "6a107d916d96d91eab0ae1f9e0faeb9226b826218a4417ac00ac1ed30c2f2cea",
-      "bytes": 158042
+      "sha256": "f2cd32cc00a9e3a76d3b859ca5ba34484744b8904160f31aead2af4449bfb961",
+      "bytes": 163361
     },
     "STACK-BOUNDED.md": {
       "category": "reports",
-      "sha256": "17f5824bab7a10e620456bac4f4eff2da6caf0228ee8d9602c629d57338b9c54",
-      "bytes": 257159
+      "sha256": "36c66fafbac0c2a26f963fe00d57c8a298bad31ba26383383654c16275a5cf6e",
+      "bytes": 261646
     },
     "design-decisions.md": {
       "category": "reports",
@@ -1430,8 +1430,8 @@
     },
     "evaluation-plan.md": {
       "category": "reports",
-      "sha256": "1659381c8d19d3a252613f7332a62be7a08fcfbf90515bb7894628a71b632aef",
-      "bytes": 162407
+      "sha256": "96cdd4e149e6f361505d15543061108c7a041351fe26e1038d9e1e569e995420",
+      "bytes": 164733
     },
     "first-actions.md": {
       "category": "reports",
@@ -1445,8 +1445,8 @@
     },
     "m1-status.md": {
       "category": "reports",
-      "sha256": "784d3ad310234c6ff0a3f1b681eb6941a1e0f3110a47a0c39f5fdeaa498ab884",
-      "bytes": 251706
+      "sha256": "e4f19765dc9e222d3ecc5b59bbe1d68d1522d6760a0745d5db4767c599ed0aee",
+      "bytes": 256277
     },
     "p0-budget-interface.md": {
       "category": "reports",
@@ -1455,8 +1455,8 @@
     },
     "paper-outline.md": {
       "category": "reports",
-      "sha256": "ed76f427391ec083e0e3a445502631f00f0f7b4eea278f657c6a62b49d96c87a",
-      "bytes": 127077
+      "sha256": "ba7242282dab37ec7460913039cebb716e3e95e3abba1ce167b1417d6b416074",
+      "bytes": 129871
     },
     "proof-obligations.md": {
       "category": "reports",
@@ -1465,8 +1465,8 @@
     },
     "research/README.md": {
       "category": "reports",
-      "sha256": "071402339b96973500d935671a5505dd7bae7c74f007eab1282281164e0c4402",
-      "bytes": 142085
+      "sha256": "e908032749f42a855ca3cf9f3f7c62c30dad69b99450a660d7c8445fb71b05c9",
+      "bytes": 148021
     },
     "research/allow-h1-design-2026-12-23.md": {
       "category": "reports",
@@ -1612,6 +1612,11 @@
       "category": "reports",
       "sha256": "333afa43635856e347b0d39c87936275eb40ff2fcaeef50bd93677a92d7697fb",
       "bytes": 14284
+    },
+    "research/docs-248-2026-12-26.md": {
+      "category": "reports",
+      "sha256": "7b890d8b34360e4131410fa1161ae98313569a408425e484ae501f52bded51aa",
+      "bytes": 16073
     },
     "research/docs-729-2026-12-24.md": {
       "category": "reports",
@@ -2103,7 +2108,7 @@
     {
       "id": "file-hashes",
       "status": "pass",
-      "note": "192 files hashed into manifest.json and checksums.sha256"
+      "note": "193 files hashed into manifest.json and checksums.sha256"
     }
   ],
   "assumed": [
@@ -2161,7 +2166,7 @@
     },
     {
       "id": "status docs",
-      "note": "status docs reconciled to the 1851/39 state and checker 218 at 25465b6 (docs-218); this pass advances cert-checker to 248 tests (explicit Leave C9 semantics, RIP-relative/absolute non-branch memory metadata, push/pop r/m64 memory forms; report research/checker-leave-ripmem-2026-12-26.md), eval refresh (results sha f9a5cc9c.../manifest sha 39b1f977..., E7-SUITE 248, tests/test_certcheck.py hash 1ea045d8...); docs reconcile to checker 248 follows in the next pass."
+      "note": "status docs reconciled to the 1851/39 state and checker 248 at 7a793f8 (docs-248; earlier checker 218 at 25465b6, docs-218); cert-checker 248 tests (explicit Leave C9 semantics, RIP-relative/absolute non-branch memory metadata, push/pop r/m64 memory forms; report research/checker-leave-ripmem-2026-12-26.md; report research/docs-248-2026-12-26.md), eval refresh (results sha f9a5cc9c.../manifest sha 39b1f977..., E7-SUITE 248, tests/test_certcheck.py hash 1ea045d8...)."
     }
   ],
   "residual_channels": [
@@ -2463,7 +2468,7 @@
       },
       {
         "id": "status docs",
-        "note": "status docs reconciled to the 1851/39 state and checker 218 at 25465b6 (docs-218); this pass advances cert-checker to 248 tests (explicit Leave C9 semantics, RIP-relative/absolute non-branch memory metadata, push/pop r/m64 memory forms; report research/checker-leave-ripmem-2026-12-26.md), eval refresh (results sha f9a5cc9c.../manifest sha 39b1f977..., E7-SUITE 248, tests/test_certcheck.py hash 1ea045d8...); docs reconcile to checker 248 follows in the next pass."
+        "note": "status docs reconciled to the 1851/39 state and checker 248 at 7a793f8 (docs-248; earlier checker 218 at 25465b6, docs-218); cert-checker 248 tests (explicit Leave C9 semantics, RIP-relative/absolute non-branch memory metadata, push/pop r/m64 memory forms; report research/checker-leave-ripmem-2026-12-26.md; report research/docs-248-2026-12-26.md), eval refresh (results sha f9a5cc9c.../manifest sha 39b1f977..., E7-SUITE 248, tests/test_certcheck.py hash 1ea045d8...)."
       }
     ],
     "residual_channels": [

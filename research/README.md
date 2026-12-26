@@ -4,7 +4,7 @@ Six independent audits/research passes over the working set, run against the rep
 the Rattle checkout at `3237c14`. Each report is self-contained; none of the root notes were
 modified by the agents. This index records what landed, what it changes, and what to do next.
 
-Current status (2026-12-26, seventh batch): the toy library is green at **1851 declarations in 39 modules** (0 rejected, 0 holes; `TableWitness` 18 stays; library commit `d29e743`; cert-checker **218 tests** at `d5b4e30` on `ed3fd28` on `7826f32`); rbp-Top gap fallback in checker+analyzer and decoder neutral integer codegen forms; refresh eval outputs (`E7-SUITE` 218; results sha256 `d0ab4336...`, manifest sha256 `bac868b6...`); the E11' tabletop documentary report stays documentary-only (`E11-TABLETOP` blocked); see the last section, **2026-12-26 seventh batch (cert-checker 218, rbp-Top gap fallback + neutral codegen ops)**, for the latest reports and artifact state.
+Current status (2026-12-26, eighth batch): the toy library is green at **1851 declarations in 39 modules** (0 rejected, 0 holes; `TableWitness` 18 stays; library commit `d29e743`; cert-checker **248 tests** at `7a793f8` on `25465b6` on `d5b4e30`); explicit `Leave` (`C9`) semantics, RIP-relative/absolute non-branch memory metadata and push/pop r/m64 memory forms; refresh eval outputs (`E7-SUITE` 248; `E7-SUITE` inputs hash `tests_sha256=1ea045d8b83c`; results sha256 `f9a5cc9c...`, manifest sha256 `39b1f977...`); the E11' tabletop documentary report stays documentary-only (`E11-TABLETOP` blocked); see the last section, **2026-12-26 eighth batch (cert-checker 248, leave C9 semantics, RIP-relative/absolute memory, push/pop r/m64)**, for the latest reports and artifact state.
 
 | Report | Scope | Headline |
 |---|---|---|
@@ -1193,6 +1193,65 @@ on `7826f32`; library unchanged at 39 modules / 1851 declarations, cert-checker 
   `prototype/cert-checker/` 218/218 tests (reference model only, synthesized fixtures);
   `prototype/manifest/` sample only.
 - **Still open:** unchanged from the sixth batch (arbitrary-`K` `HasRes`/`Keep_BR` without a
+  K-side `ensures` assumption; arbitrary-program `L3ModelL3R`/`HypToyL3R`; old
+  `codeP0`–`codeP3` concrete `InToyR` inhabitants; legacy `Replay`/`KeepBE`/`Theorem1*` on
+  legacy `InToy`; `L2SimBridge` guards and compiled flat/tree simulation;
+  `NotStackExhaustStep`; executable/MIR correspondence; `valid_sound` -> `Keep_B`; H1
+  cell-level iff/countermodel and concrete-state `AllowSound` threading; general
+  `MeetsClaim_φ`/`L3Model`; runtime copies unbuilt, **do not merge yet**; no real ELF,
+  proved analyzer, real x86 checker, handshake preamble or executable evaluation; E11'
+  tabletop rows stay blocked; M1 is not green).
+
+---
+
+## 2026-12-26 eighth batch (cert-checker 248, leave C9 semantics, RIP-relative/absolute memory, push/pop r/m64)
+
+New reports and artifact state for the eighth 2026-12-26 pass (commit `7a793f8` on `25465b6`
+on `d5b4e30`; library unchanged at 39 modules / 1851 declarations, cert-checker 248 tests):
+
+| File | Scope |
+|---|---|
+| [`checker-leave-ripmem-2026-12-26.md`](checker-leave-ripmem-2026-12-26.md) | cert-checker 218 -> 248 tests (`tests/test_leave_ripmem.py`, 30 cases; two frozen `leave` assertions in `tests/test_certcheck.py` replaced by `c8 00 00 00` enter and `c2 08 00` ret imm16, sha256 `1ea045d8b83c` vs old `b7f8013c143d`; one frozen `c9` rejection entry in `tests/test_rbp_fallback_ops.py` replaced by `c8`, hash `f91d3265...`; new test file hash `d30005fb...`): explicit `Leave` class for `C9` with checker/analyzer transfer (`rsp := rbp; pop rbp`; new depth `rbp_depth - 8` under the checker depth convention, rbp Top; saved-rbp read bound `rbp_hi + 8`; rbp-Top in-block gap fallback; non-singleton interval bounds; P2 window drop accounting; P3 explicit probe requirement/synthesis via `_leave_drop_amount`), RIP-relative/absolute non-branch memory metadata (`mem_kind="mem_rip"/"abs"`, `base_reg=None`, Neutral with width/read/write/dest/store; branch RIP handling unchanged), and push r/m64 memory (`FF /6`) / pop r/m64 register-memory (`8F /0`) forms with stack bounds, red-zone, `fp_unknown` gap fallback and spilled-restore matcher abort on memory pop; remaining gaps: `enter` (`C8`) and `ret imm16` rejected, privileged/runtime forms rejected, indexed forms, non-exact/unknown pointer arithmetic, drift through unknown writes, crude widening, no proved x86 checker |
+| [`docs-248-2026-12-26.md`](docs-248-2026-12-26.md) | Status-doc reconciliation to 39/1851 and checker 248 (eighth 2026-12-26 pass): verified state, leave/ripmem/push-pop summary, old->new claims (248 vs 218; eval hashes `f9a5cc9c`/`39b1f977` vs `d0ab4336`/`bac868b6`; checksums 193 vs 190), files changed, unresolved items unchanged, verification; artifact refresh (`M1-toy-partial-1851`, 39/1851, TableWitness 18, 248 cert tests, 193 checksum entries, `RESULT: PASS`) |
+
+2026-12-26 eighth-batch status (1851 / 39 modules, cert-checker 248):
+
+- **Library unchanged:** 1851 declarations in 39 modules, 0 rejected, 0 holes, 229 dependency
+  modules; canonical check exit 0, peak process/job 18431.2 MB at the 18.0 GB Job Object cap;
+  all 39 `.antt` files byte-identical, LF-only, no BOM, zero CR; `TableWitness` 18 stays;
+  `Lib.antt` 795 bytes / 43 lines / 38 exports.
+- **History:** 39/1851 (`d29e743`) -> cert-checker 168, eval refresh, artifact 1851/39 checker
+  168 (`71713cc`) -> docs reconcile to 39/1851 and checker 168 (`a908441`; `docs-1851`) ->
+  cert-checker 195, eval refresh (`E7-SUITE` 195), E11-tabletop documentary report, artifact
+  1851/39 checker 195 (`7826f32`) -> docs reconcile to checker 195 + tabletop report
+  (`ed3fd28`; `docs-195`) -> cert-checker 218, eval refresh (`E7-SUITE` 218), artifact
+  1851/39 checker 218 (`d5b4e30`) -> docs reconcile to checker 218 (`25465b6`; `docs-218`) ->
+  cert-checker 248, eval refresh (`E7-SUITE` 248), artifact 1851/39 checker 248 (`7a793f8`) ->
+  docs reconcile to checker 248 (this pass; `docs-248`).
+- **Cert-checker:** 248/248 tests (`prototype/cert-checker`); new
+  `tests/test_leave_ripmem.py` (30 cases); two frozen assertions updated in
+  `tests/test_certcheck.py` (`c9` replaced by `c8 00 00 00` enter and `c2 08 00` ret imm16;
+  sha256 now `1ea045d8b83c...` vs old `b7f8013c143d...`); one frozen `c9` rejection entry
+  replaced by `c8` in `tests/test_rbp_fallback_ops.py`; explicit `Leave` class for `C9` with
+  checker/analyzer transfer and P2/P3 accounting; RIP-relative/absolute non-branch memory
+  metadata (`mem_kind="mem_rip"/"abs"`, `base_reg=None`, Neutral); push r/m64 memory and
+  pop r/m64 register/memory forms; remaining gaps (enter C8, ret imm16, privileged/runtime
+  forms, indexed forms, non-exact/unknown pointer arithmetic, drift through unknown writes,
+  crude widening, no proved x86 checker).
+- **Eval refresh:** 125 rows = 69 pass / 0 fail / 56 blocked; `run_eval.py` `E7-SUITE`
+  expected `"Ran 248 tests, OK (exit 0)"` and `n == 248`; `E7-SUITE` inputs hash
+  `tests_sha256=1ea045d8b83c`; results sha256
+  `f9a5cc9c0f4320290cd3331859fdc88d49f473d132ea48c2ec4b6d5675ee4c67`, manifest sha256
+  `39b1f977a5fb01361f6ab500d8a295fb4017e44177747054106e915d7250d3e3`.
+- **Artifact/prototype status:** `artifact/` refreshed to 1851/39 (`M1-toy-partial-1851`,
+  1851 declarations / 39 modules including `TableWitness` 18; 248 cert tests, 193 checksum
+  entries, `RESULT: PASS`, never invokes `antt`; static scan only; `Lib.antt` exports 38
+  modules; generator `modules_declared: 38` + `Lib` = 39). `prototype/eval/` remains a
+  dry-run harness (125 rows: 69 pass, 0 fail, 56 blocked; refreshed hashes `f9a5cc9c...` /
+  `39b1f977...`; not paper results); `prototype/budget/` 27/27 tests;
+  `prototype/cert-checker/` 248/248 tests (reference model only, synthesized fixtures);
+  `prototype/manifest/` sample only.
+- **Still open:** unchanged from the seventh batch (arbitrary-`K` `HasRes`/`Keep_BR` without a
   K-side `ensures` assumption; arbitrary-program `L3ModelL3R`/`HypToyL3R`; old
   `codeP0`–`codeP3` concrete `InToyR` inhabitants; legacy `Replay`/`KeepBE`/`Theorem1*` on
   legacy `InToy`; `L2SimBridge` guards and compiled flat/tree simulation;

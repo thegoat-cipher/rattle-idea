@@ -18,13 +18,18 @@ negatives), `ResKReplay` (5: `Keep_BE_R_old`, `has_res_old_BE_K`, `has_res_K_old
 `PortR2`, `LeafClose`, `ResourcesInst` (25), `L3Closure` (49) and `P03Concrete` (83);
 remaining H1 gaps are the cell-level `iff`/countermodel, the trusted `Model` API gap and
 concrete-state `AllowSound` (specific carrier state `g`) threading). The cert-checker
-prototype is at **218/218 tests** (`d5b4e30`: rbp-Top gap fallback in checker+analyzer for
-rbp-based `LeaStackAddr` accesses, direct rbp `StackOp`s, call/jmp `[rbp+disp]`, probe-witness
-rbp touches, matched restores and rbp-slot spilled origins with P2 window delta `-(gap + disp)`
-(unmatched rbp Top still `fp_unknown`); decoder neutral integer codegen forms: `xchg`
-accumulator 90–97 with REX.B/66/REX.W, `98`/`99` cbw/cwde/cdqe and cwd/cdq/cqo, `9F` lahf,
-`9B` wait, bare `F3 90` pause only, endbr64, multi-byte nop; `leave` and privileged/runtime
-forms still rejected; eval `E7-SUITE` 218; `research/checker-rbpfallback-ops-2026-12-26.md`).
+prototype is at **248/248 tests** (`7a793f8`: explicit `Leave` class for `C9` with
+checker/analyzer transfer (`rsp := rbp; pop rbp`; under the checker depth convention the new
+depth is `rbp_depth - 8`, rbp resets to Top; saved-rbp read bound `rbp_hi + 8`; rbp-Top
+in-block gap fallback; non-singleton interval bounds; P2 window drop accounting; P3 explicit
+probe requirement/synthesis via `_leave_drop_amount`); RIP-relative/absolute non-branch memory
+metadata (`mem_kind="mem_rip"/"abs"`, `base_reg=None`, Neutral with width/read/write/dest/store;
+branch RIP handling unchanged); push r/m64 memory (`FF /6`) and pop r/m64 register/memory
+(`8F /0`) forms with stack source/destination bounds, red-zone, `fp_unknown` gap fallback and
+spilled-restore matcher abort on memory pop; `enter` (`C8`) and `ret imm16` plus
+privileged/runtime forms still rejected; eval `E7-SUITE` 248; `E7-SUITE` inputs hash
+`tests_sha256=1ea045d8b83c`; results sha256 `f9a5cc9c...`, manifest sha256 `39b1f977...`;
+`research/checker-leave-ripmem-2026-12-26.md`).
 The E11' tabletop statement map is documentary-only (`research/e11-tabletop-2026-12-26.md`):
 not execution evidence, not a pass row, and `E11-TABLETOP` stays blocked. This
 directory verifies the non-AnTT parts of the RQ1 working set and packages a design-stage
@@ -51,7 +56,7 @@ The files it hashes and tests live in the working repository, not copied here:
   `L2SimValidR.antt` 1, `L2SimValidRLeaf.antt` 1, `L2SimHalting.antt` 17; `Lib.antt` 795
   bytes / 43 lines);
 - `prototype/budget/` — P0 canonical budget prototype (27 tests);
-- `prototype/cert-checker/` — `rq1-stack-cert/1` Python reference checker (218 tests);
+- `prototype/cert-checker/` — `rq1-stack-cert/1` Python reference checker (248 tests);
 - `prototype/eval/` — dry-run E1'–E12' harness (125 rows: 69 pass, 0 fail, 56 blocked);
 - `prototype/manifest/gen_manifest.py` — toy manifest generator prototype;
 - key root/report docs (`README.md`, `STACK-BOUNDED.md`, `evaluation-plan.md`, `m1-status.md`,
@@ -79,7 +84,7 @@ recorded output is in `verify-output.txt`. It runs, in order:
   match the reported AnTT counts, LF-only/no BOM/no CR, zero
   `axiom|postulate|opaque|sorry|admit`, `m1` tree byte-identical to `rattle-src`;
 - `python -m unittest discover -s tests` in `prototype\budget` → `Ran 27 tests ... OK`;
-- `python -m unittest discover -s tests` in `prototype\cert-checker` → `Ran 218 tests ... OK`;
+- `python -m unittest discover -s tests` in `prototype\cert-checker` → `Ran 248 tests ... OK`;
 - `gen_manifest.py --tree m1\rattle --log <nonexistent> --out <tmp>` → exit 0,
   `modules_declared: 38`, `log_used: False`, `residual_channels` present;
 - eval harness in a temporary staging tree (`eval/` copied from `prototype/eval/eval/`,
@@ -119,7 +124,7 @@ D:\rq1-work\target\debug\antt.exe check --arena-nodes 33554432 --memory-limit 8G
 Set-Location "C:\Users\Avi\Documents\Default Project\prototype\budget"
 python -m unittest discover -s tests
 
-# Certificate-checker prototype: 218/218 (synthesized realistic ELF fixtures; reference model)
+# Certificate-checker prototype: 248/248 (synthesized realistic ELF fixtures; reference model)
 Set-Location "C:\Users\Avi\Documents\Default Project\prototype\cert-checker"
 python -m unittest discover -s tests
 
@@ -163,12 +168,12 @@ sha256sum -c D:\rq1-work\work-artifact\artifact\checksums.sha256
 | Toy library declarations (static scan) | 1851 | PASS |
 | Toy AnTT check (manual) | 39 modules, 1851 admitted, 0 rejected, 0 holes | not run by verifier (wrapper check recorded in `m1-status.md`) |
 | Budget prototype | 27/27 tests OK | PASS |
-| Cert-checker prototype | 218/218 tests OK | PASS |
+| Cert-checker prototype | 248/248 tests OK | PASS |
 | Manifest generator | exit 0; `modules_declared: 38` (+ Lib = 39); `log_used: False` | PASS |
 | Eval harness | 125 rows: 69 pass, 0 fail, 56 blocked | PASS |
 | Eval manifest `--verify` | `manifest OK: 125 rows (69 pass, 0 fail, 56 blocked); residual_channels=8; stack_overflow=OPEN_PENDING_HAS_RES` | PASS |
-| Eval determinism | staged `results.json` sha256 `d0ab4336…` and `manifest.json` sha256 `bac868b6…` match repo samples | PASS |
-| Checksum entries | 190 files in `checksums.sha256` | PASS |
+| Eval determinism | staged `results.json` sha256 `f9a5cc9c…` and `manifest.json` sha256 `39b1f977…` match repo samples | PASS |
+| Checksum entries | 193 files in `checksums.sha256` | PASS |
 
 Per-module expected declarations (all 39 modules):
 `Allow 6, Check 111, ConcreteT1 87, H1Link 33, H1StepMatch 9, H1StepSound 2, HasRes 90, InToyFix 62, KeepBE 89,
@@ -419,7 +424,7 @@ Witness 57` (sum 1851).
   records the failed attempt (no prebuilt artifact; debug `antt.exe` exceeds 12 GiB cap;
   x86-model extracted and mounts ported to Python in `work-elf`; zero blocked eval rows are
   blocked solely on an ELF; P3.5 blocked). `prototype/cert-checker` is a Python reference
-  model (218 tests, synthesized fixtures after the 2026-12-26 hardening: Rattle frame shape
+  model (248 tests, synthesized fixtures after the 2026-12-26 hardening: Rattle frame shape
   with `LeaStackAddr` and non-VEX `movaps`/`movapd`, above-entry callee-saved frame-save rule
   protecting return slot `[0,8)`, matched `mov rsp,reg` restores without `DynEntry`, analyzer
   rbp intervals, analyzer intra-function jump-table CFG edges for resolved `jmp [rip+slot]`
@@ -436,10 +441,17 @@ Witness 57` (sum 1851).
   accumulator 05/2D, lea reg,[reg+k], inc/dec, pure 64-bit mov reg,reg copies) feeding accesses,
   matched restores and spilled-slot origins, rbp-Top gap fallback for rbp-based accesses/
   restores/spilled slots with P2 window delta `-(gap + disp)` (unmatched rbp Top still
-  `fp_unknown`), and decoder neutral integer codegen forms (xchg accumulator 90–97, cbw/cwde/
-  cdqe, cwd/cdq/cqo, lahf, wait, endbr64, multi-byte nop; `leave` and privileged/runtime forms
-  still rejected)) with known gaps (indexed/
-  absolute forms, non-exact/unknown pointer arithmetic, drift through unknown writes, leave,
+  `fp_unknown`), decoder neutral integer codegen forms (xchg accumulator 90–97, cbw/cwde/
+  cdqe, cwd/cdq/cqo, lahf, wait, endbr64, multi-byte nop), explicit
+  `Leave` for C9 (transfer `rsp := rbp; pop rbp`, depth `rbp_depth - 8`, rbp Top, saved-rbp
+  read bound `rbp_hi + 8`, rbp-Top gap fallback, non-singleton interval bounds, P2 window drop
+  accounting, P3 explicit probe requirement/synthesis via `_leave_drop_amount`),
+  RIP-relative/absolute non-branch memory metadata (`mem_kind="mem_rip"/"abs"`, `base_reg=None`,
+  Neutral with width/read/write/dest/store; branch RIP handling unchanged), and push r/m64
+  memory / pop r/m64 register-memory forms with stack bounds, red-zone, `fp_unknown` gap
+  fallback and spilled-restore matcher abort on memory pop) with known gaps (`enter` (C8) and
+  `ret imm16` rejected, privileged/runtime forms rejected, indexed forms,
+  non-exact/unknown pointer arithmetic, drift through unknown writes,
   indexed jump tables outside the subset, analyzer widening crude, no proved x86 checker), not the
   proved executable checker. No external baseline (aiT/StackAnalyzer, QCC,
   `cargo-call-stack`, `-fstack-usage`) was run.
@@ -450,14 +462,16 @@ Witness 57` (sum 1851).
   only (`manifest_version: 0`), not P3.5.
 - **Documentation notes.** Status docs (`README.md`, `STACK-BOUNDED.md`, `evaluation-plan.md`,
   `m1-status.md`, `m1/README.md`, `paper-outline.md`, `research/README.md`) are reconciled to
-  the 1851 declarations / 39 modules state and cert-checker 218 in the 2026-12-26 seventh pass
-  (`research/docs-218-2026-12-26.md`; earlier passes `research/docs-195-2026-12-26.md`,
+  the 1851 declarations / 39 modules state and cert-checker 248 in the 2026-12-26 eighth pass
+  (`research/docs-248-2026-12-26.md`; earlier passes `research/docs-218-2026-12-26.md`,
+  `research/docs-195-2026-12-26.md`,
   `research/docs-1851-2026-12-26.md`,
   `research/docs-145-2026-12-26.md`,
   `research/docs-1833-2026-12-26.md`, `research/docs-1806-2026-12-26.md` and
   `research/docs-1803-2026-12-26.md`).
   `table-witness-2026-12-26.md`, `checker-crossbase-lea-2026-12-26.md`,
   `checker-rbpfallback-ops-2026-12-26.md`, `docs-218-2026-12-26.md`,
+  `checker-leave-ripmem-2026-12-26.md`, `docs-248-2026-12-26.md`,
   `checker-pointerarith-2026-12-26.md`, `e11-tabletop-2026-12-26.md`,
   `checker-restoreprov-2026-12-26.md`, `reskmodel-2026-12-26.md`,
   `reskreplay-2026-12-26.md`, `reskleaf-2026-12-26.md`,
