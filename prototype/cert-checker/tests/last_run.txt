@@ -88,8 +88,26 @@ test_P8_inserted_nop_reanalyzed_accepts (test_certcheck.TestPositives.test_P8_in
 A4 positive half: nop inserted at f entry, fresh certificate accepts. ... ok
 test_P9_opt_variant_reanalyzed_accepts (test_certcheck.TestPositives.test_P9_opt_variant_reanalyzed_accepts)
 A32 positive half: -O3-style main reanalyzed accepts. ... ok
-
+test_backend_forms_classification (test_hardening.TestDecoderHardening.test_backend_forms_classification) ... ok
+test_decode_region_new_stream (test_hardening.TestDecoderHardening.test_decode_region_new_stream) ... ok
+test_frozen_rejections_preserved (test_hardening.TestDecoderHardening.test_frozen_rejections_preserved) ... ok
+test_stack_pointer_escapes_rejected (test_hardening.TestDecoderHardening.test_stack_pointer_escapes_rejected) ... ok
+test_dynamic_structural_edges (test_hardening.TestDynamicSites.test_dynamic_structural_edges) ... ok
+test_hull_and_edge_cases (test_hardening.TestDynamicSites.test_hull_and_edge_cases) ... ok
+test_literal_witness_accepts_and_bounds (test_hardening.TestDynamicSites.test_literal_witness_accepts_and_bounds) ... ok
+test_rodata_const_widths (test_hardening.TestDynamicSites.test_rodata_const_widths) ... ok
+test_explicit_guard_reset_accepts_and_claim_rejects_probes (test_hardening.TestP2Policy.test_explicit_guard_reset_accepts_and_claim_rejects_probes) ... ok
+test_explicit_policy_esig_plus_wmax (test_hardening.TestP2Policy.test_explicit_policy_esig_plus_wmax) ... ok
+test_explicit_policy_still_enforces_p2_window (test_hardening.TestP2Policy.test_explicit_policy_still_enforces_p2_window) ... ok
+test_test_first_guard_shape (test_hardening.TestP2Policy.test_test_first_guard_shape) ... ok
+test_window_follows_intra_jump_table (test_hardening.TestP2Policy.test_window_follows_intra_jump_table) ... ok
+test_backend_shaped_elf_and_analyzer_gap (test_hardening.TestRealElf.test_backend_shaped_elf_and_analyzer_gap) ... ok
+test_lea_rsp_rbp_edges (test_hardening.TestRealElf.test_lea_rsp_rbp_edges) ... ok
+test_realistic_pie_analyzer_and_checker (test_hardening.TestRealElf.test_realistic_pie_analyzer_and_checker) ... ok
+test_realistic_pie_closure_and_elf_mutations (test_hardening.TestRealElf.test_realistic_pie_closure_and_elf_mutations) ... ok
+test_realistic_pie_dynamic_site (test_hardening.TestRealElf.test_realistic_pie_dynamic_site) ... ok
+System.Management.Automation.RemoteException
 ----------------------------------------------------------------------
-Ran 79 tests in 0.258s
-
+Ran 97 tests in 0.521s
+System.Management.Automation.RemoteException
 OK

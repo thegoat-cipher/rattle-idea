@@ -4,7 +4,7 @@
 Runs the non-AnTT checks from the RQ1 working repository:
   * static toy-library scan (28 modules, 1735 declarations, LF/no BOM/no forbidden keywords)
   * prototype/budget unittest suite (expected 27/27)
-  * prototype/cert-checker unittest suite (expected 79/79)
+  * prototype/cert-checker unittest suite (expected 97/97)
   * prototype/eval dry-run harness in a temporary staging tree (expected 125 rows:
     69 pass, 0 fail, 56 blocked) + make_manifest.py --verify
   * prototype/manifest/gen_manifest.py (expected exit 0; source scan)
@@ -64,7 +64,7 @@ EXPECTED_MODULES = {
 EXPECTED_MODULE_COUNT = 28
 EXPECTED_DECL_TOTAL = 1735
 EXPECTED_BUDGET_TESTS = 27
-EXPECTED_CERT_TESTS = 79
+EXPECTED_CERT_TESTS = 97
 EXPECTED_EVAL_ROWS = (125, 69, 0, 56)
 
 DECL_KW = re.compile(
@@ -525,7 +525,7 @@ def main() -> int:
         {"id": "Vacuity", "note": "Keep_BE leaf false for all K,B; Keep_B leaf empty at B=0; Keep_B leaf at B>=64 open; T1Hyp/HypToyL3 empty."},
         {"id": "L2Sim", "note": "inhabited only degenerately by l2simCall (constant callR, pure-stutter stutterRun, no Starts_B/Runs_B/FairB)."},
         {"id": "Allow model", "note": "ResourcesInst constructs concrete modelR/modelT from build_model (a_table ℕ zero) and grounds P0_model/leaf_keep_R_model/has_res_model plus P1_model/P2_model/P3_model and rowP0_model-rowP3_model over modelR/modelT (P2_model is the per-x form; P2_universal is private in Toy.antt); H1Link (33 declarations) proves the concrete Allow carrier semantics AllowHolds/AllowPossible, the carrier-level moves AllowHolds_drop/rejoin/split_upd/spend_upd, the credit link AllowCredit/AllowSound/AllowSoundSt/model_live_sound/AllowSoundSt_zero/AllowSoundSt_calls, the match-context split/rejoin invariant Saved/CtxPossible/CtxPossible_nil/call/return/allow/model_ctx_nil, and AllowPossible_drop/AllowPossible_drop_model; remaining open are the cell-level iff/countermodel and trusted Model API gap (RattleSep.Proofs.Model exports only pub build_model; carrier Both/Cells/Key/Index/holds/from_scale/table_at are private), the step_match_enter wrapper, and threading AllowSound through it."},
-        {"id": "cert-checker", "note": "rq1-stack-cert/1 Python reference model only (synthetic ET_DYN fixtures); not the proved x86 checker; P2 window and decoder subset gaps."},
+        {"id": "cert-checker", "note": "rq1-stack-cert/1 Python reference model only (synthesized ET_DYN fixtures, 97 tests); not the proved x86 checker; decoder subset, P2 window in both policies, dynamic sites and realistic PIE/backend-shaped fixtures hardened 2026-12-26; analyzer rbp/jump-table and non-VEX movaps/lea-GPR gaps remain."},
         {"id": "runtime handshake", "note": "RuntimeConfig fields and preamble check exist only as unbuilt source edits in D:\\rq1-work\\runtime-handshake and D:\\rq1-work\\work-runtime; not built, re-proved or merged."},
         {"id": "evaluation harness", "note": "dry-run harness only; parses a stale captured 753/15 log; 56 rows blocked; not paper results."},
         {"id": "status docs", "note": "status docs were reconciled to 1694/27 in 29ca193, then to 1701/27 in cb1ef8a (README.md, STACK-BOUNDED.md, evaluation-plan.md, m1-status.md, m1/README.md, paper-outline.md, research/README.md); they do not yet reflect 1735/28 with H1Link; artifact/ and research reports (resources-instance, l3model, p03-intoyr, modelp, h1-link-2026-12-25.md) reflect the current 1735/28 state; hashed at snapshot."},
@@ -599,7 +599,7 @@ def main() -> int:
             "per_function_entries": None, "indirect_sites": None, "probe_sites": None,
             "tls_sites": None, "dynamic_stack_sites": None,
             "probe_obligation": "in_span_plus_precheck_window (design; checker prototype Stage-C)",
-            "status": "toy Valid relation + valid_sound; Python rq1-stack-cert/1 reference checker passes 79/79 tests; no proved executable checker",
+            "status": "toy Valid relation + valid_sound; Python rq1-stack-cert/1 reference checker passes 97/97 tests (hardened 2026-12-26); no proved executable checker",
         },
         "proof": {
             "stack_judgment": "toy_partial", "proof_manifest_sha256": None,
@@ -669,7 +669,7 @@ def main() -> int:
         {"id": "library-hygiene", "status": checks[1]["status"],
          "note": "LF/no BOM/no CR; no axiom/postulate/opaque/sorry/admit; m1 tree byte-identical to rattle-src when present"},
         {"id": "budget-prototype-tests", "status": checks[2]["status"], "note": "27/27 unittest OK"},
-        {"id": "cert-checker-prototype-tests", "status": checks[3]["status"], "note": "79/79 unittest OK (reference model, synthetic fixtures)"},
+        {"id": "cert-checker-prototype-tests", "status": checks[3]["status"], "note": "97/97 unittest OK (reference model, synthesized fixtures)"},
         {"id": "manifest-generator", "status": checks[4]["status"],
          "note": "gen_manifest.py exit 0; 27 declared modules + Lib; log_used False; residual ledger present"},
         {"id": "eval-harness-dry-run", "status": checks[5]["status"],

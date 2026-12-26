@@ -118,9 +118,9 @@ def _func_successors(ins: Instr, pc_index: int, ninstr: int, starts: List[int],
         if cls == "JmpInd" and ins.mem_kind == "mem_rip":
             return []  # resolved separately; loop/table edges are not synthesized
         return []
-    if cls in ("Push", "Pop", "SubRspImm", "AddRspImm", "LeaRsp", "MovRbpRsp", "LeaRbp",
-               "OtherRbpWrite", "CallRel", "CallInd", "Guard", "StackOp", "Neutral",
-               "NonConstRsp"):
+    if cls in ("Push", "Pop", "SubRspImm", "AddRspImm", "LeaRsp", "LeaRspRbp", "MovRbpRsp",
+               "LeaRbp", "OtherRbpWrite", "CallRel", "CallInd", "Guard", "StackOp",
+               "Neutral", "NonConstRsp"):
         return nxt
     return nxt
 
@@ -306,6 +306,9 @@ def _analyze_function(elf: ElfImage, fs: FuncSpec, fmap: Dict[int, FuncSpec],
                 if hi + (-disp) > MAX_PHI:
                     raise AnalyzerFailure("interval", "lea rsp overflow", at)
             continue
+        if ins.cls == "LeaRspRbp":
+            raise AnalyzerFailure("fp_unknown",
+                                  "analyzer claims rbp Top; lea rsp,[rbp+disp] unsupported", at)
         if ins.cls in ("MovRbpRsp", "LeaRbp", "OtherRbpWrite"):
             continue
 

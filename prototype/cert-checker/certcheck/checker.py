@@ -422,6 +422,21 @@ def _check_function(f: FuncCert, cert: StackCert, ctx: _Ctx) -> _FuncState:
                 raise Reject("decode_overrun", "lea rsp falls off end of region", at=at)
             edges.append(starts[idx + 1])
 
+        elif cls == "LeaRspRbp":
+            # lea rsp,[rbp+disp]: new rsp = rbp + disp, so new depth = rbp_depth - disp.
+            disp = ins.imm or 0
+            if rbp is None:
+                raise Reject("fp_unknown", "lea rsp,[rbp+disp] while rbp is Top", at=at)
+            nl, nh = rbp[0] - disp, rbp[1] - disp
+            if nl < 0:
+                raise Reject("rsp_underflow", "lea rsp,[rbp+disp] raises rsp above entry", at=at)
+            if nh > MAX_PHI:
+                raise Reject("interval_overflow", "lea rsp,[rbp+disp] depth > MAX_PHI", at=at)
+            out_lo, out_hi = nl, nh
+            if not _child_instrs_next_exists(idx, len(instrs)):
+                raise Reject("decode_overrun", "lea rsp,[rbp+disp] falls off end of region", at=at)
+            edges.append(starts[idx + 1])
+
         elif cls == "MovRbpRsp":
             out_rbp = (lo, hi)
             if not _child_instrs_next_exists(idx, len(instrs)):
@@ -501,9 +516,16 @@ def _check_function(f: FuncCert, cert: StackCert, ctx: _Ctx) -> _FuncState:
 
         elif cls == "Jcc":
             target = pc + ins.length + (ins.imm or 0)
-            trap_guard = (idx > 0 and instrs[idx - 1].cls == "Guard"
-                          and instrs[idx - 1].end == pc
+            prev_guard = instrs[idx - 1] if (idx > 0 and instrs[idx - 1].cls == "Guard"
+                                             and instrs[idx - 1].end == pc) else None
+            trap_guard = (prev_guard is not None
                           and not (f.entry <= target < f.entry + f.size))
+            if trap_guard and prev_guard.reg not in (None, "rsp"):
+                # Test-first LowerStack shape: cmp reg,r15; jcc overflow; mov rsp,reg.
+                nxt = instrs[idx + 1] if idx + 1 < len(instrs) else None
+                if not (nxt is not None and nxt.pc == ins.end and nxt.cls == "NonConstRsp"
+                        and nxt.form == "mov_rsp_reg" and nxt.reg == prev_guard.reg):
+                    trap_guard = False
             if f.entry <= target < f.entry + f.size:
                 if target not in start_set:
                     raise Reject("decode_mid", f"jcc target {target:#x} is not an instruction start", at=at)
@@ -673,8 +695,9 @@ def _verify_dyn_witness(elf: ElfImage, ins: Instr, pc: int, dyn: DynEntry, at: A
     """Stage-L1 DynEntry witness check (prototype interpretation, see report)."""
     if dyn.witness == "literal":
         if ins.form == "mov_rsp_imm" and ins.imm is not None:
-            if ins.imm > dyn.max_delta:
-                raise Reject("dynamic_witness", f"immediate size {ins.imm} > max_delta {dyn.max_delta}", at=at)
+            if ins.imm < 0 or ins.imm > dyn.max_delta:
+                raise Reject("dynamic_witness",
+                             f"immediate size {ins.imm} not in [0, max_delta {dyn.max_delta}]", at=at)
             return
         raise Reject("dynamic_witness", "literal witness requires an immediate size operand (mov rsp, imm)", at=at)
     # rodata_const
@@ -682,9 +705,8 @@ def _verify_dyn_witness(elf: ElfImage, ins: Instr, pc: int, dyn: DynEntry, at: A
         eff = pc + ins.length + ins.rip_disp
         if dyn.source != eff:
             raise Reject("dynamic_witness", f"source {dyn.source:#x} != effective address {eff:#x}", at=at)
-        raw8 = elf.ro_bytes(dyn.source, 8)
-        raw4 = elf.ro_bytes(dyn.source, 4) if raw8 is None else None
-        raw = raw8 if raw8 is not None else raw4
+        width = ins.width if ins.width in (4, 8) else 8
+        raw = elf.ro_bytes(dyn.source, width)
         if raw is None:
             raise Reject("dynamic_witness", "size source not in a PF_W-clear PT_LOAD", at=at)
         word = int.from_bytes(raw, "little")
@@ -694,14 +716,15 @@ def _verify_dyn_witness(elf: ElfImage, ins: Instr, pc: int, dyn: DynEntry, at: A
     raise Reject("dynamic_witness", "rodata_const witness requires a RIP-relative load into rsp", at=at)
 
 
-def _cfg_successors(st: _FuncState, idx: int, f: FuncCert) -> List[int]:
+def _cfg_successors(st: _FuncState, idx: int, f: FuncCert, ctx: _Ctx) -> List[int]:
     """Successor instruction addresses for the window pass (intra-function edges)."""
     ins = st.instrs[idx]
     n = len(st.instrs)
     nxt = [st.instrs[idx + 1].pc] if idx + 1 < n else []
     cls = ins.cls
-    if cls in ("Push", "Pop", "SubRspImm", "AddRspImm", "LeaRsp", "MovRbpRsp", "LeaRbp",
-               "OtherRbpWrite", "CallRel", "CallInd", "Guard", "StackOp", "Neutral", "NonConstRsp"):
+    if cls in ("Push", "Pop", "SubRspImm", "AddRspImm", "LeaRsp", "LeaRspRbp", "MovRbpRsp",
+               "LeaRbp", "OtherRbpWrite", "CallRel", "CallInd", "Guard", "StackOp",
+               "Neutral", "NonConstRsp"):
         return nxt
     if cls == "Jcc":
         target = ins.pc + ins.length + (ins.imm or 0)
@@ -716,7 +739,10 @@ def _cfg_successors(st: _FuncState, idx: int, f: FuncCert) -> List[int]:
         return []
     if cls == "JmpInd":
         if ins.mem_kind == "mem_rip":
-            return []  # resolved edges are dealt with in interval pass; tail exit or intra table not needed for window
+            slot = ins.pc + ins.length + (ins.rip_disp or 0)
+            val = _ro_pointer(ctx.elf, slot)
+            if val is not None and f.entry <= val < f.entry + f.size and val in st.by_pc:
+                return [val]
         return []
     if cls == "Ret":
         return []
@@ -726,14 +752,19 @@ def _cfg_successors(st: _FuncState, idx: int, f: FuncCert) -> List[int]:
 def _check_window(f: FuncCert, st: _FuncState, ctx: _Ctx) -> int:
     """Flow-sensitive hull of rsp lowering since the last successful rsp/r15 guard.
 
+    P2 applies under both probe policies (`claim` and `explicit`): the explicit
+    policy adds P3 page-probe witnesses on top of P1+P2, it does not replace P2.
+
     s(pc) = max over paths of cumulative net lowering since last guard reset,
-    clamped at 0.  A Guard is `cmp rsp,r15` immediately followed (fall-through)
-    by a Jcc whose target leaves the function (trap); the fall-through edge resets
+    clamped at 0.  A Guard is `cmp rsp,r15` (or test-first `cmp reg,r15`)
+    immediately followed (fall-through) by a Jcc whose target leaves the
+    function (trap).  For `cmp rsp,r15` the fall-through edge resets s := 0; for
+    test-first `cmp reg,r15; jcc; mov rsp,reg` the checked `mov rsp,reg` resets
     s := 0.  Any out_s > reserve rejects window_exceeded.
     """
     instrs = st.instrs
     n = len(instrs)
-    guard_reset_at: Set[int] = set()  # pcs whose fall-through resets s to 0
+    guard_reset_at: Set[int] = set()       # pcs whose execution resets s to 0
     for idx, ins in enumerate(instrs):
         if ins.cls == "Guard" and idx + 1 < n and instrs[idx + 1].cls == "Jcc":
             jc = instrs[idx + 1]
@@ -741,7 +772,13 @@ def _check_window(f: FuncCert, st: _FuncState, ctx: _Ctx) -> int:
                 continue
             target = jc.pc + jc.length + (jc.imm or 0)
             if not (f.entry <= target < f.entry + f.size):
-                guard_reset_at.add(jc.pc)
+                if ins.reg in (None, "rsp"):
+                    guard_reset_at.add(jc.pc)
+                elif idx + 2 < n:
+                    mv = instrs[idx + 2]
+                    if (mv.pc == jc.end and mv.cls == "NonConstRsp"
+                            and mv.form == "mov_rsp_reg" and mv.reg == ins.reg):
+                        guard_reset_at.add(mv.pc)
     entry_pc = st.instrs[0].pc
     s_in: Dict[int, int] = {entry_pc: 0}
     w_max = 0
@@ -763,7 +800,7 @@ def _check_window(f: FuncCert, st: _FuncState, ctx: _Ctx) -> int:
                 delta = 8
             elif ins.cls == "SubRspImm":
                 delta = ins.imm or 0
-            elif ins.cls == "LeaRsp":
+            elif ins.cls in ("LeaRsp", "LeaRspRbp"):
                 delta = -(ins.imm or 0)   # depth change: disp<0 lowers rsp -> depth grows
             elif ins.cls in ("CallRel", "CallInd"):
                 delta = 8
@@ -787,7 +824,7 @@ def _check_window(f: FuncCert, st: _FuncState, ctx: _Ctx) -> int:
         steps += 1
         if steps > 2000000:
             raise Reject("resource_limit", "window fixpoint step budget exceeded", at=(f.mir_id, pc))
-        for succ in _cfg_successors(st, idx, f):
+        for succ in _cfg_successors(st, idx, f, ctx):
             cur = s_in.get(succ)
             if cur is None or out_s > cur:
                 s_in[succ] = out_s

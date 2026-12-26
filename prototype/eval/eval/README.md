@@ -6,7 +6,8 @@ matrix (`evaluation-plan.md`), wired to the artifacts that actually exist at M1:
 - `prototype/budget/` — P0 canonical budget prototype (P0–P3 threshold checks,
   `phi_hash`, grammar/guard rejections, 27 unit tests);
 - `prototype/cert-checker/` — `rq1-stack-cert/1` reference checker prototype
-  (79 unit tests, 32-case attack table A1–A32, 16 positive/policy fixtures P1–P16);
+  (97 unit tests, 32-case attack table A1-A32, 16 positive/policy fixtures P1-P16; 79 baseline
+  + 18 hardening cases added 2026-12-26);
 - `eval/artifacts/toy_check_753.txt` + `eval/artifacts/toy_library/*.antt` — the
   captured 753-declaration / 15-module toy `RattleStack` check output (from
   `D:\rq1-work\work-thm1wire`, 2026-12-24). **The harness never invokes antt.**
@@ -93,7 +94,7 @@ Optional runner flags: `--out <dir>` (default `out`), `--no-manifest` (skip
 | `E4-P0-*`, `E4-P1-*`, `E4-P2-*`, `E4-P3-*` (11 rows) | `python -m budget check` for P0 96/95/64, P1 112/111, P2 per-x 192/191 at x=3, P2 universal 8256/8255 over x=0..255, P3 104/103 |
 | `E4-GRAMMAR-CANON`, `E4-GUARD-REJECT` | `python -m budget canon` normal form and `E_UNGUARDED_SUB` rejection |
 | `E4-BUDGET-SUITE` | `python -m unittest discover -s tests` in `prototype/budget`: 27 tests, OK |
-| `E7-SUITE` | `python -m unittest discover -s tests` in `prototype/cert-checker`: 79 tests, OK |
+| `E7-SUITE` | `python -m unittest discover -s tests` in `prototype/cert-checker`: 97 tests, OK |
 | `E7-A1` … `E7-A32` | One row per case of the 32-case attack table (`certificate-checker-design` §2.11); each runs its `test_certcheck.py::TestAttackTable` method in-process, capturing every `check()` verdict code in order and comparing against `eval/preregistration.tsv` |
 | `E7-P1` … `E7-P16` | Positive controls / policy fixtures in `test_certcheck.py::TestPositives`; compared against `eval/preregistration_positive.tsv` |
 | `E11-CHECKER-DESIGN-32` | Derived summary: 32/32 attack rows pass, 16/16 positive rows pass, suite OK, on synthetic ET_DYN fixtures only |
