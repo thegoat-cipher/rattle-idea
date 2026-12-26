@@ -60,7 +60,7 @@ class Instr:
     reg: Optional[str] = None          # Pop register, indirect call/jmp register, Guard compared reg, mov_rsp_reg source
     form: Optional[str] = None         # NonConstRsp form tag
     writes_rbp: bool = False           # instruction also makes rbp Top (e.g. mov rbp,[rsp+d])
-    dest_reg: Optional[str] = None     # GPR destination (RIP-relative load, LeaStackAddr)
+    dest_reg: Optional[str] = None     # GPR destination (RIP-relative load, stack load, LeaStackAddr)
     store_reg: Optional[str] = None    # GPR source of a stack-memory store
 
     @property
@@ -220,7 +220,7 @@ def _mem_load_to(pc: int, m: dict, width: int, dest: str, form: str = "mov_rsp_m
             return _mk(pc, "StackOp", base=m["base"], disp=m["disp"], width=width,
                        is_read=True, writes_rbp=True, **kw)
         return _mk(pc, "StackOp", base=m["base"], disp=m["disp"], width=width,
-                   is_read=True, **kw)
+                   is_read=True, dest_reg=dest, **kw)
     if dest == "rsp":
         if m["base"] == "rip":
             return _mk(pc, "NonConstRsp", form="mov_rsp_mem_rip", rip_disp=m["disp"],
@@ -455,6 +455,12 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                     if src == "rsp":
                         return fin(instr("MovRbpRsp"))
                     return fin(instr("OtherRbpWrite"))
+                if src == "rsp":
+                    if w == 8:
+                        # mov reg,rsp is a full-width copy origin equivalent to
+                        # lea reg,[rsp+0] for matched frame-restore provenance.
+                        return fin(instr("LeaStackAddr", imm=0, base="rsp", dest_reg=dest))
+                    raise DecodeError("unsupported_operand", "32-bit copy of esp into another GPR")
                 if src in ("rsp", "rbp"):
                     raise DecodeError("unsupported_operand", "stack pointer copied into another GPR")
                 return fin(instr("Neutral"))
@@ -465,6 +471,10 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                     if src == "rsp":
                         return fin(instr("MovRbpRsp"))
                     return fin(instr("OtherRbpWrite"))
+                if src == "rsp":
+                    if w == 8:
+                        return fin(instr("LeaStackAddr", imm=0, base="rsp", dest_reg=dest))
+                    raise DecodeError("unsupported_operand", "32-bit copy of esp into another GPR")
                 if src in ("rsp", "rbp"):
                     raise DecodeError("unsupported_operand", "stack pointer copied into another GPR")
                 return fin(instr("Neutral"))
@@ -486,7 +496,8 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                                          is_read=True, writes_rbp=True))
                     return fin(instr("OtherRbpWrite"))
                 if m["base"] in ("rsp", "rbp"):
-                    return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=1, is_read=True))
+                    return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=1,
+                                     is_read=True, dest_reg=dest))
                 return fin(instr("Neutral"))
             return fin(_mem_load_to(pc, m, w, dest))
 

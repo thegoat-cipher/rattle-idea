@@ -44,8 +44,8 @@ from .canonical import (
     StackCert, FORMAT_V1, serialize_cert,
 )
 from .checker import (
-    MAX_PHI, RESERVE, _incoming_targets, _match_frame_restore, _ro_pointer,
-    _static_drop_amount, _store_access_ok,
+    MAX_PHI, RESERVE, _incoming_targets, _match_frame_restore,
+    _match_rbp_lea_origin, _ro_pointer, _static_drop_amount, _store_access_ok,
 )
 from .decode import Instr, decode_region
 from .elf import ElfImage, parse_elf
@@ -86,10 +86,12 @@ def _join_state(a, b):
     return (min(a[0], b[0]), max(a[1], b[1]), _join_rbp(a[2], b[2]))
 
 
-def _transfer_out(ins: Instr, state, restore=None):
+def _transfer_out(ins: Instr, state, restore=None, rbp_fallback=None):
     """Unchecked state transfer for dataflow iteration (clamped, no errors).
 
     State is (rsp_lo, rsp_hi, rbp_interval_or_None).  rbp None is Top.
+    rbp_fallback is the matched effective displacement for LeaRspRbp when rbp
+    is Top and an in-block lea rbp,[rsp+d]/mov rbp,rsp origin exists.
     """
     lo, hi, rbp = state
     cls = ins.cls
@@ -114,6 +116,9 @@ def _transfer_out(ins: Instr, state, restore=None):
     if cls == "LeaRspRbp":
         disp = ins.imm or 0
         if rbp is None:
+            if rbp_fallback is not None:
+                nl, nh = lo - rbp_fallback, hi - rbp_fallback
+                return (max(0, nl), min(MAX_PHI, nh), rbp)
             return (lo, hi, rbp)
         nl, nh = rbp[0] - disp, rbp[1] - disp
         return (max(0, nl), min(MAX_PHI, nh), rbp)
@@ -281,6 +286,12 @@ def _analyze_function(elf: ElfImage, fs: FuncSpec, fmap: Dict[int, FuncSpec],
             m = _match_frame_restore(instrs, idx, fs.entry, fs.size, incoming)
             if m is not None:
                 restores[ins.pc] = m
+    rbp_fallbacks: Dict[int, int] = {}
+    for idx, ins in enumerate(instrs):
+        if ins.cls == "LeaRspRbp":
+            eff = _match_rbp_lea_origin(instrs, idx, fs.entry, fs.size, incoming)
+            if eff is not None:
+                rbp_fallbacks[ins.pc] = eff
 
     # ---- phase 1: reachable fixpoint from entry (Bot elsewhere) ----
     state = {}  # pc -> (rsp_lo, rsp_hi, rbp_interval_or_None)
@@ -298,7 +309,8 @@ def _analyze_function(elf: ElfImage, fs: FuncSpec, fmap: Dict[int, FuncSpec],
         if steps > step_budget:
             raise AnalyzerFailure("resource_limit", "dataflow step budget", (mid, pc))
         idx = idx_by_pc[pc]
-        out = _transfer_out(instrs[idx], state[pc], restores.get(pc))
+        out = _transfer_out(instrs[idx], state[pc], restores.get(pc),
+                            rbp_fallbacks.get(pc))
         for s in succ[idx]:
             cur = state.get(s)
             if cur is None:
@@ -324,7 +336,8 @@ def _analyze_function(elf: ElfImage, fs: FuncSpec, fmap: Dict[int, FuncSpec],
     for _round in range(20000):
         changed = False
         for idx, pc in enumerate(starts):
-            out = _transfer_out(instrs[idx], claimed[pc], restores.get(pc))
+            out = _transfer_out(instrs[idx], claimed[pc], restores.get(pc),
+                                rbp_fallbacks.get(pc))
             for s in succ[idx]:
                 cur = claimed[s]
                 new = _join_state(cur, out)
@@ -431,10 +444,14 @@ def _analyze_function(elf: ElfImage, fs: FuncSpec, fmap: Dict[int, FuncSpec],
             continue
         if ins.cls == "LeaRspRbp":
             if rbp is None:
-                raise AnalyzerFailure("fp_unknown",
-                                      "lea rsp,[rbp+disp] while rbp is Top", at)
-            disp = ins.imm or 0
-            nl, nh = rbp[0] - disp, rbp[1] - disp
+                eff = rbp_fallbacks.get(pc)
+                if eff is None:
+                    raise AnalyzerFailure("fp_unknown",
+                                          "lea rsp,[rbp+disp] while rbp is Top", at)
+                nl, nh = lo - eff, hi - eff
+            else:
+                disp = ins.imm or 0
+                nl, nh = rbp[0] - disp, rbp[1] - disp
             if nl < 0:
                 raise AnalyzerFailure("rsp_underflow", "lea rsp,[rbp+disp] raises above entry", at)
             if nh > MAX_PHI:

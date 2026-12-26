@@ -681,7 +681,7 @@ class TestExtraRejects(Base):
         self.assertReject(check(self.elf, ser(c)), "frame_bound")
 
     def test_R_unsupported_operand(self):
-        for body in (hx("4889e0") + hx("c3"),            # mov rax,rsp
+        for body in (hx("89e0") + hx("c3"),              # mov eax,esp (32-bit truncation)
                      hx("488944c400") + hx("c3")):        # mov [rsp+rax*8],rax
             elf, cb = self._single_body_cert(body, pcs=[dict(pc=MAIN, lo=0, hi=0)])
             self.assertReject(check(elf, cb), "unsupported_operand")

@@ -100,6 +100,26 @@ test_P8_inserted_nop_reanalyzed_accepts (test_certcheck.TestPositives.test_P8_in
 A4 positive half: nop inserted at f entry, fresh certificate accepts. ... ok
 test_P9_opt_variant_reanalyzed_accepts (test_certcheck.TestPositives.test_P9_opt_variant_reanalyzed_accepts)
 A32 positive half: -O3-style main reanalyzed accepts. ... ok
+test_lea_rsp_rbp_fallback_no_origin_rejects (test_frame_restore_provenance.TestRbpOriginTargetedRules.test_lea_rsp_rbp_fallback_no_origin_rejects) ... ok
+test_lea_rsp_rbp_fallback_rbp_reset_rejects (test_frame_restore_provenance.TestRbpOriginTargetedRules.test_lea_rsp_rbp_fallback_rbp_reset_rejects) ... ok
+test_lea_rsp_rbp_fallback_with_rbp_top_accepts (test_frame_restore_provenance.TestRbpOriginTargetedRules.test_lea_rsp_rbp_fallback_with_rbp_top_accepts) ... ok
+test_mov_rsp_rbp_matches_mov_rbp_rsp_with_rbp_top (test_frame_restore_provenance.TestRbpOriginTargetedRules.test_mov_rsp_rbp_matches_mov_rbp_rsp_with_rbp_top) ... ok
+test_mov_rsp_rbp_rejects_intervening_rsp_write (test_frame_restore_provenance.TestRbpOriginTargetedRules.test_mov_rsp_rbp_rejects_intervening_rsp_write) ... ok
+test_mov_reg_rsp_copy_origin_decodes (test_frame_restore_provenance.TestRestoreProvenanceDecoder.test_mov_reg_rsp_copy_origin_decodes) ... ok
+test_stack_load_records_dest_reg (test_frame_restore_provenance.TestRestoreProvenanceDecoder.test_stack_load_records_dest_reg) ... ok
+test_incoming_branch_into_provenance_rejects (test_frame_restore_provenance.TestSpilledStackPointerRestore.test_incoming_branch_into_provenance_rejects) ... ok
+test_intervening_rsp_write_rejects (test_frame_restore_provenance.TestSpilledStackPointerRestore.test_intervening_rsp_write_rejects) ... ok
+test_rbp_slot_invalidated_by_rbp_write_rejects (test_frame_restore_provenance.TestSpilledStackPointerRestore.test_rbp_slot_invalidated_by_rbp_write_rejects) ... ok
+test_slot_disp_mismatch_rejects (test_frame_restore_provenance.TestSpilledStackPointerRestore.test_slot_disp_mismatch_rejects) ... ok
+test_slot_overwrite_rejects (test_frame_restore_provenance.TestSpilledStackPointerRestore.test_slot_overwrite_rejects) ... ok
+test_spilled_lea_origin_with_rsp_drift_accepts (test_frame_restore_provenance.TestSpilledStackPointerRestore.test_spilled_lea_origin_with_rsp_drift_accepts) ... ok
+test_spilled_restore_tampered_depth_rejected (test_frame_restore_provenance.TestSpilledStackPointerRestore.test_spilled_restore_tampered_depth_rejected) ... ok
+test_spilled_rsp_before_sub_accepts (test_frame_restore_provenance.TestSpilledStackPointerRestore.test_spilled_rsp_before_sub_accepts) ... ok
+test_spilled_rsp_with_rbp_slot_accepts (test_frame_restore_provenance.TestSpilledStackPointerRestore.test_spilled_rsp_with_rbp_slot_accepts) ... ok
+test_store_to_slot_after_load_rejects (test_frame_restore_provenance.TestSpilledStackPointerRestore.test_store_to_slot_after_load_rejects) ... ok
+test_store_without_stack_pointer_origin_rejects (test_frame_restore_provenance.TestSpilledStackPointerRestore.test_store_without_stack_pointer_origin_rejects) ... ok
+test_wrong_store_register_rejects (test_frame_restore_provenance.TestSpilledStackPointerRestore.test_wrong_store_register_rejects) ... ok
+test_wrong_store_width_rejects (test_frame_restore_provenance.TestSpilledStackPointerRestore.test_wrong_store_width_rejects) ... ok
 test_backend_forms_classification (test_hardening.TestDecoderHardening.test_backend_forms_classification) ... ok
 test_decode_region_new_stream (test_hardening.TestDecoderHardening.test_decode_region_new_stream) ... ok
 test_frozen_rejections_preserved (test_hardening.TestDecoderHardening.test_frozen_rejections_preserved) ... ok
@@ -136,6 +156,6 @@ test_stack_store_records_source_register (test_rattle_frame.TestRattleDecoder.te
 test_ud2_and_syscall_runtime_only_rejected (test_rattle_frame.TestRattleDecoder.test_ud2_and_syscall_runtime_only_rejected) ... ok
 
 ----------------------------------------------------------------------
-Ran 125 tests in 0.342s
+Ran 145 tests in 0.359s
 
 OK

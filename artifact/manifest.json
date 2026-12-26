@@ -26,7 +26,7 @@
     "certcheck_prototype": {
       "path": "prototype/cert-checker",
       "version": "0.1.0",
-      "tests_expected": 125
+      "tests_expected": 145
     },
     "eval_harness": {
       "path": "prototype/eval/eval",
@@ -80,8 +80,8 @@
     {
       "id": "cert-checker-prototype-tests",
       "status": "pass",
-      "expected": "125/125 OK",
-      "actual": "125/125 tests, exit 0",
+      "expected": "145/145 OK",
+      "actual": "145/145 tests, exit 0",
       "detail": "python -m unittest discover -s tests (cwd prototype/cert-checker)"
     },
     {
@@ -684,7 +684,7 @@
         "id": "E7-SUITE",
         "experiment": "E7'/E11'",
         "status": "pass",
-        "actual": "Ran 125 tests, OK (exit 0)"
+        "actual": "Ran 145 tests, OK (exit 0)"
       },
       {
         "id": "E7-A1",
@@ -1083,8 +1083,8 @@
         "actual": "2 generations byte-identical; manifest parses; residual_channels 8/8; stack_overflow=OPEN_PENDING_HAS_RES"
       }
     ],
-    "results_sha256": "febaa63b133f37ca1f568fd1188230c163978ddf38c17d4095133900785f3f0f",
-    "manifest_sha256": "ac09c46cea1294e7b660a78c53f903c6a760f1cd4d307d70f3f970461cd1158a",
+    "results_sha256": "e2057567c5880874c4267aebbb61788aeb5613589b97e2604018e97851d49ba4",
+    "manifest_sha256": "1fb8c356a2f616d398f396138a17d25238bfc3af8d18c4b33c48ee26bbcddc47",
     "matches_repo_sample_results": true,
     "verify_line": "manifest OK: 125 rows (69 pass, 0 fail, 56 blocked); residual_channels=8; stack_overflow=OPEN_PENDING_HAS_RES"
   },
@@ -1202,27 +1202,27 @@
     },
     "prototype/eval/eval/run_eval.py": {
       "category": "eval_harness",
-      "sha256": "b9de29f00697c786a856de96930aa8dab294cd9c341bfb787fc51a4f23dcd619",
+      "sha256": "57d3bf503d933665a0ed84daf98f04cb0ccc3f70dea3d7d5b808e1a287b32e98",
       "bytes": 47235
     },
     "prototype/eval/out/manifest.json": {
       "category": "eval_sample_outputs",
-      "sha256": "ac09c46cea1294e7b660a78c53f903c6a760f1cd4d307d70f3f970461cd1158a",
+      "sha256": "1fb8c356a2f616d398f396138a17d25238bfc3af8d18c4b33c48ee26bbcddc47",
       "bytes": 122353
     },
     "prototype/eval/out/manifest.yaml": {
       "category": "eval_sample_outputs",
-      "sha256": "0ba4a6933292948ecc4f88ad2e491ae08f3b5c2639939daa75a5f04a219adb41",
+      "sha256": "4a9fe2a79e2646ea8a6698f08e0331a20a6cceb7b003048d38dca2b4b8947898",
       "bytes": 113075
     },
     "prototype/eval/out/results.json": {
       "category": "eval_sample_outputs",
-      "sha256": "febaa63b133f37ca1f568fd1188230c163978ddf38c17d4095133900785f3f0f",
+      "sha256": "e2057567c5880874c4267aebbb61788aeb5613589b97e2604018e97851d49ba4",
       "bytes": 107349
     },
     "prototype/eval/out/run_eval.log": {
       "category": "eval_sample_outputs",
-      "sha256": "88f434e93017bc2ba8b8d45ef68c46f86ac7f9dc8895cb7923a7b418c1923447",
+      "sha256": "bbf172c6e23bdca4dd259109820906763f4a0b822a522eb2897905ac07191c14",
       "bytes": 62868
     },
     "prototype/budget/README.md": {
@@ -1282,8 +1282,8 @@
     },
     "prototype/cert-checker/README.md": {
       "category": "prototypes",
-      "sha256": "86068fc1bbbc0dc2d4da095301dc811118432621a0f631329e69c178e84cd83b",
-      "bytes": 15449
+      "sha256": "8c3e590e5542df6b7614f81aa1c34ce9f4edad1654b207b68c26a878ca20d068",
+      "bytes": 18022
     },
     "prototype/cert-checker/certcheck/__init__.py": {
       "category": "prototypes",
@@ -1297,8 +1297,8 @@
     },
     "prototype/cert-checker/certcheck/analyzer.py": {
       "category": "prototypes",
-      "sha256": "3fd12243d89d20727cf2e5d07d3a7bbe4f7e33e8b082ddd7bddffa4086025f12",
-      "bytes": 25111
+      "sha256": "8d4f996e73d54333bba5ec0108567f1057a28a5773ea3a02a14ce338e966004d",
+      "bytes": 25994
     },
     "prototype/cert-checker/certcheck/canonical.py": {
       "category": "prototypes",
@@ -1307,13 +1307,13 @@
     },
     "prototype/cert-checker/certcheck/checker.py": {
       "category": "prototypes",
-      "sha256": "c116cd8dba88375cd79ee93a70a42fade05ff3aee34b1bdba2a54f519cc9f5e0",
-      "bytes": 50414
+      "sha256": "f731f547c4797608254f1ea7b35309938624e90384eafbf47e89d952f1809367",
+      "bytes": 60394
     },
     "prototype/cert-checker/certcheck/decode.py": {
       "category": "prototypes",
-      "sha256": "fa194da49b2d7892216b00aa329cade4fb9f37312d01263712b4480d0ec399f4",
-      "bytes": 67128
+      "sha256": "ebd3e2d50617cf3767c02a4fd2babf5bad9a0546f238323f530e1ec7820e2444",
+      "bytes": 67879
     },
     "prototype/cert-checker/certcheck/elf.py": {
       "category": "prototypes",
@@ -1337,8 +1337,8 @@
     },
     "prototype/cert-checker/tests/last_run.txt": {
       "category": "prototypes",
-      "sha256": "4c376a1e778332e160f7e761b618f39072ba86882bead1eebee753c092825029",
-      "bytes": 15400
+      "sha256": "ed71b70c1c93145f1b0032dd779c8b62b4f171928ffd850808da0a25327ec33d",
+      "bytes": 18410
     },
     "prototype/cert-checker/tests/realfixtures.py": {
       "category": "prototypes",
@@ -1352,13 +1352,18 @@
     },
     "prototype/cert-checker/tests/test_certcheck.py": {
       "category": "prototypes",
-      "sha256": "10fc45003cc7ac73ce9508037d3d81a7d204eb281b708cc63f84b346fa1e1983",
-      "bytes": 44458
+      "sha256": "b7f8013c143d38e963203f95a13c8db2feec0ca150d3228a8d949187a2e5e8d0",
+      "bytes": 44478
+    },
+    "prototype/cert-checker/tests/test_frame_restore_provenance.py": {
+      "category": "prototypes",
+      "sha256": "6d101cc9150d6b5a71e2f6b12bc95ceec8e8c7a6aa4a4751c44287b30ee82d43",
+      "bytes": 15018
     },
     "prototype/cert-checker/tests/test_hardening.py": {
       "category": "prototypes",
-      "sha256": "ba7fa8377bb922fc1d84c76b26b55139b88c8eedd090ba1eb6ead1325912e405",
-      "bytes": 28011
+      "sha256": "2beb449cd880c97192eb922bfccf0893e6212b21637f0b2e81b6448347f46f3f",
+      "bytes": 28040
     },
     "prototype/cert-checker/tests/test_rattle_frame.py": {
       "category": "prototypes",
@@ -1479,6 +1484,11 @@
       "category": "reports",
       "sha256": "fd63f9b1d2b213c6bb133271abe76a150e094b21ae3fe005069ce684b242a2f2",
       "bytes": 10541
+    },
+    "research/checker-restoreprov-2026-12-26.md": {
+      "category": "reports",
+      "sha256": "efedea92d1b1b2c4d8bec1b563cb3e7155041feee93e01fbc5af7a281bbf05bb",
+      "bytes": 10959
     },
     "research/concrete-t1-2026-12-24.md": {
       "category": "reports",
@@ -2000,7 +2010,7 @@
     {
       "id": "cert-checker-prototype-tests",
       "status": "pass",
-      "note": "125/125 unittest OK (reference model, synthesized fixtures)"
+      "note": "145/145 unittest OK (reference model, synthesized fixtures)"
     },
     {
       "id": "manifest-generator",
@@ -2015,7 +2025,7 @@
     {
       "id": "file-hashes",
       "status": "pass",
-      "note": "175 files hashed into manifest.json and checksums.sha256"
+      "note": "177 files hashed into manifest.json and checksums.sha256"
     }
   ],
   "assumed": [
@@ -2061,7 +2071,7 @@
     },
     {
       "id": "cert-checker",
-      "note": "rq1-stack-cert/1 Python reference model only (synthesized ET_DYN fixtures, 125 tests); not the proved x86 checker; hardened 2026-12-26 with Rattle frame shape (LeaStackAddr lea GPR,[rsp/rbp+disp], non-VEX movaps/movapd, above-entry callee-saved frame-save rule protecting return slot [0,8), matched mov rsp,reg restore typing without DynEntry, analyzer rbp intervals), analyzer intra-function jump-table CFG edges for resolved jmp [rip+slot] read-only slots, and explicit probe witnesses for matched restores with drops >= 4096; ud2/syscall remain explicit runtime-only rejections; saved-pointer loads, lea rsp,[rbp+disp] with rbp Top, LeaStackAddr later GPR accesses, crude widening and a proved x86 checker remain open."
+      "note": "rq1-stack-cert/1 Python reference model only (synthesized ET_DYN fixtures, 145 tests); not the proved x86 checker; hardened 2026-12-26 with Rattle frame shape (LeaStackAddr lea GPR,[rsp/rbp+disp], non-VEX movaps/movapd, above-entry callee-saved frame-save rule protecting return slot [0,8), matched mov rsp,reg restore typing without DynEntry, analyzer rbp intervals), analyzer intra-function jump-table CFG edges for resolved jmp [rip+slot] read-only slots, explicit probe witnesses for matched restores with drops >= 4096, 64-bit mov reg,rsp copy origins, spilled stack-pointer restore provenance (mov [slot],reg -> mov reg,[same slot] -> mov rsp,reg with exact static rsp drift and strict rejects), and targeted rbp fallbacks (mov rsp,rbp from mov rbp,rsp; lea rsp,[rbp+disp] from in-block lea rbp/mov rbp,rsp when rbp Top, checker+analyzer); ud2/syscall remain explicit runtime-only rejections; cross-base/drifted slots, ALU-derived pointer copies, LeaStackAddr later GPR accesses, crude widening and a proved x86 checker remain open."
     },
     {
       "id": "runtime handshake",
@@ -2073,7 +2083,7 @@
     },
     {
       "id": "status docs",
-      "note": "status docs reconciled to the 1833/38 state (38 modules, 1833 declarations; ResKModel/ResKReplay/ResKLeaf/L2SimBridge/L2SimValidR/L2SimValidRLeaf; checker 125 tests; eval 125 rows with results sha febaa63b.../manifest sha ac09c46c...; artifact M1-toy-partial-1833, 175 checksum entries) in research/docs-1833-2026-12-26.md and the 2026-12-26 docs pass (README.md, STACK-BOUNDED.md, m1-status.md, m1/README.md, paper-outline.md, evaluation-plan.md, research/README.md, artifact/README.md)."
+      "note": "status docs reconciled to the 1833/38 state and checker 125 at 9b2bfae; this pass advances cert-checker to 145 tests (saved stack-pointer restore provenance + targeted rbp fallbacks), eval refresh (results sha e2057567.../manifest sha 1fb8c356..., E7-SUITE 145), adds research/checker-restoreprov-2026-12-26.md; docs reconcile to checker 145 follows in the next pass."
     }
   ],
   "residual_channels": [
@@ -2280,7 +2290,7 @@
       "tls_sites": null,
       "dynamic_stack_sites": null,
       "probe_obligation": "in_span_plus_precheck_window (design; checker prototype Stage-C)",
-      "status": "toy Valid relation + valid_sound; Python rq1-stack-cert/1 reference checker passes 125/125 tests (hardened 2026-12-26); no proved executable checker"
+      "status": "toy Valid relation + valid_sound; Python rq1-stack-cert/1 reference checker passes 145/145 tests (hardened 2026-12-26); no proved executable checker"
     },
     "proof": {
       "stack_judgment": "toy_partial",
@@ -2363,7 +2373,7 @@
       },
       {
         "id": "cert-checker",
-        "note": "rq1-stack-cert/1 Python reference model only (synthesized ET_DYN fixtures, 125 tests); not the proved x86 checker; hardened 2026-12-26 with Rattle frame shape (LeaStackAddr lea GPR,[rsp/rbp+disp], non-VEX movaps/movapd, above-entry callee-saved frame-save rule protecting return slot [0,8), matched mov rsp,reg restore typing without DynEntry, analyzer rbp intervals), analyzer intra-function jump-table CFG edges for resolved jmp [rip+slot] read-only slots, and explicit probe witnesses for matched restores with drops >= 4096; ud2/syscall remain explicit runtime-only rejections; saved-pointer loads, lea rsp,[rbp+disp] with rbp Top, LeaStackAddr later GPR accesses, crude widening and a proved x86 checker remain open."
+        "note": "rq1-stack-cert/1 Python reference model only (synthesized ET_DYN fixtures, 145 tests); not the proved x86 checker; hardened 2026-12-26 with Rattle frame shape (LeaStackAddr lea GPR,[rsp/rbp+disp], non-VEX movaps/movapd, above-entry callee-saved frame-save rule protecting return slot [0,8), matched mov rsp,reg restore typing without DynEntry, analyzer rbp intervals), analyzer intra-function jump-table CFG edges for resolved jmp [rip+slot] read-only slots, explicit probe witnesses for matched restores with drops >= 4096, 64-bit mov reg,rsp copy origins, spilled stack-pointer restore provenance (mov [slot],reg -> mov reg,[same slot] -> mov rsp,reg with exact static rsp drift and strict rejects), and targeted rbp fallbacks (mov rsp,rbp from mov rbp,rsp; lea rsp,[rbp+disp] from in-block lea rbp/mov rbp,rsp when rbp Top, checker+analyzer); ud2/syscall remain explicit runtime-only rejections; cross-base/drifted slots, ALU-derived pointer copies, LeaStackAddr later GPR accesses, crude widening and a proved x86 checker remain open."
       },
       {
         "id": "runtime handshake",
@@ -2375,7 +2385,7 @@
       },
       {
         "id": "status docs",
-        "note": "status docs reconciled to the 1833/38 state (38 modules, 1833 declarations; ResKModel/ResKReplay/ResKLeaf/L2SimBridge/L2SimValidR/L2SimValidRLeaf; checker 125 tests; eval 125 rows with results sha febaa63b.../manifest sha ac09c46c...; artifact M1-toy-partial-1833, 175 checksum entries) in research/docs-1833-2026-12-26.md and the 2026-12-26 docs pass (README.md, STACK-BOUNDED.md, m1-status.md, m1/README.md, paper-outline.md, evaluation-plan.md, research/README.md, artifact/README.md)."
+        "note": "status docs reconciled to the 1833/38 state and checker 125 at 9b2bfae; this pass advances cert-checker to 145 tests (saved stack-pointer restore provenance + targeted rbp fallbacks), eval refresh (results sha e2057567.../manifest sha 1fb8c356..., E7-SUITE 145), adds research/checker-restoreprov-2026-12-26.md; docs reconcile to checker 145 follows in the next pass."
       }
     ],
     "residual_channels": [
