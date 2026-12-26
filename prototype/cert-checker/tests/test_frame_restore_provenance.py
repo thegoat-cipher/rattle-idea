@@ -94,7 +94,7 @@ class TestRestoreProvenanceDecoder(Base):
             self.assertEqual(ins.base, "rsp", h)
             self.assertEqual(ins.imm, 0, h)
             self.assertEqual(ins.dest_reg, reg, h)
-        for h in ("89e0", "4889e8"):
+        for h in ("89e0", "89e8"):
             with self.assertRaises(DecodeError, msg=h) as cm:
                 decode_one(bytes.fromhex(h), 0, 0x1000)
             self.assertEqual(cm.exception.code, "unsupported_operand", h)

@@ -168,7 +168,7 @@ class TestDecoderHardening(Base):
 
     def test_stack_pointer_escapes_rejected(self):
         for h in (
-            "4889e8",          # mov rax,rbp (rbp copy still unsupported)
+            "89e8",            # mov eax,ebp (32-bit ebp copy still unsupported)
             "66480f6ec4",      # movq xmm0,rsp
             "480f45c4",        # cmovne rax,rsp
             "486bc405",        # imul rax,rsp,5

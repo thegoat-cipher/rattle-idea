@@ -12,10 +12,14 @@ analyzer*, not a production one:
   fails at a call/ret exactness check and no certificate is emitted;
 * rbp intervals are tracked through mov rbp,rsp; lea rbp,[rsp+disp]; loads
   into rbp and other rbp writes reset rbp to Top exactly as the checker does;
-* matched mov rsp,reg frame restores (lea reg,[rsp/rbp+disp] on the same
-  straight-line segment, shared checker matcher) are typed like LeaRsp /
-  LeaRspRbp without a DynEntry; unmatched NonConstRsp sites fail with
+* matched mov rsp,reg frame restores (lea reg,[rsp/rbp+disp] / mov copies,
+  exact 64-bit self adjustments and reg-reg mov copies, spilled-slot
+  origins; shared checker matcher) are typed like LeaRsp / LeaRspRbp
+  without a DynEntry; unmatched NonConstRsp sites fail with
   ``unsupported_dynamic``;
+* lea-derived stack accesses share the checker resolver, including exact
+  64-bit add/sub/lea/inc/dec self adjustments and 64-bit reg-reg mov copies
+  on provenance registers;
 * indirect targets: RIP-relative read-only pointer slots are read at link time;
   register-indirect sites use a linear last-write heuristic over
   ``mov reg, [rip+disp]`` loads plus optional explicit hints;

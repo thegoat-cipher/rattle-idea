@@ -25,9 +25,11 @@ end of the caller-supplied buffer (the certified function region).
 ``unsupported_operand``: memory operand with a stack base (rsp/rbp) plus an
 index register, or an instruction that copies rsp/rbp into another GPR/XMM via
 mov/lea/alu/cmov/imul (a derived stack pointer the interval domain cannot
-track).  Non-stack GPR memory accesses carry base_reg/disp/width/read/write
-metadata and GPR-writing instructions carry dest_reg/extra_writes for
-lea-derived stack-access provenance.
+track; 64-bit mov GPR,rsp and mov GPR,rbp are the accepted LeaStackAddr copy
+origins).  Non-stack GPR memory accesses carry base_reg/disp/width/read/write
+metadata and GPR-writing instructions carry dest_reg/extra_writes (plus
+src_reg for 64-bit reg-reg mov copies and arith_op/arith_imm for exact 64-bit
+register self adjustments) for lea-derived stack-access provenance.
 """
 
 from __future__ import annotations
@@ -66,6 +68,9 @@ class Instr:
     store_reg: Optional[str] = None    # GPR source of a stack-memory store
     base_reg: Optional[str] = None     # non-stack GPR address base for stack-address provenance
     extra_writes: Tuple[str, ...] = () # additional GPRs written (xchg/cmpxchg/xadd/mul/div/mulx)
+    src_reg: Optional[str] = None      # pure 64-bit reg-reg mov source (provenance copy)
+    arith_op: Optional[str] = None     # exact 64-bit self adjust: add/sub/inc/dec/lea
+    arith_imm: int = 0                 # signed adjustment applied to dest_reg
 
     @property
     def end(self) -> int:
@@ -368,6 +373,16 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
 
     # ---- one-byte opcodes ------------------------------------------------
 
+    if op in (0x05, 0x2D):
+        # add/sub rax/ eax, imm32.  64-bit (REX.W) is an exact additive
+        # self adjustment on rax; 32-bit zero-extends and only invalidates.
+        imm = c.s32()
+        if rex.W:
+            return fin(instr("Neutral", dest_reg="rax",
+                             arith_op=("add" if op == 0x05 else "sub"),
+                             arith_imm=(imm if op == 0x05 else -imm)))
+        return fin(instr("Neutral", dest_reg="rax"))
+
     if op == 0x90:
         return fin(instr("Neutral"))
 
@@ -503,9 +518,12 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                         # lea reg,[rsp+0] for matched frame-restore provenance.
                         return fin(instr("LeaStackAddr", imm=0, base="rsp", dest_reg=dest))
                     raise DecodeError("unsupported_operand", "32-bit copy of esp into another GPR")
-                if src in ("rsp", "rbp"):
-                    raise DecodeError("unsupported_operand", "stack pointer copied into another GPR")
-                return fin(instr("Neutral", dest_reg=dest))
+                if src == "rbp":
+                    if w == 8:
+                        return fin(instr("LeaStackAddr", imm=0, base="rbp", dest_reg=dest))
+                    raise DecodeError("unsupported_operand", "32-bit copy of ebp into another GPR")
+                return fin(instr("Neutral", dest_reg=dest,
+                                 src_reg=(src if w == 8 else None)))
             else:
                 if dest == "rsp":
                     return fin(instr("NonConstRsp", form="mov_rsp_reg", reg=src))
@@ -517,9 +535,12 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                     if w == 8:
                         return fin(instr("LeaStackAddr", imm=0, base="rsp", dest_reg=dest))
                     raise DecodeError("unsupported_operand", "32-bit copy of esp into another GPR")
-                if src in ("rsp", "rbp"):
-                    raise DecodeError("unsupported_operand", "stack pointer copied into another GPR")
-                return fin(instr("Neutral", dest_reg=dest))
+                if src == "rbp":
+                    if w == 8:
+                        return fin(instr("LeaStackAddr", imm=0, base="rbp", dest_reg=dest))
+                    raise DecodeError("unsupported_operand", "32-bit copy of ebp into another GPR")
+                return fin(instr("Neutral", dest_reg=dest,
+                                 src_reg=(src if w == 8 else None)))
         # memory form
         if mov_rm_dest:
             # store reg -> [mem]
@@ -627,6 +648,9 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
             return fin(instr("NonConstRsp", form="lea_rsp_base"))
         if dest == "rbp":
             return fin(instr("OtherRbpWrite"))
+        if rex.W and m.get("base_reg") == dest:
+            # 64-bit lea reg,[reg+k]: exact additive self adjustment (flags untouched).
+            return fin(instr("Neutral", dest_reg=dest, arith_op="lea", arith_imm=disp))
         return fin(instr("Neutral", dest_reg=dest))
 
     # ---- imul r, r/m, imm (one-byte 69 / 6B) ----------------------------
@@ -711,7 +735,13 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                 if is_cmp:
                     return fin(instr("Neutral"))
                 return fin(instr("OtherRbpWrite"))
-            return fin(instr("Neutral", dest_reg=None if is_cmp else dest))
+            if is_cmp:
+                return fin(instr("Neutral"))
+            if w == 8 and ext in (0, 5):
+                return fin(instr("Neutral", dest_reg=dest,
+                                 arith_op=("add" if ext == 0 else "sub"),
+                                 arith_imm=(imm if ext == 0 else -imm)))
+            return fin(instr("Neutral", dest_reg=dest))
         # memory destination
         if m["base"] in ("rsp", "rbp"):
             if is_cmp:
@@ -915,6 +945,10 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                     return fin(instr("NonConstRsp", form="alu_rsp_reg"))
                 if dest == "rbp":
                     return fin(instr("OtherRbpWrite"))
+                if w == 8:
+                    return fin(instr("Neutral", dest_reg=dest,
+                                     arith_op=("inc" if ext == 0 else "dec"),
+                                     arith_imm=(1 if ext == 0 else -1)))
                 return fin(instr("Neutral", dest_reg=dest))
             if m["base"] in ("rsp", "rbp"):
                 return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=w,

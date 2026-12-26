@@ -161,6 +161,33 @@ test_lea_rsp_reg_overwrite_ends_provenance (test_lea_access_and_crossbase.TestLe
 test_lea_rsp_store_accepts_with_computed_depth (test_lea_access_and_crossbase.TestLeaDerivedStackAccess.test_lea_rsp_store_accepts_with_computed_depth) ... ok
 test_lea_rsp_tampered_depth_claim_rejects (test_lea_access_and_crossbase.TestLeaDerivedStackAccess.test_lea_rsp_tampered_depth_claim_rejects) ... ok
 test_memory_through_non_lea_gpr_is_not_stack (test_lea_access_and_crossbase.TestLeaDerivedStackAccess.test_memory_through_non_lea_gpr_is_not_stack) ... ok
+test_exact_64bit_adjustments_decode_metadata (test_pointer_arith.TestPointerArithDecoder.test_exact_64bit_adjustments_decode_metadata) ... ok
+test_mov_copy_metadata_64bit_only (test_pointer_arith.TestPointerArithDecoder.test_mov_copy_metadata_64bit_only) ... ok
+test_mov_ebp_32bit_and_16bit_still_unsupported (test_pointer_arith.TestPointerArithDecoder.test_mov_ebp_32bit_and_16bit_still_unsupported) ... ok
+test_mov_rbp_copy_origin_decodes_64bit (test_pointer_arith.TestPointerArithDecoder.test_mov_rbp_copy_origin_decodes_64bit) ... ok
+test_non_exact_alu_has_no_adjustment_metadata (test_pointer_arith.TestPointerArithDecoder.test_non_exact_alu_has_no_adjustment_metadata) ... ok
+test_add_imm_above_entry_rejected (test_pointer_arith.TestPointerArithmeticAccess.test_add_imm_above_entry_rejected) ... ok
+test_fallthrough_branch_preserves_adjusted_provenance (test_pointer_arith.TestPointerArithmeticAccess.test_fallthrough_branch_preserves_adjusted_provenance) ... ok
+test_flags_comparison_does_not_end_provenance (test_pointer_arith.TestPointerArithmeticAccess.test_flags_comparison_does_not_end_provenance) ... ok
+test_inc_dec_adjustments_boundary (test_pointer_arith.TestPointerArithmeticAccess.test_inc_dec_adjustments_boundary) ... ok
+test_incoming_branch_clears_adjusted_provenance (test_pointer_arith.TestPointerArithmeticAccess.test_incoming_branch_clears_adjusted_provenance) ... ok
+test_lea_self_adjustment_applied (test_pointer_arith.TestPointerArithmeticAccess.test_lea_self_adjustment_applied) ... ok
+test_mov_copy_overwrite_and_self_move (test_pointer_arith.TestPointerArithmeticAccess.test_mov_copy_overwrite_and_self_move) ... ok
+test_mov_copy_propagates_provenance_and_chain (test_pointer_arith.TestPointerArithmeticAccess.test_mov_copy_propagates_provenance_and_chain) ... ok
+test_sub_imm_adjusts_access_and_accepts (test_pointer_arith.TestPointerArithmeticAccess.test_sub_imm_adjusts_access_and_accepts) ... ok
+test_unknown_arithmetic_on_provenance_reg_ends_it (test_pointer_arith.TestPointerArithmeticAccess.test_unknown_arithmetic_on_provenance_reg_ends_it) ... ok
+test_wrong_final_depth_claim_on_adjusted_access_rejected (test_pointer_arith.TestPointerArithmeticAccess.test_wrong_final_depth_claim_on_adjusted_access_rejected) ... ok
+test_direct_restore_adjustment_underflow_rejected (test_pointer_arith.TestPointerArithmeticRestore.test_direct_restore_adjustment_underflow_rejected) ... ok
+test_direct_restore_copy_chain_accepts (test_pointer_arith.TestPointerArithmeticRestore.test_direct_restore_copy_chain_accepts) ... ok
+test_direct_restore_with_add_sub_adjustment (test_pointer_arith.TestPointerArithmeticRestore.test_direct_restore_with_add_sub_adjustment) ... ok
+test_restore_unknown_or_32bit_arithmetic_rejected (test_pointer_arith.TestPointerArithmeticRestore.test_restore_unknown_or_32bit_arithmetic_rejected) ... ok
+test_spilled_restore_origin_copy_and_adjustment_accepts (test_pointer_arith.TestPointerArithmeticRestore.test_spilled_restore_origin_copy_and_adjustment_accepts) ... ok
+test_mov_ebp_32bit_rejected (test_pointer_arith.TestRbpCopyProvenance.test_mov_ebp_32bit_rejected) ... ok
+test_mov_rbp_access_known_rbp_accepts (test_pointer_arith.TestRbpCopyProvenance.test_mov_rbp_access_known_rbp_accepts) ... ok
+test_mov_rbp_access_unknown_rbp_rejects (test_pointer_arith.TestRbpCopyProvenance.test_mov_rbp_access_unknown_rbp_rejects) ... ok
+test_mov_rbp_direct_restore_known_and_top (test_pointer_arith.TestRbpCopyProvenance.test_mov_rbp_direct_restore_known_and_top) ... ok
+test_mov_rbp_spilled_restore_known_and_top (test_pointer_arith.TestRbpCopyProvenance.test_mov_rbp_spilled_restore_known_and_top) ... ok
+test_rbp_write_ends_mov_rbp_provenance (test_pointer_arith.TestRbpCopyProvenance.test_rbp_write_ends_mov_rbp_provenance) ... ok
 test_above_entry_callee_saved_saves_accept (test_rattle_frame.TestAboveEntryFrameSave.test_above_entry_callee_saved_saves_accept) ... ok
 test_above_entry_non_save_or_ra_slot_rejected (test_rattle_frame.TestAboveEntryFrameSave.test_above_entry_non_save_or_ra_slot_rejected) ... ok
 test_below_return_slot_write_still_accepts (test_rattle_frame.TestAboveEntryFrameSave.test_below_return_slot_write_still_accepts) ... ok
@@ -179,6 +206,6 @@ test_stack_store_records_source_register (test_rattle_frame.TestRattleDecoder.te
 test_ud2_and_syscall_runtime_only_rejected (test_rattle_frame.TestRattleDecoder.test_ud2_and_syscall_runtime_only_rejected) ... ok
 
 ----------------------------------------------------------------------
-Ran 168 tests in 0.367s
+Ran 195 tests in 0.402s
 
 OK

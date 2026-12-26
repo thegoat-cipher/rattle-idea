@@ -184,6 +184,30 @@ def _written_gprs(ins: Instr) -> Tuple[str, ...]:
     return tuple(out)
 
 
+def _provenance_adjustment(ins: Instr) -> Optional[Tuple[str, int]]:
+    """(reg, signed delta) for an exact 64-bit self adjustment preserving provenance.
+
+    Only pure register forms decoded as Neutral with arith metadata qualify:
+    add/sub reg,imm32/imm8, lea reg,[reg+k], inc/dec reg (64-bit only).
+    """
+    if (ins.cls == "Neutral" and ins.arith_op in ("add", "sub", "inc", "dec", "lea")
+            and ins.dest_reg and ins.dest_reg not in ("rsp", "rbp")
+            and not ins.extra_writes and not ins.is_read and not ins.is_write
+            and ins.base_reg is None):
+        return ins.dest_reg, ins.arith_imm
+    return None
+
+
+def _provenance_copy(ins: Instr) -> Optional[Tuple[str, str]]:
+    """(dest, src) for a pure 64-bit reg-reg mov copying provenance."""
+    if (ins.cls == "Neutral" and ins.src_reg and ins.dest_reg
+            and ins.dest_reg not in ("rsp", "rbp")
+            and not ins.extra_writes and not ins.is_read and not ins.is_write
+            and ins.base_reg is None and ins.arith_op is None):
+        return ins.dest_reg, ins.src_reg
+    return None
+
+
 def _rbp_gap_map(instrs: List[Instr], entry: int, size: int,
                  incoming: Set[int]) -> List[Optional[int]]:
     """Track rbp - rsp (address gap) on straight-line fall-through segments.
@@ -237,12 +261,16 @@ def _resolve_lea_accesses(instrs: List[Instr],
                           incoming: Set[int]) -> Dict[int, LeaAccess]:
     """Resolve Neutral [reg+k] accesses through active LeaStackAddr provenance.
 
-    Provenance starts at lea reg,[rsp/rbp+disp] / mov reg,rsp and survives on
-    the straight-line fall-through segment until reg is written, an rbp write
-    (for rbp-based provenance) or unknown rsp write (for rsp-based provenance),
-    an incoming branch target, a call, or a control-transfer terminator.  Exact
-    rsp depth changes are tracked; the resolved access displacement is relative
-    to rsp at the access pc (rsp-based) or rbp at the access pc (rbp-based).
+    Provenance starts at lea reg,[rsp/rbp+disp] / 64-bit mov reg,rsp / mov
+    reg,rbp and survives on the straight-line fall-through segment until reg is
+    written by anything other than an exact 64-bit self adjustment (add/sub
+    reg,imm, lea reg,[reg+k], inc/dec reg) or a 64-bit reg-reg mov copy; an
+    rbp write (for rbp-based provenance) or unknown rsp write (for rsp-based
+    provenance), an incoming branch target, a call, or a control-transfer
+    terminator.  Exact rsp depth changes are tracked; the resolved access
+    displacement is relative to rsp at the access pc (rsp-based) or rbp at the
+    access pc (rbp-based).  Flags are not provenance state: jcc/guard keep
+    fall-through provenance and only their incoming target clears it.
     """
     lea_map: Dict[int, LeaAccess] = {}
     active: Dict[str, Tuple[str, int, int]] = {}   # reg -> (kind, disp0, rsp_delta)
@@ -297,10 +325,29 @@ def _resolve_lea_accesses(instrs: List[Instr],
             drop_kind("rbp")
         if cls == "StackOp" and ins.writes_rbp:
             drop_kind("rbp")
+        handled: Set[str] = set()
+        adj = _provenance_adjustment(ins)
+        if adj is not None:
+            reg, delta = adj
+            if reg in active:
+                kind, disp0, rdelta = active[reg]
+                active[reg] = (kind, disp0 + delta, rdelta)
+            handled.add(reg)
+        cp = _provenance_copy(ins)
+        if cp is not None:
+            dest, src = cp
+            if dest != src:
+                if src in active:
+                    active[dest] = active[src]
+                else:
+                    active.pop(dest, None)
+            handled.add(dest)
         for r in _written_gprs(ins):
             if r == "rbp":
                 drop_kind("rbp")
             elif r != "rsp":
+                if r in handled:
+                    continue
                 active.pop(r, None)
         if cls == "LeaStackAddr" and ins.dest_reg and ins.dest_reg not in ("rsp", "rbp"):
             active[ins.dest_reg] = (ins.base, ins.imm or 0, 0)
@@ -328,24 +375,42 @@ def _match_slot_origin(instrs: List[Instr], store_idx: int, mov_idx: int, reg: s
                        extra_delta: int = 0) -> Optional[Tuple[str, int, int]]:
     """Find the stack-pointer origin of the value spilled to the slot at store_idx.
 
-    Scanning backward allows only straight-line instructions that preserve reg
-    (pure stack stores, guards, other-register stack-address computations, rbp
-    writes when reg is not rbp) and statically known rsp depth changes, whose
-    net depth delta from the origin to the store is folded into the effective
-    rsp-relative displacement.
+    Scanning backward allows only straight-line instructions that preserve the
+    value chain (pure stack stores, guards, other-register stack-address
+    computations, rbp writes when reg is not rbp, exact 64-bit self
+    adjustments on the tracked register, pure 64-bit reg-reg mov copies) and
+    statically known rsp depth changes, whose net depth delta from the origin
+    to the store plus the register's static adjustment delta are folded into
+    the effective displacement.
     """
     c = store_idx - 1
     delta = 0
     steps = 0
+    cur_reg = reg
+    reg_adj = 0
     while c >= 0 and steps < remaining:
         q = instrs[c]
-        if q.cls == "LeaStackAddr" and q.dest_reg == reg:
+        adj = _provenance_adjustment(q)
+        if adj is not None:
+            if adj[0] == cur_reg:
+                reg_adj += adj[1]
+            steps += 1
+            c -= 1
+            continue
+        cp = _provenance_copy(q)
+        if cp is not None:
+            if cp[0] == cur_reg:
+                cur_reg = cp[1]
+            steps += 1
+            c -= 1
+            continue
+        if q.cls == "LeaStackAddr" and q.dest_reg == cur_reg:
             if q.base == "rbp":
                 if rbp_written:
                     return None
-                out = ("rbp", q.imm or 0, q.pc)
+                out = ("rbp", (q.imm or 0) + reg_adj, q.pc)
             elif q.base == "rsp":
-                out = ("rsp", (q.imm or 0) + delta + extra_delta, q.pc)
+                out = ("rsp", (q.imm or 0) + reg_adj + delta + extra_delta, q.pc)
             else:
                 return None
             for k in range(c + 1, mov_idx + 1):
@@ -353,7 +418,7 @@ def _match_slot_origin(instrs: List[Instr], store_idx: int, mov_idx: int, reg: s
                     return None
             return out
         if q.cls == "LeaStackAddr":
-            # dest_reg != reg: must not overwrite reg; allowed interleaving
+            # dest_reg != cur_reg: must not overwrite the tracked value
             steps += 1
             c -= 1
             continue
@@ -390,7 +455,7 @@ def _match_slot_origin(instrs: List[Instr], store_idx: int, mov_idx: int, reg: s
             c -= 1
             continue
         if q.cls == "Pop":
-            if q.reg == reg:
+            if q.reg in (reg, cur_reg):
                 return None
             if q.reg == "rbp":
                 rbp_written = True
@@ -551,15 +616,20 @@ def _match_frame_restore(instrs: List[Instr], idx: int, entry: int, size: int,
 
     Returns (base, disp, origin_pc) when the register is defined on the same
     straight-line fall-through segment by:
-      * lea reg,[base+disp] / mov reg,rsp (LeaStackAddr base rsp disp 0);
+      * lea reg,[base+disp] / 64-bit mov reg,rsp / mov reg,rbp (LeaStackAddr
+        base rsp/rbp; mov copies use disp 0);
+      * such an origin followed by exact 64-bit self adjustments on the
+        tracked register (add/sub reg,imm, lea reg,[reg+k], inc/dec reg) and/or
+        pure 64-bit reg-reg mov copies, folded into disp;
       * lea rbp,[rsp+disp] or mov rbp,rsp for reg == rbp;
       * mov reg,[slot] (width 8, pure read) where the canonical slot was last
         written width 8 pure by mov [slot],reg and reg's value at that store
-        was a stack-pointer origin (mov reg,rsp / lea reg,[rsp/rbp+disp]) with
-        statically known rsp drift from origin to store and from store to the
-        reload, no rbp writes when either slot base is rbp, and no unknown
-        rsp write from store through the mov.  Slot bases rsp and rbp are
-        interchangeable when the canonical rsp-relative displacement agrees.
+        was a stack-pointer origin (LeaStackAddr forms, with the same exact
+        register adjustments/copies) with statically known rsp drift from
+        origin to store and from store to reload, no rbp writes when either
+        slot base is rbp, and no unknown rsp write from store through the mov.
+        Slot bases rsp and rbp are interchangeable when the canonical
+        rsp-relative displacement agrees.
 
     Conservative: unknown Neutral instructions and all other classes abort the
     match, lookback is bounded to 64 instructions, and any incoming
@@ -579,34 +649,53 @@ def _match_frame_restore(instrs: List[Instr], idx: int, entry: int, size: int,
     c = idx - 1
     steps = 0
     rbp_written = False
+    cur_reg = reg
+    reg_adj = 0
     while c >= 0 and steps < FRAME_RESTORE_LOOKBACK:
         q = instrs[c]
-        if q.cls == "LeaStackAddr" and q.dest_reg == reg and q.base in ("rsp", "rbp"):
+        adj = _provenance_adjustment(q)
+        if adj is not None:
+            if adj[0] == cur_reg:
+                reg_adj += adj[1]
+            steps += 1
+            c -= 1
+            continue
+        cp = _provenance_copy(q)
+        if cp is not None:
+            if cp[0] == cur_reg:
+                cur_reg = cp[1]
+            steps += 1
+            c -= 1
+            continue
+        if q.cls == "LeaStackAddr" and q.dest_reg == cur_reg and q.base in ("rsp", "rbp"):
             if q.base == "rbp" and rbp_written:
                 return None
             for k in range(c + 1, idx + 1):
                 if instrs[k].pc in incoming:
                     return None
-            return (q.base, q.imm or 0, q.pc)
-        if reg == "rbp" and q.cls == "LeaRbp":
+            return (q.base, (q.imm or 0) + reg_adj, q.pc)
+        if cur_reg == "rbp" and q.cls == "LeaRbp":
             for k in range(c + 1, idx + 1):
                 if instrs[k].pc in incoming:
                     return None
-            return ("rsp", q.imm or 0, q.pc)
-        if reg == "rbp" and q.cls == "MovRbpRsp":
+            return ("rsp", (q.imm or 0) + reg_adj, q.pc)
+        if cur_reg == "rbp" and q.cls == "MovRbpRsp":
             for k in range(c + 1, idx + 1):
                 if instrs[k].pc in incoming:
                     return None
-            return ("rsp", 0, q.pc)
+            return ("rsp", reg_adj, q.pc)
         if q.cls == "StackOp":
             if (q.is_read and not q.is_write and q.width == 8
-                    and q.dest_reg == reg and q.base in ("rsp", "rbp")):
+                    and q.dest_reg == cur_reg and q.base in ("rsp", "rbp")):
                 rem = FRAME_RESTORE_LOOKBACK - steps - 1
                 if rem <= 0:
                     return None
-                return _match_spilled_origin(
-                    instrs, idx, c, reg, entry, end, incoming, rbp_written, rem,
+                m = _match_spilled_origin(
+                    instrs, idx, c, cur_reg, entry, end, incoming, rbp_written, rem,
                     rbp_gaps)
+                if m is None:
+                    return None
+                return (m[0], m[1] + reg_adj, m[2])
             if not (q.is_write and not q.is_read):
                 return None
             steps += 1
@@ -627,14 +716,14 @@ def _match_frame_restore(instrs: List[Instr], idx: int, entry: int, size: int,
             c -= 1
             continue
         if q.cls in ("LeaRbp", "MovRbpRsp", "OtherRbpWrite"):
-            if reg == "rbp":
+            if reg == "rbp" or cur_reg == "rbp":
                 return None
             rbp_written = True
             steps += 1
             c -= 1
             continue
         if q.cls == "LeaStackAddr":
-            # dest_reg != reg here (candidate case handled above)
+            # dest_reg != cur_reg here (candidate case handled above)
             steps += 1
             c -= 1
             continue
