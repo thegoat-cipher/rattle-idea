@@ -6,8 +6,8 @@ toy AnTT library in [`m1/rattle/logic/stack/`](m1/rattle/logic/stack/) checks an
 assumes. It does **not** claim that the real RQ1 theorem, handshake, runtime preamble,
 certificate checker, `IsBuiltFrom_φ`, or E1–E10 harness exist or are proved; those are listed
 as obligations. M1 is not green — see [`m1-status.md`](m1-status.md). Refreshed 2026-12-26
-(third pass) for the 1833-declaration, 38-module check (library commit `ff924d5` on `fa9c8f9`
-on `394d91a` on `90bc832` on `e36a3c4`, docs/artifact at the 2026-12-26 passes): round 3 (`5d4a10b`, 457) merged
+(fifth pass) for the 1851-declaration, 39-module check (library commit `d29e743` on `d60dad8`,
+docs/artifact at `71713cc` on `d29e743`): round 3 (`5d4a10b`, 457) merged
 `Term`, `Witness` + `Theorem1`, the `Allow` pile with split/rejoin and the L2 additions; the
 post-round-3 modules are `L3.antt` (50, `7dc9e27`), `L2Sim.antt` (54, `98f051d`), `Replay.antt`
 (79 → 85, `0409a1e`/`503de89`) and `HasRes.antt` (89 → 90, `97877a3`/`503de89`); the late batch
@@ -170,6 +170,28 @@ checker and analyzer); it refreshes the dry-run eval outputs (125 rows = 69 pass
 `e2057567...`, manifest `1fb8c356...`; reports
 [`research/checker-restoreprov-2026-12-26.md`](research/checker-restoreprov-2026-12-26.md),
 [`research/docs-145-2026-12-26.md`](research/docs-145-2026-12-26.md)). The runtime report
+
+The 2026-12-26 fifth batch (commit `71713cc` on `d29e743` on `d60dad8`) advances the library
+to **1851 declarations in 39 modules** by adding `TableWitness.antt` (18 declarations;
+`pub mod TableWitness` in `Lib.antt`, 795 bytes / 43 lines / 38 exports): the concrete
+`for_tables` reserve thread `twTablesSt`, actual `table_exhausts` step `twStep2 : StackStep
+leafProgramT port_zero_w 64 (live twTablesSt worldEmpty) (StackState.halted (aborted
+table_overflow) [])`, concrete `twRun : RunB leafProgramT port_zero_w 64 inv0`, `twRuns`,
+`twEnds : Ends twRun (aborted table_overflow) []` and `twEndClause` for any `K` — a concrete
+non-vacuous witness that `table_exhausts` is inhabited/reachable (generic table-overflow
+inevitability/refutation not claimed; local tag lemmas because `ResK`'s
+`ending_clause_tableK`/`may_end_as_tableK` remain private; no `Keep_BR`/Theorem1 statement
+changed). It advances `prototype/cert-checker` 145 → **168 tests**
+(`tests/test_lea_access_and_crossbase.py`, 23 cases; no existing test files changed): decoder
+`base_reg`/`extra_writes` and access metadata for non-stack GPR memory forms, GPR-write
+provenance invalidation, cross-base spilled restore slots canonicalized via the tracked
+in-block rbp-rsp gap and exact static rsp drift, and `LeaStackAddr`-derived stack access
+resolution; it refreshes the dry-run eval outputs (125 rows = 69 pass / 0 fail / 56 blocked;
+`E7-SUITE` expected `Ran 168 tests, OK (exit 0)` and `n == 168`; results sha256
+`824f6fc6...`, manifest `52edc9ab...`; reports
+[`research/table-witness-2026-12-26.md`](research/table-witness-2026-12-26.md),
+[`research/checker-crossbase-lea-2026-12-26.md`](research/checker-crossbase-lea-2026-12-26.md),
+[`research/docs-1851-2026-12-26.md`](research/docs-1851-2026-12-26.md)). The runtime report
 [`research/runtime-integration-2026-12-26.md`](research/runtime-integration-2026-12-26.md)
 records the 33-file patch in `work-runtime2` (unbuilt; **do not merge yet**); the real-ELF
 report [`research/real-elf-2026-12-26.md`](research/real-elf-2026-12-26.md) records no ELF
@@ -177,7 +199,7 @@ and zero blocked rows solely on an ELF (P3.5 blocked). No trusted file edited.
 The `research/drafts/` files remain as historical isolated-check snapshots only.
 `prototype/eval/` holds a dry-run E1'–E12' harness (125 rows: 69 pass, 0 fail, 56 blocked; not
 paper results). `artifact/` holds a package skeleton (`verify.py`, `reproduce.ps1`,
-`manifest.json`, `checksums.sha256`, `verify-output.txt`, README; refreshed to 1833/38 (`M1-toy-partial-1833`, 1833 declarations / 38 modules including `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-26 pass, 178 checksum entries, `RESULT: PASS`)). Legacy `InToy` is proved uninhabitable, so
+`manifest.json`, `checksums.sha256`, `verify-output.txt`, README; refreshed to 1851/39 (`M1-toy-partial-1851`, 1851 declarations / 39 modules including `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-26 pass, 183 checksum entries, `RESULT: PASS`)). Legacy `InToy` is proved uninhabitable, so
 legacy-`InToy` theorems are vacuous; the toy match/HasRes layer and the old-only replay/
 Theorem 1 wiring are ported to `InToyR` in `PortR`/`PortR2`, while legacy `Replay`/`KeepBE`/
 `Theorem1*` still take legacy `InToy`.
@@ -193,7 +215,7 @@ reuse them; `null` means "not produced at M1".
 
 ```yaml
 manifest_version: 0                 # design-stage partial; not the §11 version-1 build output
-stage: M1-toy-partial-1833
+stage: M1-toy-partial-1851
 reconciled: "2026-12-26"
 generated: false
 rattle_commit: "3237c14"
@@ -209,11 +231,11 @@ build:
   runtime_config: null              # proposed fields only; source-level unbuilt edits noted below
   antt_check:
     command: "antt.exe check --arena-nodes 33554432 --memory-limit 8GiB --no-cache -j 1 logic\\stack\\src"
-    result: "RattleStack: 38 modules, 1833 declarations admitted, 0 rejected, 0 holes; 229 dependency modules elaborated; exit 0, peak process/job 18431.1 MB at the 18.0 GB Job Object cap; warnings unused-import only; safe wrapper 18 GiB Job Object cap default (16 GiB OOMs at this size) (history: round 0 180, round 1 220, partial round-2 239, round 2 279, round 3 457, L3 507, L2Sim 561, Replay 640, HasRes 729, Theorem1 16 + Theorem1Closed 14 + Theorem1L3 7 -> 753, ToyProgram 35 + L2SimInhabit 47 -> 835, InToyFix 60 -> 895, KeepBE 89 + Replay 6 + HasRes 1 + Theorem1Closed -2 -> 989, ConcreteT1 87 -> 1076, InToyFix 60 -> 62 + PortR 171 -> 1249, Vacuity 92 -> 1341, PortR2 124 -> 1465, LeafClose 80 -> 1545, ResourcesInst 17 -> 1562, L3Closure 49 -> 1611, P03Concrete 83 -> 1694, ResourcesInst +7 (17 -> 24) -> 1701, H1Link 33 -> 1734 (28 modules), ResourcesInst +1 (24 -> 25: P2_universal_model) -> 1735, ResK 43 -> 1778 (29 modules), H1StepMatch 8 + L2SimHalting 17 -> 1803 (31 modules), H1StepMatch 9 (+StepBMatchPossible) + H1StepSound 2 -> 1806 (32 modules), ResKModel 14 + ResKReplay 5 + ResKLeaf 1 + L2SimBridge 5 + L2SimValidR 1 + L2SimValidRLeaf 1 -> 1833 (38 modules); verified at ff924d5 on fa9c8f9 on 394d91a on 90bc832 on e36a3c4, 2026-12-26)"
+    result: "RattleStack: 39 modules, 1851 declarations admitted, 0 rejected, 0 holes; 229 dependency modules elaborated; exit 0, peak process/job 18431.2 MB at the 18.0 GB Job Object cap; warnings unused-import only; safe wrapper 18 GiB Job Object cap default (16 GiB OOMs at this size) (history: round 0 180, round 1 220, partial round-2 239, round 2 279, round 3 457, L3 507, L2Sim 561, Replay 640, HasRes 729, Theorem1 16 + Theorem1Closed 14 + Theorem1L3 7 -> 753, ToyProgram 35 + L2SimInhabit 47 -> 835, InToyFix 60 -> 895, KeepBE 89 + Replay 6 + HasRes 1 + Theorem1Closed -2 -> 989, ConcreteT1 87 -> 1076, InToyFix 60 -> 62 + PortR 171 -> 1249, Vacuity 92 -> 1341, PortR2 124 -> 1465, LeafClose 80 -> 1545, ResourcesInst 17 -> 1562, L3Closure 49 -> 1611, P03Concrete 83 -> 1694, ResourcesInst +7 (17 -> 24) -> 1701, H1Link 33 -> 1734 (28 modules), ResourcesInst +1 (24 -> 25: P2_universal_model) -> 1735, ResK 43 -> 1778 (29 modules), H1StepMatch 8 + L2SimHalting 17 -> 1803 (31 modules), H1StepMatch 9 (+StepBMatchPossible) + H1StepSound 2 -> 1806 (32 modules), ResKModel 14 + ResKReplay 5 + ResKLeaf 1 + L2SimBridge 5 + L2SimValidR 1 + L2SimValidRLeaf 1 -> 1833 (38 modules), TableWitness 18 -> 1851 (39 modules); verified at d29e743 on d60dad8, 2026-12-26)"
     exit_code: 0
-    per_module_admitted: {Allow: 6, Check: 111, ConcreteT1: 87, H1Link: 33, H1StepMatch: 9, H1StepSound: 2, HasRes: 90, InToyFix: 62, KeepBE: 89, L2Sim: 54, L2SimBridge: 5, L2SimHalting: 17, L2SimInhabit: 47, L2SimValidR: 1, L2SimValidRLeaf: 1, L3: 50, L3Closure: 49, LeafClose: 80, Lib: 0, P03Concrete: 83, PortR: 171, PortR2: 124, Replay: 85, ResJudge: 4, ResK: 43, ResKLeaf: 1, ResKModel: 14, ResKReplay: 5, ResourcesInst: 25, StackMachine: 72, Term: 70, Theorem1: 16, Theorem1Closed: 12, Theorem1L3: 7, Toy: 124, ToyProgram: 35, Vacuity: 92, Witness: 57}
+    per_module_admitted: {Allow: 6, Check: 111, ConcreteT1: 87, H1Link: 33, H1StepMatch: 9, H1StepSound: 2, HasRes: 90, InToyFix: 62, KeepBE: 89, L2Sim: 54, L2SimBridge: 5, L2SimHalting: 17, L2SimInhabit: 47, L2SimValidR: 1, L2SimValidRLeaf: 1, L3: 50, L3Closure: 49, LeafClose: 80, Lib: 0, P03Concrete: 83, PortR: 171, PortR2: 124, Replay: 85, ResJudge: 4, ResK: 43, ResKLeaf: 1, ResKModel: 14, ResKReplay: 5, ResourcesInst: 25, StackMachine: 72, TableWitness: 18, Term: 70, Theorem1: 16, Theorem1Closed: 12, Theorem1L3: 7, Toy: 124, ToyProgram: 35, Vacuity: 92, Witness: 57}
     merged_round3: "commit 5d4a10b: Term.antt (70), Witness.antt (57) + Theorem1.antt (13), Allow pile + Top/allow_split/allow_rejoin (2 -> 6), L2 additions (Check +30 -> 111, Toy +4 -> 124), split d_call.spend consumed by ResCtx/step_match_enter; dependency modules 137 -> 180"
-    post_round3_2026_12_24: "L3.antt 50 (7dc9e27 -> 507), L2Sim.antt 54 (98f051d -> 561), Replay.antt 79 (0409a1e -> 640), HasRes.antt 89 (97877a3 -> 729); late batch (ba8b7c2): Theorem1.antt 13 -> 16, Theorem1Closed.antt 14, Theorem1L3.antt 7 -> 753; 989 batch: ToyProgram.antt 35 + L2SimInhabit.antt 47 (9e0d50b -> 835), InToyFix.antt 60 (503de89 -> 895), KeepBE.antt 89 + Replay.antt 79 -> 85 (+6) + HasRes.antt 89 -> 90 (+1) + Theorem1Closed.antt 14 -> 12 (-2) -> 989; 1341 batch: ConcreteT1.antt 87 (ff8908f -> 1076), InToyFix.antt 60 -> 62 + PortR.antt 171 (a116825 -> 1249), Vacuity.antt 92 (d75d952 -> 1341); 1465 batch: PortR2.antt 124 (1f3068e -> 1465) with visibility-only pub marks in PortR/ConcreteT1/Theorem1L3/Witness and pub mod PortR2; 1545 batch: LeafClose.antt 80 (8f8487a -> 1545) with pub mod LeafClose; 1562 batch: ResourcesInst.antt 17 (30e077f -> 1562) with pub mod ResourcesInst (dependency modules 180 -> 229); 1611 batch: L3Closure.antt 49 (aaabd75 -> 1611) with pub mod L3Closure and visibility-only pub marks in ConcreteT1/LeafClose/PortR2; 1694 batch: P03Concrete.antt 83 (4c6d887 -> 1694) with pub mod P03Concrete and visibility-only pub wrap in InToyFix; 1701 batch: ResourcesInst.antt 17 -> 24 (1270a29) adding P1_model/P2_model/P3_model/rowP0_model-rowP3_model over modelR/modelT; 1734 batch: H1Link.antt 33 (76e1a9f) adding AllowHolds on modelR.Carrier, AllowPossible/allow_possible, AllowHolds_drop/rejoin/split_upd/spend_upd, AllowCredit_calls/AllowSoundSt/AllowSoundSt_zero/AllowSoundSt_calls/model_live_sound, Saved/CtxPossible (CtxPossible_nil/call/return/allow, model_ctx_nil), AllowPossible_drop(_model), LivePossible/MatchPossible; Lib.antt adds pub mod H1Link (re-exports all 27 modules; Lib is module 28); 1735 batch: ResourcesInst.antt 24 -> 25 (b3d0f13) adding P2_universal_model with Toy.P2_universal made pub (universal P2 at 8256 is added as `P2_universal_model` (`Toy.P2_universal` is now `pub`)); 2026-12-26 batch: ResK.antt 43 (90bc832 -> 1778, 29 modules) with KZeroOK/resproof_ignore_K/has_res_K/HasResR_K/has_res_HasRes_K/zRun/hasresR_leaf_K_bad_false; H1StepMatch.antt 8 + L2SimHalting.antt 17 (394d91a -> 1803, 31 modules) with StepMatchPossible/simEqR/l2simHalting/l2simHaltingNoStackFault/valid_phi_leaf_call_fits/haltingClosure; visibility-only pub marks in Check/ConcreteT1/L2SimInhabit; Lib adds pub mod ResK/H1StepMatch/H1StepSound/L2SimHalting; 2026-12-26 second batch: H1StepMatch.antt 8 -> 9 (fa9c8f9) adding StepBMatchPossible; H1StepSound.antt 2 (new) adding stepMatch_AllowSoundSt/stepBMatch_AllowSoundSt; Lib adds pub mod H1StepSound (31 exports; Lib module 32); 2026-12-26 third batch: ResKModel.antt 14 (K_unit/k_unit_KZeroOK/has_res_K_model/HasResR_unit_model/leaf_keep_unit_model/leaf_keep_tables_unit_model/has_resR_toy_model/leaf_keep_tables_R_model/pu_keep_R_model/puHasRes_model/no_P0_at_64_model/no_P1_at_111_model/no_P2_at_96_model/no_P3_at_103_model), ResKReplay.antt 5 (Keep_BE_R_old/has_res_old_BE_K/has_res_K_old_BE/replay_has_res_K_R/replay_has_res_fair_K_R), ResKLeaf.antt 1 (lcLeafReplay_unit), L2SimBridge.antt 5 (FlatCallBudget/FlatCallBudgetIndirect/brMirCallsStep/flat_run_call_fits/flat_run_indirect_call_fits), L2SimValidR.antt 1 (valid_sound_to_no_stack_fault_R), L2SimValidRLeaf.antt 1 (leaf_valid_sound_to_no_stack_fault_R); visibility-only pub marks in ResK/P03Concrete/Toy/PortR2/LeafClose; Lib adds six pub mod lines (37 exports; Lib module 38); 38 modules, 1833 declarations"
+    post_round3_2026_12_24: "L3.antt 50 (7dc9e27 -> 507), L2Sim.antt 54 (98f051d -> 561), Replay.antt 79 (0409a1e -> 640), HasRes.antt 89 (97877a3 -> 729); late batch (ba8b7c2): Theorem1.antt 13 -> 16, Theorem1Closed.antt 14, Theorem1L3.antt 7 -> 753; 989 batch: ToyProgram.antt 35 + L2SimInhabit.antt 47 (9e0d50b -> 835), InToyFix.antt 60 (503de89 -> 895), KeepBE.antt 89 + Replay.antt 79 -> 85 (+6) + HasRes.antt 89 -> 90 (+1) + Theorem1Closed.antt 14 -> 12 (-2) -> 989; 1341 batch: ConcreteT1.antt 87 (ff8908f -> 1076), InToyFix.antt 60 -> 62 + PortR.antt 171 (a116825 -> 1249), Vacuity.antt 92 (d75d952 -> 1341); 1465 batch: PortR2.antt 124 (1f3068e -> 1465) with visibility-only pub marks in PortR/ConcreteT1/Theorem1L3/Witness and pub mod PortR2; 1545 batch: LeafClose.antt 80 (8f8487a -> 1545) with pub mod LeafClose; 1562 batch: ResourcesInst.antt 17 (30e077f -> 1562) with pub mod ResourcesInst (dependency modules 180 -> 229); 1611 batch: L3Closure.antt 49 (aaabd75 -> 1611) with pub mod L3Closure and visibility-only pub marks in ConcreteT1/LeafClose/PortR2; 1694 batch: P03Concrete.antt 83 (4c6d887 -> 1694) with pub mod P03Concrete and visibility-only pub wrap in InToyFix; 1701 batch: ResourcesInst.antt 17 -> 24 (1270a29) adding P1_model/P2_model/P3_model/rowP0_model-rowP3_model over modelR/modelT; 1734 batch: H1Link.antt 33 (76e1a9f) adding AllowHolds on modelR.Carrier, AllowPossible/allow_possible, AllowHolds_drop/rejoin/split_upd/spend_upd, AllowCredit_calls/AllowSoundSt/AllowSoundSt_zero/AllowSoundSt_calls/model_live_sound, Saved/CtxPossible (CtxPossible_nil/call/return/allow, model_ctx_nil), AllowPossible_drop(_model), LivePossible/MatchPossible; Lib.antt adds pub mod H1Link (re-exports all 27 modules; Lib is module 28); 1735 batch: ResourcesInst.antt 24 -> 25 (b3d0f13) adding P2_universal_model with Toy.P2_universal made pub (universal P2 at 8256 is added as `P2_universal_model` (`Toy.P2_universal` is now `pub`)); 2026-12-26 batch: ResK.antt 43 (90bc832 -> 1778, 29 modules) with KZeroOK/resproof_ignore_K/has_res_K/HasResR_K/has_res_HasRes_K/zRun/hasresR_leaf_K_bad_false; H1StepMatch.antt 8 + L2SimHalting.antt 17 (394d91a -> 1803, 31 modules) with StepMatchPossible/simEqR/l2simHalting/l2simHaltingNoStackFault/valid_phi_leaf_call_fits/haltingClosure; visibility-only pub marks in Check/ConcreteT1/L2SimInhabit; Lib adds pub mod ResK/H1StepMatch/H1StepSound/L2SimHalting; 2026-12-26 second batch: H1StepMatch.antt 8 -> 9 (fa9c8f9) adding StepBMatchPossible; H1StepSound.antt 2 (new) adding stepMatch_AllowSoundSt/stepBMatch_AllowSoundSt; Lib adds pub mod H1StepSound (31 exports; Lib module 32); 2026-12-26 third batch: ResKModel.antt 14 (K_unit/k_unit_KZeroOK/has_res_K_model/HasResR_unit_model/leaf_keep_unit_model/leaf_keep_tables_unit_model/has_resR_toy_model/leaf_keep_tables_R_model/pu_keep_R_model/puHasRes_model/no_P0_at_64_model/no_P1_at_111_model/no_P2_at_96_model/no_P3_at_103_model), ResKReplay.antt 5 (Keep_BE_R_old/has_res_old_BE_K/has_res_K_old_BE/replay_has_res_K_R/replay_has_res_fair_K_R), ResKLeaf.antt 1 (lcLeafReplay_unit), L2SimBridge.antt 5 (FlatCallBudget/FlatCallBudgetIndirect/brMirCallsStep/flat_run_call_fits/flat_run_indirect_call_fits), L2SimValidR.antt 1 (valid_sound_to_no_stack_fault_R), L2SimValidRLeaf.antt 1 (leaf_valid_sound_to_no_stack_fault_R); visibility-only pub marks in ResK/P03Concrete/Toy/PortR2/LeafClose; Lib adds six pub mod lines (37 exports; Lib module 38); 38 modules, 1833 declarations; 2026-12-26 fourth batch: cert-checker 145 (spilled stack-pointer restore provenance, mov reg,rsp origins, rbp fallbacks), eval refresh, artifact 1833/38 checker 145; 2026-12-26 fifth batch: TableWitness.antt 18 new module (twPlacement/twStarts/twRootEnter/twCall/twTablesSt/twTablesRoot/twAbortTag/twOutcomeAbortTag/twEndClause/twStep0/twStep1/twStep2/twState/twRunStep/twRun/twFair/twRuns/twEnds), concrete table_exhausts step/run at leafProgramT; Lib adds pub mod TableWitness (38 exports; Lib module 39); cert-checker 168 (cross-base spilled restore slots via tracked rbp-rsp gap + static rsp drift, LeaStackAddr-derived stack accesses); eval refresh (E7-SUITE 168); artifact 1851/39 checker 168; 39 modules, 1851 declarations"
   pre_merge_isolated_checks:
     Term.antt: "70 declarations; isolated copy at 349 declarations (279 + 70; 7 modules)"
     Witness_plus_Theorem1: "57 + 13 declarations; isolated copy at 349 declarations (279 + 57 + 13; 8 modules)"
@@ -234,6 +256,7 @@ build:
     h1stepsound: "2 declarations in new H1StepSound.antt (fa9c8f9; file 2,582 bytes / 52 lines; pub mod H1StepSound in Lib.antt, 30 -> 31 exports, 636 -> 656 bytes / 35 -> 36 lines) -> stepMatch_AllowSoundSt/stepBMatch_AllowSoundSt thread model-level AllowSoundSt through live-to-live StepMatchPossible/StepBMatchPossible steps; library 1806 declarations in 32 modules"
     l2simhalting: "17 declarations in new L2SimHalting.antt (work-closures, baseline 1735/28; single-record route hit 18 GiB cap; split into small lemmas) -> merged with H1StepMatch in 394d91a; library 1806 declarations in 32 modules"
     reskmodel: "14 declarations in new ResKModel.antt (work-3f on 1803/31 -> 33 modules, 1819 declarations; merged in work-merge1 with ResKReplay -> 34 modules, 1825 declarations); no ResourceLimit; merged in ff924d5; library 1833 declarations in 38 modules"
+    tablewitness: "18 declarations in new TableWitness.antt (work-tabw on rattle-src; baseline 38/1833) -> 39 modules, 1851 declarations, peak process/job 18431.2 MB at the 18.0 GB cap; merged in d29e743; concrete for_tables reserve thread twTablesSt, actual table_exhausts step twStep2, concrete twRun/twRuns/twEnds at leafProgramT and twEndClause for any K"
     reskreplay: "5 declarations in new ResKReplay.antt (work-keepk on 1806/32 -> 33 modules, 1811 declarations, peak 18431.1 MB; merged in work-merge1; merged in ff924d5)"
     reskleaf: "1 declaration in new ResKLeaf.antt (work-merge1 -> 35 modules, 1826 declarations; merged in ff924d5)"
     l2sim_bridge: "5 declarations in new L2SimBridge.antt + 1 in new L2SimValidR.antt + 1 in new L2SimValidRLeaf.antt (work-l2g on 1806/32 -> 35 modules, 1813 declarations, peak 18431.0 MB; guard-derivation routes killed at 18 GiB cap and reverted; merged in ff924d5 -> 38 modules, 1833 declarations, peak 18431.1 MB)"
@@ -322,7 +345,7 @@ residual_channels:
   - kind: table_overflow
     status: OPEN
     blocks_progress: true
-    note: "StackStep.table_exhausts retained; toy trees have no for_tables; generic/with_witness/dyn still emit reserve for_tables"
+    note: "StackStep.table_exhausts retained; toy trees have no for_tables; generic/with_witness/dyn still emit reserve for_tables; TableWitness (18) gives a concrete table_exhausts step/run at leafProgramT (twStep2, twRun/twRuns/twEnds) while generic table-overflow obligations remain open"
   - kind: type_overflow
     status: OPEN
     blocks_progress: true
@@ -364,17 +387,17 @@ reproduce: null                     # no build/reproduction artifact at M1
 
 ## Checked in the toy (exact declarations)
 
-All thirty-eight `.antt` files are in [`m1/rattle/logic/stack/src/`](m1/rattle/logic/stack/src/)
-and all declarations typecheck in `RattleStack` with no axioms at **1833 declarations**
+All thirty-nine `.antt` files are in [`m1/rattle/logic/stack/src/`](m1/rattle/logic/stack/src/)
+and all declarations typecheck in `RattleStack` with no axioms at **1851 declarations**
 (`Allow` 6, `Check` 111, `ConcreteT1` 87, `H1Link` 33, `H1StepMatch` 9, `H1StepSound` 2,
 `HasRes` 90, `InToyFix` 62, `KeepBE` 89,
 `L2Sim` 54, `L2SimBridge` 5, `L2SimHalting` 17, `L2SimInhabit` 47, `L2SimValidR` 1,
 `L2SimValidRLeaf` 1, `L3` 50, `L3Closure` 49, `LeafClose` 80, `Lib` 0, `P03Concrete`
 83, `PortR` 171, `PortR2` 124, `Replay` 85, `ResJudge` 4, `ResK` 43, `ResKLeaf` 1,
-`ResKModel` 14, `ResKReplay` 5, `ResourcesInst` 25, `StackMachine` 72,
+`ResKModel` 14, `ResKReplay` 5, `ResourcesInst` 25, `StackMachine` 72, `TableWitness` 18,
 `Term` 70, `Theorem1` 16, `Theorem1Closed` 12, `Theorem1L3` 7, `Toy` 124, `ToyProgram` 35,
-`Vacuity` 92, `Witness` 57; sum 1833; 38 modules; 229 dependency modules; verified at `ff924d5`
-on `fa9c8f9` on `394d91a` on `90bc832` on `e36a3c4`, 2026-12-26; safe wrapper 18 GiB Job Object
+`Vacuity` 92, `Witness` 57; sum 1851; 39 modules; 229 dependency modules; verified at `d29e743`
+on `d60dad8`, 2026-12-26; safe wrapper 18 GiB Job Object
 cap default, 16 GiB cap OOMs at this size, the command uses `--memory-limit 8GiB`).
 "Defined" means the type/value is present without a soundness theorem; "proved" means a total
 AnTT proof exists. The 2026-12-23 isolated-check drafts (`Term` 349 = 279 + 70;
@@ -1344,6 +1367,25 @@ as `P2_universal_model` (`Toy.P2_universal` is now `pub`). See the merge tables 
   `l2simHalting`/`inv0`/`leafRequiresR`.
 - Limits: leaf instance only.
 
+### `TableWitness.antt` (18 declarations, new module, 2026-12-26, `d29e743`; report [`research/table-witness-2026-12-26.md`](research/table-witness-2026-12-26.md))
+
+- `twPlacement : Placement x86_64`; `twStarts : Starts_B leafProgramT inv0 (live st0 worldEmpty)`;
+  `twCall`/`twTablesSt : StackThread` (current node `op (inl (reserve for_tables)) (λ _. ret0)`);
+  `twRootEnter`/`twTablesRoot` transport the entry root to `tablesLayerR ret0`;
+  `twStep0` (root call), `twStep1` (`for_frame` reserve), `twStep2 : StackStep leafProgramT
+  port_zero_w 64 (live twTablesSt worldEmpty) (StackState.halted (aborted table_overflow) [])`
+  (`table_exhausts` with `runs_out twTablesSt.thread ≡ some table_overflow` by `refl`);
+  `twState`/`twRunStep`/`twRun : RunB leafProgramT port_zero_w 64 inv0`/`twFair`/`twRuns :
+  Runs_B leafProgramT port_zero_w 64 inv0 twRun`/`twEnds : Ends twRun (aborted table_overflow)
+  []` (time 3; time 2 takes actual `twStep2`; stutters after).
+- `twAbortTag`/`twOutcomeAbortTag`/`twEndClause : {K : Claim {0,0}} {trace : List Event} → ¬
+  (aborted table_overflow ≡ aborted stack_overflow) × ∥ MayEndAs K (aborted table_overflow)
+  trace ∥₁` (local equivalent because `ResK.ending_clause_tableK`/`may_end_as_tableK` are
+  private). Meaning: concrete non-vacuous witness that `table_exhausts` is inhabited/reachable.
+- Limits: only the `leafProgramT` concrete witness; generic table-overflow
+  inevitability/refutation not claimed; `ResK` private ending lemmas local; no `Keep_BR` /
+  Theorem1 statement changed.
+
 ### Still not checked / open in the toy
 
 - Soundness/porting: `HasRes`/`Keep_BR` for arbitrary `K`: `ResK.antt` (43, `90bc832`)
@@ -1434,7 +1476,9 @@ as `P2_universal_model` (`Toy.P2_universal` is now `pub`). See the merge tables 
   split; `allocate_stack`/`find_thread_local` per-call charges; other N1 mutations (wrong
   per-PC offset, missing return offset); separate `≤` subtraction guards (strict wording
   caveat); `To`/`Goes`-style `Valid` formulation; `Term.antt`'s old `RootFuel` unused;
-  `table_exhausts` classified as `aborted table_overflow`, not proved impossible.
+  `table_exhausts` classified as `aborted table_overflow` with a concrete `leafProgramT`
+  witness (`TableWitness` 18: `twStep2`, `twRun`/`twRuns`/`twEnds`, `twEndClause`), generic
+  table-overflow obligations open.
 - Statement/artifacts: `IsBuiltFrom_φ`, `TableAgree`, `Side`, `Handshake_code`,
   `Handshake_ok`, `NoResidualAbort` are records in `L3.antt`; `ConcreteT1`/`Vacuity`/`PortR2`
   give concrete leaf instances of `Exec`/`Handshake_code`/`Handshake_ok`/`TableAgree`/
@@ -1447,28 +1491,33 @@ as `P2_universal_model` (`Toy.P2_universal` is now `pub`). See the merge tables 
   `MeetsClaim_φ`/`L3Model` have no
   inhabitant and `L3ModelL3R` is refuted at the leaf (`l3cNotL3ModelL3R`);
   real proved checker/analyzer (only a Python 3 stdlib `rq1-stack-cert/1` prototype at
-  `prototype/cert-checker/`, 145/145 tests, hardened 2026-12-26: decoder forms, P2 window in
+  `prototype/cert-checker/`, 168/168 tests, hardened 2026-12-26: decoder forms, P2 window in
   claim/explicit, dynamic-edge tests, synthesized realistic ELF fixtures, Rattle frame shape
   with `LeaStackAddr`/non-VEX `movaps`/above-entry callee-saved frame saves protecting
   return slot `[0,8)`/matched `mov rsp,reg` restores/analyzer rbp intervals, analyzer
   intra-function jump-table CFG edges for resolved `jmp [rip+slot]` read-only slots,
   explicit probe witnesses for matched restore drops >= 4096, 64-bit `mov GPR,rsp` copy
-  origins, spilled stack-pointer restore provenance with exact static rsp drift, and
-  targeted rbp fallbacks; remaining cross-base/drifted slots, ALU-derived pointer values,
-  `mov GPR,rbp` copies, `LeaStackAddr` later GPR accesses unconstrained,
-  indexed jump tables, crude widening, not the proved checker); runtime code (source-level private edits only in
+  origins, spilled stack-pointer restore provenance with exact static rsp drift, targeted rbp
+  fallbacks, cross-base spilled restore slots canonicalized via the tracked in-block rbp-rsp
+  gap and exact static rsp drift, and `LeaStackAddr`-derived stack access resolution ([reg+k]
+  accesses mapped to stack depth with rsp drift tracking; overwrite/branch/call/rbp-write
+  ends provenance; rbp Top rejects fp_unknown); remaining indexed/absolute/rip-base accesses,
+  ALU-derived pointer values, drift through unknown writes, `mov GPR,rbp` copies,
+  `LeaStackAddr` later GPR accesses unconstrained, indexed jump tables, crude widening, not
+  the proved checker); runtime code (source-level private edits only in
   `D:\rq1-work\runtime-handshake`, `D:\rq1-work\work-runtime` and fresh
   `D:\rq1-work\work-runtime2` with the full 33-file patch + 5 comment markers; unbuilt,
   **do not merge yet**; see `research/runtime-integration-2026-12-26.md`); `RuntimeConfig` fields in the main tree; the
   P3.5 manifest generator (only a Python prototype at `prototype/manifest/`); the evaluation
   harness (only a dry-run harness at `prototype/eval/`: 125 rows, 69 pass, 0 fail, 56 blocked;
-  not paper results; no `antt` run); the `artifact/` package skeleton (refreshed to 1833/38
-  in the 2026-12-26 third pass (`M1-toy-partial-1833`, 1833 declarations / 38 modules including
-  `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2,
-  `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 178 checksum
-  entries, `RESULT: PASS`); earlier: 1806/32 second pass (160 entries), 1803/31 first pass
-  (157 entries), 1735/28 in `a7efc79` (145 entries), 1701/27 in `5e22a45` (141 entries),
-  1694/27 in `9d71b1f` (139 entries), 1545/24 in `a43e8fd` (129 entries)).
+  not paper results; no `antt` run); the `artifact/` package skeleton (refreshed to 1851/39
+  in the 2026-12-26 fifth pass (`M1-toy-partial-1851`, 1851 declarations / 39 modules including
+  `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9,
+  `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting`
+  17; 183 checksum entries, `RESULT: PASS`); earlier: 1833/38 third/fourth passes (175/178
+  entries), 1806/32 second pass (160 entries), 1803/31 first pass (157 entries), 1735/28 in
+  `a7efc79` (145 entries), 1701/27 in `5e22a45` (141 entries), 1694/27 in `9d71b1f` (139
+  entries), 1545/24 in `a43e8fd` (129 entries)).
 
 ---
 
@@ -1543,7 +1592,8 @@ re-proof/regeneration),
 | `L2SimBridge.antt` | `ff924d5` | +5 (new module) | 1831 | [`research/l2sim-generic-2026-12-26.md`](research/l2sim-generic-2026-12-26.md) |
 | `L2SimValidR.antt` | `ff924d5` | +1 (new module) | 1832 | [`research/l2sim-generic-2026-12-26.md`](research/l2sim-generic-2026-12-26.md) |
 | `L2SimValidRLeaf.antt` | `ff924d5` | +1 (new module) | 1833 | [`research/l2sim-generic-2026-12-26.md`](research/l2sim-generic-2026-12-26.md) |
-| **Final library** | `ff924d5` (on `fa9c8f9` on `394d91a` on `90bc832` on `e36a3c4`) | — | **1833** | 38 modules, 229 dependency modules |
+| `TableWitness.antt` | `d29e743` | +18 (new module; `pub mod TableWitness` in `Lib.antt`) | 1851 | [`research/table-witness-2026-12-26.md`](research/table-witness-2026-12-26.md) |
+| **Final library** | `d29e743` (on `d60dad8`) | — | **1851** | 39 modules, 229 dependency modules |
 
 Per-module final: Allow 6, Check 111, ConcreteT1 87, H1Link 33, H1StepMatch 9, H1StepSound 2,
 HasRes 90, InToyFix 62, KeepBE
@@ -1551,25 +1601,26 @@ HasRes 90, InToyFix 62, KeepBE
 L3 50, L3Closure 49, LeafClose 80, Lib 0,
 P03Concrete 83, PortR
 171, PortR2 124, Replay 85, ResJudge 4, ResK 43, ResKLeaf 1, ResKModel 14, ResKReplay 5,
-ResourcesInst 25, StackMachine 72, Term 70, Theorem1
+ResourcesInst 25, StackMachine 72, TableWitness 18, Term 70, Theorem1
 16, Theorem1Closed 12, Theorem1L3 7, Toy 124, ToyProgram 35, Vacuity 92, Witness 57 (sum
-1833; 38 modules, 229 dependency modules; verified at `ff924d5` on `fa9c8f9` on `394d91a` on `90bc832` on
-`e36a3c4`, 2026-12-26). The
+1851; 39 modules, 229 dependency modules; verified at `d29e743` on `d60dad8`, 2026-12-26). The
 `artifact/` package skeleton (commit `9cc291f`; report
-[`research/artifact-2026-12-24.md`](research/artifact-2026-12-24.md)) is refreshed to 1833/38 (`M1-toy-partial-1833`, 1833 declarations / 38 modules including `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-26 pass, 178 checksum entries, `RESULT: PASS`); not the P3.5 build output). The manifest-generator prototype is at
+[`research/artifact-2026-12-24.md`](research/artifact-2026-12-24.md)) is refreshed to 1851/39 (`M1-toy-partial-1851`, 1851 declarations / 39 modules including `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-26 pass, 183 checksum entries, `RESULT: PASS`); not the P3.5 build output). The manifest-generator prototype is at
 [`prototype/manifest/`](prototype/manifest/) (`gen_manifest.py`, README, sample
 log/manifest; Python stdlib; not the P3.5 output). The `rq1-stack-cert/1` checker prototype is
 at [`prototype/cert-checker/`](prototype/cert-checker/) (Python 3 stdlib; canonical JSON,
 ELF64 reader, x86-64 decoder subset, `V(E,C)` with corrected budget arithmetic
 `reserve == 4112`/`E_rt >= 16`/`threshold = B_root + E_rt + E_sig`, interval post-fixpoint,
-probe policies, 50 frozen codes, reference analyzer for small fixtures; 145/145 tests pass
+probe policies, 50 frozen codes, reference analyzer for small fixtures; 168/168 tests pass
 after the 2026-12-26 hardening (Rattle frame shape, analyzer jump-table CFG edges, explicit
 probes for matched restore drops; decoder forms, P2 window in claim/explicit, dynamic-edge
 tests, synthesized realistic PIE/backend-shaped ELF fixtures, 64-bit `mov GPR,rsp` copy
 origins, spilled stack-pointer restore provenance with exact static rsp drift, targeted rbp
-fallbacks); remaining gaps:
-cross-base/drifted slots, ALU-derived pointer values, `mov GPR,rbp` copies, `LeaStackAddr`
-later GPR accesses unconstrained, indexed jump tables, crude widening, no real Rattle ELF;
+fallbacks, cross-base spilled restore slots canonicalized via tracked in-block rbp-rsp gap
+and exact static rsp drift, `LeaStackAddr`-derived stack access resolution); remaining gaps:
+indexed/absolute/rip-base accesses, ALU-derived pointer copies, drift through unknown writes,
+`mov GPR,rbp` copies, `LeaStackAddr` later GPR accesses unconstrained, indexed jump tables,
+crude widening, no real Rattle ELF;
 reference model only). The **dry-run** evaluation
 harness is at [`prototype/eval/`](prototype/eval/) (E1'–E12' runner + manifest generator;
 125 rows: 69 pass, 0 fail, 56 blocked; deterministic; parses a captured 753/15 check log,
@@ -1665,9 +1716,9 @@ and blocks a total non-vacuity claim for a program that can reach it.
 
 | Channel | Manifest status | blocks_progress | Where it stands at M1 |
 |---|---|---|---|
-| `stack_overflow` | `OPEN_PENDING_HAS_RES` | `pending_has_res` | `Keep_B` forbids `StackFault` and `halted (aborted stack_overflow)`; `HasRes.antt` (90) proves `has_res` for `K_toy` under legacy `InToy` (vacuous: `ToyProgram.intoy_uninhabited`); `InToyFix.antt` (62) defines inhabited `InToyR` (`leafInToy`, `leafInToyTables`, `leafResProof`, `code_adm`/`ToyCodeA`/`CodeAdm`); `PortR.antt` (171) ports the match/HasRes/fuel/ending layer to `InToyR` (`has_res` for `K_toy`, concrete `leaf_keep_R`/`leaf_keep_tables_R`); `PortR2.antt` (124) ports the old-only replay/`Keep_BE`/fairness/Theorem 1 wiring (`ToyStateInvR`/`toy_step_inv_R`/`toy_run_inv_R`/`toy_run_old_R`, `ToyOldStep`/`replay_step_R`, `replay_run_res_R`/`replay_has_res_R`/`replay_has_res_fair_R`, `fair_to_fairMIR_R`/`fairMIR_to_fairBE_R`/`fair_to_fairBE_R`, `T1HypR`/`T1CoreR`/`T1HypR_close`/`theorem1_restricted_R`/`theorem1_restricted_closed_R`, `leaf_keep_toyw_R` for `64 <= B`, `theorem1_leaf_toy_R_core` with only `NoResidualAbort K_toy leafProgram` left, `theorem1_leaf_toy_R`, `witness_fails_keep_BR_leaf` for `B < 64`); `LeafClose.antt` (80) closes `NoResidualAbort K_toy leafProgram` (`lcLeafNoResidual`), refutes the universal `is_built`/`handshake_code` fields (`lcNotUniversalBuilt`/`lcNotUniversalHandshake`/`lcEmptyPreambleNoHandshake`/`lcIsBuiltToHandshake`), supplies concrete leaf `lcMirRun`/`lcFairMIR`/`lcFairRun`/`lcStartsB`/`lcMirNoStackExhaust` and `lcLeafReplay`, and proves the fully closed `theorem1_leaf_toy_R_closed`/`theorem1_leaf_toy_R_closed_keep`; `ConcreteT1.antt` (87) gives a concrete 4-step leaf run and `leafKeepConcrete`; `Vacuity.antt` (92) proves `T1Hyp`/`T1Hyp_toy`/`HypL3`/`HypToyL3` empty, `Keep_BE` for `leafProgram` empty for all `K`/`B` (`keepBE_leaf_false`), `Keep_B` at `B = 0` empty (`keepB_leaf_zero_false`), leaf `henter` empty, and inhabits `Starts_B`/`RunB`/`FairB`/`Runs_B`/`Ends`/`NoStackFault`/`NoStackAbort`; `KeepBE.antt` (89) proves per-run `replay_run_res`/`replay_has_res`/`replay_has_res_fair` and `keep_BE_false`; `Theorem1Closed.antt` (12) proves `replay_keep_BE` and the old-only bridge; `L2Sim.antt` proves `valid_sound_to_no_stack_fault` conditional on `L2Sim`; `L2SimInhabit.antt` (47) inhabits `L2Sim` only degenerately; `L2SimHalting.antt` (17) adds the non-degenerate halting `l2simHalting`; `L2SimBridge.antt` (5) gives the generic all-step `flat_run_call_fits`/`flat_run_indirect_call_fits` under explicit `FlatCallBudget`/`FlatCallBudgetIndirect` guards (canonical `brMirCallsStep` only); `L2SimValidR.antt` (1) and `L2SimValidRLeaf.antt` (1) give the `InToyR` B4 port and leaf instance; `ResourcesInst.antt` (25: 24 at `1270a29` on top of `30e077f`, plus `P2_universal_model` at `b3d0f13`) constructs concrete `modelR`/`modelT` from trusted `RattleSep.Proofs.Model.build_model (a_table ℕ zero)` and instantiates `allowModel`/`allowModel_zero`/`allow_spend_model`/`allow_split_model`/`allow_rejoin_model`, ground 96/32 moves, `res_ret_model`, `P0_model`–`P3_model` (P2 per-`x`), `rowP0_model`–`rowP3_model`, `leaf_keep_R_model`, `has_res_model` (H1 model-instance residual closed; `H1Link.antt` 33, `76e1a9f`, adds concrete carrier `AllowHolds`/`AllowPossible`/`allow_possible`, carrier moves, `AllowCredit_calls`/`AllowSoundSt`/`AllowSoundSt_calls`/`model_live_sound` and `Saved`/`CtxPossible` split/rejoin invariant, proving the possibility-level stack-credit link to `StackThread.used`/`B`; cell-level iff/countermodel and concrete-state `AllowSound` (specific carrier state `g`) threading (the all-constructor `StepMatchPossible`/`StepBMatchPossible` wrappers are proved in `H1StepMatch.antt` 9 and model-level `AllowSoundSt` threading in `H1StepSound.antt` 2; earlier attempt open; universal P2 at 8256 is added as `P2_universal_model` (`Toy.P2_universal` is now `pub`)); `L3Closure.antt` (49, commit `aaabd75`) refutes `HypToyL3R`/`HypL3R` and `L3ModelL3R` at the leaf (`l3cNotHypToyL3R`/`l3cNotHypToyL3R_handshake`/`l3cNotHypL3R`/`l3cNotL3ModelL3R` via `l3cErunAbort`), inhabits `LeafHypPointed`/`T1CoreR` (`l3cLeafHypPointed`/`l3cLeafCore`), `SequentialSubset leafProgram` (`l3cSequential`; universal refuted `l3cNotUniversalSequential`) and `MeetsClaim_φ leafProgram zero K_toy 64 leafExec` (`l3cMeetsClaim`), supplies returned-run-restricted `L3ModelL3R`/legacy witnesses (`l3cModelR_returned`/`l3cLegacyModel_returned`/`l3cLeafWitnessLegacy`) and re-exports `l3cLeafConcl` (`l3cTheorem1_leaf_from_L3m_only`/`l3cTheorem1_l3_toy_R_leaf`/`l3cLeafFromL3_empty`); `P03Concrete.antt` (83, commit `4c6d887`) proves old `codeP0`–`codeP3` blocked (P0 by `p0_no_codeP0`/`p0_not_intoy_nil`; P1–P3 blockers documented) and supplies a new non-empty-argument `InToyR` inhabitant `puInToy` with `puRequires`/`puResProof`/`pu_keep_R` for all `B`/`puHasRes` (P0–P3 threshold realizations unachieved). Open: `HasRes`/`Keep_BR` for arbitrary `K` without a K-side `ensures` assumption (proved under `KZeroOK` in `ResK`, refuted without it at the leaf; `ResKModel`/`ResKReplay`/`ResKLeaf` add model instances, old-step replay and leaf `K_unit` replay only); legacy `Replay`/`KeepBE`/`Theorem1*` still take legacy `InToy`; `theorem1_leaf_toy_R`/`theorem1_with_mir_keep_R` stay unclosed (universal fields false over arbitrary `Exec`); arbitrary-program `L3ModelL3R`/`HypToyL3R` and unrestricted legacy `L3ModelL3` at the leaf (not refuted); old `codeP0`–`codeP3` no concrete `InToyR` inhabitants (P0 blocked; P1–P3 blockers documented; new non-empty-argument `puInToy` supplied; P0–P3 threshold realizations unachieved); `NotStackExhaustStep` not derivable from `InToy`/`ToyCode` alone; executable/MIR correspondence; restricted old-only bridge premise; `Term.antt`'s old `RootFuel` unused; `table_exhausts` classified not proved impossible; `L2Sim` non-degenerate halting instance proved in `L2SimHalting`; `L2SimBridge` assumes explicit `FlatCallBudget`/`FlatCallBudgetIndirect` guards (guard derivation from a run reverted at the 18 GiB cap; canonical `brMirCallsStep` only; actual-`RunB` step correspondence, all-time `CallFitsRun` and compiled flat/tree correspondence open); `L2SimValidR`/`L2SimValidRLeaf` give the `InToyR` B4 port and leaf instance; `valid_sound -> Keep_B` open; `project_run` gives a local `ErasedRun`; H1 residuals (cell-level iff/countermodel and concrete-state `AllowSound` (specific carrier state `g`) threading (the all-constructor `StepMatchPossible`/`StepBMatchPossible` wrappers are proved in `H1StepMatch.antt` 9 and model-level `AllowSoundSt` threading in `H1StepSound.antt` 2; single-term route hit the 18 GiB cap; split route green; possibility-level link proved in `H1Link.antt` 33); general `MeetsClaim_φ`/`L3Model` unknown beyond the leaf instances; artifact package refreshed to 1833/38 (`M1-toy-partial-1833`, 178 checksum entries, `RESULT: PASS`, 2026-12-26 pass), refreshed to 1806/32 (160 entries) and 1803/31 (157 entries) in the earlier 2026-12-26 passes, and 1735/28 in commit `a7efc79`; real system closure is an obligation (L1.sound, L2/L3) |
+| `stack_overflow` | `OPEN_PENDING_HAS_RES` | `pending_has_res` | `Keep_B` forbids `StackFault` and `halted (aborted stack_overflow)`; `HasRes.antt` (90) proves `has_res` for `K_toy` under legacy `InToy` (vacuous: `ToyProgram.intoy_uninhabited`); `InToyFix.antt` (62) defines inhabited `InToyR` (`leafInToy`, `leafInToyTables`, `leafResProof`, `code_adm`/`ToyCodeA`/`CodeAdm`); `PortR.antt` (171) ports the match/HasRes/fuel/ending layer to `InToyR` (`has_res` for `K_toy`, concrete `leaf_keep_R`/`leaf_keep_tables_R`); `PortR2.antt` (124) ports the old-only replay/`Keep_BE`/fairness/Theorem 1 wiring (`ToyStateInvR`/`toy_step_inv_R`/`toy_run_inv_R`/`toy_run_old_R`, `ToyOldStep`/`replay_step_R`, `replay_run_res_R`/`replay_has_res_R`/`replay_has_res_fair_R`, `fair_to_fairMIR_R`/`fairMIR_to_fairBE_R`/`fair_to_fairBE_R`, `T1HypR`/`T1CoreR`/`T1HypR_close`/`theorem1_restricted_R`/`theorem1_restricted_closed_R`, `leaf_keep_toyw_R` for `64 <= B`, `theorem1_leaf_toy_R_core` with only `NoResidualAbort K_toy leafProgram` left, `theorem1_leaf_toy_R`, `witness_fails_keep_BR_leaf` for `B < 64`); `LeafClose.antt` (80) closes `NoResidualAbort K_toy leafProgram` (`lcLeafNoResidual`), refutes the universal `is_built`/`handshake_code` fields (`lcNotUniversalBuilt`/`lcNotUniversalHandshake`/`lcEmptyPreambleNoHandshake`/`lcIsBuiltToHandshake`), supplies concrete leaf `lcMirRun`/`lcFairMIR`/`lcFairRun`/`lcStartsB`/`lcMirNoStackExhaust` and `lcLeafReplay`, and proves the fully closed `theorem1_leaf_toy_R_closed`/`theorem1_leaf_toy_R_closed_keep`; `ConcreteT1.antt` (87) gives a concrete 4-step leaf run and `leafKeepConcrete`; `Vacuity.antt` (92) proves `T1Hyp`/`T1Hyp_toy`/`HypL3`/`HypToyL3` empty, `Keep_BE` for `leafProgram` empty for all `K`/`B` (`keepBE_leaf_false`), `Keep_B` at `B = 0` empty (`keepB_leaf_zero_false`), leaf `henter` empty, and inhabits `Starts_B`/`RunB`/`FairB`/`Runs_B`/`Ends`/`NoStackFault`/`NoStackAbort`; `KeepBE.antt` (89) proves per-run `replay_run_res`/`replay_has_res`/`replay_has_res_fair` and `keep_BE_false`; `Theorem1Closed.antt` (12) proves `replay_keep_BE` and the old-only bridge; `L2Sim.antt` proves `valid_sound_to_no_stack_fault` conditional on `L2Sim`; `L2SimInhabit.antt` (47) inhabits `L2Sim` only degenerately; `L2SimHalting.antt` (17) adds the non-degenerate halting `l2simHalting`; `L2SimBridge.antt` (5) gives the generic all-step `flat_run_call_fits`/`flat_run_indirect_call_fits` under explicit `FlatCallBudget`/`FlatCallBudgetIndirect` guards (canonical `brMirCallsStep` only); `L2SimValidR.antt` (1) and `L2SimValidRLeaf.antt` (1) give the `InToyR` B4 port and leaf instance; `ResourcesInst.antt` (25: 24 at `1270a29` on top of `30e077f`, plus `P2_universal_model` at `b3d0f13`) constructs concrete `modelR`/`modelT` from trusted `RattleSep.Proofs.Model.build_model (a_table ℕ zero)` and instantiates `allowModel`/`allowModel_zero`/`allow_spend_model`/`allow_split_model`/`allow_rejoin_model`, ground 96/32 moves, `res_ret_model`, `P0_model`–`P3_model` (P2 per-`x`), `rowP0_model`–`rowP3_model`, `leaf_keep_R_model`, `has_res_model` (H1 model-instance residual closed; `H1Link.antt` 33, `76e1a9f`, adds concrete carrier `AllowHolds`/`AllowPossible`/`allow_possible`, carrier moves, `AllowCredit_calls`/`AllowSoundSt`/`AllowSoundSt_calls`/`model_live_sound` and `Saved`/`CtxPossible` split/rejoin invariant, proving the possibility-level stack-credit link to `StackThread.used`/`B`; cell-level iff/countermodel and concrete-state `AllowSound` (specific carrier state `g`) threading (the all-constructor `StepMatchPossible`/`StepBMatchPossible` wrappers are proved in `H1StepMatch.antt` 9 and model-level `AllowSoundSt` threading in `H1StepSound.antt` 2; earlier attempt open; universal P2 at 8256 is added as `P2_universal_model` (`Toy.P2_universal` is now `pub`)); `L3Closure.antt` (49, commit `aaabd75`) refutes `HypToyL3R`/`HypL3R` and `L3ModelL3R` at the leaf (`l3cNotHypToyL3R`/`l3cNotHypToyL3R_handshake`/`l3cNotHypL3R`/`l3cNotL3ModelL3R` via `l3cErunAbort`), inhabits `LeafHypPointed`/`T1CoreR` (`l3cLeafHypPointed`/`l3cLeafCore`), `SequentialSubset leafProgram` (`l3cSequential`; universal refuted `l3cNotUniversalSequential`) and `MeetsClaim_φ leafProgram zero K_toy 64 leafExec` (`l3cMeetsClaim`), supplies returned-run-restricted `L3ModelL3R`/legacy witnesses (`l3cModelR_returned`/`l3cLegacyModel_returned`/`l3cLeafWitnessLegacy`) and re-exports `l3cLeafConcl` (`l3cTheorem1_leaf_from_L3m_only`/`l3cTheorem1_l3_toy_R_leaf`/`l3cLeafFromL3_empty`); `P03Concrete.antt` (83, commit `4c6d887`) proves old `codeP0`–`codeP3` blocked (P0 by `p0_no_codeP0`/`p0_not_intoy_nil`; P1–P3 blockers documented) and supplies a new non-empty-argument `InToyR` inhabitant `puInToy` with `puRequires`/`puResProof`/`pu_keep_R` for all `B`/`puHasRes` (P0–P3 threshold realizations unachieved). Open: `HasRes`/`Keep_BR` for arbitrary `K` without a K-side `ensures` assumption (proved under `KZeroOK` in `ResK`, refuted without it at the leaf; `ResKModel`/`ResKReplay`/`ResKLeaf` add model instances, old-step replay and leaf `K_unit` replay only); legacy `Replay`/`KeepBE`/`Theorem1*` still take legacy `InToy`; `theorem1_leaf_toy_R`/`theorem1_with_mir_keep_R` stay unclosed (universal fields false over arbitrary `Exec`); arbitrary-program `L3ModelL3R`/`HypToyL3R` and unrestricted legacy `L3ModelL3` at the leaf (not refuted); old `codeP0`–`codeP3` no concrete `InToyR` inhabitants (P0 blocked; P1–P3 blockers documented; new non-empty-argument `puInToy` supplied; P0–P3 threshold realizations unachieved); `NotStackExhaustStep` not derivable from `InToy`/`ToyCode` alone; executable/MIR correspondence; restricted old-only bridge premise; `Term.antt`'s old `RootFuel` unused; `table_exhausts` classified as `aborted table_overflow` with a concrete `leafProgramT` witness (`TableWitness` 18: `twStep2`, `twRun`/`twRuns`/`twEnds`, `twEndClause` for any `K`), generic table-overflow obligations open; `L2Sim` non-degenerate halting instance proved in `L2SimHalting`; `L2SimBridge` assumes explicit `FlatCallBudget`/`FlatCallBudgetIndirect` guards (guard derivation from a run reverted at the 18 GiB cap; canonical `brMirCallsStep` only; actual-`RunB` step correspondence, all-time `CallFitsRun` and compiled flat/tree correspondence open); `L2SimValidR`/`L2SimValidRLeaf` give the `InToyR` B4 port and leaf instance; `valid_sound -> Keep_B` open; `project_run` gives a local `ErasedRun`; H1 residuals (cell-level iff/countermodel and concrete-state `AllowSound` (specific carrier state `g`) threading (the all-constructor `StepMatchPossible`/`StepBMatchPossible` wrappers are proved in `H1StepMatch.antt` 9 and model-level `AllowSoundSt` threading in `H1StepSound.antt` 2; single-term route hit the 18 GiB cap; split route green; possibility-level link proved in `H1Link.antt` 33); general `MeetsClaim_φ`/`L3Model` unknown beyond the leaf instances; artifact package refreshed to 1851/39 (`M1-toy-partial-1851`, 1851 declarations / 39 modules including `TableWitness` 18, 168 cert tests, 183 checksum entries, `RESULT: PASS`, 2026-12-26 pass), refreshed to 1833/38 (175/178 entries) in the earlier 2026-12-26 passes, 1806/32 (160 entries), 1803/31 (157 entries), and 1735/28 in commit `a7efc79`; real system closure is an obligation (L1.sound, L2/L3) |
 | `heap_overflow` | `OPEN` | `true` | P3.2. Toy code tables have no heap operations; `InToy.no_system_calls`/`ToyCode` exclude toy-level heap operators, but no mechanized real-program relation excludes it. |
-| `table_overflow` | `OPEN` | `true` | `StackStep.table_exhausts` is retained; toy trees have no `for_tables`; generic entries, `with_witness`, generic `dyn` still emit `reserve for_tables`. |
+| `table_overflow` | `OPEN` | `true` | `StackStep.table_exhausts` is retained; toy trees have no `for_tables`; generic entries, `with_witness`, generic `dyn` still emit `reserve for_tables`. `TableWitness` (18) gives a concrete `table_exhausts` step `twStep2` and `twRun`/`twRuns`/`twEnds` at `leafProgramT` plus `twEndClause` for any `K`; generic table-overflow obligations remain open. |
 | `type_overflow` | `OPEN` | `true` | `halts` from `ending` can carry `aborted type_overflow`; excluded only by toy code tables; real layout/type-depth obligation. |
 | `user_abort` | `OPEN_WHEN_MAY_PANIC` | `depends_on_claim` | `K_toy.may_panic = false` and toy trees contain no abort; real side permitted when `may_panic = true`, excluded from progress by `NoResidualAbort`. |
 | `external_fatal_signal` | `MEETSCLAIM_ONLY` | `false` | Handled per `MeetsClaim` only: `always` + `limit` + `has_not_crashed` + an `Explanation`, no `ensures`/stack claim. Not modeled in the toy. |
@@ -1806,12 +1857,12 @@ Handshake notes:
 
 - No real RQ1 theorem (`Theorem 1` / restricted form) is proved; no `⊢_res^w p : K@B` over
   real MIR `Program`. The restricted statement `Theorem1.antt` (16) is in the main library at
-  1833 declarations in 38 modules, with `Theorem1Closed.antt` (12), `Theorem1L3.antt` (7),
+  1851 declarations in 39 modules, with `Theorem1Closed.antt` (12), `Theorem1L3.antt` (7),
   `ConcreteT1.antt` (87), `PortR2.antt` (124), `LeafClose.antt` (80), `L3Closure.antt`
   `(49), `P03Concrete.antt` (83), `H1Link.antt` (33), `ResK.antt` (43), `ResKModel.antt`
   (14), `ResKReplay.antt` (5), `ResKLeaf.antt` (1), `H1StepMatch.antt`
   (9), `H1StepSound.antt` (2), `L2SimBridge.antt` (5), `L2SimValidR.antt` (1),
-  `L2SimValidRLeaf.antt` (1) and `L2SimHalting.antt` (17); it is conditional on `T1Hyp.has_res`
+  `L2SimValidRLeaf.antt` (1), `L2SimHalting.antt` (17) and `TableWitness.antt` (18); it is conditional on `T1Hyp.has_res`
   (arbitrary `K`; `has_res` is proved for `K_toy` over `InToyR` in `PortR.antt`, for every `K`
   with `KZeroOK K` in `ResK.antt`, and, vacuously, under legacy `InToy`, which
   `ToyProgram.intoy_uninhabited` proves has no inhabitant),
@@ -1877,7 +1928,7 @@ Handshake notes:
   that no ELF was produced (debug `antt.exe` exceeds the 12 GiB cap; x86-model extracted and
   mounts ported in `work-elf`); `witnesses/` has surface-syntax-checked candidates only (not
   compiled/proved/run). The Python 3 stdlib `rq1-stack-cert/1` checker prototype at
-  `prototype/cert-checker/` (145/145 tests; canonical JSON, ELF64 reader, x86-64 decoder subset,
+  `prototype/cert-checker/` (168/168 tests; canonical JSON, ELF64 reader, x86-64 decoder subset,
   `V(E,C)` with corrected budget arithmetic, interval post-fixpoint, probe policies, 50 frozen
   codes, reference analyzer for small fixtures; hardened 2026-12-26 with Rattle frame shape
   (`LeaStackAddr`, non-VEX `movaps`/`movapd`, above-entry callee-saved frame saves protecting
@@ -1886,13 +1937,15 @@ Handshake notes:
   probe witnesses for matched restore drops >= 4096, decoder forms, P2 window in
   claim/explicit, dynamic-edge tests and synthesized realistic PIE/backend-shaped ELF
   fixtures, 64-bit `mov GPR,rsp` copy origins, spilled stack-pointer restore provenance with
-  exact static rsp drift, and targeted rbp fallbacks) is a behavioral reference model only,
-  with known gaps (cross-base/drifted slots, ALU-derived pointer values, `mov GPR,rbp`
-  copies, `LeaStackAddr` later GPR accesses unconstrained, indexed
-  jump tables, crude widening, no real Rattle ELF); it is not the proved checker and does not
+  exact static rsp drift, targeted rbp fallbacks, cross-base spilled restore slots via the
+  tracked in-block rbp-rsp gap and exact static rsp drift, and `LeaStackAddr`-derived stack
+  access resolution) is a behavioral reference model only,
+  with known gaps (indexed/absolute/rip-base accesses, ALU-derived pointer values, drift
+  through unknown writes, `mov GPR,rbp` copies, `LeaStackAddr` later GPR accesses
+  unconstrained, indexed jump tables, crude widening, no real Rattle ELF); it is not the proved checker and does not
   discharge `L2.decode`/`V_sound`. The `artifact/` package skeleton at
 `artifact/` (commit `9cc291f`: `verify.py`, `reproduce.ps1`, `manifest.json`,
-`checksums.sha256`, README; refreshed to 1833/38 (`M1-toy-partial-1833`, 1833 declarations / 38 modules including `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-26 pass, 178 checksum entries, `RESULT: PASS`)) only packages the non-AnTT checks and a §11-shaped v0 manifest skeleton.
+`checksums.sha256`, README; refreshed to 1851/39 (`M1-toy-partial-1851`, 1851 declarations / 39 modules including `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-26 pass, 183 checksum entries, `RESULT: PASS`)) only packages the non-AnTT checks and a §11-shaped v0 manifest skeleton.
 The evaluation harness at
   `prototype/eval/` is a **dry-run** skeleton (E1'–E12': 125 rows, 69 pass, 0 fail, 56 blocked;
   parses a captured 753/15 check log, never invokes `antt`; deterministic manifest generator);
@@ -2001,8 +2054,8 @@ The evaluation harness at
   `LeafClose.antt`, `ResourcesInst.antt`, `L3Closure.antt`, `P03Concrete.antt`,
   `ResK.antt`, `H1Link.antt`, `H1StepMatch.antt`, `H1StepSound.antt`, `L2SimHalting.antt`,
   `ResKModel.antt`, `ResKReplay.antt`, `ResKLeaf.antt`, `L2SimBridge.antt`, `L2SimValidR.antt`
-  and `L2SimValidRLeaf.antt` are in
-  the main library and included in the 1833 count; `research/drafts/` holds only historical isolated-check
+  and `L2SimValidRLeaf.antt` and `TableWitness.antt` are in
+  the main library and included in the 1851 count; `research/drafts/` holds only historical isolated-check
   snapshots.
 - This document is hand-authored design-stage text, not the P3.5 generated manifest. The
   `phi_hash`, `side_condition_hash`, `certificate_hash`, `proof_manifest_sha256` and other

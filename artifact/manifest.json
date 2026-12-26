@@ -1400,13 +1400,13 @@
     },
     "README.md": {
       "category": "reports",
-      "sha256": "84f25f8635f6aac03f35834e5532ead5e9c319274059cbcc2091d436cb06c3ad",
-      "bytes": 144974
+      "sha256": "559033b7857fbc211ffe5d325fcf52abb194b69300d162c21a86eca4e74d9c14",
+      "bytes": 149891
     },
     "STACK-BOUNDED.md": {
       "category": "reports",
-      "sha256": "65bac900ac84b875a6497099bb055f7af6576032364fe53d820fca21c6bd511b",
-      "bytes": 244841
+      "sha256": "a5dcf360cd588892ee8cd833166e6fdf7e5926508ed82adcab6c0030c6981c94",
+      "bytes": 251036
     },
     "design-decisions.md": {
       "category": "reports",
@@ -1415,8 +1415,8 @@
     },
     "evaluation-plan.md": {
       "category": "reports",
-      "sha256": "8d8cdb98ee15106a63cc63563cdf4f7f9b8c1c40a4e731716c77512df92b353c",
-      "bytes": 157060
+      "sha256": "5f61f25b63d82fe293e919ff7c5c099c9bf7492a4ea24f3aac9818c56d69d735",
+      "bytes": 158459
     },
     "first-actions.md": {
       "category": "reports",
@@ -1430,8 +1430,8 @@
     },
     "m1-status.md": {
       "category": "reports",
-      "sha256": "9216d84fa40d28bf791f98ae2df649dbe50a94281167eec959be7c0719eebe8b",
-      "bytes": 239985
+      "sha256": "f67cc94497300835f0568ce8dc6b9a5d1abec5c224a006e2cd0f9712681d218a",
+      "bytes": 244537
     },
     "p0-budget-interface.md": {
       "category": "reports",
@@ -1440,8 +1440,8 @@
     },
     "paper-outline.md": {
       "category": "reports",
-      "sha256": "7073fd86e9f9e538aef4b84de478af086ca716c837fecd341a3bec0d68f706ce",
-      "bytes": 120585
+      "sha256": "b6b7307f48259428a4980458ac53dc17f83b742140a2b30630717f81c2ff20a4",
+      "bytes": 122186
     },
     "proof-obligations.md": {
       "category": "reports",
@@ -1450,8 +1450,8 @@
     },
     "research/README.md": {
       "category": "reports",
-      "sha256": "1b78021f0343c5e7de30641e0369fc3128d2eefd633e1610bc6aa1579de3eb57",
-      "bytes": 122612
+      "sha256": "07795aaa8682aa2d4b93e4d4a48e7d5a9e7af5039a514044ad7d9e5affe7a75d",
+      "bytes": 130452
     },
     "research/allow-h1-design-2026-12-23.md": {
       "category": "reports",
@@ -1567,6 +1567,11 @@
       "category": "reports",
       "sha256": "0f48bf7ac5ac8bcfa489bdbd578943654dc6ee2bfa354f704724798871e8cc9d",
       "bytes": 14940
+    },
+    "research/docs-1851-2026-12-26.md": {
+      "category": "reports",
+      "sha256": "1d96651d8582b23739009ba1f9d0a92182b6237c7be7eea2c562ae4031a8cd56",
+      "bytes": 15238
     },
     "research/docs-729-2026-12-24.md": {
       "category": "reports",
@@ -2053,7 +2058,7 @@
     {
       "id": "file-hashes",
       "status": "pass",
-      "note": "182 files hashed into manifest.json and checksums.sha256"
+      "note": "183 files hashed into manifest.json and checksums.sha256"
     }
   ],
   "assumed": [
@@ -2111,7 +2116,7 @@
     },
     {
       "id": "status docs",
-      "note": "status docs reconciled to the 1833/38 state and checker 145 at d60dad8; this pass advances the library to 39/1851 with TableWitness.antt (18 declarations: concrete for_tables reserve thread, actual table_exhausts StackStep twStep2, concrete twRun/twRuns/twEnds at leafProgramT and twEndClause for any K; report research/table-witness-2026-12-26.md) and cert-checker to 168 tests (cross-base spilled restore slots + LeaStackAddr-derived stack accesses; report research/checker-crossbase-lea-2026-12-26.md), eval refresh (results sha 824f6fc6.../manifest sha 52edc9ab..., E7-SUITE 168); docs reconcile to 39/1851 and checker 168 follows in the next pass."
+      "note": "status docs reconciled to the 1851/39 state and checker 168 at 71713cc (on d29e743 on d60dad8); TableWitness.antt (18 declarations: concrete for_tables reserve thread, actual table_exhausts StackStep twStep2, concrete twRun/twRuns/twEnds at leafProgramT and twEndClause for any K; report research/table-witness-2026-12-26.md), cert-checker 168 tests (cross-base spilled restore slots + LeaStackAddr-derived stack accesses; report research/checker-crossbase-lea-2026-12-26.md), eval refresh (results sha 824f6fc6.../manifest sha 52edc9ab..., E7-SUITE 168), reports research/docs-1851-2026-12-26.md; artifact 1851/39 checker 168 (183 checksum entries)."
     }
   ],
   "residual_channels": [
@@ -2413,7 +2418,7 @@
       },
       {
         "id": "status docs",
-        "note": "status docs reconciled to the 1833/38 state and checker 145 at d60dad8; this pass advances the library to 39/1851 with TableWitness.antt (18 declarations: concrete for_tables reserve thread, actual table_exhausts StackStep twStep2, concrete twRun/twRuns/twEnds at leafProgramT and twEndClause for any K; report research/table-witness-2026-12-26.md) and cert-checker to 168 tests (cross-base spilled restore slots + LeaStackAddr-derived stack accesses; report research/checker-crossbase-lea-2026-12-26.md), eval refresh (results sha 824f6fc6.../manifest sha 52edc9ab..., E7-SUITE 168); docs reconcile to 39/1851 and checker 168 follows in the next pass."
+        "note": "status docs reconciled to the 1851/39 state and checker 168 at 71713cc (on d29e743 on d60dad8); TableWitness.antt (18 declarations: concrete for_tables reserve thread, actual table_exhausts StackStep twStep2, concrete twRun/twRuns/twEnds at leafProgramT and twEndClause for any K; report research/table-witness-2026-12-26.md), cert-checker 168 tests (cross-base spilled restore slots + LeaStackAddr-derived stack accesses; report research/checker-crossbase-lea-2026-12-26.md), eval refresh (results sha 824f6fc6.../manifest sha 52edc9ab..., E7-SUITE 168), reports research/docs-1851-2026-12-26.md; artifact 1851/39 checker 168 (183 checksum entries)."
       }
     ],
     "residual_channels": [

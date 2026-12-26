@@ -4,7 +4,7 @@ Six independent audits/research passes over the working set, run against the rep
 the Rattle checkout at `3237c14`. Each report is self-contained; none of the root notes were
 modified by the agents. This index records what landed, what it changes, and what to do next.
 
-Current status (2026-12-26, fourth batch): the toy library is green at **1833 declarations in 38 modules** (0 rejected, 0 holes; `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 new; `H1StepMatch` 9, `H1StepSound` 2; library commit `ff924d5`; cert-checker **145 tests** at `061c136` on `9b2bfae`); see the last section, **2026-12-26 fourth batch (cert-checker 145)**, for the latest reports and artifact state.
+Current status (2026-12-26, fifth batch): the toy library is green at **1851 declarations in 39 modules** (0 rejected, 0 holes; `TableWitness` 18 new; library commit `d29e743`; cert-checker **168 tests** at `71713cc` on `d29e743`); see the last section, **2026-12-26 fifth batch (1851, cert-checker 168)**, for the latest reports and artifact state.
 
 | Report | Scope | Headline |
 |---|---|---|
@@ -1016,3 +1016,76 @@ on `ff924d5`; library unchanged at 1833 declarations in 38 modules):
   unbuilt, **do not merge yet**; no real ELF, proved analyzer, real x86 checker, handshake
   preamble or executable evaluation; M1 is not green).
 
+---
+
+## 2026-12-26 fifth batch (1851, cert-checker 168)
+
+New reports and artifact state for the fifth 2026-12-26 pass (commit `71713cc` on `d29e743`
+on `d60dad8`; library 39 modules / 1851 declarations, cert-checker 168 tests):
+
+| File | Scope |
+|---|---|
+| [`table-witness-2026-12-26.md`](table-witness-2026-12-26.md) | `TableWitness.antt` (18, new module, `pub mod TableWitness` in `Lib.antt`; library 39 modules / 1851 declarations): concrete `for_tables` reserve thread `twTablesSt = at_node (op (inl (reserve for_tables)) (λ _. ret0)) (pure ∷ [])`; `twStarts`/`twStep0`/`twStep1`/`twStep2 : StackStep leafProgramT port_zero_w 64 (live twTablesSt worldEmpty) (StackState.halted (aborted table_overflow) [])`; `twState`/`twRunStep`/`twRun : RunB leafProgramT port_zero_w 64 inv0`/`twFair`/`twRuns : Runs_B leafProgramT port_zero_w 64 inv0 twRun`/`twEnds : Ends twRun (aborted table_overflow) []` (time 3; time 2 takes actual `twStep2`; stutters after); `twEndClause : {K : Claim {0,0}} {trace : List Event} → ¬ (aborted table_overflow ≡ aborted stack_overflow) × ∥ MayEndAs K (aborted table_overflow) trace ∥₁` (local equivalent because `ResK.ending_clause_tableK`/`may_end_as_tableK` remain private); meaning: concrete non-vacuous witness that `table_exhausts` is inhabited/reachable; limits: only `leafProgramT`, generic table-overflow inevitability/refutation not claimed, no `Keep_BR`/Theorem1 statement changed |
+| [`checker-crossbase-lea-2026-12-26.md`](checker-crossbase-lea-2026-12-26.md) | cert-checker 145 → 168 tests (`tests/test_lea_access_and_crossbase.py`, 23 cases; no existing test files changed, `tests/test_certcheck.py` sha256 unchanged `b7f8013c143d`): decoder `Instr` gains `base_reg`/`extra_writes`, non-stack GPR memory accesses decode as `Neutral` with access metadata across mov/ALU/SSE/VEX forms, GPR writes record canonical `dest_reg` and `extra_writes`; checker/analyzer `_rbp_gap_map` tracks exact in-block rbp-rsp gap through mov/lea/push/pop/sub/add/lea rsp (reset at entry/incoming branch/rbp writes/unknown rsp writes/call/ret/jmp), `_resolve_lea_accesses` maps `[reg+k]` accesses through `LeaStackAddr` provenance to stack depth (rsp drift tracked; rbp writes kill rbp provenance; overwrite/branch/call end it; rbp Top rejects `fp_unknown`), spilled restore slots canonicalized across rbp/rsp using tracked gap and exact static rsp drift between store and reload folded into slot comparison and restore displacement; remaining gaps: indexed `[reg+index*scale]` and absolute/rip-base accesses not converted, ALU-derived pointer copies (non-lea) unsupported, provenance ends at unknown rsp writes, crude widening, `ud2`/`syscall` runtime-only rejects, no proved x86 checker |
+| [`docs-1851-2026-12-26.md`](docs-1851-2026-12-26.md) | Status-doc reconciliation to 39/1851 and checker 168 (fifth 2026-12-26 pass): verified state, TableWitness summary, checker 168 summary, old→new claims, files changed, unresolved items, verification; artifact refresh (`M1-toy-partial-1851`, 39/1851, TableWitness 18, 168 cert tests, 183 checksum entries, `RESULT: PASS`) |
+
+2026-12-26 fifth-batch status (1851 / 39 modules, cert-checker 168):
+
+- **Library is green at 1851 declarations in 39 modules** (Allow 6, Check 111, ConcreteT1 87,
+  H1Link 33, H1StepMatch 9, H1StepSound 2, HasRes 90, InToyFix 62, KeepBE 89, L2Sim 54,
+  L2SimBridge 5, L2SimHalting 17, L2SimInhabit 47, L2SimValidR 1, L2SimValidRLeaf 1, L3 50,
+  L3Closure 49, LeafClose 80, Lib 0, P03Concrete 83, PortR 171, PortR2 124, Replay 85,
+  ResJudge 4, ResK 43, ResKLeaf 1, ResKModel 14, ResKReplay 5, ResourcesInst 25, StackMachine
+  72, TableWitness 18, Term 70, Theorem1 16, Theorem1Closed 12, Theorem1L3 7, Toy 124,
+  ToyProgram 35, Vacuity 92, Witness 57; sum 1851), 0 rejected, 0 holes; 229 dependency
+  modules; all 39 `.antt` files in `m1` and `rattle-src` byte-identical, LF-only, no BOM,
+  zero CR, no `axiom`/`postulate`/`opaque`/`sorry`/`admit`; no trusted file edited. Exact
+  command `antt.exe check --arena-nodes 33554432 --memory-limit 8GiB --no-cache -j 1 logic\stack\src`
+  via `check-stack.ps1 -Tree D:\rq1-work\rattle-src\rattle` → exit 0, 39 modules, 1851
+  declarations admitted, 0 not, peak process/job 18431.2 MB at the 18.0 GB Job Object cap;
+  warnings unused-import only. Verified at library commit `d29e743` on `d60dad8`,
+  docs/artifact at `71713cc`, 2026-12-26.
+- **History:** 1833/38 (`ff924d5`) → cert-checker 145 (`061c136`) → docs 1833/38 + checker 145
+  (`d60dad8`) → `TableWitness.antt` 18 + `pub mod TableWitness` in `Lib.antt` → **39 modules
+  / 1851 declarations** (`d29e743`; `Lib.antt` 795 bytes / 43 lines / 38 `pub mod` exports,
+  38 + Lib = 39 modules) → cert-checker **168 tests**, eval refresh, artifact 1851/39 checker
+  168 (`71713cc`) → docs reconcile to 39/1851 and checker 168 (this pass).
+- **TableWitness:** concrete `for_tables` reserve thread `twTablesSt`, actual
+  `table_exhausts` `StackStep` `twStep2`, concrete `twRun`/`twRuns`/`twEnds` at
+  `leafProgramT`, `twEndClause` for any `K`; `table_exhausts` is now demonstrated
+  inhabited/reachable (no longer only "classified aborted, not refuted"); generic
+  table-overflow inevitability/refutation is not claimed and generic table-overflow
+  obligations stay open; local tag lemmas used because `ResK`'s
+  `ending_clause_tableK`/`may_end_as_tableK` remain private; no `Keep_BR`/Theorem1 statement
+  changed.
+- **Cert-checker:** 168/168 tests (`prototype/cert-checker`); new
+  `tests/test_lea_access_and_crossbase.py` (23 cases); decoder `base_reg`/`extra_writes` and
+  access metadata; checker/analyzer cross-base spilled restore slots via tracked in-block
+  rbp-rsp gap and exact static rsp drift; `LeaStackAddr`-derived stack access resolution;
+  remaining gaps: indexed/absolute/rip-base accesses, ALU-derived pointer copies, provenance
+  through unknown rsp writes, crude widening, `ud2`/`syscall` runtime-only rejects, no proved
+  x86 checker.
+- **Eval refresh:** 125 rows = 69 pass / 0 fail / 56 blocked; `run_eval.py` `E7-SUITE`
+  expected `"Ran 168 tests, OK (exit 0)"` and `n == 168`; results sha256
+  `824f6fc624b155f6199dd6918b767f3e414382987eae9e90363888b0ae6f3871`, manifest sha256
+  `52edc9ab9f93e7615cc74d261702dfc7905a8befef2603f0c14e0fcd09c65c13`.
+- **Artifact/prototype status:** `artifact/` refreshed to 1851/39 in the fifth 2026-12-26
+  pass (`M1-toy-partial-1851`, 1851 declarations / 39 modules including `TableWitness` 18,
+  `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2,
+  `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 168 cert
+  tests, 183 checksum entries, `RESULT: PASS`, never invokes `antt`; static scan only;
+  `Lib.antt` exports 38 modules; generator `modules_declared: 38` + `Lib` = 39).
+  `prototype/eval/` remains a dry-run harness (125 rows: 69 pass, 0 fail, 56 blocked;
+  refreshed hashes `824f6fc6...` / `52edc9ab...`; not paper results);
+  `prototype/budget/` 27/27 tests; `prototype/cert-checker/` 168/168 tests (reference model
+  only, synthesized fixtures); `prototype/manifest/` sample only.
+- **Still open:** unchanged from the fourth batch except that `table_exhausts` now has a
+  concrete `leafProgramT` witness (generic table-overflow obligations remain open):
+  arbitrary-`K` `HasRes`/`Keep_BR` without a K-side `ensures` assumption; arbitrary-program
+  `L3ModelL3R`/`HypToyL3R`; old `codeP0`–`codeP3` concrete `InToyR` inhabitants; legacy
+  `Replay`/`KeepBE`/`Theorem1*` on legacy `InToy`; `L2SimBridge` guards and compiled
+  flat/tree simulation; `NotStackExhaustStep`; executable/MIR correspondence; `valid_sound`
+  → `Keep_B`; H1 cell-level iff/countermodel and concrete-state `AllowSound` threading;
+  general `MeetsClaim_φ`/`L3Model`; runtime copies unbuilt, **do not merge yet**; no real
+  ELF, proved analyzer, real x86 checker, handshake preamble or executable evaluation; M1 is
+  not green.
