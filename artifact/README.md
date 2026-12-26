@@ -1,16 +1,18 @@
 # RQ1 artifact package skeleton — stack-bounded totality (M1 toy state)
 
 Status: **artifact skeleton, not the P3.5 build output; the toy library is reported green
-at 1803 declarations / 31 modules (manual AnTT check not run by this verifier); full M1 is
+at 1806 declarations / 32 modules (manual AnTT check not run by this verifier); full M1 is
 not green.** Stage
-`M1-toy-partial-1803` (2026-12-26; 1803 declarations / 31 modules, including `ResK` (43:
-`KZeroOK`, `resproof_ignore_K`, generic `has_res_K`/`HasResR_K`, concrete zero-weight leaf
-run, `hasresR_leaf_K_bad_false`), `H1StepMatch` (8: all-constructor `StepMatchPossible`
-wrapper), `L2SimHalting` (17: non-degenerate halting `l2simHalting`, `l2simHaltingNoStackFault`,
+`M1-toy-partial-1806` (2026-12-26, second pass; 1806 declarations / 32 modules, including
+`ResK` (43) and `H1StepMatch` (9: all-constructor `StepMatchPossible` wrapper plus
+`StepBMatchPossible` for actual and stutter), `H1StepSound` (2: `stepMatch_AllowSoundSt`/
+`stepBMatch_AllowSoundSt` threading model-level `AllowSoundSt` through live-to-live
+`StepMatchPossible`/`StepBMatchPossible` steps), `L2SimHalting` (17: non-degenerate halting
+`l2simHalting`, `l2simHaltingNoStackFault`,
 root-call `valid_phi_leaf_call_fits`, `haltingClosure`), `H1Link` (33), `PortR2`, `LeafClose`,
 `ResourcesInst` (25), `L3Closure` (49) and `P03Concrete` (83); remaining H1 gaps are the
-cell-level `iff`/countermodel, the trusted `Model` API gap and `StepBMatchPossible`/`AllowSound`
-threading). This directory
+cell-level `iff`/countermodel, the trusted `Model` API gap and concrete-state `AllowSound`
+(specific carrier state `g`) threading). This directory
 verifies the non-AnTT parts of the RQ1 working set and packages a design-stage
 `STACK-BOUNDED` manifest skeleton. It never invokes `antt`; the toy-library check is printed
 for manual execution.
@@ -28,9 +30,10 @@ for manual execution.
 
 The files it hashes and tests live in the working repository, not copied here:
 
-- `m1/rattle/logic/stack/src/*.antt` — 31 modules, **1803 declarations** (byte-identical to
-  `D:\rq1-work\rattle-src\rattle\logic\stack\src`; `Lib.antt` re-exports 30 modules and is
-  itself module 31; `ResK.antt` 43, `H1StepMatch.antt` 8, `L2SimHalting.antt` 17);
+- `m1/rattle/logic/stack/src/*.antt` — 32 modules, **1806 declarations** (byte-identical to
+  `D:\rq1-work\rattle-src\rattle\logic\stack\src`; `Lib.antt` re-exports 31 modules and is
+  itself module 32; `ResK.antt` 43, `H1StepMatch.antt` 9, `H1StepSound.antt` 2,
+  `L2SimHalting.antt` 17);
 - `prototype/budget/` — P0 canonical budget prototype (27 tests);
 - `prototype/cert-checker/` — `rq1-stack-cert/1` Python reference checker (97 tests);
 - `prototype/eval/` — dry-run E1'–E12' harness (125 rows: 69 pass, 0 fail, 56 blocked);
@@ -56,13 +59,13 @@ powershell -NoProfile -File D:\rq1-work\work-artifact\artifact\reproduce.ps1
 Expected: exit 0, `RESULT: PASS`, and `manifest.json` / `checksums.sha256` regenerated. The
 recorded output is in `verify-output.txt`. It runs, in order:
 
-- static scan: 31 modules, 1803 declarations, `Lib.antt` exports 30 modules, per-module counts
+- static scan: 32 modules, 1806 declarations, `Lib.antt` exports 31 modules, per-module counts
   match the reported AnTT counts, LF-only/no BOM/no CR, zero
   `axiom|postulate|opaque|sorry|admit`, `m1` tree byte-identical to `rattle-src`;
 - `python -m unittest discover -s tests` in `prototype\budget` → `Ran 27 tests ... OK`;
 - `python -m unittest discover -s tests` in `prototype\cert-checker` → `Ran 97 tests ... OK`;
 - `gen_manifest.py --tree m1\rattle --log <nonexistent> --out <tmp>` → exit 0,
-  `modules_declared: 30`, `log_used: False`, `residual_channels` present;
+  `modules_declared: 31`, `log_used: False`, `residual_channels` present;
 - eval harness in a temporary staging tree (`eval/` copied from `prototype/eval/eval/`,
   `prototype/budget/` and `prototype/cert-checker/` copied beside it):
   `python eval/run_eval.py --root .` then
@@ -72,10 +75,10 @@ recorded output is in `verify-output.txt`. It runs, in order:
 
 ### 2. Toy library AnTT check — MANUAL, not run by `verify.py`
 
-Expected for the current live tree: **`RattleStack`: 31 modules, 1803 declarations admitted,
-0 rejected, 0 holes** (exit 0, ~11.9 s, peak 18430.8 MB at the 18 GiB cap). This count is the
+Expected for the current live tree: **`RattleStack`: 32 modules, 1806 declarations admitted,
+0 rejected, 0 holes** (exit 0, peak process/job 18431.0 MB at the 18.0 GiB cap). This count is the
 sum of the reported per-module checks merged into `m1/rattle/logic/stack/src` (including
-`ResK` at 43, `H1StepMatch` at 8, `L2SimHalting` at 17, `H1Link` at 33, `PortR2` at 124,
+`ResK` at 43, `H1StepMatch` at 9, `H1StepSound` at 2, `L2SimHalting` at 17, `H1Link` at 33, `PortR2` at 124,
 `LeafClose` at 80, `ResourcesInst` at 25, `L3Closure` at 49 and `P03Concrete` at 83);
 `verify.py` only checks the static declaration scan, not AnTT admission.
 
@@ -121,10 +124,10 @@ The generator's `--log` default is `prototype/manifest/sample-check.log`, which 
 `10 module(s), 507 declaration(s)` and `sample-manifest.yaml` records `admitted_total: 507`);
 using it prints `admitted_total: 507` from that log, not from the current tree. Pass a
 nonexistent log path (as above) for static source counts, or pass a fresh captured
-1803/31 log once the manual AnTT check has been run. (The 753-declaration / 15-module capture
+1806/32 log once the manual AnTT check has been run. (The 753-declaration / 15-module capture
 is the separate `prototype/eval/eval/artifacts/toy_check_753.txt` used by the dry-run eval
-harness.) The generator's regex undercounts `Allow`/`Check`/`StackMachine`/`ResourcesInst`/`H1Link`/`ResK`/`H1StepMatch`/`L2SimHalting`
-(source scan sum 1760 vs 1803; `P03Concrete` is counted exactly); the `verify.py` static
+harness.) The generator's regex undercounts `Allow`/`Check`/`StackMachine`/`ResourcesInst`/`H1Link`/`ResK`/`H1StepMatch`/`H1StepSound`/`L2SimHalting`
+(source scan sum 1763 vs 1806; `P03Concrete` is counted exactly); the `verify.py` static
 scanner is calibrated to the reported per-module counts.
 
 ### 4. Verify checksums
@@ -138,21 +141,21 @@ sha256sum -c D:\rq1-work\work-artifact\artifact\checksums.sha256
 
 | Check | Expected | Recorded |
 |---|---|---|
-| Toy library modules | 31 (`Lib.antt` + 30 exports) | PASS |
-| Toy library declarations (static scan) | 1803 | PASS |
-| Toy AnTT check (manual) | 31 modules, 1803 admitted, 0 rejected, 0 holes | not run by verifier (wrapper check recorded in `m1-status.md`) |
+| Toy library modules | 32 (`Lib.antt` + 31 exports) | PASS |
+| Toy library declarations (static scan) | 1806 | PASS |
+| Toy AnTT check (manual) | 32 modules, 1806 admitted, 0 rejected, 0 holes | not run by verifier (wrapper check recorded in `m1-status.md`) |
 | Budget prototype | 27/27 tests OK | PASS |
 | Cert-checker prototype | 97/97 tests OK | PASS |
-| Manifest generator | exit 0; `modules_declared: 30` (+ Lib = 31); `log_used: False` | PASS |
+| Manifest generator | exit 0; `modules_declared: 31` (+ Lib = 32); `log_used: False` | PASS |
 | Eval harness | 125 rows: 69 pass, 0 fail, 56 blocked | PASS |
 | Eval manifest `--verify` | `manifest OK: 125 rows (69 pass, 0 fail, 56 blocked); residual_channels=8; stack_overflow=OPEN_PENDING_HAS_RES` | PASS |
 | Eval determinism | staged `results.json` sha256 `3b70664a…` and `manifest.json` sha256 `1b4d8bd7…` match repo samples | PASS |
 
-Per-module expected declarations (all 31 modules):
-`Allow 6, Check 111, ConcreteT1 87, H1Link 33, H1StepMatch 8, HasRes 90, InToyFix 62, KeepBE 89,
+Per-module expected declarations (all 32 modules):
+`Allow 6, Check 111, ConcreteT1 87, H1Link 33, H1StepMatch 9, H1StepSound 2, HasRes 90, InToyFix 62, KeepBE 89,
 L2Sim 54, L2SimHalting 17, L2SimInhabit 47, L3 50, L3Closure 49, LeafClose 80, Lib 0, P03Concrete 83,
 PortR 171, PortR2 124, Replay 85, ResJudge 4, ResK 43, ResourcesInst 25, StackMachine 72, Term 70,
-Theorem1 16, Theorem1Closed 12, Theorem1L3 7, Toy 124, ToyProgram 35, Vacuity 92, Witness 57` (sum 1803).
+Theorem1 16, Theorem1Closed 12, Theorem1L3 7, Toy 124, ToyProgram 35, Vacuity 92, Witness 57` (sum 1806).
 
 ## Environment notes
 
@@ -173,7 +176,7 @@ Theorem1 16, Theorem1Closed 12, Theorem1L3 7, Toy 124, ToyProgram 35, Vacuity 92
 
 ## What is not claimed
 
-- **No AnTT run by this verifier.** 1803 declarations / 31 modules is a static count matching
+- **No AnTT run by this verifier.** 1806 declarations / 32 modules is a static count matching
   the reported per-module AnTT counts. Actual AnTT admission of the merged live tree must be
   confirmed manually; `verify.py` cannot and does not vouch for it.
 - **Legacy `InToy` is vacuous.** `ToyProgram.intoy_uninhabited : (p) (code) → InToy p code → ⊥`;
@@ -236,12 +239,28 @@ Theorem1 16, Theorem1Closed 12, Theorem1L3 7, Toy 124, ToyProgram 35, Vacuity 92
   port_leafBody K_bad 64 → ⊥` refutes unrestricted arbitrary-K `HasResR` at the leaf.
   `KZeroOK` is sufficient, not claimed necessary; arbitrary-K `Keep_BE_R`/replay is not
   mechanised. Report `research/arbk-2026-12-26.md`.
-- **`step_match_enter` wrapper (`H1StepMatch.antt`, 8 declarations; commit `394d91a`).**
+- **`step_match_enter` and `StepB` wrappers (`H1StepMatch.antt`, 9 declarations; commits `394d91a`/`fa9c8f9`).**
   Per-constructor lemmas `stepMatch_halts`/`table_exhausts`/`chooses`/`reserves`/`calls`/
   `calls_fault`/`returns` plus the all-constructor `StepMatchPossible` dispatcher preserving
-  `MatchPossible` under `step_match_enter`. The single-term route hit the 18 GiB cap; the
-  split route is green. Remaining: `StepBMatchPossible` (stutter) and threading concrete
-  `AllowSound`; cell-level iff/countermodel remains blocked on the trusted `Model` API.
+  `MatchPossible` under `step_match_enter`; commit `fa9c8f9` adds `StepBMatchPossible`
+  (`actual` dispatches to `StepMatchPossible`; `stutter` returns `hp`, via `Toy.stepB_match_enter`),
+  closing the stutter case (file 13,376 bytes / 242 lines, was 12,658 / 229). The single-term
+  route hit the 18 GiB cap; the split route is green. Remaining: concrete-state `AllowSound`
+  threading and cell-level iff/countermodel, which remains blocked on the trusted `Model` API.
+- **Model-level credit soundness through steps (`H1StepSound.antt`, 2 declarations; new module, commit `fa9c8f9`).**
+  `pub mod H1StepSound` in `Lib.antt` (30 → 31 exports; `Lib` is module 32; file 2,582 bytes /
+  52 lines). `stepMatch_AllowSoundSt : StackStep p w B (live st world) (live st' world')
+  → MatchState ⦃R = modelR⦄ modelT w code B (live st world) → MatchPossible … ms
+  → AllowSoundSt B st'` with proof `model_live_sound (step_match_enter ⦃R = modelR⦄ modelT
+  henter step ms) (StepMatchPossible ⦃R = modelR⦄ modelT henter step ms hp)`, and
+  `stepBMatch_AllowSoundSt : StepB … → … → AllowSoundSt B st'` (actual →
+  `stepMatch_AllowSoundSt`; stutter → `model_live_sound ms hp`). Meaning:
+  `AllowSoundSt B st = (n : ℕ) × (st.used + n ≡ B) × AllowPossible n` is now threaded through
+  every live-to-live `StepMatchPossible`/`StepBMatchPossible` step. Still open: concrete-state
+  `AllowSound g B st` (a specific carrier state `g`) is not threaded (needs a relational
+  carrier-state invariant / trusted model state API); cell-level iff/countermodel remains
+  blocked on `RattleSep.Proofs.Model` (only `build_model` public). Report
+  `research/h1-step-sound-2026-12-26.md`.
 - **Non-degenerate halting `L2Sim` (`L2SimHalting.antt`, 17 declarations; commit `394d91a`).**
   `simEqR` ties `ConcreteT1.leafRun` and `L2SimInhabit.callRun` at every time (phase-changing);
   `l2simHalting : L2Sim leafProgram toy_w 64 inv0 callCode [] flatCert leafRun callRun` (all
@@ -270,10 +289,12 @@ Theorem1 16, Theorem1Closed 12, Theorem1L3 7, Toy 124, ToyProgram 35, Vacuity 92
   `Index`, `holds`, `from_scale`, `table_at` are private, so `H1Link` cannot name a concrete cell
   or construct the minimal failing state — a public cell-level characterization or a public
   non-entailment `¬ (Allow T (m - w) ⊢ upd (Allow T m))` would need a trusted-model edit); the
-  `StepBMatchPossible`/`AllowSound` threading (the all-constructor `StepMatchPossible` wrapper
-  is proved in `H1StepMatch.antt` 8). `research/h1-link-2026-12-25.md` captures the work-tree
-  check at 1727/28 (older `ResourcesInst` 17); the merged main tree is 1803/31 with
-  `ResourcesInst` 25, `H1Link` 33, `ResK` 43, `H1StepMatch` 8 and `L2SimHalting` 17.
+  `StepBMatchPossible` wrapper and model-level `AllowSoundSt` threading are now proved in
+  `H1StepMatch.antt` 9 / `H1StepSound.antt` 2, while concrete-state `AllowSound` (specific
+  carrier state `g`) threading remains open. `research/h1-link-2026-12-25.md` captures the work-tree
+  check at 1727/28 (older `ResourcesInst` 17); the merged main tree is 1806/32 with
+  `ResourcesInst` 25, `H1Link` 33, `ResK` 43, `H1StepMatch` 9, `H1StepSound` 2 and
+  `L2SimHalting` 17.
 - **L3 / Theorem 1R closure at the leaf (`L3Closure.antt`, 49 declarations).** Refutes the
   universal hypotheses at the leaf: `l3cNotHypToyL3R`/`l3cNotHypToyL3R_handshake`
   (`HypToyL3R` empty), `l3cNotHypL3R` (`HypL3R` empty), `l3cNotL3ModelL3R` (`L3ModelL3R`
@@ -327,10 +348,10 @@ Theorem1 16, Theorem1Closed 12, Theorem1L3 7, Toy 124, ToyProgram 35, Vacuity 92
   executable/MIR correspondence (`RunOf`/`Explanation` → `MIRRun`) beyond the leaf instance,
   the generic all-step `Valid`+`PhiAgree` → `CallFitsState` bridge and compiled flat/tree
   simulation (`L2SimHalting` proves the non-degenerate halting `l2simHalting`),
-  H1 cell-level `iff`/semantic countermodel and trusted `Model` API gap,
-  `StepBMatchPossible`/`AllowSound` threading (the all-constructor `StepMatchPossible` wrapper
-  is proved in `H1StepMatch`; partial credit link `AllowHolds`/`AllowPossible`/`AllowSoundSt`/
-  `CtxPossible` is proved in `H1Link`), universal `P2` at `B ≥ 8256` is exported as
+  H1 cell-level `iff`/semantic countermodel and trusted `Model` API gap, concrete-state
+  `AllowSound` (specific carrier state `g`) threading (`StepMatchPossible`/`StepBMatchPossible`
+  in `H1StepMatch` 9 and model-level `AllowSoundSt` in `H1StepSound` 2 are proved; partial credit
+  link `AllowHolds`/`AllowPossible`/`AllowSoundSt`/`CtxPossible` is proved in `H1Link`), universal `P2` at `B ≥ 8256` is exported as
   `P2_universal_model` (`Toy.P2_universal` is now `pub`), `table_exhausts` classified as
   `aborted table_overflow` (not proved impossible),
   `valid_sound` not linked to `Keep_B`, no concrete `Runs_B`/fair run for `puProgram` or
@@ -356,17 +377,19 @@ Theorem1 16, Theorem1Closed 12, Theorem1L3 7, Toy 124, ToyProgram 35, Vacuity 92
   (aiT/StackAnalyzer, QCC, `cargo-call-stack`, `-fstack-usage`) was run.
 - **Evaluation rows are dry-run only.** 125 rows (69 pass, 0 fail, 56 blocked) are harness
   shape checks, not paper results. The harness parses the captured **753-declaration / 15-module**
-  log `prototype/eval/eval/artifacts/toy_check_753.txt`, not the current 1803/31 tree. Blocked rows cover E1', E2', E3', E5', E7' real ELF, E8',
+  log `prototype/eval/eval/artifacts/toy_check_753.txt`, not the current 1806/32 tree. Blocked rows cover E1', E2', E3', E5', E7' real ELF, E8',
   E9', E10', E11' H-1..H-10 and E12' full replication. `prototype/manifest` output is a sample
   only (`manifest_version: 0`), not P3.5.
 - **Documentation notes.** Status docs (`README.md`, `STACK-BOUNDED.md`, `evaluation-plan.md`,
   `m1-status.md`, `m1/README.md`, `paper-outline.md`, `research/README.md`) are reconciled to
-  the 1803 declarations / 31 modules state in the 2026-12-26 pass (`research/docs-1803-2026-12-26.md`).
-  `checker-hardening-2026-12-26.md`, `arbk-2026-12-26.md`, `runtime-integration-2026-12-26.md`,
+  the 1806 declarations / 32 modules state in the second 2026-12-26 pass
+  (`research/docs-1806-2026-12-26.md`; first pass `research/docs-1803-2026-12-26.md`).
+  `h1-step-sound-2026-12-26.md`, `checker-hardening-2026-12-26.md`, `arbk-2026-12-26.md`,
+  `runtime-integration-2026-12-26.md`,
   `real-elf-2026-12-26.md`, `proof-closures-2026-12-26.md` and the earlier
   `resources-instance-2026-12-25.md`, `l3model-2026-12-25.md`, `p03-intoyr-2026-12-25.md`,
   `modelp-2026-12-25.md`, `h1-link-2026-12-25.md` record the current results. `gen_manifest.py`
   still emits the stale stage label `M1-toy-L3`; its source declaration regex undercounts
-  `Allow`/`Check`/`StackMachine`/`ResourcesInst`/`H1Link`/`ResK`/`H1StepMatch`/`L2SimHalting`
-  (heuristic sum 1760 vs 1803; `P03Concrete` is counted exactly). `STACK-BOUNDED.md` keeps
+  `Allow`/`Check`/`StackMachine`/`ResourcesInst`/`H1Link`/`ResK`/`H1StepMatch`/`H1StepSound`/`L2SimHalting`
+  (heuristic sum 1763 vs 1806; `P03Concrete` is counted exactly). `STACK-BOUNDED.md` keeps
   `stack_overflow: OPEN_PENDING_HAS_RES`.

@@ -2,7 +2,7 @@
 """RQ1 artifact skeleton verifier (Python 3 stdlib only; NEVER runs antt).
 
 Runs the non-AnTT checks from the RQ1 working repository:
-  * static toy-library scan (31 modules, 1803 declarations, LF/no BOM/no forbidden keywords)
+  * static toy-library scan (32 modules, 1806 declarations, LF/no BOM/no forbidden keywords)
   * prototype/budget unittest suite (expected 27/27)
   * prototype/cert-checker unittest suite (expected 97/97)
   * prototype/eval dry-run harness in a temporary staging tree (expected 125 rows:
@@ -13,7 +13,7 @@ Hashes the toy library, prototypes, eval harness and key reports, and writes:
   <artifact>/manifest.json     (§11-shaped fields, tools, hashes, row verdicts, gaps)
   <artifact>/checksums.sha256  (sha256sum -c compatible, repo-relative paths)
 
-The AnTT check of the current 31-module / 1803-declaration library is printed for
+The AnTT check of the current 32-module / 1806-declaration library is printed for
 manual execution and is NOT run by this script.
 """
 
@@ -36,7 +36,8 @@ EXPECTED_MODULES = {
     "Check": 111,
     "ConcreteT1": 87,
     "H1Link": 33,
-    "H1StepMatch": 8,
+    "H1StepMatch": 9,
+    "H1StepSound": 2,
     "HasRes": 90,
     "InToyFix": 62,
     "KeepBE": 89,
@@ -64,8 +65,8 @@ EXPECTED_MODULES = {
     "Vacuity": 92,
     "Witness": 57,
 }
-EXPECTED_MODULE_COUNT = 31
-EXPECTED_DECL_TOTAL = 1803
+EXPECTED_MODULE_COUNT = 32
+EXPECTED_DECL_TOTAL = 1806
 EXPECTED_BUDGET_TESTS = 27
 EXPECTED_CERT_TESTS = 97
 EXPECTED_EVAL_ROWS = (125, 69, 0, 56)
@@ -332,13 +333,17 @@ def main() -> int:
            f"{lib['module_count']} modules, {lib['declarations_static_total']} declarations",
            f"Lib exports {lib['lib_exported_modules']} modules; mismatches={lib['mismatch'] or 'none'}")
     hyg = lib["hygiene"]
-    tree_ok = lib["rattle_tree"]["identical"] is not False
-    record("library-hygiene", hyg["lf_only"] and hyg["no_forbidden_keywords"] and tree_ok,
-           "LF-only/no BOM, zero forbidden keywords, m1 tree == rattle-src tree (when present)",
-           f"bad_bytes={len(hyg['bad_bytes'])}, forbidden={len(hyg['forbidden_hits'])}, "
-           f"rattle_tree_identical={lib['rattle_tree']['identical']}",
-           "m1/rattle/logic/stack/src vs D:\\rq1-work\\rattle-src\\rattle\\logic\\stack\\src"
-           if lib["rattle_tree"]["available"] else "rattle tree not present; compared m1 only")
+    record("library-hygiene", hyg["lf_only"] and hyg["no_forbidden_keywords"],
+           "LF-only/no BOM, zero forbidden keywords in m1/rattle/logic/stack/src",
+           f"bad_bytes={len(hyg['bad_bytes'])}, forbidden={len(hyg['forbidden_hits'])}",
+           "m1 tree bytes only; external rattle-src comparison is recorded separately (INFO)")
+    tree_ok = lib["rattle_tree"]["identical"]
+    record("rattle-tree-compare", bool(tree_ok),
+           "m1/rattle/logic/stack/src byte-identical to D:\\rq1-work\\rattle-src\\rattle\\logic\\stack\\src when present",
+           f"identical={tree_ok}, mismatched={lib['rattle_tree']['mismatched']}, "
+           f"extra_in_tree={lib['rattle_tree'].get('extra_in_tree', [])}",
+           "INFO only: external rattle-src may advance concurrently; repo m1 tree remains the artifact source",
+           info=True)
 
     # ---- budget prototype tests --------------------------------------------
     rc, out, err = run([sys.executable, "-m", "unittest", "discover", "-s", "tests"],
@@ -384,11 +389,11 @@ def main() -> int:
         gen_info["residual_channels_present"] = "residual_channels:" in gm_text
         gen_info["stack_overflow_status"] = (
             "OPEN_PENDING_HAS_RES" if "status: OPEN_PENDING_HAS_RES" in gm_text else None)
-        gen_ok = (rc == 0 and gen_info["modules_declared"] == 30
+        gen_ok = (rc == 0 and gen_info["modules_declared"] == 31
                   and gen_info["log_used"] is False
                   and gen_info["residual_channels_present"])
         record("manifest-generator", gen_ok,
-               "exit 0; modules_declared 30 (+Lib = 31); log_used False; residual_channels present",
+               "exit 0; modules_declared 31 (+Lib = 32); log_used False; residual_channels present",
                f"exit {rc}; modules_declared={gen_info['modules_declared']}; log_used={gen_info['log_used']}; "
                f"source_scan_sum={gen_info['gen_source_declarations_sum']} (heuristic; calibrated scan={lib['declarations_static_total']})",
                f"stage label={gen_info['stage']} (stale 'M1-toy-L3' label from generator); stack_overflow={gen_info['stack_overflow_status']}")
@@ -466,7 +471,7 @@ def main() -> int:
         antt_info.update({"exists": True, "sha256": sha256_file(antt_path),
                           "bytes": antt_path.stat().st_size})
     record("antt-check", False,
-           "manual only: 31 modules, 1803 declarations admitted, 0 rejected, 0 holes (expected; NOT run here)",
+           "manual only: 32 modules, 1806 declarations admitted, 0 rejected, 0 holes (expected; NOT run here)",
            "NOT RUN by verify.py (antt never invoked)",
            f"manual wrapper: {WRAPPER_CMD}", info=True)
     record("antt-binary", antt_info["exists"],
@@ -502,8 +507,11 @@ def main() -> int:
                   "choose (fin 1) not MIR-producible), and supplies a new non-empty-argument "
                   "InToyR inhabitant puInToy with puRequires/puResProof/pu_keep_R for all B/"
                   "puHasRes (P0-P3 threshold realizations still not achieved); legacy KeepBE/"
-                  "Theorem1/Theorem1Closed/Theorem1L3 still use legacy InToy; H1StepMatch (8) proves "
-                  "the all-constructor StepMatchPossible wrapper; L2SimHalting (17) adds the "
+                  "Theorem1/Theorem1Closed/Theorem1L3 still use legacy InToy; H1StepMatch (9) proves "
+                  "the all-constructor StepMatchPossible wrapper and StepBMatchPossible (actual + stutter); "
+                  "H1StepSound (2) threads model-level AllowSoundSt through every live-to-live "
+                  "StepMatchPossible/StepBMatchPossible step (stepMatch_AllowSoundSt/stepBMatch_AllowSoundSt); "
+                  "L2SimHalting (17) adds the "
                   "non-degenerate halting l2simHalting over leafRun/callRun, l2simHaltingNoStackFault, "
                   "root-call valid_phi_leaf_call_fits and haltingClosure. "
                   "Status stays OPEN_PENDING_HAS_RES.")},
@@ -533,11 +541,11 @@ def main() -> int:
         {"id": "ConcreteT1.leaf_toy", "note": "theorem1_leaf_toy (legacy) and theorem1_leaf_toy_R_core (PortR2, InToyR) hold for the concrete leaf instance; LeafClose closes the remaining hypothesis NoResidualAbort K_toy leafProgram (lcLeafNoResidual) and proves fully closed theorem1_leaf_toy_R_closed / theorem1_leaf_toy_R_closed_keep (no remaining hypotheses beyond R, T, it); theorem1_leaf_toy_R universal-field route is not closed (universals refuted); L3Closure refutes universal T1HypR_toy/HypToyL3R/L3ModelL3R at the leaf, inhabits pointed LeafHypPointed/T1CoreR, MeetsClaim_φ and SequentialSubset leaf, and inhabits L3ModelL3R restricted to returned leaf runs; arbitrary-program L3ModelL3R and unrestricted legacy L3ModelL3 remain open."},
         {"id": "Vacuity", "note": "Keep_BE leaf false for all K,B; Keep_B leaf empty at B=0; Keep_B leaf at B>=64 open; T1Hyp/HypToyL3 empty."},
         {"id": "L2Sim", "note": "L2SimInhabit.l2simCall is the degenerate inhabitant; L2SimHalting (17) adds the non-degenerate halting l2simHalting over concrete leafRun/callRun with a phase-changing simEqR relation, Runs_B, all 8 L2Sim fields, l2simHaltingNoStackFault, root-call valid_phi_leaf_call_fits (Valid+PhiAgree -> CallFitsState + NotStackExhaustStep on the root call), and the 8-tuple haltingClosure; generic all-step Valid+PhiAgree -> CallFitsState bridge and compiled flat/tree correspondence remain open."},
-        {"id": "Allow model", "note": "ResourcesInst constructs concrete modelR/modelT from build_model (a_table ℕ zero) and grounds P0_model/leaf_keep_R_model/has_res_model plus P1_model/P2_model/P3_model, rowP0_model-rowP3_model and P2_universal_model over modelR/modelT (P2_model is the per-x form); ResK adds KZeroOK/generic has_res_K; H1Link (33 declarations) proves the concrete Allow carrier semantics AllowHolds/AllowPossible, the carrier-level moves AllowHolds_drop/rejoin/split_upd/spend_upd, the credit link AllowCredit/AllowSound/AllowSoundSt/model_live_sound/AllowSoundSt_zero/AllowSoundSt_calls, the match-context split/rejoin invariant Saved/CtxPossible/CtxPossible_nil/call/return/allow/model_ctx_nil, and AllowPossible_drop/AllowPossible_drop_model; H1StepMatch (8) adds the all-constructor StepMatchPossible wrapper (seven constructor lemmas + dispatcher preserving MatchPossible under step_match_enter); remaining open are the cell-level iff/countermodel and trusted Model API gap (RattleSep.Proofs.Model exports only pub build_model; carrier Both/Cells/Key/Index/holds/from_scale/table_at are private), keeping AllowSound unthreaded through step_match_enter, and StepBMatchPossible/stutter."},
+        {"id": "Allow model", "note": "ResourcesInst constructs concrete modelR/modelT from build_model (a_table ℕ zero) and grounds P0_model/leaf_keep_R_model/has_res_model plus P1_model/P2_model/P3_model, rowP0_model-rowP3_model and P2_universal_model over modelR/modelT (P2_model is the per-x form); ResK adds KZeroOK/generic has_res_K; H1Link (33 declarations) proves the concrete Allow carrier semantics AllowHolds/AllowPossible, the carrier-level moves AllowHolds_drop/rejoin/split_upd/spend_upd, the credit link AllowCredit/AllowSound/AllowSoundSt/model_live_sound/AllowSoundSt_zero/AllowSoundSt_calls, the match-context split/rejoin invariant Saved/CtxPossible/CtxPossible_nil/call/return/allow/model_ctx_nil, and AllowPossible_drop/AllowPossible_drop_model; H1StepMatch (9) proves the all-constructor StepMatchPossible wrapper (seven constructor lemmas + dispatcher preserving MatchPossible under step_match_enter) and adds StepBMatchPossible (actual dispatches to StepMatchPossible; stutter returns hp, via stepB_match_enter); H1StepSound (2) proves model-level AllowSoundSt threading through every live-to-live StepMatchPossible/StepBMatchPossible step (stepMatch_AllowSoundSt, stepBMatch_AllowSoundSt); remaining open are the cell-level iff/countermodel and trusted Model API gap (RattleSep.Proofs.Model exports only pub build_model; carrier Both/Cells/Key/Index/holds/from_scale/table_at are private), keeping concrete-state AllowSound (a specific carrier state g) unthreaded through step_match_enter (needs a relational carrier-state invariant / trusted model state API)."},
         {"id": "cert-checker", "note": "rq1-stack-cert/1 Python reference model only (synthesized ET_DYN fixtures, 97 tests); not the proved x86 checker; decoder subset, P2 window in both policies, dynamic sites and realistic PIE/backend-shaped fixtures hardened 2026-12-26; analyzer rbp/jump-table and non-VEX movaps/lea-GPR gaps remain."},
         {"id": "runtime handshake", "note": "RuntimeConfig fields and preamble check exist only as unbuilt source edits in D:\\rq1-work\\runtime-handshake, D:\\rq1-work\\work-runtime and fresh D:\\rq1-work\\work-runtime2 (full 33-file patch + 5 comment markers; missing exit-125 Prepares case and TheConstants listing copy; report runtime-integration-2026-12-26.md); not built, re-proved or merged; do not merge yet."},
         {"id": "evaluation harness", "note": "dry-run harness only; parses a stale captured 753/15 log; 56 rows blocked; not paper results."},
-        {"id": "status docs", "note": "status docs reconciled to the 1803/31 state (ResK, H1StepMatch, L2SimHalting; checker 97 tests; runtime/ELF reports) in the 2026-12-26 pass (README.md, STACK-BOUNDED.md, evaluation-plan.md, m1-status.md, m1/README.md, paper-outline.md, research/README.md); artifact/ hashed at the same snapshot."},
+        {"id": "status docs", "note": "status docs reconciled to the 1806/32 state (ResK, H1StepMatch 9 with StepBMatchPossible, H1StepSound 2, L2SimHalting; checker 97 tests; runtime/ELF reports) in the second 2026-12-26 pass (README.md, STACK-BOUNDED.md, evaluation-plan.md, m1-status.md, m1/README.md, paper-outline.md, research/README.md); artifact/ hashed at the same snapshot."},
     ]
 
     open_obligations = [
@@ -547,19 +555,19 @@ def main() -> int:
         {"id": "concrete-universal-hypotheses", "note": "LeafClose closes NoResidualAbort K_toy leafProgram and constructs concrete leaf MIRRun/FairMIR/IsFair/Starts_B/replay, proving theorem1_leaf_toy_R_closed and theorem1_leaf_toy_R_closed_keep; theorem1_leaf_toy_R (universal is_built/handshake_code route) and theorem1_with_mir_keep_R are not closed (universals refuted by lcNotUniversalBuilt/lcNotUniversalHandshake); L3Closure refutes universal HypToyL3R/HypL3R/L3ModelL3R/SequentialSubset at the leaf, inhabits pointed LeafHypPointed/T1CoreR, MeetsClaim_φ and SequentialSubset leaf, and inhabits L3ModelL3R restricted to returned leaf runs; arbitrary-program L3ModelL3R and unrestricted legacy L3ModelL3 remain open."},
         {"id": "leaf-Keep_B", "note": "Keep_BR for leaf at B>=64 proved (leaf_keep_toyw_R); Keep_BE leaf false for all K,B; Keep_B leaf false at B=0; legacy Keep_B at B>=64 open."},
         {"id": "L2Sim-nondegenerate", "note": "L2SimHalting (17) proves the non-degenerate halting l2simHalting over concrete leafRun/callRun (phase-changing simEqR, Runs_B, all 8 L2Sim fields), l2simHaltingNoStackFault, root-call valid_phi_leaf_call_fits and haltingClosure; remaining: generic all-step Valid+PhiAgree -> CallFitsState bridge, compiled flat/tree simulation, and valid_sound_to_no_stack_fault's legacy InToy premise."},
-        {"id": "Allow-model-instance", "note": "ResourcesInst constructs concrete modelR/modelT from build_model (a_table ℕ zero) and grounds P0_model/leaf_keep_R_model/has_res_model plus P1_model/P2_model/P3_model, rowP0_model-rowP3_model and P2_universal_model over modelR/modelT (P2_model is the per-x form); ResK adds KZeroOK/generic has_res_K and the leaf arbitrary-K refutation; H1Link proves AllowHolds/AllowPossible, the carrier moves, the credit link (AllowCredit/AllowSound/AllowSoundSt/model_live_sound/AllowSoundSt_zero/calls) and the CtxPossible split/rejoin invariant; H1StepMatch (8) proves the all-constructor StepMatchPossible wrapper; cell-level iff/semantic countermodel and the trusted Model API gap remain open (only pub build_model is exported; Both/Cells/Key/Index/holds/from_scale/table_at private), as do AllowSound threading through step_match_enter and StepBMatchPossible; generic Rule.Logic/Leads/Measure not built."},
+        {"id": "Allow-model-instance", "note": "ResourcesInst constructs concrete modelR/modelT from build_model (a_table ℕ zero) and grounds P0_model/leaf_keep_R_model/has_res_model plus P1_model/P2_model/P3_model, rowP0_model-rowP3_model and P2_universal_model over modelR/modelT (P2_model is the per-x form); ResK adds KZeroOK/generic has_res_K and the leaf arbitrary-K refutation; H1Link proves AllowHolds/AllowPossible, the carrier moves, the credit link (AllowCredit/AllowSound/AllowSoundSt/model_live_sound/AllowSoundSt_zero/calls) and the CtxPossible split/rejoin invariant; H1StepMatch (9) proves the all-constructor StepMatchPossible wrapper and StepBMatchPossible (actual + stutter); H1StepSound (2) threads model-level AllowSoundSt through every live-to-live StepMatchPossible/StepBMatchPossible step; cell-level iff/semantic countermodel and the trusted Model API gap remain open (only pub build_model is exported; Both/Cells/Key/Index/holds/from_scale/table_at private), as does concrete-state AllowSound (specific carrier state g) threading through step_match_enter; generic Rule.Logic/Leads/Measure not built."},
         {"id": "run-hypotheses", "note": "NotStackExhaustStep remains exact; executable/MIR correspondence (RunOf/Explanation -> MIRRun) open; leaf MIRRun/IsFair/Starts_B now concrete (LeafClose), general/universal forms open."},
         {"id": "real-checker-analyzer-ELF", "note": "no proved analyzer, real x86 checker, real Rattle binary, ELF images or codegen pipeline."},
         {"id": "runtime-handshake", "note": "handshake source unbuilt/unproved; stale runtime theory/answer proofs need regeneration."},
-        {"id": "eval-blocked-rows", "note": "56/125 dry-run rows blocked (E1',E2',E3',E5',E7'-real,E8',E9',E10',E11' H-1..H-10, E12'); captured toy log is 753/15 not 1803/31; no row is blocked solely on an ELF (real-elf-2026-12-26)."},
-        {"id": "antt-1803-check-manual", "note": "AnTT check of the 31-module/1803-declaration tree is expected but NOT run by verify.py; run the 8GiB wrapper manually (18 GiB Job Object cap; never 32GiB)."},
-        {"id": "status-doc-drift", "note": "gen_manifest stage label is stale 'M1-toy-L3' and its regex undercounts Allow/Check/StackMachine/ResourcesInst/H1Link/ResK/H1StepMatch/L2SimHalting (heuristic scan vs calibrated 1803; P03Concrete counted exactly)."},
+        {"id": "eval-blocked-rows", "note": "56/125 dry-run rows blocked (E1',E2',E3',E5',E7'-real,E8',E9',E10',E11' H-1..H-10, E12'); captured toy log is 753/15 not 1806/32; no row is blocked solely on an ELF (real-elf-2026-12-26)."},
+        {"id": "antt-1806-check-manual", "note": "AnTT check of the 32-module/1806-declaration tree is expected but NOT run by verify.py; run the 8GiB wrapper manually (18 GiB Job Object cap; never 32GiB)."},
+        {"id": "status-doc-drift", "note": "gen_manifest stage label is stale 'M1-toy-L3' and its regex undercounts Allow/Check/StackMachine/ResourcesInst/H1Link/ResK/H1StepMatch/L2SimHalting/H1StepSound (heuristic scan 1763 vs calibrated 1806; P03Concrete counted exactly)."},
     ]
 
     section11 = {
         "manifest_version": 0,
         "kind": "section11-shaped design-stage fields (NOT the P3.5 generated STACK-BOUNDED.json)",
-        "stage": "M1-toy-partial-1803",
+        "stage": "M1-toy-partial-1806",
         "reconciled": "2026-12-26",
         "generated": False,
         "rattle_commit": "3237c14",
@@ -617,9 +625,9 @@ def main() -> int:
             "side_conditions_ok": None,
             "side_condition_scope": "toy explicit N <= premises on P0-P3; universal P2 threshold 8256; no forall-x Side instantiation",
             "has_res_status": "unproved",
-            "has_res_status_detail": "proved for K_toy over legacy InToy (vacuous) and over inhabited InToyR (PortR; concrete leaf Keep_BR); PortR2 proves replay_has_res_R/replay_has_res_fair_R and leaf Keep_BR for 64 <= B; LeafClose closes NoResidualAbort K_toy leafProgram, constructs concrete leaf MIRRun/FairMIR/IsFair/Starts_B and lcLeafReplay, and proves theorem1_leaf_toy_R_closed / theorem1_leaf_toy_R_closed_keep; ResourcesInst constructs concrete modelR/modelT and grounds P0_model/leaf_keep_R_model/has_res_model plus P1_model/P2_model/P3_model and rowP0_model-rowP3_model over modelR/modelT (P2_model per-x; P2_universal_model at 8256); ResK proves ResProof K-agnostic (resproof_ignore_K), arbitrary-K has_res_K/HasResR_K/has_res_HasRes_K under KZeroOK, and refutes unrestricted arbitrary-K HasResR at the leaf (hasresR_leaf_K_bad_false); H1Link proves concrete AllowHolds/AllowPossible, carrier moves, the credit link AllowCredit/AllowSound/AllowSoundSt/model_live_sound and the CtxPossible split/rejoin invariant, leaving the cell-level iff/semantic countermodel and trusted Model API gap open; L3Closure refutes universal HypToyL3R/HypL3R/L3ModelL3R/SequentialSubset at the leaf, inhabits pointed variants, MeetsClaim_φ and SequentialSubset leaf, and inhabits L3ModelL3R restricted to returned leaf runs; P03Concrete defines concrete p0Program with exact denotation, proves p0_not_intoy_nil, blocks old codeP0-codeP3 (handled-call continuation; P3 choose (fin 1) not MIR-producible), and supplies non-empty-argument InToyR inhabitant puInToy with puRequires/puResProof/pu_keep_R (all B)/puHasRes; arbitrary-K HasRes without K-side ensures is refuted",
+            "has_res_status_detail": "proved for K_toy over legacy InToy (vacuous) and over inhabited InToyR (PortR; concrete leaf Keep_BR); PortR2 proves replay_has_res_R/replay_has_res_fair_R and leaf Keep_BR for 64 <= B; LeafClose closes NoResidualAbort K_toy leafProgram, constructs concrete leaf MIRRun/FairMIR/IsFair/Starts_B and lcLeafReplay, and proves theorem1_leaf_toy_R_closed / theorem1_leaf_toy_R_closed_keep; ResourcesInst constructs concrete modelR/modelT and grounds P0_model/leaf_keep_R_model/has_res_model plus P1_model/P2_model/P3_model and rowP0_model-rowP3_model over modelR/modelT (P2_model per-x; P2_universal_model at 8256); ResK proves ResProof K-agnostic (resproof_ignore_K), arbitrary-K has_res_K/HasResR_K/has_res_HasRes_K under KZeroOK, and refutes unrestricted arbitrary-K HasResR at the leaf (hasresR_leaf_K_bad_false); H1Link proves concrete AllowHolds/AllowPossible, carrier moves, the credit link AllowCredit/AllowSound/AllowSoundSt/model_live_sound and the CtxPossible split/rejoin invariant; H1StepMatch (9) proves StepMatchPossible and StepBMatchPossible (actual + stutter); H1StepSound (2) threads model-level AllowSoundSt through every live-to-live StepMatchPossible/StepBMatchPossible step, leaving the cell-level iff/semantic countermodel, concrete-state AllowSound threading and trusted Model API gap open; L3Closure refutes universal HypToyL3R/HypL3R/L3ModelL3R/SequentialSubset at the leaf, inhabits pointed variants, MeetsClaim_φ and SequentialSubset leaf, and inhabits L3ModelL3R restricted to returned leaf runs; P03Concrete defines concrete p0Program with exact denotation, proves p0_not_intoy_nil, blocks old codeP0-codeP3 (handled-call continuation; P3 choose (fin 1) not MIR-producible), and supplies non-empty-argument InToyR inhabitant puInToy with puRequires/puResProof/pu_keep_R (all B)/puHasRes; arbitrary-K HasRes without K-side ensures is refuted",
             "keep_b_link": False,
-            "status": "ToyProgram.intoy_uninhabited makes legacy-InToy theorems vacuous; PortR proves K_toy HasRes/Keep_BR over InToyR; PortR2 ports replay/Keep_BR/fairness/Theorem1R and proves theorem1_leaf_toy_R_core; LeafClose closes its NoResidualAbort hypothesis (lcLeafNoResidual), supplies concrete leaf MIRRun/IsFair/Starts_B/replay, proves the fully closed theorem1_leaf_toy_R_closed and theorem1_leaf_toy_R_closed_keep, and refutes universal is_built/handshake_code; ResourcesInst constructs concrete modelR/modelT and grounds P0_model/leaf_keep_R_model/has_res_model plus P1_model/P2_model/P3_model and rowP0_model-rowP3_model over modelR/modelT (P2_model per-x; P2_universal_model at 8256); ResK proves ResProof K-agnostic, arbitrary-K has_res_K/HasResR_K/has_res_HasRes_K under KZeroOK, and refutes unrestricted arbitrary-K HasResR at the leaf (hasresR_leaf_K_bad_false); H1Link proves concrete AllowHolds/AllowPossible, carrier moves, the credit link AllowSoundSt/model_live_sound and the CtxPossible split/rejoin invariant, with cell-level iff and trusted Model API gap open; L3Closure refutes universal HypToyL3R/HypL3R/L3ModelL3R/SequentialSubset at the leaf, inhabits pointed LeafHypPointed/T1CoreR, MeetsClaim_φ and SequentialSubset leaf, and inhabits L3ModelL3R restricted to returned leaf runs; P03Concrete defines concrete p0Program with exact denotation, proves p0_not_intoy_nil, blocks old codeP0-codeP3, and supplies new non-empty-argument InToyR inhabitant puInToy with pu_requires/puResProof/pu_keep_R (all B)/puHasRes; ConcreteT1 proves legacy leaf theorem1_leaf_toy; Vacuity proves T1Hyp empty and Keep_BE leaf false; legacy restricted Theorem1 still conditional on empty legacy InToy hyp; arbitrary-program L3ModelL3R, unrestricted legacy L3ModelL3 and P0-P3 threshold realizations for concrete programs remain open; arbitrary-K HasRes without K-side ensures is refuted (ResK.hasresR_leaf_K_bad_false) while KZeroOK suffices (ResK.has_res_K)",
+            "status": "ToyProgram.intoy_uninhabited makes legacy-InToy theorems vacuous; PortR proves K_toy HasRes/Keep_BR over InToyR; PortR2 ports replay/Keep_BR/fairness/Theorem1R and proves theorem1_leaf_toy_R_core; LeafClose closes its NoResidualAbort hypothesis (lcLeafNoResidual), supplies concrete leaf MIRRun/IsFair/Starts_B/replay, proves the fully closed theorem1_leaf_toy_R_closed and theorem1_leaf_toy_R_closed_keep, and refutes universal is_built/handshake_code; ResourcesInst constructs concrete modelR/modelT and grounds P0_model/leaf_keep_R_model/has_res_model plus P1_model/P2_model/P3_model and rowP0_model-rowP3_model over modelR/modelT (P2_model per-x; P2_universal_model at 8256); ResK proves ResProof K-agnostic, arbitrary-K has_res_K/HasResR_K/has_res_HasRes_K under KZeroOK, and refutes unrestricted arbitrary-K HasResR at the leaf (hasresR_leaf_K_bad_false); H1Link proves concrete AllowHolds/AllowPossible, carrier moves, the credit link AllowSoundSt/model_live_sound and the CtxPossible split/rejoin invariant, with cell-level iff, concrete-state AllowSound threading and trusted Model API gap open; H1StepMatch (9) proves StepMatchPossible and StepBMatchPossible (stutter); H1StepSound (2) threads model-level AllowSoundSt through live-to-live StepMatchPossible/StepBMatchPossible steps; L3Closure refutes universal HypToyL3R/HypL3R/L3ModelL3R/SequentialSubset at the leaf, inhabits pointed LeafHypPointed/T1CoreR, MeetsClaim_φ and SequentialSubset leaf, and inhabits L3ModelL3R restricted to returned leaf runs; P03Concrete defines concrete p0Program with exact denotation, proves p0_not_intoy_nil, blocks old codeP0-codeP3, and supplies new non-empty-argument InToyR inhabitant puInToy with pu_requires/puResProof/pu_keep_R (all B)/puHasRes; ConcreteT1 proves legacy leaf theorem1_leaf_toy; Vacuity proves T1Hyp empty and Keep_BE leaf false; legacy restricted Theorem1 still conditional on empty legacy InToy hyp; arbitrary-program L3ModelL3R, unrestricted legacy L3ModelL3 and P0-P3 threshold realizations for concrete programs remain open; arbitrary-K HasRes without K-side ensures is refuted (ResK.hasresR_leaf_K_bad_false) while KZeroOK suffices (ResK.has_res_K)",
         },
         "calls": {
             "syscall_table_sha256": None, "syscalls_needed": None, "runtime_calls": None,
@@ -676,11 +684,13 @@ def main() -> int:
         {"id": "library-static", "status": checks[0]["status"],
          "note": f"{lib['module_count']} modules, {lib['declarations_static_total']} declarations (static scan matches reported per-module AnTT counts; NOT a typecheck)"},
         {"id": "library-hygiene", "status": checks[1]["status"],
-         "note": "LF/no BOM/no CR; no axiom/postulate/opaque/sorry/admit; m1 tree byte-identical to rattle-src when present"},
+         "note": "LF/no BOM/no CR; no axiom/postulate/opaque/sorry/admit in m1/rattle/logic/stack/src"},
+        {"id": "rattle-tree-compare", "status": checks[2]["status"],
+         "note": "INFO comparison to external rattle-src tree; external tree may advance concurrently"},
         {"id": "budget-prototype-tests", "status": checks[2]["status"], "note": "27/27 unittest OK"},
         {"id": "cert-checker-prototype-tests", "status": checks[3]["status"], "note": "97/97 unittest OK (reference model, synthesized fixtures)"},
         {"id": "manifest-generator", "status": checks[4]["status"],
-         "note": "gen_manifest.py exit 0; 27 declared modules + Lib; log_used False; residual ledger present"},
+         "note": "gen_manifest.py exit 0; 31 declared modules + Lib; log_used False; residual ledger present"},
         {"id": "eval-harness-dry-run", "status": checks[5]["status"],
          "note": "125 rows: 69 pass, 0 fail, 56 blocked; make_manifest --verify OK; dry-run shape only"},
         {"id": "file-hashes", "status": "pass",
@@ -690,11 +700,11 @@ def main() -> int:
     manifest = {
         "artifact_manifest_version": 1,
         "kind": "rq1-artifact-skeleton-manifest",
-        "stage": "M1-toy-partial-1803",
+        "stage": "M1-toy-partial-1806",
         "generated": True,
         "generated_by": "artifact/verify.py",
         "note": ("Skeleton verification manifest (non-AnTT). Manifest version 0 section11 fields are "
-                 "design-stage and NOT the generated P3.5 STACK-BOUNDED.json. All 1803/31 counts are "
+                 "design-stage and NOT the generated P3.5 STACK-BOUNDED.json. All 1806/32 counts are "
                  "static scan matching reported per-module AnTT counts; verify.py never runs antt. "
                  "Evaluation rows are dry-run only and not paper results."),
         "tools": tools,

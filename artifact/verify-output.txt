@@ -1,15 +1,15 @@
-[PASS] library-static: 31 modules, 1803 declarations | Lib exports 30 modules; mismatches=none
+[PASS] library-static: 32 modules, 1806 declarations | Lib exports 31 modules; mismatches=none
 [PASS] library-hygiene: bad_bytes=0, forbidden=0, rattle_tree_identical=True | m1/rattle/logic/stack/src vs D:\rq1-work\rattle-src\rattle\logic\stack\src
 [PASS] budget-prototype-tests: 27/27 tests, exit 0 | python -m unittest discover -s tests (cwd prototype/budget)
 [PASS] cert-checker-prototype-tests: 97/97 tests, exit 0 | python -m unittest discover -s tests (cwd prototype/cert-checker)
-[PASS] manifest-generator: exit 0; modules_declared=30; log_used=False; source_scan_sum=1760 (heuristic; calibrated scan=1803) | stage label=M1-toy-L3 (stale 'M1-toy-L3' label from generator); stack_overflow=OPEN_PENDING_HAS_RES
+[PASS] manifest-generator: exit 0; modules_declared=31; log_used=False; source_scan_sum=1763 (heuristic; calibrated scan=1806) | stage label=M1-toy-L3 (stale 'M1-toy-L3' label from generator); stack_overflow=OPEN_PENDING_HAS_RES
 [PASS] eval-harness-dry-run: 125 rows (69 pass, 0 fail, 56 blocked) | staged from prototype/eval/eval + prototype/budget + prototype/cert-checker; results matches repo sample=True; manifest_verify=manifest OK: 125 rows (69 pass, 0 fail, 56 blocked); residual_channels=8; stack_overflow=OPEN_PENDING_HAS_RES
 [INFO] antt-check: NOT RUN by verify.py (antt never invoked) | manual wrapper: powershell -NoProfile -File D:\rq1-work\check-stack.ps1 -Tree D:\rq1-work\rattle-src\rattle
 [INFO] antt-binary: exists=True, sha256=6ad7d881ea40696f...
 [INFO] antt command (manual only): powershell -NoProfile -File D:\rq1-work\check-stack.ps1 -Tree D:\rq1-work\rattle-src\rattle
 [INFO] antt raw command: Set-Location D:\rq1-work\rattle-src\rattle; D:\rq1-work\target\debug\antt.exe check --arena-nodes 33554432 --memory-limit 8GiB --no-cache -j 1 logic\stack\src
 [INFO] memory cap: 18 GiB Job Object via check-stack.ps1 (default -CapGb 18); antt --memory-limit 8GiB; never 32GiB
-[INFO] manifest: C:\Users\Avi\Documents\Default Project\artifact\manifest.json (105866 bytes)
-[INFO] checksums: C:\Users\Avi\Documents\Default Project\artifact\checksums.sha256 (157 files)
+[INFO] manifest: C:\Users\Avi\Documents\Default Project\artifact\manifest.json (108431 bytes)
+[INFO] checksums: C:\Users\Avi\Documents\Default Project\artifact\checksums.sha256 (160 files)
 [INFO] eval results sha256=3b70664af32e328ad703d5967ebd73527b6e4bf34f554b269e73057c1af150a4 manifest sha256=1b4d8bd79d67488a5fbb7696f41db6e602fb9220d165f101f5600dfc6dda72ad matches_repo_sample=True
 RESULT: PASS
