@@ -1,6 +1,6 @@
 # certcheck — rq1-stack-cert/1 prototype checker (Python 3, stdlib only)
 
-Working dir: `D:\rq1-work\work-checker5`. Design source:
+Working dir: `D:\rq1-work\work-checker6`. Design source:
 `research/certificate-checker-design-2026-12-23.md` (+ corrected budget arithmetic from
 `research/esig-probing-memo-2026-12-23.md` §3–4 and `research/runtime-handshake-impl-2026-12-23.md`).
 
@@ -31,10 +31,15 @@ Working dir: `D:\rq1-work\work-checker5`. Design source:
   provenance (mov reg,rsp copy origins, stack-load dest_reg, spilled rsp/rbp
   slots with static origin drift and rejection cases) and targeted rbp-origin
   fallbacks (`mov rsp,rbp` from `mov rbp,rsp`, `lea rsp,[rbp+disp]` from an
-  in-block `lea rbp,[rsp+d]`/`mov rbp,rsp` when rbp is Top). 145 cases total.
+  in-block `lea rbp,[rsp+d]`/`mov rbp,rsp` when rbp is Top).
+- `tests/test_lea_access_and_crossbase.py` — lea-derived GPR stack accesses
+  (decoder base_reg/dest metadata, computed depth, drift tracking, reg
+  overwrite/incoming branch provenance ends, rbp Top/write cases) and
+  cross-base/static-rsp-drift spilled-slot restores (rbp<->rsp slots,
+  mov/lea rbp relations, rejections). 168 cases total.
 - `tests/last_run.txt` — exact verbose output of the last test run.
 
-Run: `python -m unittest discover -s tests` from `D:\rq1-work\work-checker5\prototype\cert-checker`.
+Run: `python -m unittest discover -s tests` from `D:\rq1-work\work-checker6\prototype\cert-checker`.
 
 ## Supported instruction subset (decoder)
 
@@ -55,7 +60,7 @@ pause, `F3 0F 1E FA` endbr64; `F0` (LOCK) only on `xchg` (`86/87`), `xadd` (`0F 
 | `E9`, `EB` | jmp rel32 / rel8 | JmpRel |
 | `70–7F`, `0F 80–8F` | jcc rel8 / rel32 | Jcc |
 | `C3` | ret (`C2` ret imm16 → unsupported_instr) | Ret |
-| `88`, `89`, `8A`, `8B` (+`66` 16-bit) | mov r/m,r / r,r/m (8/16/32/64) | Neutral / StackOp (loads record `dest_reg`) / MovRbpRsp / OtherRbpWrite / NonConstRsp / partial_rsp; 64-bit `mov GPR,rsp` → LeaStackAddr (`base=rsp, imm=0` copy origin) |
+| `88`, `89`, `8A`, `8B` (+`66` 16-bit) | mov r/m,r / r,r/m (8/16/32/64) | Neutral / StackOp (loads record `dest_reg`) / MovRbpRsp / OtherRbpWrite / NonConstRsp / partial_rsp; 64-bit `mov GPR,rsp` → LeaStackAddr (`base=rsp, imm=0` copy origin); non-stack GPR memory forms are Neutral carrying `base_reg`/`disp`/`width`/`is_read`/`is_write`/`dest_reg`/`store_reg` |
 | `C6 /0`, `C7 /0` (+`66` imm16) | mov r/m, imm8/imm16/imm32 | Neutral / StackOp / OtherRbpWrite / NonConstRsp (mov rsp,imm) / partial_rsp |
 | `B0–B7` | mov r8, imm8 | Neutral (spl/bpl → NonConstRsp/OtherRbpWrite when REX) |
 | `B8–BF` | mov r32/r64, imm32/imm64 | Neutral / OtherRbpWrite / NonConstRsp |
@@ -92,6 +97,12 @@ pause, `F3 0F 1E FA` endbr64; `F0` (LOCK) only on `xchg` (`86/87`), `xadd` (`0F 
 | `98/99/9E/9F/F5/F8/F9/FC/FD` | cbw/cwde/cdqe, cdq/cqo, sahf/lahf, cmc/clc/stc/cld/std | Neutral |
 | `F3 0F 1E FA` | endbr64 | Neutral |
 
+Non-stack GPR memory accesses (`[reg+k]`, no index register) decode as `Neutral` with
+`base_reg=reg`, `disp=k`, `width`, `is_read`/`is_write`, `dest_reg`/`store_reg`; GPR-writing
+instructions record `dest_reg` (and `extra_writes` for xchg/cmpxchg/xadd/mul/div/mulx) so
+provenance invalidation is exact. Indexed `[reg+index*scale]` leaves `base_reg=None` and stays
+neutral/unchecked.
+
 `NonConstRsp` = a write to rsp that is not a static immediate add/sub/lea/push/pop: `mov rsp,reg`,
 `mov rsp,[mem]`, `pop rsp`, `lea rsp,[other+disp]`, `mov rsp,imm` (literal DynEntry candidate),
 partial `spl` writes, ALU/inc/shift/cmov/imul/xchg writing rsp. The checker rejects it
@@ -103,20 +114,44 @@ partial `spl` writes, ALU/inc/shift/cmov/imul/xchg writing rsp. The checker reje
   fall-through segment with no intervening write to `reg`, no rsp/rbp change, no call, no incoming
   intra-function branch into `(def, mov]`, lookback at most 64 instructions;
 - a spilled stack-pointer value: `mov [B+d], reg` (width 8, pure write, `B` rsp or rbp) followed by
-  `mov reg,[B+d]` (width 8, pure read into the same `reg`) and then `mov rsp,reg`. The slot write
-  and read must use the identical base, displacement and register; no rsp/rbp modification, no
-  store overlapping the slot, no overwrite of `reg`, no call, no incoming intra-function branch into
-  `(origin, mov]`, and lookback at most 64 instructions between store and reload. The store source
-  `reg` must have a stack-pointer origin before the store (`mov reg,rsp` / `lea reg,[rsp+d0]` /
-  `lea reg,[rbp+d0]`); between origin and store only straight-line instructions that preserve `reg`
-  are allowed, with statically known rsp depth changes (push +8, pop -8, sub +imm, add -imm,
-  `lea rsp` -disp) folded into the effective displacement `d0 + delta` (rsp origin) or using the
-  tracked rbp interval at the mov (rbp origin, no rbp writes in between). Because rsp is forbidden
-  to change between store and reload, same-slot store/load displacements are equal; any
-  unprovable drift/alias (including a different-base store) rejects as unmatched. `reg == rbp` or
+  `mov reg,[B+d']` (width 8, pure read into the same `reg`) and then `mov rsp,reg`. The store and
+  reload may use rsp or rbp independently as long as their **canonical rsp-relative slot
+  displacement** at the reload pc agrees and width is 8: a `[rbp+d]` access is translated by the
+  tracked in-block rbp-rsp gap (`mov rbp,rsp` → 0, `lea rbp,[rsp+k]` → k, adjusted through exact
+  rsp depth changes push +8, pop -8, sub +imm, add -imm, `lea rsp` -disp, `lea rsp,[rbp+disp]`
+  → `-disp`; reset to unknown at incoming branch targets, rbp writes without a known gap, unknown
+  rsp writes, calls, and control-transfer terminators). If either base is rbp, the gap must be
+  known at the reload (otherwise unmatched; checker `fp_unknown` applies only to the access check
+  itself), and no rbp write may occur between store and mov. Exact static rsp drift between store
+  and reload is allowed (push/pop/sub/add/`lea rsp`, no pop clobber of `reg`, no other
+  instruction classes), and the drift is folded into both the canonical comparison
+  (`store_eff + drift == load_eff`) and the rsp-based restore displacement. The store and reload
+  must agree on width 8 and register; no store overlapping the canonical slot, no overwrite of
+  `reg`, no call, no incoming intra-function branch into `(origin, mov]`, and lookback at most 64
+  instructions between store and reload. The store source `reg` must have a stack-pointer origin
+  before the store (`mov reg,rsp` / `lea reg,[rsp+d0]` / `lea reg,[rbp+d0]`); between origin and
+  store only straight-line instructions that preserve `reg` are allowed, with statically known
+  rsp depth changes folded into the effective displacement `d0 + delta_origin_to_store +
+  drift_store_to_mov` (rsp origin) or using the tracked rbp interval at the mov (rbp origin, no
+  rbp writes in between). Unprovable alias/drift, missing rbp relation, wrong canonical
+  displacement or base-independent mismatch rejects as unmatched. `reg == rbp` or
   `reg == rsp` spilled forms are not matched. Matched rsp-base restores type `rsp` as
   `[lo-disp, hi-disp]`; rbp-base restores use the tracked rbp interval (`fp_unknown` if Top);
   negative depth rejects `rsp_underflow`, and no `DynEntry` is needed.
+
+`LeaStackAddr`-derived memory accesses: a `lea reg,[rsp+disp]`/`lea reg,[rbp+disp]` (or 64-bit
+`mov reg,rsp`, decoded as LeaStackAddr `base=rsp, imm=0`) establishes `reg = base + disp` for the
+straight-line fall-through segment. Provenance survives until `reg` is written by any GPR-writing
+instruction (dest_reg/extra_writes/pop), a call, `ret`/`jmp`; for rbp-based provenance an rbp
+write ends it; for rsp-based provenance exact rsp changes (push +8, pop -8, sub +imm, add -imm,
+`lea rsp` -disp) are tracked and unknown rsp writes (`NonConstRsp`, `lea rsp,[rbp+d]`) end it;
+any incoming branch target clears all provenance at that pc. A `Neutral` memory access
+`[reg+k]` with an active provenance is classified as a stack access: rsp-based computes
+effective displacement `disp0 + rsp_delta + k` relative to current rsp; rbp-based computes
+`disp0 + k` relative to current rbp (rbp Top rejects `fp_unknown` in both checker and analyzer;
+no interval is guessed). The access then undergoes the normal `_check_access` bounds,
+above-entry store, frame_bound and red-zone checks (checker and analyzer). If provenance is
+absent/ended or the base is indexed, the access stays non-stack `Neutral` as before.
 `LeaRspRbp` (`lea rsp,[rbp+disp]`) is modeled with the tracked rbp interval: new depth =
 `rbp_depth - disp`; rbp Top → `fp_unknown` unless a straight-line in-block rbp origin exists
 (`lea rbp,[rsp+d]` or `mov rbp,rsp` within the same 64-instruction lookback, no intervening rsp/rbp
@@ -136,11 +171,12 @@ Rejected as `decode`: unassigned long-mode opcodes (`06,07,0E,16,17,1E,1F,27,2F,
 9A,CE,D4,D5,D6,EA,F1`), bad ModRM extensions (`C6/C7 != /0`, `FE` not /0,/1, `FF /3,/5,/7`,
 group-3 extension > 7), `lea` reg form, LOCK with register operand, instructions > 15 bytes.
 Truncated end → `decode_overrun`.
-`unsupported_operand`: `[rsp/rbp + index*scale]` memory operands; `lea GPR,[rsp/rbp+disp]`;
+`unsupported_operand`: `[rsp/rbp + index*scale]` memory operands;
 `alu/cmov/imul/mulx GPR ← rsp/rbp` and `mov GPR ← rbp` (derived stack pointers the interval domain
 cannot track), plus 32-bit `mov GPR ← esp` truncation; byte `spl/bpl` copied into another GPR;
-`rsp/rbp` copied into an XMM register. 64-bit `mov GPR,rsp` is accepted as a stack-copy origin
-(LeaStackAddr `base=rsp, imm=0`, Neutral-like for stack bounds).
+`rsp/rbp` copied into an XMM register. 64-bit `mov GPR,rsp` and `lea GPR,[rsp/rbp+disp]` are
+accepted as LeaStackAddr stack-address origins (Neutral-like for stack-pointer bounds; resolved
+as stack accesses where provenance is active).
 
 Guard / window: `cmp r,r15` (REX.W, both operand orders, `39`/`3B`, `r != r15`) decodes as `Guard`
 with `reg = r`. In the window pass a `Guard` immediately followed (fall-through) by a `Jcc` whose
@@ -193,8 +229,11 @@ window pass follows resolved intra-function `jmp [rip+slot]` jump-table edges.
 - Analyzer tracks rbp depth intervals alongside rsp: emits `rbp_lo/rbp_hi` while known and
   resets rbp to Top after `pop rbp`, loads into rbp, or other rbp writes; `mov rbp,rsp` and
   `lea rbp,[rsp+disp]` establish the interval. The analyzer shares the checker's spilled-slot
-  matcher and `LeaRspRbp` rbp-origin fallback; `mov rsp,rbp` matches an earlier `mov rbp,rsp`
-  as an rsp-based restore of displacement 0 (tolerates rbp Top claims in the checker).
+  matcher (including cross-base canonical slots and static rsp drift), the rbp gap map and the
+  lea-derived access resolver; `mov rsp,rbp` matches an earlier `mov rbp,rsp` as an rsp-based
+  restore of displacement 0 (tolerates rbp Top claims in the checker). Lea-derived stack
+  accesses are validated with the same `_store_access_ok`/bounds/red-zone rules, emitting
+  `fp_unknown` for rbp Top and `access_above_entry`/`frame_bound`/`red_zone_call` failures.
 - Analyzer synthesizes intra-function CFG edges for `jmp [rip+slot]` when the PF_W-clear slot
   resolves (`_ro_pointer`) to a decoded instruction start in the same function (the pc's
   `targets` lists the containing function id); a resolved value that is not a certified entry or

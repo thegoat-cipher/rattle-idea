@@ -53,6 +53,18 @@ FRAME_SAVE_REGS = frozenset(("rbp", "rbx", "r12", "r13", "r14", "r15"))
 FRAME_RESTORE_LOOKBACK = 64
 
 
+@dataclass(frozen=True)
+class LeaAccess:
+    """Resolved stack access through a lea-derived (or mov-copied) GPR base."""
+    base: str
+    disp: int
+    width: int
+    is_write: bool
+    is_read: bool
+    dest_reg: Optional[str] = None
+    store_reg: Optional[str] = None
+
+
 @dataclass
 class _FuncState:
     cert: FuncCert
@@ -63,6 +75,7 @@ class _FuncState:
     has_call: bool
     restores: Dict[int, Tuple[str, int, int]] = field(default_factory=dict)
     rbp_fallback: Dict[int, int] = field(default_factory=dict)
+    lea_accesses: Dict[int, LeaAccess] = field(default_factory=dict)
     w_max: int = 0
 
 
@@ -154,9 +167,165 @@ def _store_hits_slot(q: Instr, base: str, disp: int, width: int) -> Optional[boo
     return not (qhi <= slo or shi <= qlo)
 
 
+def _written_gprs(ins: Instr) -> Tuple[str, ...]:
+    """GPRs possibly written by ins (for LeaStackAddr provenance invalidation)."""
+    out: List[str] = []
+    if ins.cls == "Pop" and ins.reg:
+        out.append(ins.reg)
+    if ins.cls in ("MovRbpRsp", "LeaRbp", "OtherRbpWrite"):
+        out.append("rbp")
+    if ins.cls == "NonConstRsp":
+        out.append("rsp")
+    if ins.dest_reg:
+        out.append(ins.dest_reg)
+    if ins.writes_rbp and ins.dest_reg != "rbp":
+        out.append("rbp")
+    out.extend(ins.extra_writes)
+    return tuple(out)
+
+
+def _rbp_gap_map(instrs: List[Instr], entry: int, size: int,
+                 incoming: Set[int]) -> List[Optional[int]]:
+    """Track rbp - rsp (address gap) on straight-line fall-through segments.
+
+    Known after in-block mov rbp,rsp / lea rbp,[rsp+d] and through exact rsp
+    depth changes (push/pop/sub/add/lea rsp, lea rsp,[rbp+d]).  Reset to None
+    at incoming intra-function branch targets, rbp writes without a statically
+    known gap, unknown rsp writes, calls and control-transfer terminators.
+    """
+    gaps: List[Optional[int]] = []
+    gap: Optional[int] = None
+    for ins in instrs:
+        if ins.pc == entry or ins.pc in incoming:
+            gap = None
+        gaps.append(gap)
+        cls = ins.cls
+        if cls == "MovRbpRsp":
+            gap = 0
+        elif cls == "LeaRbp":
+            gap = ins.imm or 0
+        elif cls == "LeaRspRbp":
+            gap = -(ins.imm or 0)
+        elif cls in ("OtherRbpWrite", "CallRel", "CallInd", "Ret", "JmpRel", "JmpInd"):
+            gap = None
+        elif cls == "NonConstRsp":
+            gap = None
+        elif cls == "StackOp":
+            if ins.writes_rbp:
+                gap = None
+        elif cls == "Pop":
+            if ins.reg in ("rbp", "rsp"):
+                gap = None
+            elif gap is not None:
+                gap -= 8
+        elif cls == "Push":
+            if gap is not None:
+                gap += 8
+        elif cls == "SubRspImm":
+            if gap is not None:
+                gap += ins.imm or 0
+        elif cls == "AddRspImm":
+            if gap is not None:
+                gap -= ins.imm or 0
+        elif cls == "LeaRsp":
+            if gap is not None:
+                gap -= ins.imm or 0
+    return gaps
+
+
+def _resolve_lea_accesses(instrs: List[Instr],
+                          incoming: Set[int]) -> Dict[int, LeaAccess]:
+    """Resolve Neutral [reg+k] accesses through active LeaStackAddr provenance.
+
+    Provenance starts at lea reg,[rsp/rbp+disp] / mov reg,rsp and survives on
+    the straight-line fall-through segment until reg is written, an rbp write
+    (for rbp-based provenance) or unknown rsp write (for rsp-based provenance),
+    an incoming branch target, a call, or a control-transfer terminator.  Exact
+    rsp depth changes are tracked; the resolved access displacement is relative
+    to rsp at the access pc (rsp-based) or rbp at the access pc (rbp-based).
+    """
+    lea_map: Dict[int, LeaAccess] = {}
+    active: Dict[str, Tuple[str, int, int]] = {}   # reg -> (kind, disp0, rsp_delta)
+
+    def drop_kind(kind: str) -> None:
+        for r in [r for r, v in active.items() if v[0] == kind]:
+            del active[r]
+
+    for ins in instrs:
+        if ins.pc in incoming:
+            active.clear()
+        cls = ins.cls
+        if (cls == "Neutral" and ins.base_reg in active and ins.width > 0
+                and (ins.is_read or ins.is_write)):
+            kind, disp0, delta = active[ins.base_reg]
+            if kind == "rsp":
+                lea_map[ins.pc] = LeaAccess("rsp", disp0 + delta + ins.disp,
+                                            ins.width, ins.is_write, ins.is_read,
+                                            ins.dest_reg, ins.store_reg)
+            else:
+                lea_map[ins.pc] = LeaAccess("rbp", disp0 + ins.disp,
+                                            ins.width, ins.is_write, ins.is_read,
+                                            ins.dest_reg, ins.store_reg)
+        if cls in ("Ret", "JmpRel", "JmpInd", "CallRel", "CallInd"):
+            active.clear()
+            continue
+        if cls == "Push":
+            for r, (k, d0, dl) in list(active.items()):
+                if k == "rsp":
+                    active[r] = (k, d0, dl + 8)
+        elif cls == "Pop":
+            for r, (k, d0, dl) in list(active.items()):
+                if k == "rsp":
+                    active[r] = (k, d0, dl - 8)
+        elif cls == "SubRspImm":
+            for r, (k, d0, dl) in list(active.items()):
+                if k == "rsp":
+                    active[r] = (k, d0, dl + (ins.imm or 0))
+        elif cls == "AddRspImm":
+            for r, (k, d0, dl) in list(active.items()):
+                if k == "rsp":
+                    active[r] = (k, d0, dl - (ins.imm or 0))
+        elif cls == "LeaRsp":
+            for r, (k, d0, dl) in list(active.items()):
+                if k == "rsp":
+                    active[r] = (k, d0, dl - (ins.imm or 0))
+        elif cls == "LeaRspRbp":
+            drop_kind("rsp")
+        elif cls == "NonConstRsp":
+            drop_kind("rsp")
+        if cls in ("MovRbpRsp", "LeaRbp", "OtherRbpWrite"):
+            drop_kind("rbp")
+        if cls == "StackOp" and ins.writes_rbp:
+            drop_kind("rbp")
+        for r in _written_gprs(ins):
+            if r == "rbp":
+                drop_kind("rbp")
+            elif r != "rsp":
+                active.pop(r, None)
+        if cls == "LeaStackAddr" and ins.dest_reg and ins.dest_reg not in ("rsp", "rbp"):
+            active[ins.dest_reg] = (ins.base, ins.imm or 0, 0)
+    return lea_map
+
+
+def _slot_eff_disp(base: Optional[str], disp: int, gap: Optional[int]) -> Optional[int]:
+    """rsp-relative displacement of a slot access at its pc, or None if unknown."""
+    if base == "rsp":
+        return disp
+    if base == "rbp":
+        if gap is None:
+            return None
+        return gap + disp
+    return None
+
+
+def _slot_overlaps(a_disp: int, a_width: int, b_disp: int, b_width: int) -> bool:
+    return not (a_disp + max(a_width, 1) <= b_disp or b_disp + max(b_width, 1) <= a_disp)
+
+
 def _match_slot_origin(instrs: List[Instr], store_idx: int, mov_idx: int, reg: str,
                        entry: int, end: int, incoming: Set[int],
-                       rbp_written: bool, remaining: int) -> Optional[Tuple[str, int, int]]:
+                       rbp_written: bool, remaining: int,
+                       extra_delta: int = 0) -> Optional[Tuple[str, int, int]]:
     """Find the stack-pointer origin of the value spilled to the slot at store_idx.
 
     Scanning backward allows only straight-line instructions that preserve reg
@@ -176,7 +345,7 @@ def _match_slot_origin(instrs: List[Instr], store_idx: int, mov_idx: int, reg: s
                     return None
                 out = ("rbp", q.imm or 0, q.pc)
             elif q.base == "rsp":
-                out = ("rsp", (q.imm or 0) + delta, q.pc)
+                out = ("rsp", (q.imm or 0) + delta + extra_delta, q.pc)
             else:
                 return None
             for k in range(c + 1, mov_idx + 1):
@@ -250,46 +419,63 @@ def _match_slot_origin(instrs: List[Instr], store_idx: int, mov_idx: int, reg: s
 
 def _match_spilled_origin(instrs: List[Instr], mov_idx: int, load_idx: int, reg: str,
                           entry: int, end: int, incoming: Set[int],
-                          rbp_written: bool, remaining: int) -> Optional[Tuple[str, int, int]]:
+                          rbp_written: bool, remaining: int,
+                          rbp_gaps: List[Optional[int]]) -> Optional[Tuple[str, int, int]]:
     """Match a stack-slot reload (load_idx) that feeds mov rsp,reg at mov_idx.
 
-    Requires the slot to be written width 8, pure write, same base/disp/reg
-    before the load with no rsp/rbp modification, overwrite of reg, slot
-    overwrite, branch, or incoming target in between.  The store source must
-    have a stack-pointer origin (mov reg,rsp / lea reg,[rsp/rbp+disp]).
+    The slot store and reload may use rsp or rbp independently: each slot
+    access is canonicalized to an rsp-relative displacement at the reload pc
+    using the tracked in-block rbp-rsp gap and exact static rsp drift between
+    store and reload; the canonical displacements and width (8) must agree.
+    The store must be pure width 8 with store_reg == reg and no rsp/rbp
+    modification (except exact static rsp depth changes), overwrite of reg,
+    overlapping slot store, call, branch or incoming target in between.  The
+    store source must have a stack-pointer origin.  extra_delta (store->reload
+    rsp drift) is folded into the rsp-based restore displacement.
     """
     ld = instrs[load_idx]
     slot_base = ld.base
-    slot_disp = ld.disp
-    # no store to the slot between load and mov
+    if slot_base not in ("rsp", "rbp") or ld.width != 8:
+        return None
+    gap_load = rbp_gaps[load_idx] if slot_base == "rbp" else None
+    eff_load = _slot_eff_disp(slot_base, ld.disp, gap_load)
+    if eff_load is None:
+        return None
+    if slot_base == "rbp" and rbp_written:
+        return None
+    # no store overlapping the canonical slot between load and mov
     for k in range(load_idx + 1, mov_idx):
         q = instrs[k]
         if q.cls == "StackOp" and q.is_write:
-            hit = _store_hits_slot(q, slot_base, slot_disp, ld.width)
-            if hit is None or hit:
+            gap_q = rbp_gaps[k] if q.base == "rbp" else None
+            eff_q = _slot_eff_disp(q.base, q.disp, gap_q)
+            if eff_q is None:
                 return None
-    if slot_base == "rbp" and rbp_written:
-        return None
+            if _slot_overlaps(eff_q, q.width, eff_load, ld.width):
+                return None
     c = load_idx - 1
     steps = 0
+    drift_after = 0          # depth_load - depth_after_current_instruction
     while c >= 0 and steps < remaining:
         q = instrs[c]
         if q.cls == "StackOp":
             if q.is_read or not q.is_write:
                 return None
-            hit = _store_hits_slot(q, slot_base, slot_disp, ld.width)
-            if hit is None:
+            gap_q = rbp_gaps[c] if q.base == "rbp" else None
+            eff_q = _slot_eff_disp(q.base, q.disp, gap_q)
+            if eff_q is None:
                 return None
-            if hit:
-                if q.base != slot_base or q.disp != slot_disp:
-                    return None
-                if q.width != ld.width or q.width != 8:
+            addr_q = drift_after + eff_q
+            if _slot_overlaps(addr_q, q.width, eff_load, ld.width):
+                if addr_q != eff_load or q.width != ld.width or q.width != 8:
                     return None
                 if q.store_reg != reg:
                     return None
+                if (slot_base == "rbp" or q.base == "rbp") and rbp_written:
+                    return None
                 return _match_slot_origin(
                     instrs, c, mov_idx, reg, entry, end, incoming,
-                    rbp_written, remaining - steps)
+                    rbp_written, remaining - steps, drift_after)
             steps += 1
             c -= 1
             continue
@@ -320,12 +506,46 @@ def _match_spilled_origin(instrs: List[Instr], mov_idx: int, load_idx: int, reg:
             steps += 1
             c -= 1
             continue
+        # exact static rsp drift between slot store and reload
+        if q.cls == "Push":
+            drift_after += 8
+            steps += 1
+            c -= 1
+            continue
+        if q.cls == "Pop":
+            if q.reg == reg:
+                return None
+            if q.reg == "rbp":
+                if reg == "rbp" or slot_base == "rbp":
+                    return None
+                rbp_written = True
+            drift_after -= 8
+            steps += 1
+            c -= 1
+            continue
+        if q.cls == "SubRspImm":
+            drift_after += q.imm or 0
+            steps += 1
+            c -= 1
+            continue
+        if q.cls == "AddRspImm":
+            drift_after -= q.imm or 0
+            steps += 1
+            c -= 1
+            continue
+        if q.cls == "LeaRsp":
+            drift_after -= q.imm or 0
+            steps += 1
+            c -= 1
+            continue
         return None
     return None
 
 
 def _match_frame_restore(instrs: List[Instr], idx: int, entry: int, size: int,
-                         incoming: Set[int]) -> Optional[Tuple[str, int, int]]:
+                         incoming: Set[int],
+                         rbp_gaps: Optional[List[Optional[int]]] = None
+                         ) -> Optional[Tuple[str, int, int]]:
     """Match a mov rsp,reg to an earlier lea/copy of that reg from rsp/rbp,
     or to a stack-slot reload of a previously spilled stack-pointer value.
 
@@ -333,11 +553,13 @@ def _match_frame_restore(instrs: List[Instr], idx: int, entry: int, size: int,
     straight-line fall-through segment by:
       * lea reg,[base+disp] / mov reg,rsp (LeaStackAddr base rsp disp 0);
       * lea rbp,[rsp+disp] or mov rbp,rsp for reg == rbp;
-      * mov reg,[slot] (width 8, pure read) where [slot] was last written
-        width 8 pure by mov [same slot],reg and reg's value at that store was
-        a stack-pointer origin (mov reg,rsp / lea reg,[rsp/rbp+disp]) with
-        statically known rsp drift from origin to store and no rsp/rbp change
-        from store through the reload to the mov.
+      * mov reg,[slot] (width 8, pure read) where the canonical slot was last
+        written width 8 pure by mov [slot],reg and reg's value at that store
+        was a stack-pointer origin (mov reg,rsp / lea reg,[rsp/rbp+disp]) with
+        statically known rsp drift from origin to store and from store to the
+        reload, no rbp writes when either slot base is rbp, and no unknown
+        rsp write from store through the mov.  Slot bases rsp and rbp are
+        interchangeable when the canonical rsp-relative displacement agrees.
 
     Conservative: unknown Neutral instructions and all other classes abort the
     match, lookback is bounded to 64 instructions, and any incoming
@@ -352,6 +574,8 @@ def _match_frame_restore(instrs: List[Instr], idx: int, entry: int, size: int,
     if reg == "rsp":
         return None
     end = entry + size
+    if rbp_gaps is None:
+        rbp_gaps = _rbp_gap_map(instrs, entry, size, incoming)
     c = idx - 1
     steps = 0
     rbp_written = False
@@ -381,7 +605,8 @@ def _match_frame_restore(instrs: List[Instr], idx: int, entry: int, size: int,
                 if rem <= 0:
                     return None
                 return _match_spilled_origin(
-                    instrs, idx, c, reg, entry, end, incoming, rbp_written, rem)
+                    instrs, idx, c, reg, entry, end, incoming, rbp_written, rem,
+                    rbp_gaps)
             if not (q.is_write and not q.is_read):
                 return None
             steps += 1
@@ -694,10 +919,12 @@ def _check_function(f: FuncCert, cert: StackCert, ctx: _Ctx) -> _FuncState:
     has_call = any(i.cls in ("CallRel", "CallInd") for i in instrs)
 
     incoming = _incoming_targets(instrs, f.entry, f.size, elf)
+    rbp_gaps = _rbp_gap_map(instrs, f.entry, f.size, incoming)
+    lea_accesses = _resolve_lea_accesses(instrs, incoming)
     restores: Dict[int, Tuple[str, int, int]] = {}
     for idx, i in enumerate(instrs):
         if i.cls == "NonConstRsp" and i.form == "mov_rsp_reg":
-            m = _match_frame_restore(instrs, idx, f.entry, f.size, incoming)
+            m = _match_frame_restore(instrs, idx, f.entry, f.size, incoming, rbp_gaps)
             if m is not None:
                 restores[i.pc] = m
     rbp_fallback: Dict[int, int] = {}
@@ -709,7 +936,7 @@ def _check_function(f: FuncCert, cert: StackCert, ctx: _Ctx) -> _FuncState:
 
     st = _FuncState(cert=f, instrs=instrs, by_pc=by_pc, idx_by_pc=idx_by_pc,
                     dyn_map=dyn_map, has_call=has_call, restores=restores,
-                    rbp_fallback=rbp_fallback)
+                    rbp_fallback=rbp_fallback, lea_accesses=lea_accesses)
 
     # ---- per-PC ascending: domain, targets, transfer, edge containment ----
     for idx, (p, ins) in enumerate(zip(f.pcs, instrs)):
@@ -1007,6 +1234,10 @@ def _check_function(f: FuncCert, cert: StackCert, ctx: _Ctx) -> _FuncState:
             edges.append(starts[idx + 1])
 
         elif cls in ("Neutral", "LeaStackAddr"):
+            la = st.lea_accesses.get(pc)
+            if la is not None:
+                _check_access(f, p, rbp, la.base, la.disp, la.width, la.is_write,
+                              la.is_read, False, has_call, at, store_reg=la.store_reg)
             if not _child_instrs_next_exists(idx, len(instrs)):
                 raise Reject("decode_overrun", "falls off end of region", at=at)
             edges.append(starts[idx + 1])

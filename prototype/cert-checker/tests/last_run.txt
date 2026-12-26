@@ -138,6 +138,29 @@ test_lea_rsp_rbp_edges (test_hardening.TestRealElf.test_lea_rsp_rbp_edges) ... o
 test_realistic_pie_analyzer_and_checker (test_hardening.TestRealElf.test_realistic_pie_analyzer_and_checker) ... ok
 test_realistic_pie_closure_and_elf_mutations (test_hardening.TestRealElf.test_realistic_pie_closure_and_elf_mutations) ... ok
 test_realistic_pie_dynamic_site (test_hardening.TestRealElf.test_realistic_pie_dynamic_site) ... ok
+test_cross_base_store_reload_with_static_rsp_drift_accepts (test_lea_access_and_crossbase.TestCrossBaseAndDriftedSpilledRestore.test_cross_base_store_reload_with_static_rsp_drift_accepts) ... ok
+test_crossbase_rbp_write_between_store_and_reload_rejects (test_lea_access_and_crossbase.TestCrossBaseAndDriftedSpilledRestore.test_crossbase_rbp_write_between_store_and_reload_rejects) ... ok
+test_crossbase_requires_static_rbp_relation (test_lea_access_and_crossbase.TestCrossBaseAndDriftedSpilledRestore.test_crossbase_requires_static_rbp_relation) ... ok
+test_crossbase_wrong_reload_disp_rejects (test_lea_access_and_crossbase.TestCrossBaseAndDriftedSpilledRestore.test_crossbase_wrong_reload_disp_rejects) ... ok
+test_lea_rbp_relation_crossbase_store_accepts (test_lea_access_and_crossbase.TestCrossBaseAndDriftedSpilledRestore.test_lea_rbp_relation_crossbase_store_accepts) ... ok
+test_rbp_store_rsp_reload_accepts (test_lea_access_and_crossbase.TestCrossBaseAndDriftedSpilledRestore.test_rbp_store_rsp_reload_accepts) ... ok
+test_rsp_store_rbp_reload_accepts (test_lea_access_and_crossbase.TestCrossBaseAndDriftedSpilledRestore.test_rsp_store_rbp_reload_accepts) ... ok
+test_same_base_drift_wrong_reload_disp_rejects (test_lea_access_and_crossbase.TestCrossBaseAndDriftedSpilledRestore.test_same_base_drift_wrong_reload_disp_rejects) ... ok
+test_same_base_store_reload_with_static_rsp_drift_accepts (test_lea_access_and_crossbase.TestCrossBaseAndDriftedSpilledRestore.test_same_base_store_reload_with_static_rsp_drift_accepts) ... ok
+test_gpr_writes_recorded_for_provenance_invalidation (test_lea_access_and_crossbase.TestLeaDecoderMetadata.test_gpr_writes_recorded_for_provenance_invalidation) ... ok
+test_lea_stack_addr_still_decodes (test_lea_access_and_crossbase.TestLeaDecoderMetadata.test_lea_stack_addr_still_decodes) ... ok
+test_reg_memory_access_carries_base_and_read_write (test_lea_access_and_crossbase.TestLeaDecoderMetadata.test_reg_memory_access_carries_base_and_read_write) ... ok
+test_lea_rbp_known_accepts (test_lea_access_and_crossbase.TestLeaDerivedStackAccess.test_lea_rbp_known_accepts) ... ok
+test_lea_rbp_unknown_rejects_fp_unknown (test_lea_access_and_crossbase.TestLeaDerivedStackAccess.test_lea_rbp_unknown_rejects_fp_unknown) ... ok
+test_lea_rbp_write_ends_provenance (test_lea_access_and_crossbase.TestLeaDerivedStackAccess.test_lea_rbp_write_ends_provenance) ... ok
+test_lea_rsp_depth_coordinate_rejects_above_entry (test_lea_access_and_crossbase.TestLeaDerivedStackAccess.test_lea_rsp_depth_coordinate_rejects_above_entry) ... ok
+test_lea_rsp_drift_between_lea_and_access_is_tracked (test_lea_access_and_crossbase.TestLeaDerivedStackAccess.test_lea_rsp_drift_between_lea_and_access_is_tracked) ... ok
+test_lea_rsp_incoming_branch_ends_provenance (test_lea_access_and_crossbase.TestLeaDerivedStackAccess.test_lea_rsp_incoming_branch_ends_provenance) ... ok
+test_lea_rsp_load_accepts (test_lea_access_and_crossbase.TestLeaDerivedStackAccess.test_lea_rsp_load_accepts) ... ok
+test_lea_rsp_reg_overwrite_ends_provenance (test_lea_access_and_crossbase.TestLeaDerivedStackAccess.test_lea_rsp_reg_overwrite_ends_provenance) ... ok
+test_lea_rsp_store_accepts_with_computed_depth (test_lea_access_and_crossbase.TestLeaDerivedStackAccess.test_lea_rsp_store_accepts_with_computed_depth) ... ok
+test_lea_rsp_tampered_depth_claim_rejects (test_lea_access_and_crossbase.TestLeaDerivedStackAccess.test_lea_rsp_tampered_depth_claim_rejects) ... ok
+test_memory_through_non_lea_gpr_is_not_stack (test_lea_access_and_crossbase.TestLeaDerivedStackAccess.test_memory_through_non_lea_gpr_is_not_stack) ... ok
 test_above_entry_callee_saved_saves_accept (test_rattle_frame.TestAboveEntryFrameSave.test_above_entry_callee_saved_saves_accept) ... ok
 test_above_entry_non_save_or_ra_slot_rejected (test_rattle_frame.TestAboveEntryFrameSave.test_above_entry_non_save_or_ra_slot_rejected) ... ok
 test_below_return_slot_write_still_accepts (test_rattle_frame.TestAboveEntryFrameSave.test_below_return_slot_write_still_accepts) ... ok
@@ -156,6 +179,6 @@ test_stack_store_records_source_register (test_rattle_frame.TestRattleDecoder.te
 test_ud2_and_syscall_runtime_only_rejected (test_rattle_frame.TestRattleDecoder.test_ud2_and_syscall_runtime_only_rejected) ... ok
 
 ----------------------------------------------------------------------
-Ran 145 tests in 0.359s
+Ran 168 tests in 0.367s
 
 OK

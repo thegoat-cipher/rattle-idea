@@ -26,7 +26,7 @@
     "certcheck_prototype": {
       "path": "prototype/cert-checker",
       "version": "0.1.0",
-      "tests_expected": 145
+      "tests_expected": 168
     },
     "eval_harness": {
       "path": "prototype/eval/eval",
@@ -80,8 +80,8 @@
     {
       "id": "cert-checker-prototype-tests",
       "status": "pass",
-      "expected": "145/145 OK",
-      "actual": "145/145 tests, exit 0",
+      "expected": "168/168 OK",
+      "actual": "168/168 tests, exit 0",
       "detail": "python -m unittest discover -s tests (cwd prototype/cert-checker)"
     },
     {
@@ -687,7 +687,7 @@
         "id": "E7-SUITE",
         "experiment": "E7'/E11'",
         "status": "pass",
-        "actual": "Ran 145 tests, OK (exit 0)"
+        "actual": "Ran 168 tests, OK (exit 0)"
       },
       {
         "id": "E7-A1",
@@ -1086,8 +1086,8 @@
         "actual": "2 generations byte-identical; manifest parses; residual_channels 8/8; stack_overflow=OPEN_PENDING_HAS_RES"
       }
     ],
-    "results_sha256": "e2057567c5880874c4267aebbb61788aeb5613589b97e2604018e97851d49ba4",
-    "manifest_sha256": "1fb8c356a2f616d398f396138a17d25238bfc3af8d18c4b33c48ee26bbcddc47",
+    "results_sha256": "824f6fc624b155f6199dd6918b767f3e414382987eae9e90363888b0ae6f3871",
+    "manifest_sha256": "52edc9ab9f93e7615cc74d261702dfc7905a8befef2603f0c14e0fcd09c65c13",
     "matches_repo_sample_results": true,
     "verify_line": "manifest OK: 125 rows (69 pass, 0 fail, 56 blocked); residual_channels=8; stack_overflow=OPEN_PENDING_HAS_RES"
   },
@@ -1205,27 +1205,27 @@
     },
     "prototype/eval/eval/run_eval.py": {
       "category": "eval_harness",
-      "sha256": "57d3bf503d933665a0ed84daf98f04cb0ccc3f70dea3d7d5b808e1a287b32e98",
+      "sha256": "2843cd80c942fcb9d92c409be873e5a0171f9c23c8d83b479b22fea3b7f8d30c",
       "bytes": 47235
     },
     "prototype/eval/out/manifest.json": {
       "category": "eval_sample_outputs",
-      "sha256": "1fb8c356a2f616d398f396138a17d25238bfc3af8d18c4b33c48ee26bbcddc47",
+      "sha256": "52edc9ab9f93e7615cc74d261702dfc7905a8befef2603f0c14e0fcd09c65c13",
       "bytes": 122353
     },
     "prototype/eval/out/manifest.yaml": {
       "category": "eval_sample_outputs",
-      "sha256": "4a9fe2a79e2646ea8a6698f08e0331a20a6cceb7b003048d38dca2b4b8947898",
+      "sha256": "c24147553dab96aaa8aa88b59afb755f9b42d435e0e6f7008cf244e071e41661",
       "bytes": 113075
     },
     "prototype/eval/out/results.json": {
       "category": "eval_sample_outputs",
-      "sha256": "e2057567c5880874c4267aebbb61788aeb5613589b97e2604018e97851d49ba4",
+      "sha256": "824f6fc624b155f6199dd6918b767f3e414382987eae9e90363888b0ae6f3871",
       "bytes": 107349
     },
     "prototype/eval/out/run_eval.log": {
       "category": "eval_sample_outputs",
-      "sha256": "bbf172c6e23bdca4dd259109820906763f4a0b822a522eb2897905ac07191c14",
+      "sha256": "f0a0b6638c7eb984f5924aaafcab3db7c62fbc4001e342c8d16ab3dc7cd579d8",
       "bytes": 62868
     },
     "prototype/budget/README.md": {
@@ -1285,8 +1285,8 @@
     },
     "prototype/cert-checker/README.md": {
       "category": "prototypes",
-      "sha256": "8c3e590e5542df6b7614f81aa1c34ce9f4edad1654b207b68c26a878ca20d068",
-      "bytes": 18022
+      "sha256": "07e004e958e978227ba386a47f64b2e92e1dd4284d38049bb92ac27ea0bedbcd",
+      "bytes": 21294
     },
     "prototype/cert-checker/certcheck/__init__.py": {
       "category": "prototypes",
@@ -1300,8 +1300,8 @@
     },
     "prototype/cert-checker/certcheck/analyzer.py": {
       "category": "prototypes",
-      "sha256": "8d4f996e73d54333bba5ec0108567f1057a28a5773ea3a02a14ce338e966004d",
-      "bytes": 25994
+      "sha256": "4e0eb06dc0f89d2a23b15cdda9d0f94b38f15fb15bc1dcf3b6d2c786da95dc95",
+      "bytes": 27228
     },
     "prototype/cert-checker/certcheck/canonical.py": {
       "category": "prototypes",
@@ -1310,13 +1310,13 @@
     },
     "prototype/cert-checker/certcheck/checker.py": {
       "category": "prototypes",
-      "sha256": "f731f547c4797608254f1ea7b35309938624e90384eafbf47e89d952f1809367",
-      "bytes": 60394
+      "sha256": "08d6e164316817acb198313d7922de61cc0a7f4c0d31bc828f36ab35778f7415",
+      "bytes": 69693
     },
     "prototype/cert-checker/certcheck/decode.py": {
       "category": "prototypes",
-      "sha256": "ebd3e2d50617cf3767c02a4fd2babf5bad9a0546f238323f530e1ec7820e2444",
-      "bytes": 67879
+      "sha256": "65423640e8d9d1d0461c20652d4a2ea0e808576f9daa0a0051ede7ec496baf15",
+      "bytes": 75499
     },
     "prototype/cert-checker/certcheck/elf.py": {
       "category": "prototypes",
@@ -1340,8 +1340,8 @@
     },
     "prototype/cert-checker/tests/last_run.txt": {
       "category": "prototypes",
-      "sha256": "ed71b70c1c93145f1b0032dd779c8b62b4f171928ffd850808da0a25327ec33d",
-      "bytes": 18410
+      "sha256": "b50404a54b295875db3c0227bc8dc8e08fcb03fcd9c45714728ecabbae78f8eb",
+      "bytes": 22051
     },
     "prototype/cert-checker/tests/realfixtures.py": {
       "category": "prototypes",
@@ -1367,6 +1367,11 @@
       "category": "prototypes",
       "sha256": "2beb449cd880c97192eb922bfccf0893e6212b21637f0b2e81b6448347f46f3f",
       "bytes": 28040
+    },
+    "prototype/cert-checker/tests/test_lea_access_and_crossbase.py": {
+      "category": "prototypes",
+      "sha256": "82a1a59037c1598531bf225de2baabe262dfb51dcc4ca9810ea00c235f9591af",
+      "bytes": 16713
     },
     "prototype/cert-checker/tests/test_rattle_frame.py": {
       "category": "prototypes",
@@ -1477,6 +1482,11 @@
       "category": "reports",
       "sha256": "c99873a25ac155301f2a40d467454ff410a28ac3dcd1afe67c4463ffb96c4150",
       "bytes": 10125
+    },
+    "research/checker-crossbase-lea-2026-12-26.md": {
+      "category": "reports",
+      "sha256": "253747b795ba44dd32c05ef329ac166ee113c9e3cbfab414957d1087ce8b1050",
+      "bytes": 15476
     },
     "research/checker-hardening-2026-12-26.md": {
       "category": "reports",
@@ -2028,7 +2038,7 @@
     {
       "id": "cert-checker-prototype-tests",
       "status": "pass",
-      "note": "145/145 unittest OK (reference model, synthesized fixtures)"
+      "note": "168/168 unittest OK (reference model, synthesized fixtures)"
     },
     {
       "id": "manifest-generator",
@@ -2043,7 +2053,7 @@
     {
       "id": "file-hashes",
       "status": "pass",
-      "note": "180 files hashed into manifest.json and checksums.sha256"
+      "note": "182 files hashed into manifest.json and checksums.sha256"
     }
   ],
   "assumed": [
@@ -2089,7 +2099,7 @@
     },
     {
       "id": "cert-checker",
-      "note": "rq1-stack-cert/1 Python reference model only (synthesized ET_DYN fixtures, 145 tests); not the proved x86 checker; hardened 2026-12-26 with Rattle frame shape (LeaStackAddr lea GPR,[rsp/rbp+disp], non-VEX movaps/movapd, above-entry callee-saved frame-save rule protecting return slot [0,8), matched mov rsp,reg restore typing without DynEntry, analyzer rbp intervals), analyzer intra-function jump-table CFG edges for resolved jmp [rip+slot] read-only slots, explicit probe witnesses for matched restores with drops >= 4096, 64-bit mov reg,rsp copy origins, spilled stack-pointer restore provenance (mov [slot],reg -> mov reg,[same slot] -> mov rsp,reg with exact static rsp drift and strict rejects), and targeted rbp fallbacks (mov rsp,rbp from mov rbp,rsp; lea rsp,[rbp+disp] from in-block lea rbp/mov rbp,rsp when rbp Top, checker+analyzer); ud2/syscall remain explicit runtime-only rejections; cross-base/drifted slots, ALU-derived pointer copies, LeaStackAddr later GPR accesses, crude widening and a proved x86 checker remain open."
+      "note": "rq1-stack-cert/1 Python reference model only (synthesized ET_DYN fixtures, 168 tests); not the proved x86 checker; hardened 2026-12-26 with Rattle frame shape (LeaStackAddr lea GPR,[rsp/rbp+disp], non-VEX movaps/movapd, above-entry callee-saved frame-save rule protecting return slot [0,8), matched mov rsp,reg restore typing without DynEntry, analyzer rbp intervals), analyzer intra-function jump-table CFG edges for resolved jmp [rip+slot] read-only slots, explicit probe witnesses for matched restores with drops >= 4096, 64-bit mov reg,rsp copy origins, spilled stack-pointer restore provenance (mov [slot],reg -> mov reg,[same slot] -> mov rsp,reg with exact static rsp drift and strict rejects), targeted rbp fallbacks (mov rsp,rbp from mov rbp,rsp; lea rsp,[rbp+disp] from in-block lea rbp/mov rbp,rsp when rbp Top, checker+analyzer), cross-base spilled slots canonicalized via tracked in-block rbp-rsp gap with exact static rsp drift between store and reload, and LeaStackAddr-derived memory access resolution ([reg+k] accesses mapped to stack depth with rsp drift tracking; overwrite/branch/call/rbp-write ends provenance, rbp Top rejects fp_unknown); ud2/syscall remain explicit runtime-only rejections; indexed/absolute forms, ALU-derived pointer copies, drift through unknown writes, crude widening and a proved x86 checker remain open."
     },
     {
       "id": "runtime handshake",
@@ -2101,7 +2111,7 @@
     },
     {
       "id": "status docs",
-      "note": "status docs reconciled to the 1833/38 state and checker 145 at d60dad8 (on 061c136); this working pass advances the library to 39/1851 with TableWitness.antt (18 declarations: concrete for_tables reserve thread, actual table_exhausts StackStep twStep2, concrete twRun/twRuns/twEnds at leafProgramT and twEndClause for any K), report research/table-witness-2026-12-26.md; docs reconcile to 39/1851 and checker 145 follows in the next pass."
+      "note": "status docs reconciled to the 1833/38 state and checker 145 at d60dad8; this pass advances the library to 39/1851 with TableWitness.antt (18 declarations: concrete for_tables reserve thread, actual table_exhausts StackStep twStep2, concrete twRun/twRuns/twEnds at leafProgramT and twEndClause for any K; report research/table-witness-2026-12-26.md) and cert-checker to 168 tests (cross-base spilled restore slots + LeaStackAddr-derived stack accesses; report research/checker-crossbase-lea-2026-12-26.md), eval refresh (results sha 824f6fc6.../manifest sha 52edc9ab..., E7-SUITE 168); docs reconcile to 39/1851 and checker 168 follows in the next pass."
     }
   ],
   "residual_channels": [
@@ -2308,7 +2318,7 @@
       "tls_sites": null,
       "dynamic_stack_sites": null,
       "probe_obligation": "in_span_plus_precheck_window (design; checker prototype Stage-C)",
-      "status": "toy Valid relation + valid_sound; Python rq1-stack-cert/1 reference checker passes 145/145 tests (hardened 2026-12-26); no proved executable checker"
+      "status": "toy Valid relation + valid_sound; Python rq1-stack-cert/1 reference checker passes 168/168 tests (hardened 2026-12-26); no proved executable checker"
     },
     "proof": {
       "stack_judgment": "toy_partial",
@@ -2391,7 +2401,7 @@
       },
       {
         "id": "cert-checker",
-        "note": "rq1-stack-cert/1 Python reference model only (synthesized ET_DYN fixtures, 145 tests); not the proved x86 checker; hardened 2026-12-26 with Rattle frame shape (LeaStackAddr lea GPR,[rsp/rbp+disp], non-VEX movaps/movapd, above-entry callee-saved frame-save rule protecting return slot [0,8), matched mov rsp,reg restore typing without DynEntry, analyzer rbp intervals), analyzer intra-function jump-table CFG edges for resolved jmp [rip+slot] read-only slots, explicit probe witnesses for matched restores with drops >= 4096, 64-bit mov reg,rsp copy origins, spilled stack-pointer restore provenance (mov [slot],reg -> mov reg,[same slot] -> mov rsp,reg with exact static rsp drift and strict rejects), and targeted rbp fallbacks (mov rsp,rbp from mov rbp,rsp; lea rsp,[rbp+disp] from in-block lea rbp/mov rbp,rsp when rbp Top, checker+analyzer); ud2/syscall remain explicit runtime-only rejections; cross-base/drifted slots, ALU-derived pointer copies, LeaStackAddr later GPR accesses, crude widening and a proved x86 checker remain open."
+        "note": "rq1-stack-cert/1 Python reference model only (synthesized ET_DYN fixtures, 168 tests); not the proved x86 checker; hardened 2026-12-26 with Rattle frame shape (LeaStackAddr lea GPR,[rsp/rbp+disp], non-VEX movaps/movapd, above-entry callee-saved frame-save rule protecting return slot [0,8), matched mov rsp,reg restore typing without DynEntry, analyzer rbp intervals), analyzer intra-function jump-table CFG edges for resolved jmp [rip+slot] read-only slots, explicit probe witnesses for matched restores with drops >= 4096, 64-bit mov reg,rsp copy origins, spilled stack-pointer restore provenance (mov [slot],reg -> mov reg,[same slot] -> mov rsp,reg with exact static rsp drift and strict rejects), targeted rbp fallbacks (mov rsp,rbp from mov rbp,rsp; lea rsp,[rbp+disp] from in-block lea rbp/mov rbp,rsp when rbp Top, checker+analyzer), cross-base spilled slots canonicalized via tracked in-block rbp-rsp gap with exact static rsp drift between store and reload, and LeaStackAddr-derived memory access resolution ([reg+k] accesses mapped to stack depth with rsp drift tracking; overwrite/branch/call/rbp-write ends provenance, rbp Top rejects fp_unknown); ud2/syscall remain explicit runtime-only rejections; indexed/absolute forms, ALU-derived pointer copies, drift through unknown writes, crude widening and a proved x86 checker remain open."
       },
       {
         "id": "runtime handshake",
@@ -2403,7 +2413,7 @@
       },
       {
         "id": "status docs",
-        "note": "status docs reconciled to the 1833/38 state and checker 145 at d60dad8 (on 061c136); this working pass advances the library to 39/1851 with TableWitness.antt (18 declarations: concrete for_tables reserve thread, actual table_exhausts StackStep twStep2, concrete twRun/twRuns/twEnds at leafProgramT and twEndClause for any K), report research/table-witness-2026-12-26.md; docs reconcile to 39/1851 and checker 145 follows in the next pass."
+        "note": "status docs reconciled to the 1833/38 state and checker 145 at d60dad8; this pass advances the library to 39/1851 with TableWitness.antt (18 declarations: concrete for_tables reserve thread, actual table_exhausts StackStep twStep2, concrete twRun/twRuns/twEnds at leafProgramT and twEndClause for any K; report research/table-witness-2026-12-26.md) and cert-checker to 168 tests (cross-base spilled restore slots + LeaStackAddr-derived stack accesses; report research/checker-crossbase-lea-2026-12-26.md), eval refresh (results sha 824f6fc6.../manifest sha 52edc9ab..., E7-SUITE 168); docs reconcile to 39/1851 and checker 168 follows in the next pass."
       }
     ],
     "residual_channels": [

@@ -45,7 +45,8 @@ from .canonical import (
 )
 from .checker import (
     MAX_PHI, RESERVE, _incoming_targets, _match_frame_restore,
-    _match_rbp_lea_origin, _ro_pointer, _static_drop_amount, _store_access_ok,
+    _match_rbp_lea_origin, _rbp_gap_map, _resolve_lea_accesses, _ro_pointer,
+    _static_drop_amount, _store_access_ok,
 )
 from .decode import Instr, decode_region
 from .elf import ElfImage, parse_elf
@@ -280,10 +281,12 @@ def _analyze_function(elf: ElfImage, fs: FuncSpec, fmap: Dict[int, FuncSpec],
 
     # matched mov rsp,reg frame restores (shared checker matcher)
     incoming = _incoming_targets(instrs, fs.entry, fs.size, elf)
+    rbp_gaps = _rbp_gap_map(instrs, fs.entry, fs.size, incoming)
+    lea_accesses = _resolve_lea_accesses(instrs, incoming)
     restores: Dict[int, Tuple[str, int, int]] = {}
     for idx, ins in enumerate(instrs):
         if ins.cls == "NonConstRsp" and ins.form == "mov_rsp_reg":
-            m = _match_frame_restore(instrs, idx, fs.entry, fs.size, incoming)
+            m = _match_frame_restore(instrs, idx, fs.entry, fs.size, incoming, rbp_gaps)
             if m is not None:
                 restores[ins.pc] = m
     rbp_fallbacks: Dict[int, int] = {}
@@ -363,6 +366,24 @@ def _analyze_function(elf: ElfImage, fs: FuncSpec, fmap: Dict[int, FuncSpec],
         at = (mid, pc)
 
         if ins.cls == "Neutral":
+            la = lea_accesses.get(pc)
+            if la is not None:
+                if la.base == "rbp":
+                    if rbp is None:
+                        raise AnalyzerFailure("fp_unknown",
+                                              "lea-derived rbp-based stack access while rbp Top", at)
+                    loD, hiD = rbp[0] - la.disp, rbp[1] - la.disp
+                else:
+                    loD, hiD = lo - la.disp, hi - la.disp
+                if not _store_access_ok(la.is_write, la.is_read, la.width, loD, hiD,
+                                        la.store_reg):
+                    raise AnalyzerFailure("access_above_entry",
+                                          "lea-derived stack store above entry_rsp", at)
+                bound = hiD + la.width
+                req_bound.append(max(0, bound))
+                if la.base == "rsp" and la.disp < 0 and has_call:
+                    raise AnalyzerFailure("red_zone_call",
+                                          "lea-derived rsp access negative displacement with call", at)
             if ins.dest_reg and ins.rip_disp is not None:
                 slot = pc + ins.length + ins.rip_disp
                 val = _ro_pointer(elf, slot)

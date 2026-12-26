@@ -25,13 +25,15 @@ end of the caller-supplied buffer (the certified function region).
 ``unsupported_operand``: memory operand with a stack base (rsp/rbp) plus an
 index register, or an instruction that copies rsp/rbp into another GPR/XMM via
 mov/lea/alu/cmov/imul (a derived stack pointer the interval domain cannot
-track).
+track).  Non-stack GPR memory accesses carry base_reg/disp/width/read/write
+metadata and GPR-writing instructions carry dest_reg/extra_writes for
+lea-derived stack-access provenance.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional
+from typing import Optional, Tuple
 
 REGS = ["rax", "rcx", "rdx", "rbx", "rsp", "rbp", "rsi", "rdi",
         "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15"]
@@ -60,8 +62,10 @@ class Instr:
     reg: Optional[str] = None          # Pop register, indirect call/jmp register, Guard compared reg, mov_rsp_reg source
     form: Optional[str] = None         # NonConstRsp form tag
     writes_rbp: bool = False           # instruction also makes rbp Top (e.g. mov rbp,[rsp+d])
-    dest_reg: Optional[str] = None     # GPR destination (RIP-relative load, stack load, LeaStackAddr)
+    dest_reg: Optional[str] = None     # GPR destination (RIP-relative load, stack load, LeaStackAddr, reg write)
     store_reg: Optional[str] = None    # GPR source of a stack-memory store
+    base_reg: Optional[str] = None     # non-stack GPR address base for stack-address provenance
+    extra_writes: Tuple[str, ...] = () # additional GPRs written (xchg/cmpxchg/xadd/mul/div/mulx)
 
     @property
     def end(self) -> int:
@@ -162,11 +166,13 @@ def _modrm(c: _Cur, rex: _Rex) -> dict:
         info["disp"] = disp
         info["index"] = has_index
         info["scale"] = scale
+        info["base_reg"] = (REGS[base] if (base_name == "other" and not has_index) else None)
     elif rm_low == 5 and mod == 0:
         disp = c.s32()
         info["base"] = "rip"
         info["disp"] = disp
         info["index"] = False
+        info["base_reg"] = None
     else:
         base = rm_low | (8 if rex.B else 0)
         if base == 5:
@@ -177,6 +183,7 @@ def _modrm(c: _Cur, rex: _Rex) -> dict:
         info["base"] = base_name
         info["disp"] = disp
         info["index"] = False
+        info["base_reg"] = (REGS[base] if base_name == "other" else None)
     return info
 
 
@@ -193,12 +200,35 @@ def _mk(pc: int, cls: str, **kw) -> Instr:
     return Instr(pc=pc, length=0, cls=cls, **kw)
 
 
+def _byte_canon(idx: int, rex: _Rex) -> str:
+    """Canonical GPR name written by an 8-bit register index."""
+    if rex.present:
+        return REGS[idx]
+    return REGS[idx] if idx < 4 else REGS[idx - 4]
+
+
+def _other_mem(pc: int, m: dict, width: int, *, is_read: bool, is_write: bool,
+               dest_reg: Optional[str] = None, store_reg: Optional[str] = None,
+               extra_writes: Tuple[str, ...] = ()) -> Instr:
+    """Neutral memory access through a non-stack GPR (or other non-stack base).
+
+    Carries the access metadata so checker/analyzer can resolve it to a stack
+    access when the base register has an active LeaStackAddr provenance.
+    """
+    breg = m.get("base_reg")
+    if breg is not None:
+        return _mk(pc, "Neutral", base_reg=breg, disp=m["disp"], width=width,
+                   is_read=is_read, is_write=is_write, dest_reg=dest_reg,
+                   store_reg=store_reg, extra_writes=tuple(extra_writes))
+    return _mk(pc, "Neutral", dest_reg=dest_reg, extra_writes=tuple(extra_writes))
+
+
 def _gpr_write(pc: int, dest: str, form: str = "alu_rsp_reg", **kw) -> Instr:
     if dest == "rsp":
         return _mk(pc, "NonConstRsp", form=form, **kw)
     if dest == "rbp":
         return _mk(pc, "OtherRbpWrite", **kw)
-    return _mk(pc, "Neutral", **kw)
+    return _mk(pc, "Neutral", dest_reg=dest, **kw)
 
 
 def _gpr_read_into(pc: int, dest: str, src: str, form: str = "alu_rsp_reg", **kw) -> Instr:
@@ -208,7 +238,7 @@ def _gpr_read_into(pc: int, dest: str, src: str, form: str = "alu_rsp_reg", **kw
         return _mk(pc, "OtherRbpWrite", **kw)
     if src in ("rsp", "rbp"):
         raise DecodeError("unsupported_operand", "stack pointer copied into another GPR")
-    return _mk(pc, "Neutral", **kw)
+    return _mk(pc, "Neutral", dest_reg=dest, **kw)
 
 
 def _mem_load_to(pc: int, m: dict, width: int, dest: str, form: str = "mov_rsp_mem", **kw) -> Instr:
@@ -230,14 +260,17 @@ def _mem_load_to(pc: int, m: dict, width: int, dest: str, form: str = "mov_rsp_m
         return _mk(pc, "OtherRbpWrite", **kw)
     if m["base"] == "rip":
         return _mk(pc, "Neutral", dest_reg=dest, rip_disp=m["disp"], **kw)
-    return _mk(pc, "Neutral", **kw)
+    if m.get("base_reg") is not None:
+        return _mk(pc, "Neutral", base_reg=m["base_reg"], disp=m["disp"], width=width,
+                   is_read=True, is_write=False, dest_reg=dest, **kw)
+    return _mk(pc, "Neutral", dest_reg=dest, **kw)
 
 
 def _mem_store_from(pc: int, m: dict, width: int, src: str, **kw) -> Instr:
     if m["base"] in ("rsp", "rbp"):
         return _mk(pc, "StackOp", base=m["base"], disp=m["disp"], width=width,
                    is_write=True, store_reg=src, **kw)
-    return _mk(pc, "Neutral", **kw)
+    return _other_mem(pc, m, width, is_read=False, is_write=True, store_reg=src)
 
 
 def _nonconst_rsp(form: str, **kw) -> Instr:
@@ -391,28 +424,36 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
             rm_i, reg_i = m["rm"], m["reg"]
             rm_n, reg_n = REGS[rm_i], REGS[reg_i]
             if byte:
+                cr, cg = _byte_canon(rm_i, rex), _byte_canon(reg_i, rex)
                 if _byte_reg_kind(rm_i, rex) == "rsp" or _byte_reg_kind(reg_i, rex) == "rsp":
                     return fin(instr("NonConstRsp", form="partial_rsp"))
                 if _byte_reg_kind(rm_i, rex) == "rbp" or _byte_reg_kind(reg_i, rex) == "rbp":
-                    return fin(instr("OtherRbpWrite"))
-                return fin(instr("Neutral"))
+                    return fin(instr("OtherRbpWrite", extra_writes=(cr, cg)))
+                return fin(instr("Neutral", dest_reg=cr,
+                                 extra_writes=(cg,) if cg != cr else ()))
             if "rsp" in (rm_n, reg_n):
-                return fin(instr("NonConstRsp", form="xchg_rsp"))
+                other = reg_n if rm_n == "rsp" else rm_n
+                return fin(instr("NonConstRsp", form="xchg_rsp",
+                                 extra_writes=(other,) if other != "rsp" else ()))
             if "rbp" in (rm_n, reg_n):
-                return fin(instr("OtherRbpWrite"))
-            return fin(instr("Neutral"))
+                other = reg_n if rm_n == "rbp" else rm_n
+                return fin(instr("OtherRbpWrite",
+                                 extra_writes=(other,) if other != "rbp" else ()))
+            return fin(instr("Neutral", dest_reg=rm_n,
+                             extra_writes=(reg_n,) if reg_n != rm_n else ()))
         reg_n = REGS[m["reg"]]
         if m["base"] in ("rsp", "rbp"):
             if reg_n in ("rsp", "rbp"):
                 raise DecodeError("unsupported_operand",
                                   "xchg stack memory with stack pointer register")
             return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=w,
-                             is_read=True, is_write=True))
+                             is_read=True, is_write=True, extra_writes=(reg_n,)))
         if reg_n == "rsp":
             return fin(instr("NonConstRsp", form="xchg_rsp"))
         if reg_n == "rbp":
             return fin(instr("OtherRbpWrite"))
-        return fin(instr("Neutral"))
+        return fin(_other_mem(pc, m, w, is_read=True, is_write=True,
+                              extra_writes=(reg_n,)))
 
     # ---- mov -------------------------------------------------------------
 
@@ -438,7 +479,8 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                     sk = _byte_reg_kind(reg_i, rex)
                     if sk in ("rsp", "rbp"):
                         raise DecodeError("unsupported_operand", "8-bit copy of spl/bpl into another register")
-                return fin(instr("Neutral"))
+                    return fin(instr("Neutral", dest_reg=_byte_canon(rm_i, rex)))
+                return fin(instr("Neutral", dest_reg=_byte_canon(reg_i, rex)))
             if w == 2:
                 if dest == "rsp":
                     return fin(instr("NonConstRsp", form="partial_rsp"))
@@ -446,7 +488,7 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                     return fin(instr("OtherRbpWrite"))
                 if src in ("rsp", "rbp"):
                     raise DecodeError("unsupported_operand", "stack pointer copied into another GPR")
-                return fin(instr("Neutral"))
+                return fin(instr("Neutral", dest_reg=dest))
             # 64/32-bit register-register
             if mov_rm_dest:
                 if dest == "rsp":
@@ -463,7 +505,7 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                     raise DecodeError("unsupported_operand", "32-bit copy of esp into another GPR")
                 if src in ("rsp", "rbp"):
                     raise DecodeError("unsupported_operand", "stack pointer copied into another GPR")
-                return fin(instr("Neutral"))
+                return fin(instr("Neutral", dest_reg=dest))
             else:
                 if dest == "rsp":
                     return fin(instr("NonConstRsp", form="mov_rsp_reg", reg=src))
@@ -477,7 +519,7 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                     raise DecodeError("unsupported_operand", "32-bit copy of esp into another GPR")
                 if src in ("rsp", "rbp"):
                     raise DecodeError("unsupported_operand", "stack pointer copied into another GPR")
-                return fin(instr("Neutral"))
+                return fin(instr("Neutral", dest_reg=dest))
         # memory form
         if mov_rm_dest:
             # store reg -> [mem]
@@ -498,7 +540,8 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                 if m["base"] in ("rsp", "rbp"):
                     return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=1,
                                      is_read=True, dest_reg=dest))
-                return fin(instr("Neutral"))
+                return fin(_other_mem(pc, m, 1, is_read=True, is_write=False,
+                                      dest_reg=_byte_canon(dest_i, rex)))
             return fin(_mem_load_to(pc, m, w, dest))
 
     if op in (0xC6, 0xC7):
@@ -523,21 +566,21 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                     return fin(instr("NonConstRsp", form="partial_rsp"))
                 if dk == "rbp":
                     return fin(instr("OtherRbpWrite"))
-                return fin(instr("Neutral"))
+                return fin(instr("Neutral", dest_reg=_byte_canon(dest_i, rex)))
             if w == 2:
                 if dest == "rsp":
                     return fin(instr("NonConstRsp", form="partial_rsp"))
                 if dest == "rbp":
                     return fin(instr("OtherRbpWrite"))
-                return fin(instr("Neutral"))
+                return fin(instr("Neutral", dest_reg=dest))
             if dest == "rsp":
                 return fin(instr("NonConstRsp", form="mov_rsp_imm", imm=imm))
             if dest == "rbp":
                 return fin(instr("OtherRbpWrite"))
-            return fin(instr("Neutral"))
+            return fin(instr("Neutral", dest_reg=dest))
         if m["base"] in ("rsp", "rbp"):
             return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=w, is_write=True))
-        return fin(instr("Neutral"))
+        return fin(_other_mem(pc, m, w, is_read=False, is_write=True))
 
     if 0xB0 <= op <= 0xB7:
         imm = c.u8()
@@ -547,7 +590,7 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
             return fin(instr("NonConstRsp", form="partial_rsp"))
         if rk == "rbp":
             return fin(instr("OtherRbpWrite"))
-        return fin(instr("Neutral"))
+        return fin(instr("Neutral", dest_reg=_byte_canon(reg, rex)))
     if 0xB8 <= op <= 0xBF:
         reg = (op - 0xB8) | (8 if rex.B else 0)
         if rex.W:
@@ -558,7 +601,7 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
             return fin(instr("NonConstRsp", form="mov_rsp_imm", imm=imm))
         if reg == 5:
             return fin(instr("OtherRbpWrite"))
-        return fin(instr("Neutral"))
+        return fin(instr("Neutral", dest_reg=REGS[reg]))
 
     # ---- lea -------------------------------------------------------------
 
@@ -584,7 +627,7 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
             return fin(instr("NonConstRsp", form="lea_rsp_base"))
         if dest == "rbp":
             return fin(instr("OtherRbpWrite"))
-        return fin(instr("Neutral"))
+        return fin(instr("Neutral", dest_reg=dest))
 
     # ---- imul r, r/m, imm (one-byte 69 / 6B) ----------------------------
 
@@ -605,8 +648,13 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
             if dest == "rbp":
                 return fin(instr("OtherRbpWrite", base=m["base"], disp=m["disp"],
                                  width=size, is_read=True))
-            return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=size, is_read=True))
-        return fin(_gpr_write(pc, dest, form="alu_rsp_reg"))
+            return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=size,
+                             is_read=True, dest_reg=dest))
+        if dest == "rsp":
+            return fin(instr("NonConstRsp", form="alu_rsp_reg"))
+        if dest == "rbp":
+            return fin(instr("OtherRbpWrite"))
+        return fin(_other_mem(pc, m, size, is_read=True, is_write=False, dest_reg=dest))
 
     # ---- ALU immediate groups 80 / 81 / 83 -------------------------------
 
@@ -637,7 +685,7 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                     return fin(instr("NonConstRsp", form="partial_rsp"))
                 if dk == "rbp":
                     return fin(instr("OtherRbpWrite"))
-                return fin(instr("Neutral"))
+                return fin(instr("Neutral", dest_reg=_byte_canon(dest_i, rex)))
             if w == 2:
                 if is_cmp:
                     return fin(instr("Neutral"))
@@ -645,7 +693,7 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                     return fin(instr("NonConstRsp", form="partial_rsp"))
                 if dest == "rbp":
                     return fin(instr("OtherRbpWrite"))
-                return fin(instr("Neutral"))
+                return fin(instr("Neutral", dest_reg=dest))
             if dest == "rsp":
                 if rex.W and ext in (0, 5):
                     if ext == 5:  # sub rsp, imm
@@ -663,14 +711,14 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                 if is_cmp:
                     return fin(instr("Neutral"))
                 return fin(instr("OtherRbpWrite"))
-            return fin(instr("Neutral"))
+            return fin(instr("Neutral", dest_reg=None if is_cmp else dest))
         # memory destination
         if m["base"] in ("rsp", "rbp"):
             if is_cmp:
                 return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=w, is_read=True))
             return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=w,
                              is_read=True, is_write=True))
-        return fin(instr("Neutral"))
+        return fin(_other_mem(pc, m, w, is_read=True, is_write=not is_cmp))
 
     # ---- ALU binary 00..3B + test 84/85 ----------------------------------
 
@@ -690,7 +738,7 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                 return fin(instr("Neutral"))
             if m["base"] in ("rsp", "rbp"):
                 return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=w, is_read=True))
-            return fin(instr("Neutral"))
+            return fin(_other_mem(pc, m, w, is_read=True, is_write=False))
         is_cmp = grp == 0x38
         rm_dest = low in (0, 1)
         if m["mod"] == 3:
@@ -715,7 +763,7 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                     if sk in ("rsp", "rbp"):
                         raise DecodeError("unsupported_operand",
                                           "byte ALU reads spl/bpl into another register")
-                return fin(instr("Neutral"))
+                return fin(instr("Neutral", dest_reg=_byte_canon(dest_i, rex)))
             if w == 2:
                 if dest == "rsp":
                     return fin(instr("NonConstRsp", form="partial_rsp"))
@@ -724,7 +772,7 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                 if src in ("rsp", "rbp"):
                     raise DecodeError("unsupported_operand",
                                       "stack pointer used in GPR ALU into another register")
-                return fin(instr("Neutral"))
+                return fin(instr("Neutral", dest_reg=dest))
             if dest == "rsp":
                 return fin(instr("NonConstRsp", form="alu_rsp_reg"))
             if dest == "rbp":
@@ -732,7 +780,7 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
             if src in ("rsp", "rbp"):
                 raise DecodeError("unsupported_operand",
                                   "stack pointer used in GPR ALU into another register")
-            return fin(instr("Neutral"))
+            return fin(instr("Neutral", dest_reg=dest))
         # memory operand
         stack = m["base"] in ("rsp", "rbp")
         if rm_dest:
@@ -741,7 +789,7 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                     return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=w, is_read=True))
                 return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=w,
                                  is_read=True, is_write=True))
-            return fin(instr("Neutral"))
+            return fin(_other_mem(pc, m, w, is_read=True, is_write=not is_cmp))
         else:
             dest = REGS[m["reg"]]
             if stack:
@@ -751,12 +799,13 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                 if dest == "rbp":
                     return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=w,
                                      is_read=True, writes_rbp=True))
-                return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=w, is_read=True))
+                return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=w,
+                                 is_read=True, dest_reg=dest))
             if dest == "rsp":
                 return fin(instr("NonConstRsp", form="alu_rsp_reg"))
             if dest == "rbp":
                 return fin(instr("OtherRbpWrite"))
-            return fin(instr("Neutral"))
+            return fin(_other_mem(pc, m, w, is_read=True, is_write=False, dest_reg=dest))
 
     # ---- group 3: F6 / F7 ------------------------------------------------
 
@@ -779,30 +828,34 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
             dest_i = m["rm"]
             dest = REGS[dest_i]
             if ext in (0, 1, 4, 5, 6, 7):
-                return fin(instr("Neutral"))
+                ex = ("rax", "rdx") if ext in (4, 5, 6, 7) else ()
+                return fin(instr("Neutral", extra_writes=ex))
             if byte:
                 dk = _byte_reg_kind(dest_i, rex)
                 if dk == "rsp":
                     return fin(instr("NonConstRsp", form="partial_rsp"))
                 if dk == "rbp":
                     return fin(instr("OtherRbpWrite"))
-                return fin(instr("Neutral"))
+                return fin(instr("Neutral", dest_reg=_byte_canon(dest_i, rex)))
             if w == 2:
                 if dest == "rsp":
                     return fin(instr("NonConstRsp", form="partial_rsp"))
                 if dest == "rbp":
                     return fin(instr("OtherRbpWrite"))
-                return fin(instr("Neutral"))
+                return fin(instr("Neutral", dest_reg=dest))
             if dest == "rsp":
                 return fin(instr("NonConstRsp", form="alu_rsp_reg"))
             if dest == "rbp":
                 return fin(instr("OtherRbpWrite"))
-            return fin(instr("Neutral"))
+            return fin(instr("Neutral", dest_reg=dest))
+        ex = ("rax", "rdx") if ext in (4, 5, 6, 7) else ()
         stack = m["base"] in ("rsp", "rbp")
         if not stack:
-            return fin(instr("Neutral"))
+            return fin(_other_mem(pc, m, w, is_read=True, is_write=ext in (2, 3),
+                                  extra_writes=ex))
         if ext in (0, 1, 4, 5, 6, 7):
-            return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=w, is_read=True))
+            return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=w,
+                             is_read=True, extra_writes=ex))
         return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=w,
                          is_read=True, is_write=True))
 
@@ -824,11 +877,11 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                     return fin(instr("NonConstRsp", form="partial_rsp"))
                 if dk == "rbp":
                     return fin(instr("OtherRbpWrite"))
-                return fin(instr("Neutral"))
+                return fin(instr("Neutral", dest_reg=_byte_canon(dest, rex)))
             if m["base"] in ("rsp", "rbp"):
                 return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=1,
                                  is_read=True, is_write=True))
-            return fin(instr("Neutral"))
+            return fin(_other_mem(pc, m, 1, is_read=True, is_write=True))
         # FF
         if p66 and ext in (2, 4, 6):
             raise DecodeError("unsupported_instr", "66 FF call/jmp/push not in subset")
@@ -857,16 +910,16 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                         return fin(instr("NonConstRsp", form="partial_rsp"))
                     if dest == "rbp":
                         return fin(instr("OtherRbpWrite"))
-                    return fin(instr("Neutral"))
+                    return fin(instr("Neutral", dest_reg=dest))
                 if dest == "rsp":
                     return fin(instr("NonConstRsp", form="alu_rsp_reg"))
                 if dest == "rbp":
                     return fin(instr("OtherRbpWrite"))
-                return fin(instr("Neutral"))
+                return fin(instr("Neutral", dest_reg=dest))
             if m["base"] in ("rsp", "rbp"):
                 return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=w,
                                  is_read=True, is_write=True))
-            return fin(instr("Neutral"))
+            return fin(_other_mem(pc, m, w, is_read=True, is_write=True))
         if ext in (3, 5, 7):
             raise DecodeError("decode", f"FF extension /{ext} is invalid")
         raise DecodeError("decode", "bad FF extension")
@@ -893,16 +946,16 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                     return fin(instr("NonConstRsp", form="partial_rsp"))
                 if dk == "rbp":
                     return fin(instr("OtherRbpWrite"))
-                return fin(instr("Neutral"))
+                return fin(instr("Neutral", dest_reg=_byte_canon(dest_i, rex)))
             if dest == "rsp":
                 return fin(instr("NonConstRsp", form="alu_rsp_reg"))
             if dest == "rbp":
                 return fin(instr("OtherRbpWrite"))
-            return fin(instr("Neutral"))
+            return fin(instr("Neutral", dest_reg=dest))
         if m["base"] in ("rsp", "rbp"):
             return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=w,
                              is_read=True, is_write=True))
-        return fin(instr("Neutral"))
+        return fin(_other_mem(pc, m, w, is_read=True, is_write=True))
 
     # ---- movsxd 63 -------------------------------------------------------
 
@@ -914,7 +967,7 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                 return fin(instr("NonConstRsp", form="alu_rsp_reg"))
             if dest == "rbp":
                 return fin(instr("OtherRbpWrite"))
-            return fin(instr("Neutral"))
+            return fin(instr("Neutral", dest_reg=dest))
         if m["base"] in ("rsp", "rbp"):
             if dest == "rsp":
                 return fin(instr("NonConstRsp", form="alu_rsp_reg", base=m["base"],
@@ -922,12 +975,13 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
             if dest == "rbp":
                 return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=4,
                                  is_read=True, writes_rbp=True))
-            return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=4, is_read=True))
+            return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=4,
+                             is_read=True, dest_reg=dest))
         if dest == "rsp":
             return fin(instr("NonConstRsp", form="alu_rsp_reg"))
         if dest == "rbp":
             return fin(instr("OtherRbpWrite"))
-        return fin(instr("Neutral"))
+        return fin(_other_mem(pc, m, 4, is_read=True, is_write=False, dest_reg=dest))
 
     # ---- everything else: invalid / not-in-subset ------------------------
 
@@ -988,7 +1042,7 @@ def _vex(c: _Cur, pc: int, pos: int, fin, instr, op: int) -> Instr:
         if m["base"] in ("rsp", "rbp"):
             return fin(vex_instr("StackOp", base=m["base"], disp=m["disp"], width=width,
                                  is_read=(opcode == 0x10), is_write=(opcode == 0x11)))
-        return fin(vex_instr("Neutral"))
+        return fin(_other_mem(pc, m, width, is_read=(opcode == 0x10), is_write=(opcode == 0x11)))
 
     # vmovaps/vmovapd (28/29)
     if map_sel == 1 and opcode in (0x28, 0x29):
@@ -999,7 +1053,7 @@ def _vex(c: _Cur, pc: int, pos: int, fin, instr, op: int) -> Instr:
         if m["base"] in ("rsp", "rbp"):
             return fin(vex_instr("StackOp", base=m["base"], disp=m["disp"], width=width,
                                  is_read=(opcode == 0x28), is_write=(opcode == 0x29)))
-        return fin(vex_instr("Neutral"))
+        return fin(_other_mem(pc, m, width, is_read=(opcode == 0x28), is_write=(opcode == 0x29)))
 
     # vmovdqa/vmovdqu (6F/7F)
     if map_sel == 1 and opcode in (0x6F, 0x7F):
@@ -1012,7 +1066,7 @@ def _vex(c: _Cur, pc: int, pos: int, fin, instr, op: int) -> Instr:
         if m["base"] in ("rsp", "rbp"):
             return fin(vex_instr("StackOp", base=m["base"], disp=m["disp"], width=width,
                                  is_read=(opcode == 0x6F), is_write=(opcode == 0x7F)))
-        return fin(vex_instr("Neutral"))
+        return fin(_other_mem(pc, m, width, is_read=(opcode == 0x6F), is_write=(opcode == 0x7F)))
 
     # vmovq xmm, r/m64 (6E) and vmovq r/m64, xmm (7E), pp=66
     if map_sel == 1 and opcode in (0x6E, 0x7E) and pp == 1:
@@ -1027,7 +1081,7 @@ def _vex(c: _Cur, pc: int, pos: int, fin, instr, op: int) -> Instr:
             if m["base"] in ("rsp", "rbp"):
                 return fin(vex_instr("StackOp", base=m["base"], disp=m["disp"], width=width,
                                      is_read=True))
-            return fin(vex_instr("Neutral"))
+            return fin(_other_mem(pc, m, width, is_read=True, is_write=False))
         else:
             if m["mod"] == 3:
                 dest = REGS[m["rm"]]
@@ -1035,7 +1089,7 @@ def _vex(c: _Cur, pc: int, pos: int, fin, instr, op: int) -> Instr:
             if m["base"] in ("rsp", "rbp"):
                 return fin(vex_instr("StackOp", base=m["base"], disp=m["disp"], width=width,
                                      is_write=True))
-            return fin(vex_instr("Neutral"))
+            return fin(_other_mem(pc, m, width, is_read=False, is_write=True))
 
     # packed/scalar float arithmetic and conversions (58/59/5C/5E/51/5A)
     if map_sel == 1 and opcode in (0x58, 0x59, 0x5C, 0x5E, 0x51, 0x5A):
@@ -1051,7 +1105,7 @@ def _vex(c: _Cur, pc: int, pos: int, fin, instr, op: int) -> Instr:
         if m["base"] in ("rsp", "rbp"):
             return fin(vex_instr("StackOp", base=m["base"], disp=m["disp"], width=width,
                                  is_read=True))
-        return fin(vex_instr("Neutral"))
+        return fin(_other_mem(pc, m, width, is_read=True, is_write=False))
 
     # vucomiss/vucomisd (2E)
     if map_sel == 1 and opcode == 0x2E:
@@ -1064,7 +1118,7 @@ def _vex(c: _Cur, pc: int, pos: int, fin, instr, op: int) -> Instr:
         if m["base"] in ("rsp", "rbp"):
             return fin(vex_instr("StackOp", base=m["base"], disp=m["disp"], width=width,
                                  is_read=True))
-        return fin(vex_instr("Neutral"))
+        return fin(_other_mem(pc, m, width, is_read=True, is_write=False))
 
     # vcvtsi2ss/vcvtsi2sd (2A): GPR/mem -> xmm
     if map_sel == 1 and opcode == 0x2A:
@@ -1080,7 +1134,7 @@ def _vex(c: _Cur, pc: int, pos: int, fin, instr, op: int) -> Instr:
         if m["base"] in ("rsp", "rbp"):
             return fin(vex_instr("StackOp", base=m["base"], disp=m["disp"], width=width,
                                  is_read=True))
-        return fin(vex_instr("Neutral"))
+        return fin(_other_mem(pc, m, width, is_read=True, is_write=False))
 
     # vcvttss2si/vcvttsd2si (2C): xmm/mem -> GPR
     if map_sel == 1 and opcode == 0x2C:
@@ -1102,8 +1156,12 @@ def _vex(c: _Cur, pc: int, pos: int, fin, instr, op: int) -> Instr:
                 return fin(vex_instr("OtherRbpWrite", base=m["base"], disp=m["disp"],
                                      width=width, is_read=True))
             return fin(vex_instr("StackOp", base=m["base"], disp=m["disp"], width=width,
-                                 is_read=True))
-        return fin(_gpr_write(pc, dest, form="alu_rsp_reg"))
+                                 is_read=True, dest_reg=dest))
+        if dest == "rsp":
+            return fin(vex_instr("NonConstRsp", form="alu_rsp_reg"))
+        if dest == "rbp":
+            return fin(vex_instr("OtherRbpWrite"))
+        return fin(_other_mem(pc, m, width, is_read=True, is_write=False, dest_reg=dest))
 
     # vpmovmskb/vmovmskps/vmovmskpd (50): xmm -> GPR
     if map_sel == 1 and opcode == 0x50:
@@ -1122,7 +1180,7 @@ def _vex(c: _Cur, pc: int, pos: int, fin, instr, op: int) -> Instr:
         if m["base"] in ("rsp", "rbp"):
             return fin(vex_instr("StackOp", base=m["base"], disp=m["disp"], width=width,
                                  is_read=True))
-        return fin(vex_instr("Neutral"))
+        return fin(_other_mem(pc, m, width, is_read=True, is_write=False))
 
     # vfmadd* (0F38 B9)
     if map_sel == 2 and opcode == 0xB9:
@@ -1133,7 +1191,7 @@ def _vex(c: _Cur, pc: int, pos: int, fin, instr, op: int) -> Instr:
         if m["base"] in ("rsp", "rbp"):
             return fin(vex_instr("StackOp", base=m["base"], disp=m["disp"], width=width,
                                  is_read=True))
-        return fin(vex_instr("Neutral"))
+        return fin(_other_mem(pc, m, width, is_read=True, is_write=False))
 
     # vpbroadcastq/d (0F38 59)
     if map_sel == 2 and opcode == 0x59:
@@ -1144,7 +1202,7 @@ def _vex(c: _Cur, pc: int, pos: int, fin, instr, op: int) -> Instr:
         if m["base"] in ("rsp", "rbp"):
             return fin(vex_instr("StackOp", base=m["base"], disp=m["disp"], width=width,
                                  is_read=True))
-        return fin(vex_instr("Neutral"))
+        return fin(_other_mem(pc, m, width, is_read=True, is_write=False))
 
     # rorx (0F3A F0)
     if map_sel == 3 and opcode == 0xF0:
@@ -1163,8 +1221,12 @@ def _vex(c: _Cur, pc: int, pos: int, fin, instr, op: int) -> Instr:
                 return fin(vex_instr("OtherRbpWrite", base=m["base"], disp=m["disp"],
                                      width=width, is_read=True))
             return fin(vex_instr("StackOp", base=m["base"], disp=m["disp"], width=width,
-                                 is_read=True))
-        return fin(_gpr_write(pc, dest, form="alu_rsp_reg"))
+                                 is_read=True, dest_reg=dest))
+        if dest == "rsp":
+            return fin(vex_instr("NonConstRsp", form="alu_rsp_reg"))
+        if dest == "rbp":
+            return fin(vex_instr("OtherRbpWrite"))
+        return fin(_other_mem(pc, m, width, is_read=True, is_write=False, dest_reg=dest))
 
     # mulx (VEX.F2.0F38 F6): rdx * src -> high:low
     if map_sel == 2 and opcode == 0xF6 and pp == 3:
@@ -1180,7 +1242,7 @@ def _vex(c: _Cur, pc: int, pos: int, fin, instr, op: int) -> Instr:
                 return fin(vex_instr("OtherRbpWrite"))
             if src in ("rsp", "rbp"):
                 raise DecodeError("unsupported_operand", "stack pointer used in mulx into another GPR")
-            return fin(vex_instr("Neutral"))
+            return fin(vex_instr("Neutral", extra_writes=(high, low)))
         if m["base"] in ("rsp", "rbp"):
             if high == "rsp" or low == "rsp":
                 return fin(vex_instr("NonConstRsp", form="alu_rsp_reg", base=m["base"],
@@ -1189,12 +1251,13 @@ def _vex(c: _Cur, pc: int, pos: int, fin, instr, op: int) -> Instr:
                 return fin(vex_instr("OtherRbpWrite", base=m["base"], disp=m["disp"],
                                      width=width, is_read=True))
             return fin(vex_instr("StackOp", base=m["base"], disp=m["disp"], width=width,
-                                 is_read=True))
+                                 is_read=True, extra_writes=(high, low)))
         if high == "rsp" or low == "rsp":
             return fin(vex_instr("NonConstRsp", form="alu_rsp_reg"))
         if high == "rbp" or low == "rbp":
             return fin(vex_instr("OtherRbpWrite"))
-        return fin(vex_instr("Neutral"))
+        return fin(_other_mem(pc, m, width, is_read=True, is_write=False,
+                              extra_writes=(high, low)))
 
     raise DecodeError("unsupported_instr", f"VEX map {map_sel} opcode {opcode:#x} not in subset")
 
@@ -1247,6 +1310,7 @@ def _two_byte(c: _Cur, pc: int, rex: _Rex, pos: int, fin, instr,
         m = _modrm(c, rex)
         dest = REGS[m["reg"]]
         if m["mod"] == 3:
+            dest = REGS[m["reg"]]
             return fin(_gpr_write(pc, dest, form="movzx_rsp"))
         if m["base"] in ("rsp", "rbp"):
             if dest == "rsp":
@@ -1255,8 +1319,13 @@ def _two_byte(c: _Cur, pc: int, rex: _Rex, pos: int, fin, instr,
             if dest == "rbp":
                 return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=w,
                                  is_read=True, writes_rbp=True))
-            return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=w, is_read=True))
-        return fin(_gpr_write(pc, dest, form="movzx_rsp"))
+            return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=w,
+                             is_read=True, dest_reg=dest))
+        if dest == "rsp":
+            return fin(_gpr_write(pc, dest, form="movzx_rsp"))
+        if dest == "rbp":
+            return fin(instr("OtherRbpWrite"))
+        return fin(_other_mem(pc, m, w, is_read=True, is_write=False, dest_reg=dest))
 
     # ---- imul r, r/m (0F AF) --------------------------------------------
     if op2 == 0xAF:
@@ -1274,8 +1343,13 @@ def _two_byte(c: _Cur, pc: int, rex: _Rex, pos: int, fin, instr,
             if dest == "rbp":
                 return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=size,
                                  is_read=True, writes_rbp=True))
-            return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=size, is_read=True))
-        return fin(_gpr_write(pc, dest, form="alu_rsp_reg"))
+            return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=size,
+                             is_read=True, dest_reg=dest))
+        if dest == "rsp":
+            return fin(_gpr_write(pc, dest, form="alu_rsp_reg"))
+        if dest == "rbp":
+            return fin(instr("OtherRbpWrite"))
+        return fin(_other_mem(pc, m, size, is_read=True, is_write=False, dest_reg=dest))
 
     # ---- cmovcc r, r/m (0F 40-4F) ---------------------------------------
     if 0x40 <= op2 <= 0x4F:
@@ -1293,8 +1367,13 @@ def _two_byte(c: _Cur, pc: int, rex: _Rex, pos: int, fin, instr,
             if dest == "rbp":
                 return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=size,
                                  is_read=True, writes_rbp=True))
-            return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=size, is_read=True))
-        return fin(_gpr_write(pc, dest, form="alu_rsp_reg"))
+            return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=size,
+                             is_read=True, dest_reg=dest))
+        if dest == "rsp":
+            return fin(_gpr_write(pc, dest, form="alu_rsp_reg"))
+        if dest == "rbp":
+            return fin(instr("OtherRbpWrite"))
+        return fin(_other_mem(pc, m, size, is_read=True, is_write=False, dest_reg=dest))
 
     # ---- setcc r/m8 (0F 90-9F) ------------------------------------------
     if 0x90 <= op2 <= 0x9F:
@@ -1308,10 +1387,10 @@ def _two_byte(c: _Cur, pc: int, rex: _Rex, pos: int, fin, instr,
                 return fin(instr("NonConstRsp", form="partial_rsp"))
             if dk == "rbp":
                 return fin(instr("OtherRbpWrite"))
-            return fin(instr("Neutral"))
+            return fin(instr("Neutral", dest_reg=_byte_canon(dest_i, rex)))
         if m["base"] in ("rsp", "rbp"):
             return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=1, is_write=True))
-        return fin(instr("Neutral"))
+        return fin(_other_mem(pc, m, 1, is_read=False, is_write=True))
 
     # ---- bswap r32/r64 (0F C8-CF) ---------------------------------------
     if 0xC8 <= op2 <= 0xCF:
@@ -1345,12 +1424,12 @@ def _two_byte(c: _Cur, pc: int, rex: _Rex, pos: int, fin, instr,
                     return fin(instr("NonConstRsp", form="partial_rsp"))
                 if dest == "rbp":
                     return fin(instr("OtherRbpWrite"))
-                return fin(instr("Neutral"))
+                return fin(instr("Neutral", dest_reg=dest))
             return fin(_gpr_write(pc, dest, form="alu_rsp_reg"))
         if m["base"] in ("rsp", "rbp"):
             return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=w,
                              is_read=True, is_write=writes))
-        return fin(instr("Neutral"))
+        return fin(_other_mem(pc, m, w, is_read=True, is_write=writes))
 
     # ---- cmpxchg (0F B0/B1) and xadd (0F C0/C1), optional LOCK --------
     if op2 in (0xB0, 0xB1, 0xC0, 0xC1):
@@ -1364,36 +1443,43 @@ def _two_byte(c: _Cur, pc: int, rex: _Rex, pos: int, fin, instr,
         if m["mod"] == 3:
             rm_i, reg_i = m["rm"], m["reg"]
             rm_n, reg_n = REGS[rm_i], REGS[reg_i]
+            is_xadd = op2 in (0xC0, 0xC1)
             if byte:
-                if _byte_reg_kind(rm_i, rex) == "rsp" or (op2 in (0xC0, 0xC1) and _byte_reg_kind(reg_i, rex) == "rsp"):
-                    return fin(instr("NonConstRsp", form="partial_rsp"))
-                if _byte_reg_kind(rm_i, rex) == "rbp" or (op2 in (0xC0, 0xC1) and _byte_reg_kind(reg_i, rex) == "rbp"):
-                    return fin(instr("OtherRbpWrite"))
-                return fin(instr("Neutral"))
+                crm, creg = _byte_canon(rm_i, rex), _byte_canon(reg_i, rex)
+                ex = (creg,) if is_xadd else ("rax",)
+                if _byte_reg_kind(rm_i, rex) == "rsp" or (is_xadd and _byte_reg_kind(reg_i, rex) == "rsp"):
+                    return fin(instr("NonConstRsp", form="partial_rsp", extra_writes=ex))
+                if _byte_reg_kind(rm_i, rex) == "rbp" or (is_xadd and _byte_reg_kind(reg_i, rex) == "rbp"):
+                    return fin(instr("OtherRbpWrite", extra_writes=ex))
+                return fin(instr("Neutral", dest_reg=crm, extra_writes=ex))
             if w == 2:
-                if rm_n == "rsp" or (op2 in (0xC0, 0xC1) and reg_n == "rsp"):
-                    return fin(instr("NonConstRsp", form="partial_rsp"))
-                if rm_n == "rbp" or (op2 in (0xC0, 0xC1) and reg_n == "rbp"):
-                    return fin(instr("OtherRbpWrite"))
-                return fin(instr("Neutral"))
-            if rm_n == "rsp" or (op2 in (0xC0, 0xC1) and reg_n == "rsp"):
-                return fin(instr("NonConstRsp", form="alu_rsp_reg"))
-            if rm_n == "rbp" or (op2 in (0xC0, 0xC1) and reg_n == "rbp"):
-                return fin(instr("OtherRbpWrite"))
-            return fin(instr("Neutral"))
+                ex = (reg_n,) if is_xadd else ("rax",)
+                if rm_n == "rsp" or (is_xadd and reg_n == "rsp"):
+                    return fin(instr("NonConstRsp", form="partial_rsp", extra_writes=ex))
+                if rm_n == "rbp" or (is_xadd and reg_n == "rbp"):
+                    return fin(instr("OtherRbpWrite", extra_writes=ex))
+                return fin(instr("Neutral", dest_reg=rm_n, extra_writes=ex))
+            ex = (reg_n,) if is_xadd else ("rax",)
+            if rm_n == "rsp" or (is_xadd and reg_n == "rsp"):
+                return fin(instr("NonConstRsp", form="alu_rsp_reg", extra_writes=ex))
+            if rm_n == "rbp" or (is_xadd and reg_n == "rbp"):
+                return fin(instr("OtherRbpWrite", extra_writes=ex))
+            return fin(instr("Neutral", dest_reg=rm_n, extra_writes=ex))
         reg_n = REGS[m["reg"]]
         is_xadd = op2 in (0xC0, 0xC1)
+        src_canon = _byte_canon(m["reg"], rex) if byte else reg_n
+        ex = (src_canon,) if is_xadd else ("rax",)
         if m["base"] in ("rsp", "rbp"):
             if is_xadd and reg_n in ("rsp", "rbp"):
                 raise DecodeError("unsupported_operand",
                                   "xadd stack memory with stack pointer register")
             return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=w,
-                             is_read=True, is_write=True))
+                             is_read=True, is_write=True, extra_writes=ex))
         if is_xadd and reg_n == "rsp":
             return fin(instr("NonConstRsp", form="alu_rsp_reg"))
         if is_xadd and reg_n == "rbp":
             return fin(instr("OtherRbpWrite"))
-        return fin(instr("Neutral"))
+        return fin(_other_mem(pc, m, w, is_read=True, is_write=True, extra_writes=ex))
 
     # ---- SSE/SSE2 moves and scalar float ops ----------------------------
 
@@ -1415,7 +1501,7 @@ def _two_byte(c: _Cur, pc: int, rex: _Rex, pos: int, fin, instr,
         if m["base"] in ("rsp", "rbp"):
             return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=width,
                              is_read=(op2 == 0x10), is_write=(op2 == 0x11)))
-        return fin(instr("Neutral"))
+        return fin(_other_mem(pc, m, width, is_read=(op2 == 0x10), is_write=(op2 == 0x11)))
 
     # movdqa/movdqu (66/F3 0F 6F/7F)
     if op2 in (0x6F, 0x7F):
@@ -1427,7 +1513,7 @@ def _two_byte(c: _Cur, pc: int, rex: _Rex, pos: int, fin, instr,
         if m["base"] in ("rsp", "rbp"):
             return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=16,
                              is_read=(op2 == 0x6F), is_write=(op2 == 0x7F)))
-        return fin(instr("Neutral"))
+        return fin(_other_mem(pc, m, 16, is_read=(op2 == 0x6F), is_write=(op2 == 0x7F)))
 
     # movd/movq xmm, r/m (66 0F 6E) and r/m, xmm (66 0F 7E)
     if op2 in (0x6E, 0x7E):
@@ -1444,7 +1530,7 @@ def _two_byte(c: _Cur, pc: int, rex: _Rex, pos: int, fin, instr,
             if m["base"] in ("rsp", "rbp"):
                 return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=width,
                                  is_read=True))
-            return fin(instr("Neutral"))
+            return fin(_other_mem(pc, m, width, is_read=True, is_write=False))
         else:
             if m["mod"] == 3:
                 dest = REGS[m["rm"]]
@@ -1452,7 +1538,7 @@ def _two_byte(c: _Cur, pc: int, rex: _Rex, pos: int, fin, instr,
             if m["base"] in ("rsp", "rbp"):
                 return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=width,
                                  is_write=True))
-            return fin(instr("Neutral"))
+            return fin(_other_mem(pc, m, width, is_read=False, is_write=True))
 
     # ucomiss/ucomisd (0F 2E / 66 0F 2E)
     if op2 == 0x2E:
@@ -1464,7 +1550,7 @@ def _two_byte(c: _Cur, pc: int, rex: _Rex, pos: int, fin, instr,
             return fin(instr("Neutral"))
         if m["base"] in ("rsp", "rbp"):
             return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=width, is_read=True))
-        return fin(instr("Neutral"))
+        return fin(_other_mem(pc, m, width, is_read=True, is_write=False))
 
     # scalar float arithmetic/converts (F2/F3 0F 58/59/5C/5E/51/5A)
     if op2 in (0x58, 0x59, 0x5C, 0x5E, 0x51, 0x5A):
@@ -1476,7 +1562,7 @@ def _two_byte(c: _Cur, pc: int, rex: _Rex, pos: int, fin, instr,
             return fin(instr("Neutral"))
         if m["base"] in ("rsp", "rbp"):
             return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=width, is_read=True))
-        return fin(instr("Neutral"))
+        return fin(_other_mem(pc, m, width, is_read=True, is_write=False))
 
     # int->float (F2/F3 0F 2A): GPR/mem -> xmm
     if op2 == 0x2A:
@@ -1491,7 +1577,7 @@ def _two_byte(c: _Cur, pc: int, rex: _Rex, pos: int, fin, instr,
             return fin(instr("Neutral"))
         if m["base"] in ("rsp", "rbp"):
             return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=width, is_read=True))
-        return fin(instr("Neutral"))
+        return fin(_other_mem(pc, m, width, is_read=True, is_write=False))
 
     # float->int (F2/F3 0F 2C): xmm/mem -> GPR
     if op2 == 0x2C:
@@ -1509,8 +1595,13 @@ def _two_byte(c: _Cur, pc: int, rex: _Rex, pos: int, fin, instr,
             if dest == "rbp":
                 return fin(instr("OtherRbpWrite", base=m["base"], disp=m["disp"],
                                  width=width, is_read=True))
-            return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=width, is_read=True))
-        return fin(_gpr_write(pc, dest, form="alu_rsp_reg"))
+            return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=width,
+                             is_read=True, dest_reg=dest))
+        if dest == "rsp":
+            return fin(instr("NonConstRsp", form="alu_rsp_reg"))
+        if dest == "rbp":
+            return fin(instr("OtherRbpWrite"))
+        return fin(_other_mem(pc, m, width, is_read=True, is_write=False, dest_reg=dest))
 
     # popcnt/lzcnt/tzcnt (F3 0F B8/BC/BD)
     if op2 in (0xB8, 0xBC, 0xBD):
@@ -1528,8 +1619,13 @@ def _two_byte(c: _Cur, pc: int, rex: _Rex, pos: int, fin, instr,
             if dest == "rbp":
                 return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=size,
                                  is_read=True, writes_rbp=True))
-            return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=size, is_read=True))
-        return fin(_gpr_write(pc, dest, form="alu_rsp_reg"))
+            return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=size,
+                             is_read=True, dest_reg=dest))
+        if dest == "rsp":
+            return fin(instr("NonConstRsp", form="alu_rsp_reg"))
+        if dest == "rbp":
+            return fin(instr("OtherRbpWrite"))
+        return fin(_other_mem(pc, m, size, is_read=True, is_write=False, dest_reg=dest))
 
     # pshufd (66 0F 70 /r ib)
     if op2 == 0x70:
@@ -1541,7 +1637,7 @@ def _two_byte(c: _Cur, pc: int, rex: _Rex, pos: int, fin, instr,
             return fin(instr("Neutral"))
         if m["base"] in ("rsp", "rbp"):
             return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=16, is_read=True))
-        return fin(instr("Neutral"))
+        return fin(_other_mem(pc, m, 16, is_read=True, is_write=False))
 
     # roundss/roundsd (66 0F 3A 0A/0B /r ib)
     if op2 == 0x3A:
@@ -1557,7 +1653,7 @@ def _two_byte(c: _Cur, pc: int, rex: _Rex, pos: int, fin, instr,
             return fin(instr("Neutral"))
         if m["base"] in ("rsp", "rbp"):
             return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=width, is_read=True))
-        return fin(instr("Neutral"))
+        return fin(_other_mem(pc, m, width, is_read=True, is_write=False))
 
     # 0F 38 non-VEX forms are not in the subset (VEX forms handled separately).
     if op2 == 0x38:
@@ -1575,7 +1671,7 @@ def _two_byte(c: _Cur, pc: int, rex: _Rex, pos: int, fin, instr,
         if m["base"] in ("rsp", "rbp"):
             return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=16,
                              is_read=(op2 == 0x28), is_write=(op2 == 0x29)))
-        return fin(instr("Neutral"))
+        return fin(_other_mem(pc, m, 16, is_read=(op2 == 0x28), is_write=(op2 == 0x29)))
 
     if p66 or pF2 or pF3 or pF0:
         raise DecodeError("unsupported_instr", f"prefixed 0F {op2:#x} not in subset")

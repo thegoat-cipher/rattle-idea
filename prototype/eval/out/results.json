@@ -709,10 +709,10 @@
       "description": "cert-checker prototype full unittest suite (A1-A32 + positives + extra rejection codes + hardening)",
       "command": "python -m unittest discover -s tests",
       "inputs": "prototype/cert-checker/tests/test_certcheck.py (tests_sha256=b7f8013c143d)",
-      "expected": "Ran 145 tests, OK (exit 0)",
-      "actual": "Ran 145 tests, OK (exit 0)",
+      "expected": "Ran 168 tests, OK (exit 0)",
+      "actual": "Ran 168 tests, OK (exit 0)",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -724,7 +724,7 @@
       "expected": "reject:hash_mismatch; reject:interval_inconsistent; reject:hash_mismatch; reject:interval_inconsistent",
       "actual": "reject:hash_mismatch; reject:interval_inconsistent; reject:hash_mismatch; reject:interval_inconsistent",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -736,7 +736,7 @@
       "expected": "reject:hash_mismatch; reject:target_unknown",
       "actual": "reject:hash_mismatch; reject:target_unknown",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -748,7 +748,7 @@
       "expected": "reject:probe_missing; reject:probe_order; reject:probe_unexpected",
       "actual": "reject:probe_missing; reject:probe_order; reject:probe_unexpected",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -760,7 +760,7 @@
       "expected": "reject:hash_mismatch; reject:missing_pc; reject:missing_pc",
       "actual": "reject:hash_mismatch; reject:missing_pc; reject:missing_pc",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -772,7 +772,7 @@
       "expected": "reject:frame_bound; accept",
       "actual": "reject:frame_bound; accept",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -784,7 +784,7 @@
       "expected": "reject:hash_mismatch",
       "actual": "reject:hash_mismatch",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -796,7 +796,7 @@
       "expected": "reject:elf_bounds; reject:hash_mismatch; reject:elf_bounds; reject:hash_mismatch",
       "actual": "reject:elf_bounds; reject:hash_mismatch; reject:elf_bounds; reject:hash_mismatch",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -808,7 +808,7 @@
       "expected": "reject:decode_mid",
       "actual": "reject:decode_mid",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -820,7 +820,7 @@
       "expected": "reject:ifunc",
       "actual": "reject:ifunc",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -832,7 +832,7 @@
       "expected": "reject:init_code",
       "actual": "reject:init_code",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -844,7 +844,7 @@
       "expected": "reject:writable_text; reject:writable_text",
       "actual": "reject:writable_text; reject:writable_text",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -856,7 +856,7 @@
       "expected": "accept; accept",
       "actual": "accept; accept",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -868,7 +868,7 @@
       "expected": "accept",
       "actual": "accept",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -880,7 +880,7 @@
       "expected": "reject:resource_limit",
       "actual": "reject:resource_limit",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -892,7 +892,7 @@
       "expected": "reject:interval_inconsistent; reject:interval_inconsistent",
       "actual": "reject:interval_inconsistent; reject:interval_inconsistent",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -904,7 +904,7 @@
       "expected": "reject:indirect_empty; reject:indirect_empty",
       "actual": "reject:indirect_empty; reject:indirect_empty",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -916,7 +916,7 @@
       "expected": "accept; reject:target_closure; accept",
       "actual": "accept; reject:target_closure; accept",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -928,7 +928,7 @@
       "expected": "reject:frame_bound",
       "actual": "reject:frame_bound",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -940,7 +940,7 @@
       "expected": "reject:hash_mismatch; reject:rsp_underflow",
       "actual": "reject:hash_mismatch; reject:rsp_underflow",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -952,7 +952,7 @@
       "expected": "reject:ret_offset",
       "actual": "reject:ret_offset",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -964,7 +964,7 @@
       "expected": "reject:align",
       "actual": "reject:align",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -976,7 +976,7 @@
       "expected": "reject:red_zone_call",
       "actual": "reject:red_zone_call",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -988,7 +988,7 @@
       "expected": "reject:window_exceeded",
       "actual": "reject:window_exceeded",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -1000,7 +1000,7 @@
       "expected": "accept; reject:probe_missing",
       "actual": "accept; reject:probe_missing",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -1012,7 +1012,7 @@
       "expected": "reject:probe_order; reject:probe_gap",
       "actual": "reject:probe_order; reject:probe_gap",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -1024,7 +1024,7 @@
       "expected": "reject:probe_predecessor",
       "actual": "reject:probe_predecessor",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -1036,7 +1036,7 @@
       "expected": "reject:budget_mismatch; reject:budget_mismatch; reject:budget_mismatch; reject:budget_mismatch; reject:budget_mismatch",
       "actual": "reject:budget_mismatch; reject:budget_mismatch; reject:budget_mismatch; reject:budget_mismatch; reject:budget_mismatch",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -1048,7 +1048,7 @@
       "expected": "reject:fp_unknown",
       "actual": "reject:fp_unknown",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -1060,7 +1060,7 @@
       "expected": "reject:unsupported_rsp",
       "actual": "reject:unsupported_rsp",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -1072,7 +1072,7 @@
       "expected": "reject:noncanonical; reject:noncanonical; reject:noncanonical; reject:malformed; reject:malformed; reject:malformed; reject:malformed",
       "actual": "reject:noncanonical; reject:noncanonical; reject:noncanonical; reject:malformed; reject:malformed; reject:malformed; reject:malformed",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -1084,7 +1084,7 @@
       "expected": "reject:hash_mismatch",
       "actual": "reject:hash_mismatch",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -1096,7 +1096,7 @@
       "expected": "reject:hash_mismatch; reject:decode_overrun|extra_pc|missing_pc|decode; accept",
       "actual": "reject:hash_mismatch; reject:decode_overrun; accept",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -1108,7 +1108,7 @@
       "expected": "accept",
       "actual": "accept",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -1120,7 +1120,7 @@
       "expected": "none",
       "actual": "none",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -1132,7 +1132,7 @@
       "expected": "accept",
       "actual": "accept",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -1144,7 +1144,7 @@
       "expected": "accept",
       "actual": "accept",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -1156,7 +1156,7 @@
       "expected": "accept",
       "actual": "accept",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -1168,7 +1168,7 @@
       "expected": "accept",
       "actual": "accept",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -1180,7 +1180,7 @@
       "expected": "accept",
       "actual": "accept",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -1192,7 +1192,7 @@
       "expected": "accept",
       "actual": "accept",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -1204,7 +1204,7 @@
       "expected": "accept",
       "actual": "accept",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -1216,7 +1216,7 @@
       "expected": "accept",
       "actual": "accept",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -1228,7 +1228,7 @@
       "expected": "accept",
       "actual": "accept",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -1240,7 +1240,7 @@
       "expected": "accept; accept; accept; accept",
       "actual": "accept; accept; accept; accept",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -1252,7 +1252,7 @@
       "expected": "accept",
       "actual": "accept",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -1264,7 +1264,7 @@
       "expected": "accept",
       "actual": "accept",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -1276,7 +1276,7 @@
       "expected": "accept; accept; reject:indirect_empty",
       "actual": "accept; accept; reject:indirect_empty",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -1288,7 +1288,7 @@
       "expected": "reject:probe_order; reject:probe_unexpected; reject:probe_order",
       "actual": "reject:probe_order; reject:probe_unexpected; reject:probe_order",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
@@ -1480,7 +1480,7 @@
       "expected": "32/32 attack rows expected-verdict match; positive controls accepted; 0 false accepts; 0 crash/timeout",
       "actual": "32/32 attack rows pass; 16/16 positive/policy rows pass; suite=OK; 0 false accepts on fixtures",
       "status": "pass",
-      "artifact_hash": "a0c55fcdf5bd6a714915fec146e8854a446dd49fbf8a817081518a282900756b",
+      "artifact_hash": "3c6a2f6043aba49fca9e5f7017d703a0e81f36feefe87279c2df6bc0e5fce0ea",
       "reason": null
     },
     {
