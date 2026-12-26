@@ -103,7 +103,7 @@ notInNil h = elim h [ ]
 
 -- ---- Concrete flat run: `main` calls function 1 once, then function 1 loops.
 
-abbrev flatCert : Cert
+abbrev pub flatCert : Cert
 flatCert = record {
   φ = toy_w;
   δ = λ _ _. some zero;
@@ -111,7 +111,7 @@ flatCert = record {
   targets = λ _ _. [];
 }
 
-abbrev callCode : FunctionId → List Instr
+abbrev pub callCode : FunctionId → List Instr
 callCode zero = [ call_direct (suc zero) ]
 callCode _ = [ jmp zero ]
 

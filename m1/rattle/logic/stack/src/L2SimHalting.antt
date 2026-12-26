@@ -1,0 +1,183 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- RQ1 M1/L2: a non-degenerate `L2Sim` over the concrete halting leaf `RunB`,
+-- with real calls/reserve/return/halts steps and `Runs_B`, plus the
+-- `Valid` + `PhiAgree` call-fits / no-stack-exhaust bridge at the root call.
+
+mod L2SimHalting {𝓁} where
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌
+from RattleDenotation.Operations use Invocation
+from RattleDenotation.Platform use Event
+from RattleDenotation.Program use Program, enter
+from RattleLanguage.Syntax use FunctionId, stack_overflow
+from RattleMachine.Machine use Step, StepBy, aborted, running
+from RattleMachine.Thread use Thread, ThreadStep, at_node, new_thread
+from RattleTrees.Tree use root, pure
+from RattleStack.Check use
+    Cert, Instr, ToyFaulted, ToyLive, ToyRun, ToyState, Valid, toy_depth, toy_fn,
+    toy_fault, toy_live
+from RattleStack.ConcreteT1 use
+    leafRun, leafRuns, leafNoStackFault, leafNoStackAbort
+from RattleStack.L2Sim {𝓁} use
+    L2Sim, PhiAgree, l2sim_no_call_fault_to_no_stack_fault, valid_no_call_fault_elim
+from RattleStack.L2SimInhabit {𝓁} use
+    callRun, callCode, flatCert, inv0, st0, worldEmpty, phiCallBudget, awakeEmpty,
+    validCall, phiAgreeCall, validNoCallFaultCall
+from RattleStack.Replay use CallFitsState, NotStackExhaustStep
+from RattleStack.StackMachine use
+    Live, NoStackAbort, NoStackFault, RunB, Runs_B, StackState, StackThread, live
+from RattleStack.ToyProgram {0} use leafProgram
+from RattleStack.Toy {0} use toy_w
+from std.List use List, [], ◌∷◌
+from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- Local reductions for the flat toy run.
+
+abbrev hlCallLive : (t : ℕ) → ToyLive (callRun.state t)
+hlCallLive zero = tt
+hlCallLive (suc t) = tt
+
+abbrev hlCallDepth : (t : ℕ) → toy_depth (callRun.state t) ≤ flatCert.φ (toy_fn (callRun.state t))
+hlCallDepth zero = omega
+hlCallDepth (suc t) = omega
+
+-- ---- The erased root call step of the concrete leaf `RunB`.
+
+abbrev hlLeafAft0 : Thread
+hlLeafAft0 = at_node (root (enter leafProgram inv0)) (pure ∷ [])
+
+abbrev pub leafRootCallStep :
+    Step leafProgram (running [ new_thread inv0 ] worldEmpty)
+      (running [ hlLeafAft0 ] worldEmpty)
+leafRootCallStep =
+  Step.schedules [ new_thread inv0 ] worldEmpty zero (new_thread inv0) refl awakeEmpty
+    (StepBy.moves (ThreadStep.calls inv0 pure []))
+
+-- ---- The non-constant simulation relation: stack time `t` is tied to the
+-- concrete leaf `RunB` state and the flat toy run state at the same time.
+
+abbrev pub simEqR :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    {codeL : FunctionId → List Instr} {table : List FunctionId} {cert : Cert}
+    → (rB : RunB p w B inv) → (rT : ToyRun codeL table cert B)
+    → (t : ℕ) → StackState → ToyState → Type 0
+simEqR rB rT t s st = (s ≡ rB.state t) × (st ≡ rT.state t)
+
+abbrev pub simEq_not_both : {s : ToyState} → ToyLive s → ToyFaulted s → ⊥
+simEq_not_both {s = toy_live _ _ _ _ _} hl hf = hf
+simEq_not_both {s = toy_fault _ _ _ _ _} hl hf = absurd hl
+
+abbrev pub simEq_live :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    {codeL : FunctionId → List Instr} {table : List FunctionId} {cert : Cert}
+    → (rB : RunB p w B inv) → (rT : ToyRun codeL table cert B)
+    → ((t : ℕ) → ToyLive (rT.state t))
+    → (t : ℕ) (s : StackState) (st : ToyState)
+    → simEqR rB rT t s st → Live s → ToyLive st
+simEq_live rB rT hlive t s st hr hLive = subst (λ z. ToyLive z) (sym hr.1) (hlive t)
+
+abbrev pub simEq_fault :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    {codeL : FunctionId → List Instr} {table : List FunctionId} {cert : Cert}
+    → (rB : RunB p w B inv) → (rT : ToyRun codeL table cert B)
+    → NoStackFault rB
+    → (t : ℕ) (s : StackState) (st : ToyState)
+    → simEqR rB rT t s st → (th : StackThread) → s ≡ StackState.stack_fault th
+    → ToyFaulted st
+simEq_fault rB rT nf t s st hr th hst = absurd (nf t th (sym hr.0 ∙ hst))
+
+abbrev pub simEq_fault_back :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    {codeL : FunctionId → List Instr} {table : List FunctionId} {cert : Cert}
+    → (rB : RunB p w B inv) → (rT : ToyRun codeL table cert B)
+    → ((t : ℕ) → ToyLive (rT.state t))
+    → (t : ℕ) (s : StackState) (st : ToyState)
+    → simEqR rB rT t s st → ToyFaulted st
+    → (th : StackThread) × (s ≡ StackState.stack_fault th)
+simEq_fault_back rB rT hlive t s st hr hf =
+  absurd (simEq_not_both (hlive t) (subst (λ z. ToyFaulted z) hr.1 hf))
+
+abbrev pub simEq_abort :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    {codeL : FunctionId → List Instr} {table : List FunctionId} {cert : Cert}
+    → (rB : RunB p w B inv) → (rT : ToyRun codeL table cert B)
+    → NoStackAbort rB
+    → (t : ℕ) (trace : List Event) (st : ToyState)
+    → simEqR rB rT t (StackState.halted (aborted stack_overflow) trace) st → ⊥
+simEq_abort rB rT na t trace st hr = na t trace (sym hr.0)
+
+abbrev pub simEq_depth :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    {codeL : FunctionId → List Instr} {table : List FunctionId} {cert : Cert}
+    → (rB : RunB p w B inv) → (rT : ToyRun codeL table cert B)
+    → ((t : ℕ) → toy_depth (rT.state t) ≤ cert.φ (toy_fn (rT.state t)))
+    → (t : ℕ) (s : StackState) (st : ToyState)
+    → simEqR rB rT t s st → Live s → ToyLive st
+    → toy_depth st ≤ cert.φ (toy_fn st)
+simEq_depth {cert = cert} rB rT hdepth t s st hr hLive hToy =
+  subst (λ z. toy_depth z ≤ cert.φ (toy_fn z)) (sym hr.1) (hdepth t)
+
+abbrev pub l2simSimEq :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
+    {codeL : FunctionId → List Instr} {table : List FunctionId} {cert : Cert}
+    → (rB : RunB p w B inv) → (rT : ToyRun codeL table cert B)
+    → NoStackFault rB → NoStackAbort rB
+    → ((t : ℕ) → ToyLive (rT.state t))
+    → ((t : ℕ) → toy_depth (rT.state t) ≤ cert.φ (toy_fn (rT.state t)))
+    → L2Sim p w B inv codeL table cert rB rT
+l2simSimEq {cert = cert} rB rT nf na hlive hdepth = record {
+  R = simEqR rB rT;
+  start = (refl, refl);
+  at = λ t. (refl, refl);
+  live = simEq_live rB rT hlive;
+  fault = simEq_fault rB rT nf;
+  fault_back = simEq_fault_back rB rT hlive;
+  abort = simEq_abort rB rT na;
+  depth = simEq_depth rB rT hdepth;
+}
+
+abbrev pub haltingR : (t : ℕ) → StackState → ToyState → Type 0
+haltingR = simEqR leafRun callRun
+
+abbrev pub l2simHalting :
+    L2Sim leafProgram toy_w 64 inv0 callCode [] flatCert leafRun callRun
+l2simHalting =
+  l2simSimEq {p = leafProgram} {w = toy_w} {B = 64} {inv = inv0}
+    {codeL = callCode} {table = []} {cert = flatCert}
+    leafRun callRun leafNoStackFault leafNoStackAbort hlCallLive hlCallDepth
+
+abbrev pub l2simHaltingNoStackFault : NoStackFault leafRun
+l2simHaltingNoStackFault =
+  l2sim_no_call_fault_to_no_stack_fault
+    {p = leafProgram} {w = toy_w} {B = 64} {inv = inv0}
+    {codeL = callCode} {table = []} {cert = flatCert}
+    {rB = leafRun} {rT = callRun} l2simHalting
+    (valid_no_call_fault_elim {codeL = callCode} {table = []} {cert = flatCert} {B = 64}
+      {r = callRun} validNoCallFaultCall)
+
+abbrev pub valid_phi_leaf_call_fits :
+    Valid callCode [] flatCert
+    → PhiAgree toy_w flatCert
+    → CallFitsState toy_w 64 (live st0 worldEmpty) leafRootCallStep
+      × NotStackExhaustStep leafRootCallStep
+valid_phi_leaf_call_fits v agree =
+  let hb : zero + flatCert.φ zero ≤ 64 = omega in
+  let hw : zero + toy_w zero ≤ 64 =
+    phiCallBudget {w = toy_w} {cert = flatCert} agree zero zero 64 hb in
+  (hw, tt)
+
+abbrev pub haltingClosure :
+    L2Sim leafProgram toy_w 64 inv0 callCode [] flatCert leafRun callRun
+  × Valid callCode [] flatCert
+  × PhiAgree toy_w flatCert
+  × Runs_B leafProgram toy_w 64 inv0 leafRun
+  × NoStackFault leafRun
+  × NoStackAbort leafRun
+  × CallFitsState toy_w 64 (live st0 worldEmpty) leafRootCallStep
+  × NotStackExhaustStep leafRootCallStep
+haltingClosure =
+  (l2simHalting, validCall, phiAgreeCall, leafRuns,
+   l2simHaltingNoStackFault, leafNoStackAbort,
+   (valid_phi_leaf_call_fits validCall phiAgreeCall).0,
+   (valid_phi_leaf_call_fits validCall phiAgreeCall).1)

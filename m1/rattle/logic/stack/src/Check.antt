@@ -310,15 +310,15 @@ pub data ToyState : Type 0 where
   toy_fault : (fn : FunctionId) → (pc : ℕ) → (depth : ℕ) → (used : ℕ)
       → (callers : List ToyCaller) → ToyState
 
-abbrev ToyLive : ToyState → Type 0
+abbrev pub ToyLive : ToyState → Type 0
 ToyLive (toy_live _ _ _ _ _) = Unit {0}
 ToyLive (toy_fault _ _ _ _ _) = ⊥
 
-abbrev ToyFaulted : ToyState → Type 0
+abbrev pub ToyFaulted : ToyState → Type 0
 ToyFaulted (toy_fault _ _ _ _ _) = Unit {0}
 ToyFaulted (toy_live _ _ _ _ _) = ⊥
 
-abbrev toy_fn : ToyState → FunctionId
+abbrev pub toy_fn : ToyState → FunctionId
 toy_fn (toy_live f _ _ _ _) = f
 toy_fn (toy_fault f _ _ _ _) = f
 
@@ -326,7 +326,7 @@ abbrev toy_pc : ToyState → ℕ
 toy_pc (toy_live _ p _ _ _) = p
 toy_pc (toy_fault _ p _ _ _) = p
 
-abbrev toy_depth : ToyState → ℕ
+abbrev pub toy_depth : ToyState → ℕ
 toy_depth (toy_live _ _ d _ _) = d
 toy_depth (toy_fault _ _ d _ _) = d
 

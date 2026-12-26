@@ -305,7 +305,7 @@ abbrev halted_trace : StackState → List Event
 halted_trace (StackState.halted o tr) = tr
 halted_trace _ = []
 
-abbrev leafNoStackFault : NoStackFault leafRun
+abbrev pub leafNoStackFault : NoStackFault leafRun
 leafNoStackFault zero st e = omega (ap stack_tag e)
 leafNoStackFault (suc zero) st e = omega (ap stack_tag e)
 leafNoStackFault (suc (suc zero)) st e = omega (ap stack_tag e)
@@ -313,7 +313,7 @@ leafNoStackFault (suc (suc (suc zero))) st e = omega (ap stack_tag e)
 leafNoStackFault (suc (suc (suc (suc n)))) st e =
   omega (ap stack_tag e)
 
-abbrev leafNoStackAbort : NoStackAbort leafRun
+abbrev pub leafNoStackAbort : NoStackAbort leafRun
 leafNoStackAbort zero trace e = omega (ap stack_tag e)
 leafNoStackAbort (suc zero) trace e = omega (ap stack_tag e)
 leafNoStackAbort (suc (suc zero)) trace e = omega (ap stack_tag e)

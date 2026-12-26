@@ -7,10 +7,12 @@ pub mod Allow
 pub mod Check
 pub mod ConcreteT1
 pub mod H1Link
+pub mod H1StepMatch
 pub mod HasRes
 pub mod InToyFix
 pub mod KeepBE
 pub mod L2Sim
+pub mod L2SimHalting
 pub mod L2SimInhabit
 pub mod L3
 pub mod L3Closure

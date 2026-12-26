@@ -1,0 +1,229 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- RQ1 M1/H1: every-constructor preservation of `MatchPossible` by the decorated
+-- `step_match_enter` transition.
+
+mod H1StepMatch {𝓁} where
+from Prim.Native.Nat use zero, ℕ, ◌+◌, ◌≤◌, ◌<◌, ◌-◌
+from RattleAssertions.Assertion {𝓁} use Resources, upd, ◌∗◌, ◌⊢◌
+from RattleAssertions.Ghost {𝓁} use Table
+from RattleDenotation.Operations use Call, Invocation, Op, Room, call, reserve
+from RattleDenotation.Program use Program, enter
+from RattleLanguage.Syntax use FunctionId, table_overflow
+from RattleLanguage.Types use Concrete
+from RattleLanguage.Value use Callee, Value
+from RattleMachine.Machine use Outcome, aborted, ending, halted, is_asleep, runs_out
+from RattleMachine.Thread use Caller, Computation, Thread, at_node
+from RattleMachine.World use World
+from RattleTrees.Node use Arity, Choice, choose, op, ret
+from RattleTrees.Tree use root
+from RattleStack.Allow {𝓁} use Allow, Top, allow_rejoin
+from RattleStack.H1Link {𝓁} use MatchPossible, CtxPossible_call, CtxPossible_return
+from RattleStack.ResJudge {𝓁} use CodeTable
+from RattleStack.StackMachine use ActiveFrame, StackState, StackStep, StackThread, chooses, reserves, calls, calls_fault, returns, halts, live, table_exhausts
+from RattleStack.Toy {𝓁} use
+    MatchState, ResMatch, ResCtx, LiveMatch, rc_cons, lm, rm_choose,
+    rm_reserve, rm_call, rm_ret, step_match_enter
+from RattleSpecs.Proofs.SepAssertion {𝓁} use along, ◌⨾◌
+from std.Bool use false
+from std.List use List, ◌∷◌
+from std.Logic use Lift, inl, inr
+from std.Option use some
+from std.Path use ap, refl, subst, sym, ◌≡◌
+
+mod _ ⦃R : Resources⦄ (T : Table ℕ) where
+
+  abbrev pub stepMatch_halts :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+      → (henter : (callee : Callee) (args : List Value) (result : Concrete)
+          → enter p (call callee args result) ≡ code callee.id args)
+      → {st : StackThread} {world : World} {outcome : Outcome}
+      → (h : ending zero st.thread ≡ some outcome)
+      → (awake : is_asleep world zero ≡ false)
+      → (ms : MatchState T w code B (live st world))
+      → MatchPossible T w code B (live st world) ms
+      → MatchPossible T w code B (StackState.halted outcome world.trace)
+          (step_match_enter T {p = p} henter (halts {st = st} {world = world} {outcome = outcome} h awake) ms)
+  stepMatch_halts {p = p} henter h awake ms hp = record { lower = tt }
+
+  abbrev pub stepMatch_table_exhausts :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+      → (henter : (callee : Callee) (args : List Value) (result : Concrete)
+          → enter p (call callee args result) ≡ code callee.id args)
+      → {st : StackThread} {world : World}
+      → (h : runs_out st.thread ≡ some table_overflow)
+      → (awake : is_asleep world zero ≡ false)
+      → (ms : MatchState T w code B (live st world))
+      → MatchPossible T w code B (live st world) ms
+      → MatchPossible T w code B (StackState.halted (aborted table_overflow) world.trace)
+          (step_match_enter T {p = p} henter (table_exhausts {st = st} {world = world} h awake) ms)
+  stepMatch_table_exhausts {p = p} henter h awake ms hp = record { lower = tt }
+
+  abbrev pub stepMatch_chooses :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+      → (henter : (callee : Callee) (args : List Value) (result : Concrete)
+          → enter p (call callee args result) ≡ code callee.id args)
+      → {st : StackThread} {world : World} {arity : Arity}
+      → (next : Choice arity → Computation) (callers : List Caller)
+      → (choice : Choice arity) (awake : is_asleep world zero ≡ false)
+      → (ms : MatchState T w code B
+          (live (record st { thread = at_node (choose arity next) callers }) world))
+      → MatchPossible T w code B
+          (live (record st { thread = at_node (choose arity next) callers }) world) ms
+      → MatchPossible T w code B
+          (live (record st { thread = at_node (root (next choice)) callers }) world)
+          (step_match_enter T {p = p} henter (chooses {st = st} {world = world} {arity = arity} next callers choice awake) ms)
+  stepMatch_chooses {p = p} henter next callers choice awake
+      (lm r (rm_choose {branches = branches}) ctx credit) hp = hp
+
+  abbrev pub stepMatch_reserves :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+      → (henter : (callee : Callee) (args : List Value) (result : Concrete)
+          → enter p (call callee args result) ≡ code callee.id args)
+      → {st : StackThread} {world : World}
+      → (room : Room) (next : Unit {0} → Computation) (callers : List Caller)
+      → (awake : is_asleep world zero ≡ false)
+      → (ms : MatchState T w code B
+          (live (record st { thread = at_node (op (inl (reserve room)) next) callers }) world))
+      → MatchPossible T w code B
+          (live (record st { thread = at_node (op (inl (reserve room)) next) callers }) world) ms
+      → MatchPossible T w code B
+          (live (record st { thread = at_node (root (next tt)) callers }) world)
+          (step_match_enter T {p = p} henter (reserves {st = st} {world = world} room next callers awake) ms)
+  stepMatch_reserves {p = p} henter room next callers awake
+      (lm r (rm_reserve {ok = ok}) ctx credit) hp = hp
+
+  abbrev pub stepMatch_calls :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+      → (henter : (callee : Callee) (args : List Value) (result : Concrete)
+          → enter p (call callee args result) ≡ code callee.id args)
+      → {st : StackThread} {world : World}
+      → (callee : Callee) (arguments : List Value) (result : Concrete)
+      → (next : Caller) (callers : List Caller)
+      → (le : st.used + w callee.id ≤ B)
+      → (awake : is_asleep world zero ≡ false)
+      → (ms : MatchState T w code B
+          (live (record st {
+            thread = at_node (op (inr (call callee arguments result)) next) callers;
+          }) world))
+      → MatchPossible T w code B
+          (live (record st {
+            thread = at_node (op (inr (call callee arguments result)) next) callers;
+          }) world) ms
+      → MatchPossible T w code B
+          (live (record st {
+            thread = at_node (root (enter p (call callee arguments result))) (next ∷ callers);
+            frames = (callee.id, w callee.id) ∷ st.frames;
+            used = st.used + w callee.id;
+          }) world)
+          (step_match_enter T {p = p} henter
+            (calls {st = st} {world = world} callee arguments result next callers le awake) ms)
+  stepMatch_calls {p = p} {w = w} henter callee arguments result next callers le awake
+      (lm {n = n} r (rm_call {le = le1} {spend = spend} {callee_ok = callee_ok}
+        {then_ok = then_ok}) ctx credit) hp =
+    let rejoin : Allow T (n - w callee.id) ∗ Top T (n - w callee.id) (w callee.id)
+          ⊢ Allow T n =
+      allow_rejoin T {k = n - w callee.id} {w = w callee.id}
+        ⨾ along (λ m. Allow T m) (omega (le1)) in
+    CtxPossible_call T then_ok (omega (le1)) spend rejoin ctx hp
+
+  abbrev pub stepMatch_calls_fault :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+      → (henter : (callee : Callee) (args : List Value) (result : Concrete)
+          → enter p (call callee args result) ≡ code callee.id args)
+      → {st : StackThread} {world : World}
+      → (callee : Callee) (arguments : List Value) (result : Concrete)
+      → (next : Caller) (callers : List Caller)
+      → (over : B < st.used + w callee.id)
+      → (awake : is_asleep world zero ≡ false)
+      → (ms : MatchState T w code B
+          (live (record st {
+            thread = at_node (op (inr (call callee arguments result)) next) callers;
+          }) world))
+      → MatchPossible T w code B
+          (live (record st {
+            thread = at_node (op (inr (call callee arguments result)) next) callers;
+          }) world) ms
+      → MatchPossible T w code B
+          (StackState.stack_fault (record st {
+            thread = at_node (root (enter p (call callee arguments result))) (next ∷ callers);
+            frames = (callee.id, w callee.id) ∷ st.frames;
+            used = st.used + w callee.id;
+          }))
+          (step_match_enter T {p = p} henter
+            (calls_fault {st = st} {world = world} callee arguments result next callers over awake) ms)
+  stepMatch_calls_fault {p = p} henter callee arguments result next callers over awake
+      (lm r (rm_call {le = le1} {spend = spend} {callee_ok = callee_ok}
+        {then_ok = then_ok}) ctx credit) hp =
+    record { lower = tt }
+
+  abbrev pub stepMatch_returns :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+      → (henter : (callee : Callee) (args : List Value) (result : Concrete)
+          → enter p (call callee args result) ≡ code callee.id args)
+      → {st : StackThread} {world : World}
+      → {value : Value} {caller : Caller} {callers : List Caller}
+      → {fr : ActiveFrame} {rest : List ActiveFrame}
+      → (le : fr.1 ≤ st.used)
+      → (awake : is_asleep world zero ≡ false)
+      → (ms : MatchState T w code B
+          (live (record st {
+            thread = at_node (ret value) (caller ∷ callers);
+            frames = fr ∷ rest;
+          }) world))
+      → MatchPossible T w code B
+          (live (record st {
+            thread = at_node (ret value) (caller ∷ callers);
+            frames = fr ∷ rest;
+          }) world) ms
+      → MatchPossible T w code B
+          (live (record st {
+            thread = at_node (root (caller value)) callers;
+            frames = rest;
+            used = st.used - fr.1;
+          }) world)
+          (step_match_enter T {p = p} henter
+            (returns {st = st} {world = world} {value = value} {caller = caller}
+              {callers = callers} {fr = fr} {rest = rest} le awake) ms)
+  stepMatch_returns {p = p} henter le awake
+      (lm r rm_ret
+        (rc_cons {n = n_parent} {g = g_parent} {callee = callee0} {next = next0}
+          then_ok hn split0 rejoin0 restctx) credit) hp =
+    CtxPossible_return T then_ok hn split0 rejoin0 restctx hp
+
+  abbrev pub StepMatchPossible :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+      → (henter : (callee : Callee) (args : List Value) (result : Concrete)
+          → enter p (call callee args result) ≡ code callee.id args)
+      → {s s' : StackState}
+      → (step : StackStep p w B s s')
+      → (ms : MatchState T w code B s)
+      → MatchPossible T w code B s ms
+      → MatchPossible T w code B s' (step_match_enter T {p = p} henter step ms)
+  StepMatchPossible {p = p} {w = w} henter
+      (chooses {st = st} {world = world} {arity = arity} next callers choice awake) ms hp =
+    stepMatch_chooses {p = p} {w = w} henter {st = st} {world = world} {arity = arity} next callers choice awake ms hp
+  StepMatchPossible {p = p} {w = w} henter
+      (reserves {st = st} {world = world} room next callers awake) ms hp =
+    stepMatch_reserves {p = p} {w = w} henter {st = st} {world = world} room next callers awake ms hp
+  StepMatchPossible {p = p} {w = w} henter
+      (calls {st = st} {world = world} callee arguments result next callers le awake) ms hp =
+    stepMatch_calls {p = p} {w = w} henter {st = st} {world = world}
+      callee arguments result next callers le awake ms hp
+  StepMatchPossible {p = p} {w = w} henter
+      (calls_fault {st = st} {world = world} callee arguments result next callers over awake) ms hp =
+    stepMatch_calls_fault {p = p} {w = w} henter {st = st} {world = world}
+      callee arguments result next callers over awake ms hp
+  StepMatchPossible {p = p} {w = w} henter
+      (returns {st = st} {world = world} {value = value} {caller = caller}
+        {callers = callers} {fr = fr} {rest = rest} le awake) ms hp =
+    stepMatch_returns {p = p} {w = w} henter {st = st} {world = world}
+      {value = value} {caller = caller} {callers = callers} {fr = fr} {rest = rest}
+      le awake ms hp
+  StepMatchPossible {p = p} {w = w} henter
+      (halts {st = st} {world = world} {outcome = outcome} h awake) ms hp =
+    stepMatch_halts {p = p} {w = w} henter {st = st} {world = world} {outcome = outcome} h awake ms hp
+  StepMatchPossible {p = p} {w = w} henter
+      (table_exhausts {st = st} {world = world} h awake) ms hp =
+    stepMatch_table_exhausts {p = p} {w = w} henter {st = st} {world = world} h awake ms hp
