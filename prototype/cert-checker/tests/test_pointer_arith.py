@@ -378,9 +378,10 @@ class TestRbpCopyProvenance(Base):
         body = hx("4889e5") + hx("4889e8") + hx("4889c4") + hx("c3")
         elf, cert, cb = self.analyze_ok(body)
         self.assertEqual(cert.functions[0].dynamic, [])
-        # manual certificate claiming rbp Top everywhere rejects fp_unknown
+        # manual certificate claiming rbp Top everywhere now accepts via the
+        # in-block mov rbp,rsp gap fallback (rbp = rsp + 0)
         cb_top = manual_cert(elf, body, [(0, 0), (0, 0), (0, 0), (0, 0)], phi=8)
-        self.assertReject(check(elf, cb_top), "fp_unknown")
+        self.assertAccept(check(elf, cb_top))
         # no rbp origin: analyzer and checker both reject fp_unknown
         body2 = hx("4889e8") + hx("4889c4") + hx("c3")
         elf2, specs2 = single_elf(body2)

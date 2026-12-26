@@ -29,7 +29,11 @@ track; 64-bit mov GPR,rsp and mov GPR,rbp are the accepted LeaStackAddr copy
 origins).  Non-stack GPR memory accesses carry base_reg/disp/width/read/write
 metadata and GPR-writing instructions carry dest_reg/extra_writes (plus
 src_reg for 64-bit reg-reg mov copies and arith_op/arith_imm for exact 64-bit
-register self adjustments) for lea-derived stack-access provenance.
+register self adjustments) for lea-derived stack-access provenance.  Neutral
+integer codegen forms record their GPR writes: 98 (cbw/cwde/cdqe) and 9F
+(lahf) write rax, 99 (cwd/cdq/cqo) writes rdx, and 90+rd xchg writes both rax
+and the selected register (or classifies rsp/rbp destinations as
+NonConstRsp/OtherRbpWrite); 9B wait and flag-only forms write no GPR.
 """
 
 from __future__ import annotations
@@ -283,7 +287,7 @@ def _nonconst_rsp(form: str, **kw) -> Instr:
 
 
 _ALLOWED_66_ONE = {
-    0x90, 0x89, 0x8B,
+    0x90, 0x91, 0x92, 0x93, 0x94, 0x95, 0x96, 0x97, 0x98, 0x99, 0x89, 0x8B,
     0x01, 0x03, 0x09, 0x0B, 0x21, 0x23, 0x29, 0x2B, 0x31, 0x33, 0x39, 0x3B,
     0x85, 0x81, 0x83, 0xC7, 0xF7, 0xFF, 0x86, 0x87,
 }
@@ -365,8 +369,8 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
     if pF0 and op not in (0x86, 0x87):
         raise DecodeError("unsupported_instr", f"LOCK prefix on opcode {op:#x} not in subset")
     if pF2 or pF3:
-        if pF3 and not p66 and not pF0 and op == 0x90:
-            return fin(instr("Neutral"))  # pause
+        if pF3 and not p66 and not pF0 and op == 0x90 and rex_byte is None:
+            return fin(instr("Neutral"))  # pause (bare F3 90 only)
         raise DecodeError("unsupported_instr", "F2/F3 prefix on opcode not in subset")
     if p66 and op not in _ALLOWED_66_ONE:
         raise DecodeError("unsupported_instr", f"66 prefix on opcode {op:#x} not in subset")
@@ -383,8 +387,19 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                              arith_imm=(imm if op == 0x05 else -imm)))
         return fin(instr("Neutral", dest_reg="rax"))
 
-    if op == 0x90:
-        return fin(instr("Neutral"))
+    if 0x90 <= op <= 0x97:
+        # xchg eax/rax, r32/r64 (90+rd); 90 without REX.B is nop, F3 90 pause
+        # was handled above.  Both operands are written; 32/16-bit forms
+        # zero-/partial-extend the canonical GPRs.
+        rd = (op - 0x90) | (8 if rex.B else 0)
+        if rd == 0:
+            return fin(instr("Neutral"))
+        other = REGS[rd]
+        if other == "rsp":
+            return fin(instr("NonConstRsp", form="xchg_rsp", extra_writes=("rax",)))
+        if other == "rbp":
+            return fin(instr("OtherRbpWrite", extra_writes=("rax",)))
+        return fin(instr("Neutral", dest_reg="rax", extra_writes=(other,)))
 
     if 0x50 <= op <= 0x57:
         return fin(instr("Push"))
@@ -424,7 +439,17 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
     if op in (0x0B, 0x06, 0x07, 0x0E, 0x16, 0x17, 0x1E, 0x1F, 0x27, 0x2F, 0x37, 0x3F,
               0x60, 0x61, 0x62, 0x82, 0x9A, 0xCE, 0xD4, 0xD5, 0xD6, 0xEA, 0xF1):
         raise DecodeError("decode", f"invalid long-mode opcode {op:#x}")
-    if op in (0x98, 0x99, 0x9E, 0x9F, 0xF5, 0xF8, 0xF9, 0xFC, 0xFD):
+    if op == 0x98:
+        # cbw/cwde/cdqe: writes ax/eax/rax (canonical rax)
+        return fin(instr("Neutral", dest_reg="rax"))
+    if op == 0x99:
+        # cwd/cdq/cqo: writes dx/edx/rdx (canonical rdx); rax is read only
+        return fin(instr("Neutral", dest_reg="rdx"))
+    if op == 0x9F:
+        # lahf writes ah (canonical rax)
+        return fin(instr("Neutral", dest_reg="rax"))
+    if op in (0x9B, 0x9E, 0xF5, 0xF8, 0xF9, 0xFC, 0xFD):
+        # wait/fwait, sahf, cmc, clc, stc, cld, std: no GPR write
         return fin(instr("Neutral"))
 
     # ---- xchg r/m, r (86/87; optional LOCK) ------------------------------

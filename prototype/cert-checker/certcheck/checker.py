@@ -76,6 +76,7 @@ class _FuncState:
     restores: Dict[int, Tuple[str, int, int]] = field(default_factory=dict)
     rbp_fallback: Dict[int, int] = field(default_factory=dict)
     lea_accesses: Dict[int, LeaAccess] = field(default_factory=dict)
+    rbp_gaps: List[Optional[int]] = field(default_factory=list)
     w_max: int = 0
 
 
@@ -1025,7 +1026,8 @@ def _check_function(f: FuncCert, cert: StackCert, ctx: _Ctx) -> _FuncState:
 
     st = _FuncState(cert=f, instrs=instrs, by_pc=by_pc, idx_by_pc=idx_by_pc,
                     dyn_map=dyn_map, has_call=has_call, restores=restores,
-                    rbp_fallback=rbp_fallback, lea_accesses=lea_accesses)
+                    rbp_fallback=rbp_fallback, lea_accesses=lea_accesses,
+                    rbp_gaps=rbp_gaps)
 
     # ---- per-PC ascending: domain, targets, transfer, edge containment ----
     for idx, (p, ins) in enumerate(zip(f.pcs, instrs)):
@@ -1200,7 +1202,8 @@ def _check_function(f: FuncCert, cert: StackCert, ctx: _Ctx) -> _FuncState:
                     _check_indirect_closure(val, tlist, ctx, at)
                     ctx.add_branch_target(val, mid, pc)
             elif ins.mem_kind == "mem_stack":
-                _check_access(f, p, rbp, ins.base, ins.disp, 8, False, False, False, has_call, at)
+                _check_access(f, p, rbp, ins.base, ins.disp, 8, False, False, False, has_call, at,
+                              rbp_gap=rbp_gaps[idx])
             if not _child_instrs_next_exists(idx, len(instrs)):
                 raise Reject("decode_overrun", "call falls off end of region", at=at)
             if lo != hi:
@@ -1286,7 +1289,8 @@ def _check_function(f: FuncCert, cert: StackCert, ctx: _Ctx) -> _FuncState:
                         raise Reject("target_closure", f"indirect jmp pointer {val:#x} matches no target", at=at)
                 # else: writable/unreadable slot: targets well-formedness only
             elif kind == "mem_stack":
-                _check_access(f, p, rbp, ins.base, ins.disp, 8, False, False, False, has_call, at)
+                _check_access(f, p, rbp, ins.base, ins.disp, 8, False, False, False, has_call, at,
+                              rbp_gap=rbp_gaps[idx])
                 if lo != hi:
                     raise Reject("rsp_not_exact", "indirect tail jmp depth not exact", at=at)
                 if lo != 0:
@@ -1315,7 +1319,8 @@ def _check_function(f: FuncCert, cert: StackCert, ctx: _Ctx) -> _FuncState:
 
         elif cls == "StackOp":
             _check_access(f, p, rbp, ins.base, ins.disp, ins.width, ins.is_write, ins.is_read,
-                          ins.writes_rbp, has_call, at, store_reg=ins.store_reg)
+                          ins.writes_rbp, has_call, at, store_reg=ins.store_reg,
+                          rbp_gap=rbp_gaps[idx])
             if ins.writes_rbp:
                 out_rbp = None
             if not _child_instrs_next_exists(idx, len(instrs)):
@@ -1326,7 +1331,8 @@ def _check_function(f: FuncCert, cert: StackCert, ctx: _Ctx) -> _FuncState:
             la = st.lea_accesses.get(pc)
             if la is not None:
                 _check_access(f, p, rbp, la.base, la.disp, la.width, la.is_write,
-                              la.is_read, False, has_call, at, store_reg=la.store_reg)
+                              la.is_read, False, has_call, at, store_reg=la.store_reg,
+                              rbp_gap=rbp_gaps[idx])
             if not _child_instrs_next_exists(idx, len(instrs)):
                 raise Reject("decode_overrun", "falls off end of region", at=at)
             edges.append(starts[idx + 1])
@@ -1348,9 +1354,15 @@ def _check_function(f: FuncCert, cert: StackCert, ctx: _Ctx) -> _FuncState:
                     why = "matched mov rsp,reg"
                 else:
                     if rbp is None:
-                        raise Reject("fp_unknown", "matched mov rsp,reg uses rbp while rbp is Top", at=at)
-                    nl, nh = rbp[0] - disp, rbp[1] - disp
-                    why = "matched mov rsp,reg from rbp"
+                        gap = rbp_gaps[idx]
+                        if gap is None:
+                            raise Reject("fp_unknown", "matched mov rsp,reg uses rbp while rbp is Top", at=at)
+                        eff = gap + disp
+                        nl, nh = lo - eff, hi - eff
+                        why = "matched mov rsp,reg from rbp (in-block gap)"
+                    else:
+                        nl, nh = rbp[0] - disp, rbp[1] - disp
+                        why = "matched mov rsp,reg from rbp"
                 if nl < 0:
                     raise Reject("rsp_underflow", f"{why} raises rsp above entry", at=at)
                 if nh > MAX_PHI:
@@ -1401,16 +1413,30 @@ def _check_pc_alignment(f: FuncCert, starts: List[int]) -> None:
 
 def _check_access(f: FuncCert, p: PcEntry, rbp: Optional[Tuple[int, int]], base: Optional[str],
                   disp: int, width: int, is_write: bool, is_read: bool, writes_rbp: bool,
-                  has_call: bool, at: At, store_reg: Optional[str] = None) -> None:
-    """Section 2.4 access bounds for an [rsp+disp]/[rbp+disp] operand."""
+                  has_call: bool, at: At, store_reg: Optional[str] = None,
+                  rbp_gap: Optional[int] = None) -> None:
+    """Section 2.4 access bounds for an [rsp+disp]/[rbp+disp] operand.
+
+    When rbp is Top but an in-block rbp-rsp gap is known at this pc, an
+    rbp-based access is resolved to its rsp-relative effective displacement
+    gap + disp and checked like an rsp-based access.
+    """
+    red_zone = False
     if base == "rsp":
         loD = p.lo - disp
         hiD = p.hi - disp
+        red_zone = disp < 0
     elif base == "rbp":
         if rbp is None:
-            raise Reject("fp_unknown", "[rbp+disp] access while rbp is Top", at=at)
-        loD = rbp[0] - disp
-        hiD = rbp[1] - disp
+            if rbp_gap is None:
+                raise Reject("fp_unknown", "[rbp+disp] access while rbp is Top", at=at)
+            eff = rbp_gap + disp
+            loD = p.lo - eff
+            hiD = p.hi - eff
+            red_zone = eff < 0
+        else:
+            loD = rbp[0] - disp
+            hiD = rbp[1] - disp
     else:
         return  # non-stack memory operand: ignored for the stack bound
     if is_write and not _store_access_ok(is_write, is_read, width, loD, hiD, store_reg):
@@ -1422,7 +1448,7 @@ def _check_access(f: FuncCert, p: PcEntry, rbp: Optional[Tuple[int, int]], base:
     bound = hiD + width
     if (bound if bound > 0 else 0) > f.frame_bound:
         raise Reject("frame_bound", f"stack access bound {bound} exceeds frame_bound", at=at)
-    if base == "rsp" and disp < 0 and has_call:
+    if red_zone and has_call:
         raise Reject("red_zone_call", "rsp-relative negative displacement (red zone) in a function with a call",
                      at=at)
     # loD + width is bounded by hiD + width; Python ints never wrap.
@@ -1574,7 +1600,13 @@ def _check_window(f: FuncCert, st: _FuncState, ctx: _Ctx) -> int:
                     delta = dyn.max_delta
                 else:
                     rest = st.restores.get(pc)
-                    delta = -(rest[1]) if rest is not None else 0
+                    if rest is None:
+                        delta = 0
+                    elif rest[0] == "rsp":
+                        delta = -(rest[1])
+                    else:
+                        gap = st.rbp_gaps[idx] if idx < len(st.rbp_gaps) else None
+                        delta = -(gap + rest[1]) if gap is not None else 0
             out_s = s + delta
             if out_s < 0:
                 out_s = 0
@@ -1713,8 +1745,14 @@ def _check_probe_witness(f: FuncCert, st: _FuncState, w: ProbeWitness, ctx: _Ctx
                 raise Reject("probe_order", f"touch depth k={k} not implied by [lo,hi] at {q:#x}", at=at)
         elif qins.base == "rbp":
             if qp.rbp_lo is None:
-                raise Reject("probe_order", f"rbp Top at touch pc {q:#x}", at=at)
-            loD, hiD = qp.rbp_lo - qins.disp, qp.rbp_hi - qins.disp
+                qidx = st.idx_by_pc[q]
+                gap = st.rbp_gaps[qidx] if qidx < len(st.rbp_gaps) else None
+                if gap is None:
+                    raise Reject("probe_order", f"rbp Top at touch pc {q:#x}", at=at)
+                eff = gap + qins.disp
+                loD, hiD = qp.lo - eff, qp.hi - eff
+            else:
+                loD, hiD = qp.rbp_lo - qins.disp, qp.rbp_hi - qins.disp
             if not (loD <= k <= hiD):
                 raise Reject("probe_order", f"touch depth k={k} not implied by rbp interval at {q:#x}", at=at)
         else:

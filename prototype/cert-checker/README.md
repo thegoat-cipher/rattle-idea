@@ -1,6 +1,6 @@
 # certcheck — rq1-stack-cert/1 prototype checker (Python 3, stdlib only)
 
-Working dir: `D:\rq1-work\work-checker7`. Design source:
+Working dir: `D:\rq1-work\work-checker8`. Design source:
 `research/certificate-checker-design-2026-12-23.md` (+ corrected budget arithmetic from
 `research/esig-probing-memo-2026-12-23.md` §3–4 and `research/runtime-handshake-impl-2026-12-23.md`).
 
@@ -42,23 +42,32 @@ Working dir: `D:\rq1-work\work-checker7`. Design source:
   `inc/dec reg`) and 64-bit reg-reg mov copies preserving provenance in
   lea-derived accesses and matched/spilled restores, plus rejections
   (wrong depth, unknown/32-bit arithmetic, overwrite, incoming branch,
-  rbp Top, 32-bit mov ebp). 195 cases total.
+  rbp Top, 32-bit mov ebp).
+- `tests/test_rbp_fallback_ops.py` — rbp-Top gap fallback for rbp-based
+  `LeaStackAddr` accesses, direct rbp StackOps, matched restores and
+  rbp-slot spilled origins (in-block `lea rbp,[rsp+d]` / `mov rbp,rsp`
+  origin), unmatched rbp Top rejections, and neutral integer codegen
+  decoding/provenance invalidation (`cdqe/cdq/cqo/cwd/cwde/cbw`, `lahf`,
+  `wait`, `xchg eax/rax,reg` 90+rd, `endbr64`, multi-byte nop). 218 cases
+  total.
 - `tests/last_run.txt` — exact verbose output of the last test run.
 
-Run: `python -m unittest discover -s tests` from `D:\rq1-work\work-checker7\prototype\cert-checker`.
+Run: `python -m unittest discover -s tests` from `D:\rq1-work\work-checker8\prototype\cert-checker`.
 
 ## Supported instruction subset (decoder)
 
 Legacy prefixes are parsed before one optional REX prefix (`0x40–0x4F`). Supported prefix forms:
-`66` on the 16-bit mov/ALU/test/group-1/group-3/FF inc-dec forms and on the SSE/SSE2 forms listed
-below; `F2`/`F3` on scalar float moves/arithmetic/converts, `F3` on popcnt/lzcnt/tzcnt, `F3 90`
-pause, `F3 0F 1E FA` endbr64; `F0` (LOCK) only on `xchg` (`86/87`), `xadd` (`0F C0/C1`) and
-`cmpxchg` (`0F B0/B1`) with a memory operand. Other prefix/opcode combinations reject
-`unsupported_instr`; `0x67`/segment prefixes reject `unsupported_instr`.
+`66` on the 16-bit mov/ALU/test/group-1/group-3/FF inc-dec forms, on `90–99` xchg/cbw/cwd forms,
+and on the SSE/SSE2 forms listed below; `F2`/`F3` on scalar float moves/arithmetic/converts,
+`F3` on popcnt/lzcnt/tzcnt, bare `F3 90` pause (no REX prefix), `F3 0F 1E FA` endbr64; `F0`
+(LOCK) only on `xchg` (`86/87`), `xadd` (`0F C0/C1`) and `cmpxchg` (`0F B0/B1`) with a memory
+operand. Other prefix/opcode combinations reject `unsupported_instr`; `0x67`/segment prefixes
+reject `unsupported_instr`.
 
 | Encoding | Instruction | Class |
 |---|---|---|
-| `90` (with optional REX/66), `F3 90` | nop / pause | Neutral |
+| `90` (no REX.B, optional REX/66), `F3 90` | nop / pause | Neutral |
+| `90–97` with REX.B or `91–97` | xchg eax/rax, r32/r64 (and 66 16-bit forms) | Neutral (`dest_reg="rax"`, `extra_writes=(other,)`); `rsp` → NonConstRsp/`xchg_rsp` with `extra_writes=("rax",)`; `rbp` → OtherRbpWrite with `extra_writes=("rax",)` |
 | `50–57` | push r64 | Push |
 | `58–5F` | pop r64 (`5C` pop rsp → NonConstRsp/pop_rsp) | Pop (`pop rbp`: rbp := Top) |
 | `68`, `6A` | push imm32 / imm8 | Push |
@@ -101,17 +110,22 @@ pause, `F3 0F 1E FA` endbr64; `F0` (LOCK) only on `xchg` (`86/87`), `xadd` (`0F 
 | `66 0F 3A 0A/0B /r ib` | roundss/roundsd xmm, xmm/m, imm8 | Neutral / StackOp (read; width 4/8) |
 | `C5/C4` VEX (maps 0F/0F38/0F3A) | vzeroupper, vmovups/upd/ss/sd, vmovaps/apd, vmovdqa/dqu, vmovq, packed/scalar float arith/converts, vucomis*, vpmovmskb/vmovmsk*, vpcmpeqq, vfmadd*, vpbroadcast*, rorx, mulx | Neutral / StackOp (read/write with VEX.L width 16/32 or scalar 4/8) / OtherRbpWrite / NonConstRsp / unsupported_operand |
 | `0F 1F /0` (+`66`) | multi-byte nop | Neutral |
-| `98/99/9E/9F/F5/F8/F9/FC/FD` | cbw/cwde/cdqe, cdq/cqo, sahf/lahf, cmc/clc/stc/cld/std | Neutral |
+| `98` (+`66`/REX.W) | cbw/cwde/cdqe | Neutral (`dest_reg="rax"`) |
+| `99` (+`66`/REX.W) | cwd/cdq/cqo | Neutral (`dest_reg="rdx"`; rax is read only) |
+| `9F` | lahf | Neutral (`dest_reg="rax"`) |
+| `9B`, `9E`, `F5/F8/F9/FC/FD` | wait/fwait, sahf, cmc/clc/stc/cld/std | Neutral (no GPR write) |
 | `F3 0F 1E FA` | endbr64 | Neutral |
 
 Non-stack GPR memory accesses (`[reg+k]`, no index register) decode as `Neutral` with
 `base_reg=reg`, `disp=k`, `width`, `is_read`/`is_write`, `dest_reg`/`store_reg`; GPR-writing
 instructions record `dest_reg` (and `extra_writes` for xchg/cmpxchg/xadd/mul/div/mulx) so
-provenance invalidation is exact. Pure 64-bit reg-reg movs also record `src_reg` (provenance
-copy); exact 64-bit `add/sub reg,imm`, `lea reg,[reg+k]`, `inc/dec reg` record
-`arith_op`/`arith_imm` (signed delta applied to `dest_reg`). 32-bit forms and all other ALU
-operations carry no exact-adjustment metadata. Indexed `[reg+index*scale]` leaves
-`base_reg=None` and stays neutral/unchecked.
+provenance invalidation is exact. `cdqe/cwde/cbw` and `lahf` record `dest_reg="rax"`;
+`cdq/cqo/cwd` record `dest_reg="rdx"`; `xchg eax/rax,reg` (90+rd, REX.B, 66 forms) records
+`dest_reg="rax"` plus `extra_writes=(other,)` (both operands written). Pure 64-bit reg-reg movs
+also record `src_reg` (provenance copy); exact 64-bit `add/sub reg,imm`, `lea reg,[reg+k]`,
+`inc/dec reg` record `arith_op`/`arith_imm` (signed delta applied to `dest_reg`). 32-bit forms
+and all other ALU operations carry no exact-adjustment metadata. Indexed `[reg+index*scale]`
+leaves `base_reg=None` and stays neutral/unchecked.
 
 `NonConstRsp` = a write to rsp that is not a static immediate add/sub/lea/push/pop: `mov rsp,reg`,
 `mov rsp,[mem]`, `pop rsp`, `lea rsp,[other+disp]`, `mov rsp,imm` (literal DynEntry candidate),
@@ -152,8 +166,11 @@ partial `spl` writes, ALU/inc/shift/cmov/imul/xchg writing rsp. The checker reje
   Unprovable alias/drift, missing rbp relation, wrong canonical displacement or base-independent
   mismatch rejects as unmatched. `reg == rbp` or `reg == rsp` spilled forms are not matched.
   Matched rsp-base restores type `rsp` as `[lo-disp, hi-disp]`; rbp-base restores use the tracked
-  rbp interval (`fp_unknown` if Top); negative depth rejects `rsp_underflow`, and no `DynEntry`
-  is needed.
+  rbp interval, or when rbp is Top but the in-block rbp-rsp gap is known at the `mov rsp,reg` pc
+  (from `_rbp_gap_map`) the effective rsp displacement `gap + disp` is used instead
+  (`fp_unknown` only if both rbp and the gap are unknown); negative depth rejects
+  `rsp_underflow`, and no `DynEntry` is needed. The P2 window delta for an rbp-base restore is
+  `-(gap + disp)` (rsp-base: `-disp`).
 
 `LeaStackAddr`-derived memory accesses: a `lea reg,[rsp+disp]`/`lea reg,[rbp+disp]` (or 64-bit
 `mov reg,rsp` / `mov reg,rbp`, decoded as LeaStackAddr `base=rsp`/`rbp`, `imm=0`) establishes
@@ -171,10 +188,16 @@ while their intra-function targets are incoming targets that clear provenance th
 arithmetic and all 32-bit/8-bit writes to `reg` end provenance. A `Neutral` memory access
 `[reg+k]` with an active provenance is classified as a stack access: rsp-based computes
 effective displacement `disp0 + rsp_delta + k` relative to current rsp; rbp-based computes
-`disp0 + k` relative to current rbp (rbp Top rejects `fp_unknown` in both checker and analyzer;
-no interval is guessed). The access then undergoes the normal `_check_access` bounds,
-above-entry store, frame_bound and red-zone checks (checker and analyzer). If provenance is
-absent/ended or the base is indexed, the access stays non-stack `Neutral` as before.
+`disp0 + k` relative to current rbp. When rbp is Top but the in-block rbp-rsp gap is known at
+the access pc (`lea rbp,[rsp+d]` / `mov rbp,rsp` origin on the same straight-line segment with
+no resetting rbp write, unknown rsp write, call, or incoming branch target), the rbp-based
+access is resolved to its rsp-relative effective displacement `gap + disp0 + k` and checked
+like an rsp-based access (including `red_zone_call`); unmatched rbp Top still rejects
+`fp_unknown` in both checker and analyzer. The same gap fallback applies to direct rbp-based
+`StackOp` accesses, `call/jmp [rbp+disp]` memory operands, and probe-witness rbp touch stores.
+The access then undergoes the normal `_check_access` bounds, above-entry store, frame_bound and
+red-zone checks (checker and analyzer). If provenance is absent/ended or the base is indexed,
+the access stays non-stack `Neutral` as before.
 `LeaRspRbp` (`lea rsp,[rbp+disp]`) is modeled with the tracked rbp interval: new depth =
 `rbp_depth - disp`; rbp Top → `fp_unknown` unless a straight-line in-block rbp origin exists
 (`lea rbp,[rsp+d]` or `mov rbp,rsp` within the same 64-instruction lookback, no intervening rsp/rbp
@@ -186,7 +209,9 @@ Rejected as `unsupported_instr` (recognized x86 but outside the subset): `enter`
 far call/jmp/ret, string ops (`A4–AF`), `xlat`, `syscall`, `int`, `int3`, `ud2`, `hlt`, `pushfq/popfq`,
 `loop*`, `jrcxz`, push/pop segment, `mov` to/from segment regs, `pop r/m` (`8F`), `FF /3,/5,/7`
 handled as decode, x87/MMX, unknown SSE/AVX/VEX forms, rotations
-(`D0–D3 /0–/3`), LOCK on unsupported opcodes, and `66`/`F2`/`F3` on forms outside the table.
+(`D0–D3 /0–/3`), LOCK on unsupported opcodes, and `66`/`F2`/`F3` on forms outside the table
+(including `F3` + REX + `90`, which is not treated as pause). `in`/`out` (`E4–E7`), `rdtsc`
+(`0F 31`), `cpuid` (`0F A2`) and other privileged/runtime forms remain rejected.
 `ud2` (`0F 0B`) and `syscall` (`0F 05`) are explicitly runtime-only user-instruction exclusions:
 they remain `unsupported_instr` and are never Neutral; certifying runtime/panic code needs a
 separate runtime-only category outside this user-code subset.
@@ -260,7 +285,10 @@ window pass follows resolved intra-function `jmp [rip+slot]` jump-table edges.
   `_store_access_ok`/bounds/red-zone rules, emitting `fp_unknown` for rbp Top and
   `access_above_entry`/`frame_bound`/`red_zone_call` failures; matched restores/spilled origins
   share `_match_frame_restore`, so arithmetic deltas participate in restore depth transfer and
-  window deltas unchanged.
+  window deltas unchanged. When rbp is Top but the in-block rbp-rsp gap is known at the pc, the
+  analyzer applies the same gap fallback to rbp-based lea accesses, direct rbp StackOps,
+  `call [rbp+disp]` operands, and matched rbp-based restores (dataflow transfer and validation);
+  unmatched rbp Top still fails `fp_unknown`.
 - Analyzer synthesizes intra-function CFG edges for `jmp [rip+slot]` when the PF_W-clear slot
   resolves (`_ro_pointer`) to a decoded instruction start in the same function (the pc's
   `targets` lists the containing function id); a resolved value that is not a certified entry or

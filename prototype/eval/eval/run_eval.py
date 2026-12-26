@@ -3,7 +3,7 @@
 
 Stdlib only. Executes:
   * prototype/budget -- P0-P3 threshold checks, phi hash, grammar/guard rejects, 27-test suite;
-  * prototype/cert-checker -- 195-test suite, 32-case attack table A1-A32, 16 positive/policy
+  * prototype/cert-checker -- 218-test suite, 32-case attack table A1-A32, 16 positive/policy
     fixtures P1-P16, captured per-row expected vs actual codes;
   * captured toy RattleStack check output (753 declarations, 15 modules; antt NOT invoked);
   * blocked-on-artifact rows for E1'/E2'/E3'/E4'-real/E5'/E6'-configs/E7'-real ELF/E8'/E9'/
@@ -443,11 +443,11 @@ def cert_rows(root: Path, rows: list, artifact_hash: str | None) -> None:
     n = int(mr.group(1)) if mr else 0
     ok = (rc == 0 and re.search(r"^OK\s*$", combo, re.M) is not None)
     actual = f"Ran {n} tests, {'OK' if ok else 'FAIL'} (exit {rc})"
-    expected = "Ran 195 tests, OK (exit 0)"
+    expected = "Ran 218 tests, OK (exit 0)"
     rows.append(make_row(
         "E7-SUITE", "E7'/E11'", "cert-checker prototype full unittest suite (A1-A32 + positives + extra rejection codes + hardening)",
         "python -m unittest discover -s tests", "prototype/cert-checker/tests/test_certcheck.py (tests_sha256=" + str(tests_hash)[:12] + ")",
-        expected, actual, "pass" if (ok and n == 195) else "fail", artifact_hash,
+        expected, actual, "pass" if (ok and n == 218) else "fail", artifact_hash,
     ))
 
     mod = load_cert_test_module(root)

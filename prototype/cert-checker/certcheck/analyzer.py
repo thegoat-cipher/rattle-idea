@@ -19,7 +19,8 @@ analyzer*, not a production one:
   ``unsupported_dynamic``;
 * lea-derived stack accesses share the checker resolver, including exact
   64-bit add/sub/lea/inc/dec self adjustments and 64-bit reg-reg mov copies
-  on provenance registers;
+  on provenance registers; when rbp is Top but an in-block rbp-rsp gap is
+  known, rbp-based accesses/restores resolve through the gap like the checker;
 * indirect targets: RIP-relative read-only pointer slots are read at link time;
   register-indirect sites use a linear last-write heuristic over
   ``mov reg, [rip+disp]`` loads plus optional explicit hints;
@@ -91,12 +92,14 @@ def _join_state(a, b):
     return (min(a[0], b[0]), max(a[1], b[1]), _join_rbp(a[2], b[2]))
 
 
-def _transfer_out(ins: Instr, state, restore=None, rbp_fallback=None):
+def _transfer_out(ins: Instr, state, restore=None, rbp_fallback=None, rbp_gap=None):
     """Unchecked state transfer for dataflow iteration (clamped, no errors).
 
     State is (rsp_lo, rsp_hi, rbp_interval_or_None).  rbp None is Top.
     rbp_fallback is the matched effective displacement for LeaRspRbp when rbp
     is Top and an in-block lea rbp,[rsp+d]/mov rbp,rsp origin exists.
+    rbp_gap is the in-block rbp-rsp gap at this pc (rbp = rsp + gap), used to
+    resolve rbp-based matched restores when rbp is Top.
     """
     lo, hi, rbp = state
     cls = ins.cls
@@ -150,6 +153,10 @@ def _transfer_out(ins: Instr, state, restore=None, rbp_fallback=None):
                 nl, nh = lo - disp, hi - disp
                 return (max(0, nl), min(MAX_PHI, nh), rbp)
             if rbp is None:
+                if rbp_gap is not None:
+                    eff = rbp_gap + disp
+                    nl, nh = lo - eff, hi - eff
+                    return (max(0, nl), min(MAX_PHI, nh), rbp)
                 return (lo, hi, rbp)
             nl, nh = rbp[0] - disp, rbp[1] - disp
             return (max(0, nl), min(MAX_PHI, nh), rbp)
@@ -317,7 +324,7 @@ def _analyze_function(elf: ElfImage, fs: FuncSpec, fmap: Dict[int, FuncSpec],
             raise AnalyzerFailure("resource_limit", "dataflow step budget", (mid, pc))
         idx = idx_by_pc[pc]
         out = _transfer_out(instrs[idx], state[pc], restores.get(pc),
-                            rbp_fallbacks.get(pc))
+                            rbp_fallbacks.get(pc), rbp_gaps[idx])
         for s in succ[idx]:
             cur = state.get(s)
             if cur is None:
@@ -344,7 +351,7 @@ def _analyze_function(elf: ElfImage, fs: FuncSpec, fmap: Dict[int, FuncSpec],
         changed = False
         for idx, pc in enumerate(starts):
             out = _transfer_out(instrs[idx], claimed[pc], restores.get(pc),
-                                rbp_fallbacks.get(pc))
+                                rbp_fallbacks.get(pc), rbp_gaps[idx])
             for s in succ[idx]:
                 cur = claimed[s]
                 new = _join_state(cur, out)
@@ -372,20 +379,28 @@ def _analyze_function(elf: ElfImage, fs: FuncSpec, fmap: Dict[int, FuncSpec],
         if ins.cls == "Neutral":
             la = lea_accesses.get(pc)
             if la is not None:
+                red_zone = False
                 if la.base == "rbp":
                     if rbp is None:
-                        raise AnalyzerFailure("fp_unknown",
-                                              "lea-derived rbp-based stack access while rbp Top", at)
-                    loD, hiD = rbp[0] - la.disp, rbp[1] - la.disp
+                        gap = rbp_gaps[idx]
+                        if gap is None:
+                            raise AnalyzerFailure("fp_unknown",
+                                                  "lea-derived rbp-based stack access while rbp Top", at)
+                        eff = gap + la.disp
+                        loD, hiD = lo - eff, hi - eff
+                        red_zone = eff < 0
+                    else:
+                        loD, hiD = rbp[0] - la.disp, rbp[1] - la.disp
                 else:
                     loD, hiD = lo - la.disp, hi - la.disp
+                    red_zone = la.disp < 0
                 if not _store_access_ok(la.is_write, la.is_read, la.width, loD, hiD,
                                         la.store_reg):
                     raise AnalyzerFailure("access_above_entry",
                                           "lea-derived stack store above entry_rsp", at)
                 bound = hiD + la.width
                 req_bound.append(max(0, bound))
-                if la.base == "rsp" and la.disp < 0 and has_call:
+                if red_zone and has_call:
                     raise AnalyzerFailure("red_zone_call",
                                           "lea-derived rsp access negative displacement with call", at)
             if ins.dest_reg and ins.rip_disp is not None:
@@ -413,8 +428,13 @@ def _analyze_function(elf: ElfImage, fs: FuncSpec, fmap: Dict[int, FuncSpec],
                         raise AnalyzerFailure("interval", "matched mov rsp,reg overflow", at)
             else:
                 if rbp is None:
-                    raise AnalyzerFailure("fp_unknown", "matched mov rsp,reg uses rbp while rbp Top", at)
-                nl, nh = rbp[0] - disp, rbp[1] - disp
+                    gap = rbp_gaps[idx]
+                    if gap is None:
+                        raise AnalyzerFailure("fp_unknown", "matched mov rsp,reg uses rbp while rbp Top", at)
+                    eff = gap + disp
+                    nl, nh = lo - eff, hi - eff
+                else:
+                    nl, nh = rbp[0] - disp, rbp[1] - disp
                 if nl < 0:
                     raise AnalyzerFailure("rsp_underflow", "matched mov rsp,reg from rbp raises above entry", at)
                 if nh > MAX_PHI:
@@ -425,18 +445,26 @@ def _analyze_function(elf: ElfImage, fs: FuncSpec, fmap: Dict[int, FuncSpec],
             continue
 
         if ins.cls == "StackOp":
+            red_zone = False
             if ins.base == "rbp":
                 if rbp is None:
-                    raise AnalyzerFailure("fp_unknown", "rbp Top; rbp-based access unsupported", at)
-                loD, hiD = rbp[0] - ins.disp, rbp[1] - ins.disp
+                    gap = rbp_gaps[idx]
+                    if gap is None:
+                        raise AnalyzerFailure("fp_unknown", "rbp Top; rbp-based access unsupported", at)
+                    eff = gap + ins.disp
+                    loD, hiD = lo - eff, hi - eff
+                    red_zone = eff < 0
+                else:
+                    loD, hiD = rbp[0] - ins.disp, rbp[1] - ins.disp
             else:
                 loD, hiD = lo - ins.disp, hi - ins.disp
+                red_zone = ins.disp < 0
             if not _store_access_ok(ins.is_write, ins.is_read, ins.width, loD, hiD,
                                     ins.store_reg):
                 raise AnalyzerFailure("access_above_entry", "store above entry_rsp", at)
             bound = hiD + ins.width
             req_bound.append(max(0, bound))
-            if ins.base == "rsp" and ins.disp < 0 and has_call:
+            if red_zone and has_call:
                 raise AnalyzerFailure("red_zone_call", "rsp-relative negative displacement with call", at)
             continue
 
@@ -511,8 +539,13 @@ def _analyze_function(elf: ElfImage, fs: FuncSpec, fmap: Dict[int, FuncSpec],
                 if ins.mem_kind == "mem_stack":
                     if ins.base == "rbp":
                         if rbp is None:
-                            raise AnalyzerFailure("fp_unknown", "rbp Top", at)
-                        loD, hiD = rbp[0] - ins.disp, rbp[1] - ins.disp
+                            gap = rbp_gaps[idx]
+                            if gap is None:
+                                raise AnalyzerFailure("fp_unknown", "rbp Top", at)
+                            eff = gap + ins.disp
+                            loD, hiD = lo - eff, hi - eff
+                        else:
+                            loD, hiD = rbp[0] - ins.disp, rbp[1] - ins.disp
                     else:
                         loD, hiD = lo - ins.disp, hi - ins.disp
                     req_bound.append(max(0, hiD + 8))
