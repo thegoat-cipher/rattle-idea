@@ -1392,13 +1392,13 @@
     },
     "README.md": {
       "category": "reports",
-      "sha256": "320ffc4e299ed5b198ee29c82900fb6edd3bce85f1f8558a23c5ba3ddd443c88",
-      "bytes": 141887
+      "sha256": "84f25f8635f6aac03f35834e5532ead5e9c319274059cbcc2091d436cb06c3ad",
+      "bytes": 144974
     },
     "STACK-BOUNDED.md": {
       "category": "reports",
-      "sha256": "f4c17ca60b28a3845cd30d739068fed02a887018072353ac6b0a772ae76ac112",
-      "bytes": 243172
+      "sha256": "65bac900ac84b875a6497099bb055f7af6576032364fe53d820fca21c6bd511b",
+      "bytes": 244841
     },
     "design-decisions.md": {
       "category": "reports",
@@ -1407,8 +1407,8 @@
     },
     "evaluation-plan.md": {
       "category": "reports",
-      "sha256": "7aef2f0a284605ccb7035fc2549f79174705d278d6c92135a659b845be9c00d4",
-      "bytes": 156578
+      "sha256": "8d8cdb98ee15106a63cc63563cdf4f7f9b8c1c40a4e731716c77512df92b353c",
+      "bytes": 157060
     },
     "first-actions.md": {
       "category": "reports",
@@ -1422,8 +1422,8 @@
     },
     "m1-status.md": {
       "category": "reports",
-      "sha256": "1c30f2b90442e52422e173028381572e599cff8070ca2f74d1bbf83713e3d082",
-      "bytes": 237915
+      "sha256": "9216d84fa40d28bf791f98ae2df649dbe50a94281167eec959be7c0719eebe8b",
+      "bytes": 239985
     },
     "p0-budget-interface.md": {
       "category": "reports",
@@ -1432,8 +1432,8 @@
     },
     "paper-outline.md": {
       "category": "reports",
-      "sha256": "97af27e0e154527985c8f19a87a8d1d3b450d9a594990db7653cccb8e257c8ba",
-      "bytes": 119556
+      "sha256": "7073fd86e9f9e538aef4b84de478af086ca716c837fecd341a3bec0d68f706ce",
+      "bytes": 120585
     },
     "proof-obligations.md": {
       "category": "reports",
@@ -1442,8 +1442,8 @@
     },
     "research/README.md": {
       "category": "reports",
-      "sha256": "10cfef093c25f7d541a1df4bdec919224321c15008ecd9883d2c53ae4c855672",
-      "bytes": 116470
+      "sha256": "1b78021f0343c5e7de30641e0369fc3128d2eefd633e1610bc6aa1579de3eb57",
+      "bytes": 122612
     },
     "research/allow-h1-design-2026-12-23.md": {
       "category": "reports",
@@ -1499,6 +1499,11 @@
       "category": "reports",
       "sha256": "343025c41315db7d06e06e703431b445aeff466ef67af007475190b1d80334c3",
       "bytes": 12444
+    },
+    "research/docs-145-2026-12-26.md": {
+      "category": "reports",
+      "sha256": "31d1b4de8a695427b79f874b39c13cc94448124215f99241e9bee0876a352bb7",
+      "bytes": 11726
     },
     "research/docs-1465-2026-12-24.md": {
       "category": "reports",
@@ -2025,7 +2030,7 @@
     {
       "id": "file-hashes",
       "status": "pass",
-      "note": "177 files hashed into manifest.json and checksums.sha256"
+      "note": "178 files hashed into manifest.json and checksums.sha256"
     }
   ],
   "assumed": [
@@ -2083,7 +2088,7 @@
     },
     {
       "id": "status docs",
-      "note": "status docs reconciled to the 1833/38 state and checker 125 at 9b2bfae; this pass advances cert-checker to 145 tests (saved stack-pointer restore provenance + targeted rbp fallbacks), eval refresh (results sha e2057567.../manifest sha 1fb8c356..., E7-SUITE 145), adds research/checker-restoreprov-2026-12-26.md; docs reconcile to checker 145 follows in the next pass."
+      "note": "status docs reconciled to the 1833/38 state and checker 145 at 061c136 (on 9b2bfae on ff924d5); cert-checker 145 tests (saved stack-pointer restore provenance + targeted rbp fallbacks), eval refresh (results sha e2057567.../manifest sha 1fb8c356..., E7-SUITE 145), reports research/checker-restoreprov-2026-12-26.md and research/docs-145-2026-12-26.md; artifact 1833/38 checker 145 (178 checksum entries)."
     }
   ],
   "residual_channels": [
@@ -2385,7 +2390,7 @@
       },
       {
         "id": "status docs",
-        "note": "status docs reconciled to the 1833/38 state and checker 125 at 9b2bfae; this pass advances cert-checker to 145 tests (saved stack-pointer restore provenance + targeted rbp fallbacks), eval refresh (results sha e2057567.../manifest sha 1fb8c356..., E7-SUITE 145), adds research/checker-restoreprov-2026-12-26.md; docs reconcile to checker 145 follows in the next pass."
+        "note": "status docs reconciled to the 1833/38 state and checker 145 at 061c136 (on 9b2bfae on ff924d5); cert-checker 145 tests (saved stack-pointer restore provenance + targeted rbp fallbacks), eval refresh (results sha e2057567.../manifest sha 1fb8c356..., E7-SUITE 145), reports research/checker-restoreprov-2026-12-26.md and research/docs-145-2026-12-26.md; artifact 1833/38 checker 145 (178 checksum entries)."
       }
     ],
     "residual_channels": [

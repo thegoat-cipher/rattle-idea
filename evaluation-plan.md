@@ -5,10 +5,10 @@ Status: revised draft (2026-12-26) for the paper's §7 and the P3.5 artifact. Pa
 **[check]** = depends on how the prototype/M1 lands. All numbers marked *envelope* are
 planning targets, **not results**. No proved analyzer, executable checker, real x86-64 ELF
 checker, or runtime preamble exists; a Python reference checker prototype
-(`prototype/cert-checker/`, 125/125 tests after the 2026-12-26 hardening, reference model only) and a **dry-run** E1'–E12'
+(`prototype/cert-checker/`, 145/145 tests after the 2026-12-26 hardening, reference model only) and a **dry-run** E1'–E12'
 harness (`prototype/eval/`: 125 rows, 69 pass, 0 fail, 56 blocked; harness-shape only, not
 paper results) exist, as do `prototype/budget/` (27/27 tests), `prototype/manifest/` (sample
-only), and an `artifact/` skeleton (refreshed to 1833/38 (`M1-toy-partial-1833`, 1833 declarations / 38 modules including `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-26 pass, 175 checksum entries, `RESULT: PASS`)). **M1 is not green** — 1833 declarations in 38
+only), and an `artifact/` skeleton (refreshed to 1833/38 (`M1-toy-partial-1833`, 1833 declarations / 38 modules including `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-26 pass, 178 checksum entries, `RESULT: PASS`)). **M1 is not green** — 1833 declarations in 38
 modules (0 rejected, 0 holes; `has_res` is proved for `K_toy` over the inhabited wrapper-aware
 `InToyR` in `PortR` and vacuously under legacy `InToy`, which `ToyProgram.intoy_uninhabited`
 proves uninhabited; `LeafClose` closes `NoResidualAbort K_toy leafProgram`, supplies concrete
@@ -40,7 +40,11 @@ under explicit flat call-budget guards; guard derivation from a run reverted at 
 cap), `L2SimValidR` (1: `valid_sound_to_no_stack_fault_R`) and `L2SimValidRLeaf` (1:
 `leaf_valid_sound_to_no_stack_fault_R`), with visibility-only `pub` marks in
 `ResK`/`P03Concrete`/`Toy`/`PortR2`/`LeafClose` and six `pub mod` lines in `Lib.antt` (37
-exports; `Lib` module 38), reaching **1833 declarations in 38 modules**; `H1Link` (33, commit
+exports; `Lib` module 38), reaching **1833 declarations in 38 modules**; the fourth
+2026-12-26 batch (`061c136` on `9b2bfae` on `ff924d5`) leaves the library unchanged and
+advances `prototype/cert-checker` 125 → **145 tests** (spilled stack-pointer restore
+provenance, 64-bit `mov GPR,rsp` copy origins, targeted rbp fallbacks; eval `E7-SUITE` 145,
+results sha256 `e2057567...`, manifest `1fb8c356...`); `H1Link` (33, commit
 `76e1a9f`) adds concrete carrier semantics `AllowHolds n g` on `modelR.Carrier`,
 `AllowPossible`/`allow_possible`, carrier moves, credit `AllowCredit_calls`/`AllowSound`/
 `AllowSoundSt`/`AllowSoundSt_calls`/`model_live_sound`, and the `Saved`/`CtxPossible`
@@ -135,16 +139,18 @@ evaluation table):
 Existing M1 dry-run artifacts (shape checks only, not paper results): `prototype/eval/`
 implements the labelled E1'–E12' dry-run harness (125 rows: 69 pass, 0 fail, 56 blocked;
 deterministic manifest; parses captured 753/15 log; never invokes `antt`);
-`prototype/budget/` passes 27/27 tests; `prototype/cert-checker/` passes 125/125 tests (Python
+`prototype/budget/` passes 27/27 tests; `prototype/cert-checker/` passes 145/145 tests (Python
 reference model only; hardened 2026-12-26: decoder forms, P2 window in claim/explicit,
 dynamic-edge tests, synthesized realistic ELF fixtures, Rattle frame shape with
 `LeaStackAddr`/non-VEX `movaps`/above-entry callee-saved frame saves/protected return slot
 `[0,8)`/matched `mov rsp,reg` restores/analyzer rbp intervals, analyzer intra-function
 jump-table CFG edges for resolved `jmp [rip+slot]` read-only slots, explicit probe witnesses
-for matched restore drops >= 4096; remaining saved-pointer loads, `lea rsp,[rbp+disp]` with
-rbp Top, `LeaStackAddr` later GPR accesses unconstrained, indexed jump tables, crude
+for matched restore drops >= 4096, 64-bit `mov GPR,rsp` copy origins, spilled stack-pointer
+restore provenance with exact static rsp drift, targeted rbp fallbacks; remaining
+cross-base/drifted slots, ALU-derived pointer values, `mov GPR,rbp` copies, `LeaStackAddr`
+later GPR accesses unconstrained, indexed jump tables, crude
 widening; not the proved checker);
-`prototype/manifest/` is sample output only; `artifact/` is refreshed to 1833/38 (`M1-toy-partial-1833`, 1833 declarations / 38 modules including `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-26 pass, 175 checksum entries, `RESULT: PASS`); never invokes `antt`).
+`prototype/manifest/` is sample output only; `artifact/` is refreshed to 1833/38 (`M1-toy-partial-1833`, 1833 declarations / 38 modules including `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-26 pass, 178 checksum entries, `RESULT: PASS`); never invokes `antt`).
 
 Do **not** run E1'/E2'/E8'/E9' on the toy as if they were results: the toy has 6 functions,
 no ELF, no codegen, no analyzer, and no real runtime; percentages would not generalize and
@@ -1663,8 +1669,8 @@ every output `dry-run`:
 Existing dry-run artifacts implement the protocol shape and are labelled `dry-run`:
 `prototype/eval/` (125 rows: 69 pass, 0 fail, 56 blocked; deterministic manifest; parses
 captured 753/15 log; never invokes `antt`; harness-shape checks only, **not paper results**),
-`prototype/budget/` (27/27 tests), `prototype/cert-checker/` (125/125 tests; Python reference
-model, not the proved checker; hardened 2026-12-26), `prototype/manifest/` (sample only) and `artifact/` (refreshed to 1833/38 (`M1-toy-partial-1833`, 1833 declarations / 38 modules including `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-26 pass, 175 checksum entries, `RESULT: PASS`); earlier 1806/32 `M1-toy-partial-1806`, 160 entries, and 1803/31 `M1-toy-partial-1803`, 157 entries).
+`prototype/budget/` (27/27 tests), `prototype/cert-checker/` (145/145 tests; Python reference
+model, not the proved checker; hardened 2026-12-26), `prototype/manifest/` (sample only) and `artifact/` (refreshed to 1833/38 (`M1-toy-partial-1833`, 1833 declarations / 38 modules including `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-26 pass, 178 checksum entries, `RESULT: PASS`); earlier 1806/32 `M1-toy-partial-1806`, 160 entries, and 1803/31 `M1-toy-partial-1803`, 157 entries).
 
 Do **not** run E1'/E2'/E8'/E9' on toy (no ELF, no codegen, 6 functions); percentages would
 be category error. Do not put M1 toy numbers in paper evaluation table; keep in clearly

@@ -4,7 +4,7 @@ Six independent audits/research passes over the working set, run against the rep
 the Rattle checkout at `3237c14`. Each report is self-contained; none of the root notes were
 modified by the agents. This index records what landed, what it changes, and what to do next.
 
-Current status (2026-12-26, third batch): the toy library is green at **1833 declarations in 38 modules** (0 rejected, 0 holes; `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 new; `H1StepMatch` 9, `H1StepSound` 2; library commit `ff924d5`; cert-checker 125 tests); see the last section, **2026-12-26 third batch (1833)**, for the latest reports and artifact state.
+Current status (2026-12-26, fourth batch): the toy library is green at **1833 declarations in 38 modules** (0 rejected, 0 holes; `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 new; `H1StepMatch` 9, `H1StepSound` 2; library commit `ff924d5`; cert-checker **145 tests** at `061c136` on `9b2bfae`); see the last section, **2026-12-26 fourth batch (cert-checker 145)**, for the latest reports and artifact state.
 
 | Report | Scope | Headline |
 |---|---|---|
@@ -911,6 +911,7 @@ New reports and artifact state for the third 2026-12-26 pass (library commit `ff
 | [`checker-rattleframe-2026-12-26.md`](checker-rattleframe-2026-12-26.md) | cert-checker 97 → 113 tests (`tests/test_rattle_frame.py`, 16 cases, updated frozen assertions): decoder `LeaStackAddr` (`lea GPR,[rsp/rbp+disp]`), non-VEX `movaps`/`movapd` 0F28/0F29, explicit runtime-only `ud2`/`syscall`; checker above-entry callee-saved frame-save rule protecting return slot `[0,8)`, shared store rule, matched `mov rsp,reg` restore typing from `lea reg,[rsp/rbp+disp]` without `DynEntry`, guarded window accounting; analyzer rbp interval tracking and matched restores; remaining saved-pointer loads, `lea rsp,[rbp+disp]` with rbp Top, `LeaStackAddr` later GPR accesses, crude widening |
 | [`checker-analyzer-2026-12-26.md`](checker-analyzer-2026-12-26.md) | cert-checker 113 → 125 tests (`tests/test_analyzer_jumptable_probes.py`, 12 cases): analyzer intra-function jump-table CFG successor synthesis for resolved `jmp [rip+slot]` read-only slots (`target_closure` for mid/out-of-range, tail validation for external entries, `unsupported_indirect` for unreadable slots, jump-table targets block matched restores); explicit probe witnesses extended to matched `lea reg,[rsp/rbp+disp]; ...; mov rsp,reg` restores with drops >= 4096 via shared `_static_drop_amount`/`_match_frame_restore`; eval `E7-SUITE` refreshed to 125 (`results` sha256 `febaa63b...`, `manifest` sha256 `ac09c46c...`); remaining indexed jump tables, writable-slot checker/analyzer split, saved-pointer loads, crude widening, no proved x86 checker |
 | [`docs-1833-2026-12-26.md`](docs-1833-2026-12-26.md) | Status-doc reconciliation to 1833/38 and checker 125 (third 2026-12-26 pass): verified state, new-module summaries, old→new claims, files changed, unresolved items, verification; artifact refresh (`M1-toy-partial-1833`, 175 checksum entries, `RESULT: PASS`) |
+| [`checker-restoreprov-2026-12-26.md`](checker-restoreprov-2026-12-26.md) | cert-checker 125 → 145 tests (`tests/test_frame_restore_provenance.py`, 20 cases; two updated frozen assertions): decoder 64-bit `mov GPR,rsp` as `LeaStackAddr(base="rsp", imm=0, dest_reg=GPR)` (32-bit `mov GPR,esp` still `unsupported_operand`; pure stack loads record `StackOp.dest_reg`), checker spilled stack-pointer restore provenance (`mov [slot],reg ... mov reg,[same slot] ... mov rsp,reg` within 64-instruction lookback, exact static rsp drift, strict rejects), targeted rbp fallbacks (`mov rsp,rbp` from `mov rbp,rsp`; `lea rsp,[rbp+disp]` from in-block `lea rbp`/`mov rbp,rsp` when rbp Top, checker+analyzer); remaining cross-base/drifted slots, ALU-derived pointer values, `mov GPR,rbp` copies, `LeaStackAddr` later GPR accesses, crude widening, `ud2`/`syscall` runtime-only rejects, no proved x86 checker |
 
 2026-12-26 third-batch status (1833):
 
@@ -963,4 +964,55 @@ New reports and artifact state for the third 2026-12-26 pass (library commit `ff
   `ac09c46c...`; not paper results); `prototype/budget/` 27/27 tests;
   `prototype/cert-checker/` 125/125 tests (reference model only, synthesized fixtures);
   `prototype/manifest/` sample only.
+
+---
+
+## 2026-12-26 fourth batch (cert-checker 145)
+
+New reports and artifact state for the fourth 2026-12-26 pass (commit `061c136` on `9b2bfae`
+on `ff924d5`; library unchanged at 1833 declarations in 38 modules):
+
+| File | Scope |
+|---|---|
+| [`checker-restoreprov-2026-12-26.md`](checker-restoreprov-2026-12-26.md) | cert-checker 125 → 145 tests (`tests/test_frame_restore_provenance.py`, 20 cases; two updated frozen assertions in `tests/test_certcheck.py`/`tests/test_hardening.py`): decoder 64-bit `mov GPR,rsp` decodes as `LeaStackAddr(base="rsp", imm=0, dest_reg=GPR)` (32-bit `mov GPR,esp` still `unsupported_operand`; pure stack loads record `StackOp.dest_reg` for width 8/16/32/64 into non-`rbp` GPR; loads into `rbp` keep `writes_rbp`, no `dest_reg`); checker spilled stack-pointer restore provenance via `_match_frame_restore`/`_match_spilled_origin`/`_match_slot_origin` (`mov [slot],reg ... mov reg,[same slot] ... mov rsp,reg` on a straight-line segment within the 64-instruction lookback, exact static rsp drift from origin through `push`/`pop`/`sub`/`add`/`lea rsp`, strict rejects for intervening rsp writes, slot overwrites, wrong width/reg/base/disp, missing origin, rbp-slot clobber, post-load slot store, incoming branches; arithmetic effective disp `d0 + delta`; rbp-based origin requires no rbp write); targeted rbp fallbacks (`mov rsp,rbp` from `mov rbp,rsp`; `lea rsp,[rbp+disp]` from in-block `lea rbp,[rsp+d]`/`mov rbp,rsp` when rbp Top, checker+analyzer share helpers, P2 window delta `-eff`; unmatched forms still reject `unsupported_rsp`/`unsupported_dynamic`/`fp_unknown`); remaining cross-base slots, rsp drift between store and reload, ALU-derived pointer values, `mov GPR,rbp` copies, `LeaStackAddr` later GPR accesses, crude widening, `ud2`/`syscall` runtime-only rejects, no proved x86 checker |
+| [`docs-145-2026-12-26.md`](docs-145-2026-12-26.md) | Status-doc reconciliation to cert-checker 145 (fourth 2026-12-26 pass): verified state, old→new claims, files changed, unresolved items, verification; artifact refresh (`M1-toy-partial-1833`, 1833/38, 145 cert tests, 178 checksum entries, `RESULT: PASS`) |
+
+2026-12-26 fourth-batch status (cert-checker 145):
+
+- **Library unchanged:** 1833 declarations in 38 modules, 0 rejected, 0 holes, 229 dependency
+  modules; canonical check exit 0, peak process/job 18431.1 MB at the 18.0 GB Job Object cap;
+  verified at library commit `ff924d5` on `fa9c8f9` on `394d91a` on `90bc832` on `e36a3c4`,
+  docs/artifact at `061c136` on `9b2bfae`, 2026-12-26.
+- **History:** 1833/38 (`ff924d5`) → docs reconcile to 1833/38 and checker 125 (`9b2bfae`) →
+  cert-checker 145, eval refresh, artifact 1833/38 checker 145 (`061c136`).
+- **Cert-checker:** 145/145 tests (`prototype/cert-checker`); new
+  `tests/test_frame_restore_provenance.py` (20 cases) plus two updated frozen assertions;
+  decoder 64-bit `mov GPR,rsp` copy origins and stack-load `dest_reg`; checker spilled
+  stack-pointer restore provenance with exact static rsp drift and strict rejects; targeted
+  rbp fallbacks (`mov rsp,rbp` from `mov rbp,rsp`; `lea rsp,[rbp+disp]` from in-block
+  `lea rbp`/`mov rbp,rsp` when rbp Top, shared by checker and analyzer); remaining gaps:
+  cross-base slots, rsp drift between store and reload, ALU-derived pointer values,
+  `mov GPR,rbp` copies, `LeaStackAddr` later GPR accesses, crude widening, `ud2`/`syscall`
+  runtime-only rejects, no proved x86 checker.
+- **Eval refresh:** 125 rows = 69 pass / 0 fail / 56 blocked; `run_eval.py` `E7-SUITE`
+  expected `"Ran 145 tests, OK (exit 0)"` and `n == 145`; results sha256
+  `e2057567c5880874c4267aebbb61788aeb5613589b97e2604018e97851d49ba4`, manifest sha256
+  `1fb8c356a2f616d398f396138a17d25238bfc3af8d18c4b33c48ee26bbcddc47`.
+- **Artifact/prototype status:** `artifact/` refreshed to 1833/38 in the fourth 2026-12-26
+  pass (`M1-toy-partial-1833`, 1833 declarations / 38 modules including `ResK` 43,
+  `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2,
+  `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 145 cert
+  tests, 178 checksum entries, `RESULT: PASS`, never invokes `antt`; static scan only).
+  `prototype/eval/` remains a dry-run harness (125 rows: 69 pass, 0 fail, 56 blocked;
+  refreshed hashes `e2057567...` / `1fb8c356...`; not paper results);
+  `prototype/budget/` 27/27 tests; `prototype/cert-checker/` 145/145 tests (reference model
+  only, synthesized fixtures); `prototype/manifest/` sample only.
+- **Still open:** unchanged from the third batch (arbitrary-`K` `HasRes`/`Keep_BR` without a
+  K-side `ensures` assumption; arbitrary-program `L3ModelL3R`/`HypToyL3R`; old
+  `codeP0`–`codeP3` concrete `InToyR` inhabitants; legacy `Replay`/`KeepBE`/`Theorem1*` on
+  legacy `InToy`; `L2SimBridge` guards and compiled flat/tree simulation; `NotStackExhaustStep`;
+  executable/MIR correspondence; `valid_sound` → `Keep_B`; H1 cell-level iff/countermodel and
+  concrete-state `AllowSound` threading; general `MeetsClaim_φ`/`L3Model`; runtime copies
+  unbuilt, **do not merge yet**; no real ELF, proved analyzer, real x86 checker, handshake
+  preamble or executable evaluation; M1 is not green).
 

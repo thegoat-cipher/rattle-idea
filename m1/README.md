@@ -19,7 +19,8 @@ ResKReplay.antt 5, ResKLeaf.antt 1, L2SimBridge.antt 5, L2SimValidR.antt 1 and
 L2SimValidRLeaf.antt 1 (six new modules, +27 declarations, `Lib` adds six `pub mod` lines)
 → **1833 at 38 modules**; verified at library
 commit `ff924d5` on `fa9c8f9` on `394d91a` on `90bc832` on `e36a3c4`, docs/artifact at the
-2026-12-26 passes, 2026-12-26). Round 3
+2026-12-26 passes, 2026-12-26; the fourth 2026-12-26 pass (`061c136` on `9b2bfae`) leaves the
+library unchanged and advances the cert-checker to 145 tests). Round 3
 (2026-12-24, commit `5d4a10b`) merged `Term.antt` (70), `Witness.antt` (57) +
 `Theorem1.antt` (13), the `Allow` ghost-cell pile with `Top`/`allow_split`/`allow_rejoin`
 (Allow 2 → 6), and the L2 additions (Check 81 → 111, Toy 120 → 124);
@@ -165,7 +166,21 @@ analyzer jump-table CFG edges, explicit probes for matched restore drops; report
 [`../research/checker-rattleframe-2026-12-26.md`](../research/checker-rattleframe-2026-12-26.md),
 [`../research/checker-analyzer-2026-12-26.md`](../research/checker-analyzer-2026-12-26.md))
 and refreshes the dry-run eval outputs (125 rows = 69 pass / 0 fail / 56 blocked; results
-sha256 `febaa63b...`, manifest `ac09c46c...`); runtime/ELF reports:
+sha256 `febaa63b...`, manifest `ac09c46c...`). The fourth 2026-12-26 batch (`061c136` on
+`9b2bfae` on `ff924d5`) leaves the library unchanged at 1833/38 and advances
+`prototype/cert-checker` 125 → **145 tests** (`tests/test_frame_restore_provenance.py` 20
+cases plus two updated frozen assertions): decoder 64-bit `mov GPR,rsp` decodes as
+`LeaStackAddr(base="rsp", imm=0, dest_reg=GPR)` (32-bit `mov GPR,esp` still
+`unsupported_operand`; pure stack loads record `StackOp.dest_reg`), checker spilled
+stack-pointer restore provenance (`mov [slot],reg ... mov reg,[same slot] ... mov rsp,reg`
+on a straight-line segment within the 64-instruction lookback with exact static rsp drift
+and strict rejects), and targeted rbp fallbacks (`mov rsp,rbp` from `mov rbp,rsp`;
+`lea rsp,[rbp+disp]` from in-block `lea rbp,[rsp+d]`/`mov rbp,rsp` when rbp Top, shared by
+checker and analyzer); it refreshes the dry-run eval outputs (125 rows = 69 pass / 0 fail /
+56 blocked; `E7-SUITE` expected `Ran 145 tests, OK (exit 0)` and `n == 145`; results sha256
+`e2057567...`, manifest `1fb8c356...`; reports
+[`../research/checker-restoreprov-2026-12-26.md`](../research/checker-restoreprov-2026-12-26.md),
+[`../research/docs-145-2026-12-26.md`](../research/docs-145-2026-12-26.md)); runtime/ELF reports:
 [`../research/runtime-integration-2026-12-26.md`](../research/runtime-integration-2026-12-26.md)
 (33-file patch in `work-runtime2`, unbuilt, do not merge yet),
 [`../research/real-elf-2026-12-26.md`](../research/real-elf-2026-12-26.md) (no ELF produced;
@@ -221,6 +236,8 @@ round-3 merge, [`../research/l3-2026-12-24.md`](../research/l3-2026-12-24.md),
 [`../research/checker-rattleframe-2026-12-26.md`](../research/checker-rattleframe-2026-12-26.md),
 [`../research/checker-analyzer-2026-12-26.md`](../research/checker-analyzer-2026-12-26.md),
 [`../research/docs-1833-2026-12-26.md`](../research/docs-1833-2026-12-26.md),
+[`../research/checker-restoreprov-2026-12-26.md`](../research/checker-restoreprov-2026-12-26.md),
+[`../research/docs-145-2026-12-26.md`](../research/docs-145-2026-12-26.md),
 [`../research/artifact-refresh-2026-12-24.md`](../research/artifact-refresh-2026-12-24.md),
 [`../research/artifact-refresh-1545-2026-12-25.md`](../research/artifact-refresh-1545-2026-12-25.md),
 [`../research/final-audit-2026-12-25.md`](../research/final-audit-2026-12-25.md) for the
@@ -231,7 +248,7 @@ for round 2 (and [`../audit/implementation-round-1-2026-12-22.md`](../audit/impl
 for round 1), and [`../STACK-BOUNDED.md`](../STACK-BOUNDED.md) for the checked-versus-assumed
 manifest. The 2026-12-23 and 2026-12-24 batches are indexed in
 [`../research/README.md`](../research/README.md). The [`../artifact/`](../artifact/) package
-skeleton is refreshed to 1833/38 (`M1-toy-partial-1833`, 1833 declarations / 38 modules including `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-26 pass, 175 checksum entries, `RESULT: PASS`)).
+skeleton is refreshed to 1833/38 (`M1-toy-partial-1833`, 1833 declarations / 38 modules including `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-26 pass, 178 checksum entries, `RESULT: PASS`)).
 
 ## Contents
 
@@ -474,11 +491,13 @@ Reports: `../research/merge-round3-2026-12-24.md`,
 `../research/checker-rattleframe-2026-12-26.md`,
 `../research/checker-analyzer-2026-12-26.md`,
 `../research/docs-1833-2026-12-26.md`,
+`../research/checker-restoreprov-2026-12-26.md`,
+`../research/docs-145-2026-12-26.md`,
 all indexed in `../research/README.md`. Related
 non-library artifacts: `../artifact/` (commit `9cc291f`: `verify.py`,
 `reproduce.ps1`, `manifest.json`, `checksums.sha256`, `verify-output.txt`, README; stage
 `M1-toy-partial-1545`, 24-module/1545 static scan, 129 checksum entries, `RESULT: PASS`;
-never invokes `antt`; refreshed to 1545 in commit `a43e8fd`, 129 checksum entries, refreshed to 1701/27 in commit `5e22a45`, refreshed to 1734/28 in commit `e212334` (144 checksum entries), refreshed to 1803/31 (`M1-toy-partial-1803`, 157 checksum entries, `RESULT: PASS`), refreshed to 1806/32 (`M1-toy-partial-1806`, 160 checksum entries, `RESULT: PASS`), refreshed to 1833/38 (`M1-toy-partial-1833`, 1833 declarations / 38 modules including `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-26 pass, 175 checksum entries, `RESULT: PASS`)),
+never invokes `antt`; refreshed to 1545 in commit `a43e8fd`, 129 checksum entries, refreshed to 1701/27 in commit `5e22a45`, refreshed to 1734/28 in commit `e212334` (144 checksum entries), refreshed to 1803/31 (`M1-toy-partial-1803`, 157 checksum entries, `RESULT: PASS`), refreshed to 1806/32 (`M1-toy-partial-1806`, 160 checksum entries, `RESULT: PASS`), refreshed to 1833/38 (`M1-toy-partial-1833`, 1833 declarations / 38 modules including `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-26 pass, 178 checksum entries, `RESULT: PASS`)),
 `../prototype/budget/` (Python stdlib prototype, 27/27 tests pass, not
 a P0 implementation); `../prototype/manifest/` (Python stdlib manifest-generator prototype,
 sample log/manifest, not the P3.5 output); `../prototype/eval/` (dry-run E1'–E12' harness:
@@ -488,12 +507,14 @@ sample log/manifest, not the P3.5 output); `../prototype/eval/` (dry-run E1'–E
 `rq1-stack-cert/1` checker prototype: canonical JSON, ELF64 reader, x86-64 decoder subset,
 `V(E,C)` with corrected budget arithmetic `reserve == 4112`/`E_rt >= 16`/`threshold = B_root +
 E_rt + E_sig`, interval post-fixpoint, probe policies, 50 frozen codes, reference analyzer for
-small fixtures; 125/125 tests pass via `python -m unittest discover -s tests`; hardened
+small fixtures; 145/145 tests pass via `python -m unittest discover -s tests`; hardened
 2026-12-26 with Rattle frame shape (`LeaStackAddr`, non-VEX `movaps`/`movapd`, above-entry
 callee-saved frame saves protecting return slot `[0,8)`, matched `mov rsp,reg` restores,
 analyzer rbp intervals), analyzer intra-function jump-table CFG edges for resolved
-`jmp [rip+slot]` read-only slots, and explicit probe witnesses for matched restore drops
->= 4096; gaps: saved-pointer loads, `lea rsp,[rbp+disp]` with rbp Top, `LeaStackAddr` later
+`jmp [rip+slot]` read-only slots, explicit probe witnesses for matched restore drops
+>= 4096, 64-bit `mov GPR,rsp` copy origins, spilled stack-pointer restore provenance with
+exact static rsp drift, and targeted rbp fallbacks; gaps: cross-base/drifted slots,
+ALU-derived pointer values, `mov GPR,rbp` copies, `LeaStackAddr` later
 GPR accesses unconstrained, indexed jump tables, crude widening, no real Rattle ELF;
 reference model only, not the proved checker);
 `../witnesses/` (candidate witness sources, surface-syntax checked only, not
@@ -595,7 +616,9 @@ P03Concrete +83 → 1694; ResourcesInst +7 (17 → 24) → 1701; H1Link +33 (new
 → 1778 (29 modules); H1StepMatch +8 and L2SimHalting +17 (two new modules) → 1803 (31
 modules); H1StepMatch +1 (8 → 9: `StepBMatchPossible`) and new H1StepSound +2 → 1806 (32
 modules); ResKModel +14, ResKReplay +5, ResKLeaf +1, L2SimBridge +5, L2SimValidR +1 and
-L2SimValidRLeaf +1 (six new modules) → 1833 (38 modules). The per-module
+L2SimValidRLeaf +1 (six new modules) → 1833 (38 modules); cert-checker 145 tests at
+`061c136` (spilled stack-pointer restore provenance, 64-bit `mov GPR,rsp` copy origins,
+targeted rbp fallbacks). The per-module
 lines use `0 rejected, 0 with holes`; the library line uses `0 not`. Warnings are
 unused-import warnings only.
 
