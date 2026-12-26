@@ -4,7 +4,7 @@ Six independent audits/research passes over the working set, run against the rep
 the Rattle checkout at `3237c14`. Each report is self-contained; none of the root notes were
 modified by the agents. This index records what landed, what it changes, and what to do next.
 
-Current status (2026-12-26, second batch): the toy library is green at **1806 declarations in 32 modules** (0 rejected, 0 holes; `ResK` 43, `H1StepMatch` 9 incl. `StepBMatchPossible`, `H1StepSound` 2 new, `L2SimHalting` 17; library commit `fa9c8f9`); see the last section, **2026-12-26 second batch (1806)**, for the latest reports and artifact state.
+Current status (2026-12-26, third batch): the toy library is green at **1833 declarations in 38 modules** (0 rejected, 0 holes; `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 new; `H1StepMatch` 9, `H1StepSound` 2; library commit `ff924d5`; cert-checker 125 tests); see the last section, **2026-12-26 third batch (1833)**, for the latest reports and artifact state.
 
 | Report | Scope | Headline |
 |---|---|---|
@@ -894,4 +894,73 @@ New reports and artifact state for the second 2026-12-26 pass (library commit `f
   rows: 69 pass, 0 fail, 56 blocked; refreshed hashes `3b70664a...` / `1b4d8bd7...`; not
   paper results); `prototype/budget/` 27/27 tests; `prototype/cert-checker/` 97/97 tests
   (reference model only, synthesized fixtures); `prototype/manifest/` sample only.
+
+---
+
+## 2026-12-26 third batch (1833)
+
+New reports and artifact state for the third 2026-12-26 pass (library commit `ff924d5` on
+`fa9c8f9` on `394d91a` on `90bc832` on `e36a3c4`):
+
+| File | Scope |
+|---|---|
+| [`reskmodel-2026-12-26.md`](reskmodel-2026-12-26.md) | `ResKModel.antt` (14, new module): `K_unit` (`ensures = λ _ _. Unit {0}`) + `k_unit_KZeroOK`, `has_res_K_model`, `HasResR_unit_model`, `leaf_keep_unit_model`, `leaf_keep_tables_unit_model`, `has_resR_toy_model`, `leaf_keep_tables_R_model`, `pu_keep_R_model`, `puHasRes_model`, and the four `modelT` threshold negatives (`no_P0_at_64_model`/`no_P1_at_111_model`/`no_P2_at_96_model`/`no_P3_at_103_model`); visibility-only `pub` marks in `ResK`/`P03Concrete`/`Toy`; limits: concrete-model corollaries only, P0–P3 threshold realizations unachieved, `KZeroOK` sufficient not necessary |
+| [`reskreplay-2026-12-26.md`](reskreplay-2026-12-26.md) | `ResKReplay.antt` (5, new module): `Keep_BE_R_old`, `has_res_old_BE_K`, `has_res_K_old_BE`, `replay_has_res_K_R`, `replay_has_res_fair_K_R` (arbitrary `K` under `KZeroOK K`, old-step `RunBE` only; `Keep_BE_R` over arbitrary `RunBE` remains false as in `PortR2`); visibility-only `pub` marks in `ResK` and `PortR2` (`toy_run_inv_R`, `may_block_toy_R`); no concrete leaf instantiation in this module (added in `ResKLeaf`) |
+| [`reskleaf-2026-12-26.md`](reskleaf-2026-12-26.md) | `ResKLeaf.antt` (1, new module): `lcLeafReplay_unit`, the concrete leaf replay for `K_unit` (four `Keep_BE_R` clauses) via `replay_has_res_fair_K_R` at `modelR/modelT`, with `leafInToyC`, `resproof_ignore_K` of `leafResProofNil`, `lcMirRun`, `lcStartsB`, `lcMirNoStackExhaust`, `lcFairRun`, `leafRequiresR`; visibility-only `pub` marks in `LeafClose` (`lcMirRun`, `lcMirNoStackExhaust`, `lcStartsB`, `lcFairRun`); limits: `K_unit` only, no fair-replay result for arbitrary MIR programs beyond the leaf |
+| [`l2sim-generic-2026-12-26.md`](l2sim-generic-2026-12-26.md) | `L2SimBridge.antt` (5, new module): `FlatCallBudget`, `FlatCallBudgetIndirect`, `brMirCallsStep`, `flat_run_call_fits`, `flat_run_indirect_call_fits` (generic all-step, all-time bridge under explicit flat call-budget guards; canonical `brMirCallsStep` with side premises `st.used ≡ used` and `callee.id ≡ g`); `L2SimValidR.antt` (1): `valid_sound_to_no_stack_fault_R` (`InToyR` B4 port); `L2SimValidRLeaf.antt` (1): `leaf_valid_sound_to_no_stack_fault_R` (concrete leaf instance); guard derivation from a run reverted at the 18 GiB cap, actual-`RunB` step correspondence, all-time `CallFitsRun`, replay discharge and compiled flat/tree correspondence open |
+| [`checker-rattleframe-2026-12-26.md`](checker-rattleframe-2026-12-26.md) | cert-checker 97 → 113 tests (`tests/test_rattle_frame.py`, 16 cases, updated frozen assertions): decoder `LeaStackAddr` (`lea GPR,[rsp/rbp+disp]`), non-VEX `movaps`/`movapd` 0F28/0F29, explicit runtime-only `ud2`/`syscall`; checker above-entry callee-saved frame-save rule protecting return slot `[0,8)`, shared store rule, matched `mov rsp,reg` restore typing from `lea reg,[rsp/rbp+disp]` without `DynEntry`, guarded window accounting; analyzer rbp interval tracking and matched restores; remaining saved-pointer loads, `lea rsp,[rbp+disp]` with rbp Top, `LeaStackAddr` later GPR accesses, crude widening |
+| [`checker-analyzer-2026-12-26.md`](checker-analyzer-2026-12-26.md) | cert-checker 113 → 125 tests (`tests/test_analyzer_jumptable_probes.py`, 12 cases): analyzer intra-function jump-table CFG successor synthesis for resolved `jmp [rip+slot]` read-only slots (`target_closure` for mid/out-of-range, tail validation for external entries, `unsupported_indirect` for unreadable slots, jump-table targets block matched restores); explicit probe witnesses extended to matched `lea reg,[rsp/rbp+disp]; ...; mov rsp,reg` restores with drops >= 4096 via shared `_static_drop_amount`/`_match_frame_restore`; eval `E7-SUITE` refreshed to 125 (`results` sha256 `febaa63b...`, `manifest` sha256 `ac09c46c...`); remaining indexed jump tables, writable-slot checker/analyzer split, saved-pointer loads, crude widening, no proved x86 checker |
+| [`docs-1833-2026-12-26.md`](docs-1833-2026-12-26.md) | Status-doc reconciliation to 1833/38 and checker 125 (third 2026-12-26 pass): verified state, new-module summaries, old→new claims, files changed, unresolved items, verification; artifact refresh (`M1-toy-partial-1833`, 175 checksum entries, `RESULT: PASS`) |
+
+2026-12-26 third-batch status (1833):
+
+- **Library is green at 1833 declarations in 38 modules** (Allow 6, Check 111, ConcreteT1 87,
+  H1Link 33, H1StepMatch 9, H1StepSound 2, HasRes 90, InToyFix 62, KeepBE 89, L2Sim 54,
+  L2SimBridge 5, L2SimHalting 17, L2SimInhabit 47, L2SimValidR 1, L2SimValidRLeaf 1, L3 50,
+  L3Closure 49, LeafClose 80, Lib 0, P03Concrete 83, PortR 171, PortR2 124, Replay 85,
+  ResJudge 4, ResK 43, ResKLeaf 1, ResKModel 14, ResKReplay 5, ResourcesInst 25,
+  StackMachine 72, Term 70, Theorem1 16, Theorem1Closed 12, Theorem1L3 7, Toy 124,
+  ToyProgram 35, Vacuity 92, Witness 57; sum 1833), 0 rejected, 0 holes; 229 dependency
+  modules; repo and checker tree byte-identical, LF-only, no BOM, no
+  `axiom`/`postulate`/`opaque`/`sorry`/`admit`. Exact command
+  `antt.exe check --arena-nodes 33554432 --memory-limit 8GiB --no-cache -j 1 logic\stack\src`
+  via `check-stack.ps1 -Tree D:\rq1-work\rattle-src\rattle` → exit 0, peak process/job
+  18431.1 MB at the 18.0 GB Job Object cap; warnings unused-import only. Verified at
+  library commit `ff924d5` on `fa9c8f9` on `394d91a` on `90bc832` on `e36a3c4`,
+  2026-12-26.
+- **History:** 1735 (`b3d0f13`, 28 modules) → `ResK` 43 → 1778/29 (`90bc832`) →
+  `H1StepMatch` 8 + `L2SimHalting` 17 → 1803/31 (`394d91a`) → `H1StepMatch` 9
+  (+`StepBMatchPossible`) + `H1StepSound` 2 → 1806/32 (`fa9c8f9`) → `ResKModel` 14,
+  `ResKReplay` 5, `ResKLeaf` 1, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1
+  (six new modules, +27 declarations) → **1833/38** (`ff924d5`); `Lib.antt` 774 bytes /
+  42 lines / 37 `pub mod` exports (37 + Lib = 38).
+- **Still open:** arbitrary-K `HasRes`/`Keep_BR` without a K-side `ensures` assumption
+  (`ResK` proves it under `KZeroOK` and refutes the unrestricted form at the leaf;
+  `ResKModel`/`ResKReplay`/`ResKLeaf` add model instances, old-step replay and leaf
+  `K_unit` replay only; arbitrary `Keep_BE_R` stays false); arbitrary-program
+  `L3ModelL3R`/`HypToyL3R` (leaf refuted by `L3Closure`; unrestricted legacy `L3ModelL3` at
+  the leaf not refuted); old `codeP0`–`codeP3` concrete `InToyR` inhabitants (P0 blocked;
+  P1–P3 blockers documented; `puInToy` supplied; P0–P3 threshold realizations unachieved);
+  legacy `Replay`/`KeepBE`/`Theorem1*` still on legacy `InToy`; `L2SimBridge` guards
+  `FlatCallBudget`/`FlatCallBudgetIndirect` are premises (run-based guard derivation reverted
+  at the 18 GiB cap), actual-`RunB` step correspondence, all-time `CallFitsRun` and compiled
+  flat/tree simulation remain open (`L2SimHalting` proves `l2simHalting`; `L2SimValidR`/
+  `L2SimValidRLeaf` give the `InToyR` B4 port and leaf instance); `NotStackExhaustStep`;
+  executable/MIR correspondence; `valid_sound` → `Keep_B`; H1 cell-level iff/countermodel
+  (blocked: trusted `RattleSep.Proofs.Model` exports only `build_model`) and concrete-state
+  `AllowSound` (specific carrier state `g`) threading (`H1StepMatch` 9 / `H1StepSound` 2
+  prove the wrappers and model-level `AllowSoundSt` threading); general
+  `MeetsClaim_φ`/`L3Model` unknown beyond leaf instances; runtime copies unbuilt (**do not
+  merge yet**); no real ELF, proved analyzer, real x86 checker, handshake preamble or
+  executable evaluation. M1 is not green.
+- **Artifact/prototype status:** `artifact/` refreshed to 1833/38 in the third 2026-12-26
+  pass (`M1-toy-partial-1833`, 1833 declarations / 38 modules including `ResK` 43,
+  `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2,
+  `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 175 checksum
+  entries, `RESULT: PASS`, never invokes `antt`; static scan only; `Lib.antt` exports 37
+  modules; generator `modules_declared: 37` + `Lib` = 38). `prototype/eval/` remains a
+  dry-run harness (125 rows: 69 pass, 0 fail, 56 blocked; refreshed hashes `febaa63b...` /
+  `ac09c46c...`; not paper results); `prototype/budget/` 27/27 tests;
+  `prototype/cert-checker/` 125/125 tests (reference model only, synthesized fixtures);
+  `prototype/manifest/` sample only.
 
