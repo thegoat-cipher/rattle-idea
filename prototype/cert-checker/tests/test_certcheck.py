@@ -687,7 +687,7 @@ class TestExtraRejects(Base):
             self.assertReject(check(elf, cb), "unsupported_operand")
 
     def test_R_unsupported_instr_and_decode(self):
-        for body, code in ((hx("c9"), "unsupported_instr"),          # leave
+        for body, code in ((hx("c8000000"), "unsupported_instr"),    # enter
                            (hx("c20800"), "unsupported_instr"),      # ret imm16
                            (hx("0f0b"), "unsupported_instr"),        # ud2
                            (hx("0f05"), "unsupported_instr"),        # syscall
@@ -721,7 +721,7 @@ class TestExtraRejects(Base):
 
     def test_R_unsupported_instr_before_pc_mismatch(self):
         # decode errors take precedence over missing pcs
-        elf, cb = self._single_body_cert(hx("c9"), pcs=[dict(pc=MAIN, lo=0, hi=0)])
+        elf, cb = self._single_body_cert(hx("c20800"), pcs=[dict(pc=MAIN, lo=0, hi=0)])
         self.assertReject(check(elf, cb), "unsupported_instr")
 
     def test_R_budget_math(self):

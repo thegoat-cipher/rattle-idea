@@ -161,6 +161,36 @@ test_lea_rsp_reg_overwrite_ends_provenance (test_lea_access_and_crossbase.TestLe
 test_lea_rsp_store_accepts_with_computed_depth (test_lea_access_and_crossbase.TestLeaDerivedStackAccess.test_lea_rsp_store_accepts_with_computed_depth) ... ok
 test_lea_rsp_tampered_depth_claim_rejects (test_lea_access_and_crossbase.TestLeaDerivedStackAccess.test_lea_rsp_tampered_depth_claim_rejects) ... ok
 test_memory_through_non_lea_gpr_is_not_stack (test_lea_access_and_crossbase.TestLeaDerivedStackAccess.test_memory_through_non_lea_gpr_is_not_stack) ... ok
+test_leave_decodes_explicit_class (test_leave_ripmem.TestLeaveDecoder.test_leave_decodes_explicit_class) ... ok
+test_leave_aborts_frame_restore_match (test_leave_ripmem.TestLeaveTransfer.test_leave_aborts_frame_restore_match) ... ok
+test_leave_frame_bound_saved_rbp_read (test_leave_ripmem.TestLeaveTransfer.test_leave_frame_bound_saved_rbp_read) ... ok
+test_leave_invalidates_lea_provenance (test_leave_ripmem.TestLeaveTransfer.test_leave_invalidates_lea_provenance) ... ok
+test_leave_non_singleton_rbp_interval_conservative (test_leave_ripmem.TestLeaveTransfer.test_leave_non_singleton_rbp_interval_conservative) ... ok
+test_leave_rbp_top_gap_fallback_accepts (test_leave_ripmem.TestLeaveTransfer.test_leave_rbp_top_gap_fallback_accepts) ... ok
+test_leave_rbp_top_without_gap_rejects_fp_unknown (test_leave_ripmem.TestLeaveTransfer.test_leave_rbp_top_without_gap_rejects_fp_unknown) ... ok
+test_leave_resets_rbp_top (test_leave_ripmem.TestLeaveTransfer.test_leave_resets_rbp_top) ... ok
+test_leave_underflow_rejects (test_leave_ripmem.TestLeaveTransfer.test_leave_underflow_rejects) ... ok
+test_leave_with_lea_rbp_origin_accepts (test_leave_ripmem.TestLeaveTransfer.test_leave_with_lea_rbp_origin_accepts) ... ok
+test_leave_wrong_claimed_depth_rejects (test_leave_ripmem.TestLeaveTransfer.test_leave_wrong_claimed_depth_rejects) ... ok
+test_standard_frame_leave_accepts (test_leave_ripmem.TestLeaveTransfer.test_standard_frame_leave_accepts) ... ok
+test_leave_explicit_probe_without_stores_rejects (test_leave_ripmem.TestLeaveWindowProbes.test_leave_explicit_probe_without_stores_rejects) ... ok
+test_leave_explicit_probe_witness_accepts (test_leave_ripmem.TestLeaveWindowProbes.test_leave_explicit_probe_witness_accepts) ... ok
+test_leave_window_drop_accounted_accepts (test_leave_ripmem.TestLeaveWindowProbes.test_leave_window_drop_accounted_accepts) ... ok
+test_leave_window_drop_exceeds_reserve_rejects (test_leave_ripmem.TestLeaveWindowProbes.test_leave_window_drop_exceeds_reserve_rejects) ... ok
+test_pop_memory_aborts_spilled_restore_match (test_leave_ripmem.TestPushPopForms.test_pop_memory_aborts_spilled_restore_match) ... ok
+test_pop_memory_operand_bounds (test_leave_ripmem.TestPushPopForms.test_pop_memory_operand_bounds) ... ok
+test_pop_rm64_decode (test_leave_ripmem.TestPushPopForms.test_pop_rm64_decode) ... ok
+test_push_imm_and_rm64_decode (test_leave_ripmem.TestPushPopForms.test_push_imm_and_rm64_decode) ... ok
+test_push_memory_operand_bounds (test_leave_ripmem.TestPushPopForms.test_push_memory_operand_bounds) ... ok
+test_push_pop_register_depth_and_provenance (test_leave_ripmem.TestPushPopForms.test_push_pop_register_depth_and_provenance) ... ok
+test_rip_abs_accesses_accept_and_bounds_unaffected (test_leave_ripmem.TestRipAbsCheckerAnalyzer.test_rip_abs_accesses_accept_and_bounds_unaffected) ... ok
+test_rip_abs_loads_invalidate_provenance (test_leave_ripmem.TestRipAbsCheckerAnalyzer.test_rip_abs_loads_invalidate_provenance) ... ok
+test_rip_abs_store_at_entry_accepts (test_leave_ripmem.TestRipAbsCheckerAnalyzer.test_rip_abs_store_at_entry_accepts) ... ok
+test_rip_abs_stores_and_cmp_preserve_provenance (test_leave_ripmem.TestRipAbsCheckerAnalyzer.test_rip_abs_stores_and_cmp_preserve_provenance) ... ok
+test_absolute_memory_metadata (test_leave_ripmem.TestRipAbsDecoder.test_absolute_memory_metadata) ... ok
+test_rip_relative_alu_cmp_metadata (test_leave_ripmem.TestRipAbsDecoder.test_rip_relative_alu_cmp_metadata) ... ok
+test_rip_relative_branch_forms_unchanged (test_leave_ripmem.TestRipAbsDecoder.test_rip_relative_branch_forms_unchanged) ... ok
+test_rip_relative_load_store_metadata (test_leave_ripmem.TestRipAbsDecoder.test_rip_relative_load_store_metadata) ... ok
 test_exact_64bit_adjustments_decode_metadata (test_pointer_arith.TestPointerArithDecoder.test_exact_64bit_adjustments_decode_metadata) ... ok
 test_mov_copy_metadata_64bit_only (test_pointer_arith.TestPointerArithDecoder.test_mov_copy_metadata_64bit_only) ... ok
 test_mov_ebp_32bit_and_16bit_still_unsupported (test_pointer_arith.TestPointerArithDecoder.test_mov_ebp_32bit_and_16bit_still_unsupported) ... ok
@@ -229,6 +259,6 @@ test_spilled_rbp_origin_restore_with_rbp_top_fallback_accepts (test_rbp_fallback
 test_spilled_rbp_origin_with_rbp_top_gap_reset_rejects (test_rbp_fallback_ops.TestRbpGapFallbackRestore.test_spilled_rbp_origin_with_rbp_top_gap_reset_rejects) ... ok
 
 ----------------------------------------------------------------------
-Ran 218 tests in 0.428s
+Ran 248 tests in 0.709s
 
 OK

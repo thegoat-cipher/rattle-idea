@@ -8,12 +8,13 @@ and compiler/backend/x86/encode/src/table.rt):
 
     Push / Pop / SubRspImm / AddRspImm / LeaRsp / LeaRspRbp / MovRbpRsp /
     LeaRbp / OtherRbpWrite / CallRel / CallInd / JmpRel / JmpInd / Jcc / Ret /
-    Guard / StackOp / Neutral / NonConstRsp (non-immediate rsp write; the
-    checker maps it to unsupported_rsp, a DynEntry, or a matched frame
+    Leave / Guard / StackOp / Neutral / NonConstRsp (non-immediate rsp write;
+    the checker maps it to unsupported_rsp, a DynEntry, or a matched frame
     restore).  LeaStackAddr covers lea GPR,[rsp/rbp+disp] stack-address
-    computations (never a stack-pointer write by itself).
+    computations (never a stack-pointer write by itself).  Leave (C9) is
+    decoded explicitly as mov rsp,rbp; pop rbp.
 
-Rejected as ``unsupported_instr``: enter, leave, ret imm16, far ret, string
+Rejected as ``unsupported_instr``: enter, ret imm16, far ret, string
 ops, xlat, syscall/int/ud2/hlt (runtime-only; excluded from the certified
 user-code subset), pushfq/popfq, loop*, push/pop segment, x87, unknown
 SSE/AVX forms, 0x67/segment prefixes,
@@ -27,7 +28,9 @@ index register, or an instruction that copies rsp/rbp into another GPR/XMM via
 mov/lea/alu/cmov/imul (a derived stack pointer the interval domain cannot
 track; 64-bit mov GPR,rsp and mov GPR,rbp are the accepted LeaStackAddr copy
 origins).  Non-stack GPR memory accesses carry base_reg/disp/width/read/write
-metadata and GPR-writing instructions carry dest_reg/extra_writes (plus
+metadata; RIP-relative and absolute non-branch memory accesses carry
+mem_kind="mem_rip"/"abs" (base_reg=None) with the same read/write/dest/store
+metadata.  GPR-writing instructions carry dest_reg/extra_writes (plus
 src_reg for 64-bit reg-reg mov copies and arith_op/arith_imm for exact 64-bit
 register self adjustments) for lea-derived stack-access provenance.  Neutral
 integer codegen forms record their GPR writes: 98 (cbw/cwde/cdqe) and 9F
@@ -61,7 +64,7 @@ class Instr:
     disp: int = 0                      # memory displacement (signed) for StackOp / CallInd / JmpInd
     width: int = 0                     # memory access width in bytes
     base: Optional[str] = None         # "rsp" | "rbp" for StackOp / mem_stack call/jmp
-    mem_kind: Optional[str] = None     # CallInd/JmpInd: "reg"|"mem_rip"|"mem_stack"|"mem_other"
+    mem_kind: Optional[str] = None     # CallInd/JmpInd: "reg"|"mem_rip"|"mem_stack"|"mem_other"; Neutral/Push/Pop memory: "mem_rip"|"abs"|"mem_stack"|"mem_other"
     rip_disp: Optional[int] = None     # disp32 for RIP-relative memory forms
     is_write: bool = False             # StackOp writes stack memory
     is_read: bool = False              # StackOp reads stack memory
@@ -176,12 +179,14 @@ def _modrm(c: _Cur, rex: _Rex) -> dict:
         info["index"] = has_index
         info["scale"] = scale
         info["base_reg"] = (REGS[base] if (base_name == "other" and not has_index) else None)
+        info["mem_kind"] = ("abs" if (base_name is None and not has_index) else None)
     elif rm_low == 5 and mod == 0:
         disp = c.s32()
         info["base"] = "rip"
         info["disp"] = disp
         info["index"] = False
         info["base_reg"] = None
+        info["mem_kind"] = "mem_rip"
     else:
         base = rm_low | (8 if rex.B else 0)
         if base == 5:
@@ -193,6 +198,7 @@ def _modrm(c: _Cur, rex: _Rex) -> dict:
         info["disp"] = disp
         info["index"] = False
         info["base_reg"] = (REGS[base] if base_name == "other" else None)
+        info["mem_kind"] = None
     return info
 
 
@@ -227,6 +233,16 @@ def _other_mem(pc: int, m: dict, width: int, *, is_read: bool, is_write: bool,
     breg = m.get("base_reg")
     if breg is not None:
         return _mk(pc, "Neutral", base_reg=breg, disp=m["disp"], width=width,
+                   is_read=is_read, is_write=is_write, dest_reg=dest_reg,
+                   store_reg=store_reg, extra_writes=tuple(extra_writes))
+    mk = m.get("mem_kind")
+    if mk == "mem_rip":
+        return _mk(pc, "Neutral", mem_kind="mem_rip", rip_disp=m["disp"],
+                   disp=m["disp"], width=width, is_read=is_read, is_write=is_write,
+                   dest_reg=dest_reg, store_reg=store_reg,
+                   extra_writes=tuple(extra_writes))
+    if mk == "abs":
+        return _mk(pc, "Neutral", mem_kind="abs", disp=m["disp"], width=width,
                    is_read=is_read, is_write=is_write, dest_reg=dest_reg,
                    store_reg=store_reg, extra_writes=tuple(extra_writes))
     return _mk(pc, "Neutral", dest_reg=dest_reg, extra_writes=tuple(extra_writes))
@@ -266,9 +282,23 @@ def _mem_load_to(pc: int, m: dict, width: int, dest: str, form: str = "mov_rsp_m
                        width=width, **kw)
         return _mk(pc, "NonConstRsp", form="mov_rsp_mem_other", width=width, **kw)
     if dest == "rbp":
+        if m["base"] == "rip":
+            return _mk(pc, "OtherRbpWrite", mem_kind="mem_rip", rip_disp=m["disp"],
+                       disp=m["disp"], width=width, is_read=True, **kw)
+        if m.get("mem_kind") == "abs":
+            return _mk(pc, "OtherRbpWrite", mem_kind="abs", disp=m["disp"],
+                       width=width, is_read=True, **kw)
+        if m.get("base_reg") is not None:
+            return _mk(pc, "OtherRbpWrite", base_reg=m["base_reg"], disp=m["disp"],
+                       width=width, is_read=True, **kw)
         return _mk(pc, "OtherRbpWrite", **kw)
     if m["base"] == "rip":
-        return _mk(pc, "Neutral", dest_reg=dest, rip_disp=m["disp"], **kw)
+        return _mk(pc, "Neutral", dest_reg=dest, mem_kind="mem_rip",
+                   rip_disp=m["disp"], disp=m["disp"], width=width,
+                   is_read=True, is_write=False, **kw)
+    if m.get("mem_kind") == "abs":
+        return _mk(pc, "Neutral", dest_reg=dest, mem_kind="abs", disp=m["disp"],
+                   width=width, is_read=True, is_write=False, **kw)
     if m.get("base_reg") is not None:
         return _mk(pc, "Neutral", base_reg=m["base_reg"], disp=m["disp"], width=width,
                    is_read=True, is_write=False, dest_reg=dest, **kw)
@@ -414,6 +444,28 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
     if op == 0x6A:
         c.read(1)
         return fin(instr("Push"))
+    if op == 0x8F:
+        # pop r/m64 (8F /0)
+        m = _modrm(c, rex)
+        if m["reg"] != 0:
+            raise DecodeError("decode", "8F extension not /0")
+        if m["mod"] == 3:
+            dest = REGS[m["rm"]]
+            if dest == "rsp":
+                return fin(instr("NonConstRsp", form="pop_rsp"))
+            return fin(instr("Pop", reg=dest))
+        base = m["base"]
+        if base in ("rsp", "rbp"):
+            return fin(instr("Pop", base=base, disp=m["disp"], width=8,
+                             is_write=True, mem_kind="mem_stack"))
+        if base == "rip":
+            return fin(instr("Pop", mem_kind="mem_rip", rip_disp=m["disp"],
+                             disp=m["disp"], width=8, is_write=True))
+        if m.get("mem_kind") == "abs":
+            return fin(instr("Pop", mem_kind="abs", disp=m["disp"], width=8,
+                             is_write=True))
+        return fin(instr("Pop", mem_kind="mem_other", base_reg=m.get("base_reg"),
+                         disp=m["disp"], width=8, is_write=True))
 
     if op == 0xE8:
         rel = c.s32()
@@ -430,11 +482,15 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
 
     if op == 0xC3:
         return fin(instr("Ret"))
-    if op in (0xC2, 0xC8, 0xC9, 0xCA, 0xCB):
+    if op == 0xC9:
+        # leave = mov rsp,rbp; pop rbp (explicit class; checker/analyzer
+        # transfer uses the rbp interval or in-block rbp-rsp gap)
+        return fin(instr("Leave"))
+    if op in (0xC2, 0xC8, 0xCA, 0xCB):
         raise DecodeError("unsupported_instr", f"opcode {op:#x} not in subset")
     if op in (0xCC, 0xCD, 0xF4, 0xD7, 0xA4, 0xA5, 0xA6, 0xA7, 0xAA, 0xAB, 0xAC, 0xAD, 0xAE, 0xAF):
         raise DecodeError("unsupported_instr", f"opcode {op:#x} not in subset")
-    if op in (0x9C, 0x9D, 0xFA, 0xFB, 0xE0, 0xE1, 0xE2, 0xE3, 0x8F, 0x8C, 0x8E):
+    if op in (0x9C, 0x9D, 0xFA, 0xFB, 0xE0, 0xE1, 0xE2, 0xE3, 0x8C, 0x8E):
         raise DecodeError("unsupported_instr", f"opcode {op:#x} not in subset")
     if op in (0x0B, 0x06, 0x07, 0x0E, 0x16, 0x17, 0x1E, 0x1F, 0x27, 0x2F, 0x37, 0x3F,
               0x60, 0x61, 0x62, 0x82, 0x9A, 0xCE, 0xD4, 0xD5, 0xD6, 0xEA, 0xF1):
@@ -943,7 +999,19 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
         if ext in (0, 1, 2, 4, 6):
             if ext == 6:
                 if is_mem:
-                    raise DecodeError("unsupported_instr", "push r/m64 not in subset")
+                    base = m["base"]
+                    if base in ("rsp", "rbp"):
+                        return fin(instr("Push", base=base, disp=m["disp"], width=8,
+                                         is_read=True, mem_kind="mem_stack"))
+                    if base == "rip":
+                        return fin(instr("Push", mem_kind="mem_rip", rip_disp=m["disp"],
+                                         disp=m["disp"], width=8, is_read=True))
+                    if m.get("mem_kind") == "abs":
+                        return fin(instr("Push", mem_kind="abs", disp=m["disp"],
+                                         width=8, is_read=True))
+                    return fin(instr("Push", mem_kind="mem_other",
+                                     base_reg=m.get("base_reg"), disp=m["disp"],
+                                     width=8, is_read=True))
                 return fin(instr("Push"))
             if ext in (2, 4):
                 cls = "CallInd" if ext == 2 else "JmpInd"

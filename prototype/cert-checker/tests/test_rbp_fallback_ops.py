@@ -317,7 +317,7 @@ class TestNeutralDecoderOps(Base):
 
     def test_privileged_runtime_forms_still_rejected(self):
         for h in ("0f05", "0f0b", "f4", "cc", "cd80", "0f31", "0fa2",
-                  "e4", "e5", "e6", "e7", "c9", "f34190"):
+                  "e4", "e5", "e6", "e7", "c8", "f34190"):
             with self.assertRaises(DecodeError, msg=h):
                 decode_one(bytes.fromhex(h), 0, 0x1000)
 

@@ -12,6 +12,11 @@ analyzer*, not a production one:
   fails at a call/ret exactness check and no certificate is emitted;
 * rbp intervals are tracked through mov rbp,rsp; lea rbp,[rsp+disp]; loads
   into rbp and other rbp writes reset rbp to Top exactly as the checker does;
+* leave (C9) transfers rsp := rbp; pop rbp (new depth = rbp_depth - 8, rbp
+  Top), using the rbp interval or the in-block rbp-rsp gap when rbp is Top;
+* push/pop r/m64 memory operands are validated for stack-based sources/
+  destinations (bounds, red zone, rbp-Top gap fallback); memory pop aborts
+  spilled-slot/frame-restore matching;
 * matched mov rsp,reg frame restores (lea reg,[rsp/rbp+disp] / mov copies,
   exact 64-bit self adjustments and reg-reg mov copies, spilled-slot
   origins; shared checker matcher) are typed like LeaRsp / LeaRspRbp
@@ -30,8 +35,9 @@ analyzer*, not a production one:
   fail with ``target_closure`` and unreadable slots remain
   ``unsupported_indirect``;
 * explicit probe witnesses are synthesized from consecutive preceding stack
-  stores for SubRspImm/LeaRsp drops >= 4096 and matched mov rsp,reg frame
-  restores whose matched delta ``-disp`` is >= 4096.
+  stores for SubRspImm/LeaRsp drops >= 4096, matched mov rsp,reg frame
+  restores whose matched delta ``-disp`` is >= 4096, and leave whose combined
+  drop ``-(gap) - 8`` (or conservative interval drop) is >= 4096.
 
 Diagnostics are ``AnalyzerFailure(class, detail, at)``; no partial certificate
 is ever returned.
@@ -49,7 +55,7 @@ from .canonical import (
     StackCert, FORMAT_V1, serialize_cert,
 )
 from .checker import (
-    MAX_PHI, RESERVE, _incoming_targets, _match_frame_restore,
+    MAX_PHI, RESERVE, _incoming_targets, _leave_drop_amount, _match_frame_restore,
     _match_rbp_lea_origin, _rbp_gap_map, _resolve_lea_accesses, _ro_pointer,
     _static_drop_amount, _store_access_ok,
 )
@@ -108,6 +114,15 @@ def _transfer_out(ins: Instr, state, restore=None, rbp_fallback=None, rbp_gap=No
     if cls == "Pop":
         out_rbp = None if ins.reg == "rbp" else rbp
         return (max(0, lo - 8), max(0, hi - 8), out_rbp)
+    if cls == "Leave":
+        # leave = mov rsp,rbp; pop rbp: new depth = rbp_depth - 8, rbp Top.
+        if rbp is not None:
+            nl, nh = rbp[0] - 8, rbp[1] - 8
+            return (max(0, nl), min(MAX_PHI, nh), None)
+        if rbp_gap is not None:
+            nl, nh = lo - rbp_gap - 8, hi - rbp_gap - 8
+            return (max(0, nl), min(MAX_PHI, nh), None)
+        return (lo, hi, None)
     if cls == "SubRspImm":
         imm = ins.imm or 0
         return (lo + imm, min(MAX_PHI, hi + imm), rbp)
@@ -219,7 +234,7 @@ def _func_successors(ins: Instr, pc_index: int, ninstr: int, starts: List[int],
         return []
     if cls in ("Push", "Pop", "SubRspImm", "AddRspImm", "LeaRsp", "LeaRspRbp", "MovRbpRsp",
                "LeaRbp", "LeaStackAddr", "OtherRbpWrite", "CallRel", "CallInd", "Guard",
-               "StackOp", "Neutral", "NonConstRsp"):
+               "StackOp", "Neutral", "NonConstRsp", "Leave"):
         return nxt
     return nxt
 
@@ -469,12 +484,68 @@ def _analyze_function(elf: ElfImage, fs: FuncSpec, fmap: Dict[int, FuncSpec],
             continue
 
         if ins.cls == "Push":
+            if ins.is_read and ins.base in ("rsp", "rbp"):
+                red_zone = False
+                if ins.base == "rbp":
+                    if rbp is None:
+                        gap = rbp_gaps[idx]
+                        if gap is None:
+                            raise AnalyzerFailure("fp_unknown", "push [rbp+disp] while rbp Top", at)
+                        eff = gap + ins.disp
+                        loD, hiD = lo - eff, hi - eff
+                        red_zone = eff < 0
+                    else:
+                        loD, hiD = rbp[0] - ins.disp, rbp[1] - ins.disp
+                else:
+                    loD, hiD = lo - ins.disp, hi - ins.disp
+                    red_zone = ins.disp < 0
+                req_bound.append(max(0, hiD + 8))
+                if red_zone and has_call:
+                    raise AnalyzerFailure("red_zone_call",
+                                          "push memory read negative displacement with call", at)
             req_bound.append(hi + 16)
             continue
         if ins.cls == "Pop":
             if lo < 8:
                 raise AnalyzerFailure("rsp_underflow", "pop at depth < 8", at)
+            if ins.base in ("rsp", "rbp"):
+                red_zone = False
+                if ins.base == "rsp":
+                    loD = (lo - 8) - ins.disp
+                    hiD = (hi - 8) - ins.disp
+                    red_zone = ins.disp < 0
+                else:
+                    if rbp is None:
+                        gap = rbp_gaps[idx]
+                        if gap is None:
+                            raise AnalyzerFailure("fp_unknown", "pop [rbp+disp] while rbp Top", at)
+                        eff = gap + ins.disp
+                        loD, hiD = lo - eff, hi - eff
+                        red_zone = eff < 0
+                    else:
+                        loD, hiD = rbp[0] - ins.disp, rbp[1] - ins.disp
+                if not _store_access_ok(True, False, 8, loD, hiD, None):
+                    raise AnalyzerFailure("access_above_entry", "pop memory store above entry", at)
+                req_bound.append(max(0, hiD + 8))
+                if red_zone and has_call:
+                    raise AnalyzerFailure("red_zone_call",
+                                          "pop memory store negative displacement with call", at)
             req_bound.append(hi + 8)
+            continue
+        if ins.cls == "Leave":
+            if rbp is None:
+                gap = rbp_gaps[idx]
+                if gap is None:
+                    raise AnalyzerFailure("fp_unknown", "leave while rbp is Top", at)
+                rbp_lo = lo - gap
+                rbp_hi = hi - gap
+            else:
+                rbp_lo, rbp_hi = rbp
+            if rbp_lo < 8:
+                raise AnalyzerFailure("rsp_underflow", "leave pop rbp at depth < 8", at)
+            if rbp_hi - 8 > MAX_PHI:
+                raise AnalyzerFailure("interval", "leave depth > MAX_PHI", at)
+            req_bound.append(rbp_hi + 8)
             continue
         if ins.cls == "SubRspImm":
             imm = ins.imm or 0
@@ -603,7 +674,14 @@ def _analyze_function(elf: ElfImage, fs: FuncSpec, fmap: Dict[int, FuncSpec],
     probes: List[ProbeWitness] = []
     if probe_policy == "explicit":
         for idx, ins in enumerate(instrs):
-            drop_amt = _static_drop_amount(ins, restores)
+            if ins.cls == "Leave":
+                lo, hi, rbp = claimed[ins.pc]
+                drop_amt = _leave_drop_amount(
+                    idx, rbp_gaps, lo, hi,
+                    rbp[0] if rbp is not None else None,
+                    rbp[1] if rbp is not None else None)
+            else:
+                drop_amt = _static_drop_amount(ins, restores)
             if drop_amt < 4096:
                 continue
             # collect maximal consecutive preceding rsp-based stores

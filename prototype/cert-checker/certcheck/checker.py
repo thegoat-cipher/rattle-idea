@@ -177,6 +177,8 @@ def _written_gprs(ins: Instr) -> Tuple[str, ...]:
         out.append("rbp")
     if ins.cls == "NonConstRsp":
         out.append("rsp")
+    if ins.cls == "Leave":
+        out.extend(("rsp", "rbp"))
     if ins.dest_reg:
         out.append(ins.dest_reg)
     if ins.writes_rbp and ins.dest_reg != "rbp":
@@ -231,7 +233,8 @@ def _rbp_gap_map(instrs: List[Instr], entry: int, size: int,
             gap = ins.imm or 0
         elif cls == "LeaRspRbp":
             gap = -(ins.imm or 0)
-        elif cls in ("OtherRbpWrite", "CallRel", "CallInd", "Ret", "JmpRel", "JmpInd"):
+        elif cls in ("OtherRbpWrite", "CallRel", "CallInd", "Ret", "JmpRel", "JmpInd",
+                     "Leave"):
             gap = None
         elif cls == "NonConstRsp":
             gap = None
@@ -296,6 +299,10 @@ def _resolve_lea_accesses(instrs: List[Instr],
                                             ins.width, ins.is_write, ins.is_read,
                                             ins.dest_reg, ins.store_reg)
         if cls in ("Ret", "JmpRel", "JmpInd", "CallRel", "CallInd"):
+            active.clear()
+            continue
+        if cls == "Leave":
+            # leave rewrites rsp from rbp and pops rbp: both bases lose provenance
             active.clear()
             continue
         if cls == "Push":
@@ -456,6 +463,8 @@ def _match_slot_origin(instrs: List[Instr], store_idx: int, mov_idx: int, reg: s
             c -= 1
             continue
         if q.cls == "Pop":
+            if q.reg is None:
+                return None
             if q.reg in (reg, cur_reg):
                 return None
             if q.reg == "rbp":
@@ -512,6 +521,8 @@ def _match_spilled_origin(instrs: List[Instr], mov_idx: int, load_idx: int, reg:
     # no store overlapping the canonical slot between load and mov
     for k in range(load_idx + 1, mov_idx):
         q = instrs[k]
+        if q.cls == "Pop" and q.reg is None:
+            return None
         if q.cls == "StackOp" and q.is_write:
             gap_q = rbp_gaps[k] if q.base == "rbp" else None
             eff_q = _slot_eff_disp(q.base, q.disp, gap_q)
@@ -579,6 +590,8 @@ def _match_spilled_origin(instrs: List[Instr], mov_idx: int, load_idx: int, reg:
             c -= 1
             continue
         if q.cls == "Pop":
+            if q.reg is None:
+                return None
             if q.reg == reg:
                 return None
             if q.reg == "rbp":
@@ -1083,6 +1096,10 @@ def _check_function(f: FuncCert, cert: StackCert, ctx: _Ctx) -> _FuncState:
         if cls == "Push":
             if hi + 8 > f.frame_bound or hi + 16 > f.frame_bound:
                 raise Reject("frame_bound", "push return/value slot exceeds frame_bound", at=at)
+            if ins.is_read and ins.base in ("rsp", "rbp"):
+                _check_access(f, p, rbp, ins.base, ins.disp, ins.width or 8,
+                              False, True, False, has_call, at,
+                              rbp_gap=rbp_gaps[idx])
             out_lo, out_hi = lo + 8, hi + 8
             if not _child_instrs_next_exists(idx, len(instrs)):
                 raise Reject("decode_overrun", "push falls off end of region", at=at)
@@ -1096,8 +1113,67 @@ def _check_function(f: FuncCert, cert: StackCert, ctx: _Ctx) -> _FuncState:
             out_lo, out_hi = lo - 8, hi - 8
             if ins.reg == "rbp":
                 out_rbp = None
+            if ins.base in ("rsp", "rbp"):
+                # pop r/m64 memory destination: effective address uses the
+                # incremented rsp for rsp-based operands; rbp is unchanged.
+                if ins.base == "rsp":
+                    loD = (lo - 8) - ins.disp
+                    hiD = (hi - 8) - ins.disp
+                    red_zone = ins.disp < 0
+                else:
+                    if rbp is None:
+                        gap = rbp_gaps[idx]
+                        if gap is None:
+                            raise Reject("fp_unknown", "pop [rbp+disp] while rbp is Top", at=at)
+                        eff = gap + ins.disp
+                        loD, hiD = lo - eff, hi - eff
+                        red_zone = eff < 0
+                    else:
+                        loD, hiD = rbp[0] - ins.disp, rbp[1] - ins.disp
+                        red_zone = False
+                if not _store_access_ok(True, False, 8, loD, hiD, None):
+                    if hiD + 8 <= 0:
+                        raise Reject("access_above_entry",
+                                     "pop memory store above entry is not an 8-byte callee-saved frame save", at=at)
+                    raise Reject("access_above_entry",
+                                 "pop memory store overlaps entry return-address slot or lies above entry_rsp", at=at)
+                bound = hiD + 8
+                if (bound if bound > 0 else 0) > f.frame_bound:
+                    raise Reject("frame_bound", f"pop memory store bound {bound} exceeds frame_bound", at=at)
+                if red_zone and has_call:
+                    raise Reject("red_zone_call",
+                                 "pop memory store rsp-relative negative displacement in a function with a call", at=at)
             if not _child_instrs_next_exists(idx, len(instrs)):
                 raise Reject("decode_overrun", "pop falls off end of region", at=at)
+            edges.append(starts[idx + 1])
+
+        elif cls == "Leave":
+            # leave = mov rsp,rbp; pop rbp.  Under the depth convention
+            # (entry_rsp - rsp; push +8, pop -8): rsp := rbp gives depth
+            # rbp_depth, pop rbp raises rsp by 8 so new depth = rbp_depth - 8
+            # and rsp = rbp + 8 (the return address is at rbp + 8).  rbp
+            # becomes Top.  The saved-rbp read at [rbp] needs rbp_depth >= 8
+            # and rbp_hi + 8 <= frame_bound.
+            if rbp is None:
+                gap = rbp_gaps[idx]
+                if gap is None:
+                    raise Reject("fp_unknown", "leave while rbp is Top", at=at)
+                rbp_lo = lo - gap
+                rbp_hi = hi - gap
+                why = "leave (in-block rbp gap)"
+            else:
+                rbp_lo, rbp_hi = rbp
+                why = "leave"
+            if rbp_lo < 8:
+                raise Reject("rsp_underflow", f"{why} pop rbp at depth {rbp_lo} < 8", at=at)
+            if rbp_hi + 8 > f.frame_bound:
+                raise Reject("frame_bound", f"{why} saved-rbp read exceeds frame_bound", at=at)
+            if rbp_hi - 8 > MAX_PHI:
+                raise Reject("interval_overflow", f"{why} depth > MAX_PHI", at=at)
+            out_lo, out_hi = rbp_lo - 8, rbp_hi - 8
+            out_rbp = None
+            if not _child_instrs_next_exists(idx, len(instrs)):
+                raise Reject("decode_overrun", "leave falls off end of region", at=at)
             edges.append(starts[idx + 1])
 
         elif cls == "SubRspImm":
@@ -1497,7 +1573,7 @@ def _cfg_successors(st: _FuncState, idx: int, f: FuncCert, ctx: _Ctx) -> List[in
     cls = ins.cls
     if cls in ("Push", "Pop", "SubRspImm", "AddRspImm", "LeaRsp", "LeaRspRbp", "MovRbpRsp",
                "LeaRbp", "LeaStackAddr", "OtherRbpWrite", "CallRel", "CallInd", "Guard",
-               "StackOp", "Neutral", "NonConstRsp"):
+               "StackOp", "Neutral", "NonConstRsp", "Leave"):
         return nxt
     if cls == "Jcc":
         target = ins.pc + ins.length + (ins.imm or 0)
@@ -1607,6 +1683,16 @@ def _check_window(f: FuncCert, st: _FuncState, ctx: _Ctx) -> int:
                     else:
                         gap = st.rbp_gaps[idx] if idx < len(st.rbp_gaps) else None
                         delta = -(gap + rest[1]) if gap is not None else 0
+            elif ins.cls == "Leave":
+                gap = st.rbp_gaps[idx] if idx < len(st.rbp_gaps) else None
+                if gap is not None:
+                    delta = -(gap) - 8
+                else:
+                    p = f.pcs[idx]
+                    if p.rbp_lo is not None:
+                        delta = (p.rbp_hi - 8) - p.lo
+                    else:
+                        delta = 0
             out_s = s + delta
             if out_s < 0:
                 out_s = 0
@@ -1632,6 +1718,25 @@ def _check_window(f: FuncCert, st: _FuncState, ctx: _Ctx) -> int:
 
 # ---- Stage C: probe policy ---------------------------------------------------
 
+def _leave_drop_amount(idx: int, rbp_gaps: List[Optional[int]],
+                       lo: int, hi: int,
+                       rbp_lo: Optional[int], rbp_hi: Optional[int]) -> int:
+    """Static rsp-lowering amount of leave for P2/P3 accounting.
+
+    leave sets rsp = rbp + 8, so the depth change is -(gap) - 8 where
+    gap = rbp - rsp at the leave pc.  When the gap is unknown but the claimed
+    rbp interval is known, the conservative maximum lowering is
+    (rbp_hi - 8) - lo.  Returns 0 when neither is known (leave rejects
+    fp_unknown in that case).
+    """
+    gap = rbp_gaps[idx] if idx < len(rbp_gaps) else None
+    if gap is not None:
+        return -(gap) - 8
+    if rbp_lo is not None and rbp_hi is not None:
+        return (rbp_hi - 8) - lo
+    return 0
+
+
 def _static_drop_amount(ins: Instr, restores: Dict[int, Tuple[str, int, int]],
                         dyn_map: Optional[Dict[int, DynEntry]] = None) -> int:
     """Static rsp-lowering amount of an instruction for P3 probe rules.
@@ -1639,6 +1744,7 @@ def _static_drop_amount(ins: Instr, restores: Dict[int, Tuple[str, int, int]],
     SubRspImm: imm; LeaRsp: -imm; matched mov rsp,reg frame restore: -disp
     (the shared matcher delta, same as the P2 window pass).  A DynEntry on the
     pc takes precedence over a matched restore (dynamic lowering, not static).
+    Leave is handled separately by _leave_drop_amount (needs rbp gap/state).
     """
     if ins.cls == "SubRspImm":
         return ins.imm or 0
@@ -1674,9 +1780,16 @@ def _check_probes(cert: StackCert, ctx: _Ctx, states: Dict[int, _FuncState], pol
         wmap = {w.drop_pc: w for w in f.probes}
 
         # every large static lowering must have a witness (including matched
-        # mov rsp,reg frame restores whose matched delta -disp >= 4096)
-        for ins in st.instrs:
-            if _static_drop_amount(ins, st.restores, st.dyn_map) >= 4096 and ins.pc not in wmap:
+        # mov rsp,reg frame restores whose matched delta -disp >= 4096 and
+        # leave whose combined rbp+8 drop is >= 4096)
+        for idx, ins in enumerate(st.instrs):
+            if ins.cls == "Leave":
+                p = f.pcs[idx]
+                drop = _leave_drop_amount(idx, st.rbp_gaps, p.lo, p.hi,
+                                          p.rbp_lo, p.rbp_hi)
+            else:
+                drop = _static_drop_amount(ins, st.restores, st.dyn_map)
+            if drop >= 4096 and ins.pc not in wmap:
                 raise Reject("probe_missing", f"no ProbeWitness for drop at {ins.pc:#x}",
                              at=(mid, ins.pc))
 
@@ -1692,15 +1805,19 @@ def _check_probe_witness(f: FuncCert, st: _FuncState, w: ProbeWitness, ctx: _Ctx
     ins = st.instrs[drop_idx]
     if ins.cls in ("SubRspImm", "LeaRsp"):
         drop_amt = _static_drop_amount(ins, st.restores, st.dyn_map)
+    elif ins.cls == "Leave":
+        p = f.pcs[drop_idx]
+        drop_amt = _leave_drop_amount(drop_idx, st.rbp_gaps, p.lo, p.hi,
+                                      p.rbp_lo, p.rbp_hi)
     elif ins.cls == "NonConstRsp":
         rest = st.restores.get(w.drop_pc)
         if rest is None or w.drop_pc in st.dyn_map:
             raise Reject("probe_unexpected",
-                         "drop_pc is not a SubRspImm/LeaRsp/matched-restore lowering", at=at)
+                         "drop_pc is not a SubRspImm/LeaRsp/leave/matched-restore lowering", at=at)
         drop_amt = -(rest[1])
     else:
         raise Reject("probe_unexpected",
-                     "drop_pc is not a SubRspImm/LeaRsp/matched-restore lowering", at=at)
+                     "drop_pc is not a SubRspImm/LeaRsp/leave/matched-restore lowering", at=at)
     if drop_amt <= 0:
         raise Reject("probe_unexpected", "drop_pc is not a positive lowering", at=at)
 
