@@ -1,0 +1,470 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- RQ1 M1: arbitrary-K HasRes/Keep_BR.
+--
+-- `ResProof` is K-agnostic (K is a phantom parameter of the record).  Under the
+-- repaired `InToyR` relation, the fault/termination/ending-shape layer is
+-- independent of K; the only K-specific obligation at an ending is that K accepts
+-- the unique returning value `ret0v` with status zero on the ending trace.  We
+-- isolate that obligation as `KZeroOK`, prove `has_res_K` for every claim that
+-- satisfies it, and refute `HasResR` at the leaf for a claim whose `ensures` is
+-- empty.
+
+mod ResK {𝓁} where
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌<◌, ◌-◌
+from RattleAssertions.Assertion {𝓁} use Resources
+from RattleAssertions.Ghost {𝓁} use Table
+from RattleDenotation.Operations use Builtin, Call, Invocation, Op, Room, call, for_frame, reserve
+from RattleDenotation.Platform use Event, calls_in
+from RattleDenotation.Program use Program, enter
+from RattleGuarantees.Guarantee use Claim, MayEndAs, Assumptions, usual_assumptions
+from RattleLanguage.Syntax use
+    AbortKind, FunctionId, Ty, heap_overflow, stack_overflow, table_overflow, type_overflow, u8,
+    user_abort
+from RattleLanguage.Types use Concrete, scalar
+from RattleLanguage.Value use Callee, Value
+from RattleMachine.Machine use
+    Outcome, State, aborted, ending, faulted, halted, returned, running, start, stopped
+from RattleMachine.Thread use Caller, Computation, Thread, at_node, new_thread
+from RattleMachine.World use World
+from RattleStack.ConcreteT1 use leafStarts
+from RattleStack.InToyFix {𝓁} use InToyR, CodeAdm, leafInToy, leafResProof, leaf_enter_nil
+from RattleStack.L2SimInhabit {𝓁} use inv0, st0, worldEmpty
+from RattleStack.PortR {𝓁} use
+    PortNilArgs, port_zero_w, port_leafBody, leafInvR, leafRequiresR, Keep_BR, HasResR,
+    RequiresToyR, ResMatchR, rmr_ret, rmr_reserve, rmr_choose, rmr_call, LiveMatchR, lmr,
+    ToyStateR, run_toy, keep_no_faults, starts_toy, ends_exists_toy2
+from RattleStack.ResJudge {𝓁} use CodeTable, Res, ResProof, ResRow
+from RattleStack.StackMachine use
+    ActiveFrame, Ends, FairB, IsMove, Keep_B, Live, NoStackAbort, NoStackFault, RunB, Runs_B,
+    StackState, StackStep, StackThread, Starts_B, StepB, actual, calls, calls_fault, chooses,
+    halts, halted, live, no_none_some, reserves, returns, stack_fault, stutter, table_exhausts
+from RattleStack.Toy {𝓁} use K_toy, ToyId, callee_of, ret0, ret0v, u8c
+from RattleStack.ToyProgram {𝓁} use leafProgram
+from RattleTrees.Node use Node, op, ret, ◌⊕◌
+from RattleTrees.Proofs.Tree use root-node
+from RattleTrees.Tree use Tree, node, pure, root
+from std.Bool use Bool, false, true
+from std.HLevel use ⊥_prop
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌, ∥∥₁_elim
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, sym, ◌≡◌, ◌∙◌
+
+-- ---- The K-side acceptance obligation and a bad claim.
+
+-- An ending at `returned ret0v` carries status zero (`int u8 (pos status) ≡ ret0v`
+-- forces the status) and `calls_in trace`.  This is the exact K content the toy
+-- ending classification needs.
+abbrev KZeroOK : (K : Claim {0, 0}) → Type 0
+KZeroOK K = (trace : List Event) → K.ensures zero (calls_in trace)
+
+abbrev K_bad : Claim {0, 0}
+K_bad = record {
+  always = λ _. Unit {0};
+  ensures = λ _ _. ⊥;
+  may_panic = false;
+  total = some usual_assumptions;
+  detaches = false;
+  limit = none;
+}
+
+abbrev k_toy_KZeroOK : KZeroOK K_toy
+k_toy_KZeroOK trace = refl
+
+abbrev k_bad_not_OK : KZeroOK K_bad → ⊥
+k_bad_not_OK h = h []
+
+-- ---- Tag functions (local copies; HasRes/Term keep theirs private).
+
+abbrev abort_tagK : AbortKind → ℕ
+abort_tagK user_abort = zero
+abort_tagK stack_overflow = suc zero
+abort_tagK heap_overflow = suc (suc zero)
+abort_tagK type_overflow = suc (suc (suc zero))
+abort_tagK table_overflow = suc (suc (suc (suc zero)))
+
+abbrev outcome_abort_tagK : Outcome → ℕ
+outcome_abort_tagK (aborted k) = abort_tagK k
+outcome_abort_tagK _ = zero
+
+abbrev outcome_tagK : Outcome → ℕ
+outcome_tagK (returned v) = zero
+outcome_tagK stopped = suc zero
+outcome_tagK (aborted k) = suc (suc zero)
+outcome_tagK faulted = suc (suc (suc zero))
+
+abbrev ne_table_stackK : ¬ (aborted table_overflow ≡ aborted stack_overflow)
+ne_table_stackK eq = omega (ap outcome_abort_tagK eq)
+
+abbrev ne_ret_stackK : ¬ (returned ret0v ≡ aborted stack_overflow)
+ne_ret_stackK eq = omega (ap outcome_tagK eq)
+
+abbrev some_isK : {A : Type 0} → A → Option A → Type 0
+some_isK x (some y) = x ≡ y
+some_isK x none = ⊥
+
+abbrev some_injK : {A : Type 0} {x y : A} → some x ≡ some y → x ≡ y
+some_injK {x = x} p = subst (some_isK x) p refl
+
+abbrev stack_tagK : StackState → ℕ
+stack_tagK (live _ _) = zero
+stack_tagK (StackState.halted _ _) = suc zero
+stack_tagK (stack_fault _) = suc (suc zero)
+
+abbrev halted_outcomeK : StackState → Outcome
+halted_outcomeK (StackState.halted o tr) = o
+halted_outcomeK _ = returned ret0v
+
+abbrev halted_traceK : StackState → List Event
+halted_traceK (StackState.halted o tr) = tr
+halted_traceK _ = []
+
+-- ---- A concrete leaf run at zero weights (`port_zero_w`), B = 64.
+
+abbrev zCall : StackThread
+zCall = record {
+  thread = at_node (root (enter leafProgram (call (callee_of zero) [] u8c))) (pure ∷ []);
+  frames = [(zero, port_zero_w zero)];
+  used = zero + port_zero_w zero;
+}
+
+abbrev zResC : StackThread
+zResC = record {
+  thread = at_node (root ret0) (pure ∷ []);
+  frames = [(zero, port_zero_w zero)];
+  used = zero + port_zero_w zero;
+}
+
+abbrev zHang : StackThread
+zHang = record {
+  thread = at_node (root (pure ret0v)) [];
+  frames = [];
+  used = (zero + port_zero_w zero) - port_zero_w zero;
+}
+
+abbrev zStep0 : StackStep leafProgram port_zero_w 64 (live st0 worldEmpty) (live zCall worldEmpty)
+zStep0 = calls {st = st0} {world = worldEmpty} (callee_of zero) [] u8c pure [] (omega) refl
+
+abbrev zRootEnter : root (enter leafProgram (call (callee_of zero) [] u8c))
+    ≡ op (inl (reserve for_frame)) (λ _. ret0)
+zRootEnter =
+  ap root (leaf_enter_nil zero (inl refl)) ∙ root-node (op (inl (reserve for_frame)) (λ _. ret0))
+
+abbrev zStep1 : StackStep leafProgram port_zero_w 64 (live zCall worldEmpty) (live zResC worldEmpty)
+zStep1 =
+  let base : StackStep leafProgram port_zero_w 64
+      (live (record zCall { thread = at_node (op (inl (reserve for_frame)) (λ _. ret0)) (pure ∷ []) })
+        worldEmpty)
+      (live zResC worldEmpty) =
+    reserves {st = zCall} {world = worldEmpty} for_frame (λ _. ret0) (pure ∷ []) refl in
+  let hth : at_node (op (inl (reserve for_frame)) (λ _. ret0)) (pure ∷ []) ≡ zCall.thread =
+    sym (ap (λ n. at_node n (pure ∷ [])) zRootEnter) in
+  subst (λ th. StackStep leafProgram port_zero_w 64
+      (live (record zCall { thread = th }) worldEmpty) (live zResC worldEmpty))
+    hth base
+
+abbrev zRetRoot : root ret0 ≡ ret ret0v
+zRetRoot = root-node (ret ret0v)
+
+abbrev zStep2 : StackStep leafProgram port_zero_w 64 (live zResC worldEmpty) (live zHang worldEmpty)
+zStep2 =
+  let base : StackStep leafProgram port_zero_w 64
+      (live (record zResC { thread = at_node (ret ret0v) (pure ∷ []) }) worldEmpty)
+      (live zHang worldEmpty) =
+    returns {st = zResC} {world = worldEmpty} {value = ret0v} {caller = pure} {callers = []}
+      {fr = (zero, port_zero_w zero)} {rest = []} (omega) refl in
+  let hth : at_node (ret ret0v) (pure ∷ []) ≡ zResC.thread =
+    sym (ap (λ n. at_node n (pure ∷ [])) zRetRoot) in
+  subst (λ th. StackStep leafProgram port_zero_w 64
+      (live (record zResC { thread = th }) worldEmpty) (live zHang worldEmpty))
+    hth base
+
+abbrev zPureRoot : root {E = Op ⊕ Call} (pure ret0v) ≡ ret ret0v
+zPureRoot = root-node (ret ret0v)
+
+abbrev zStep3 : StackStep leafProgram port_zero_w 64 (live zHang worldEmpty)
+    (StackState.halted (returned ret0v) [])
+zStep3 =
+  let retSt : StackThread = record zHang { thread = at_node (ret ret0v) [] } in
+  let base : StackStep leafProgram port_zero_w 64
+      (live retSt worldEmpty) (StackState.halted (returned ret0v) []) =
+    halts {st = retSt} {world = worldEmpty} {outcome = returned ret0v} refl refl in
+  let hth : at_node (ret ret0v) [] ≡ zHang.thread =
+    sym (ap (λ n. at_node n []) zPureRoot) in
+  subst (λ th. StackStep leafProgram port_zero_w 64
+      (live (record zHang { thread = th }) worldEmpty)
+      (StackState.halted (returned ret0v) []))
+    hth base
+
+abbrev zState : ℕ → StackState
+zState zero = live st0 worldEmpty
+zState (suc zero) = live zCall worldEmpty
+zState (suc (suc zero)) = live zResC worldEmpty
+zState (suc (suc (suc zero))) = live zHang worldEmpty
+zState (suc (suc (suc (suc _)))) = StackState.halted (returned ret0v) []
+
+abbrev zRunStep : (t : ℕ) → StepB leafProgram port_zero_w 64 (zState t) (zState (suc t))
+zRunStep zero = actual zStep0
+zRunStep (suc zero) = actual zStep1
+zRunStep (suc (suc zero)) = actual zStep2
+zRunStep (suc (suc (suc zero))) = actual zStep3
+zRunStep (suc (suc (suc (suc n)))) = stutter
+
+abbrev zRun : RunB leafProgram port_zero_w 64 leafInvR
+zRun = record {
+  state = zState;
+  step = zRunStep;
+}
+
+abbrev zFair : FairB zRun
+zFair = record {
+  to_thread = λ now. elim now as
+      (λ k. (later : ℕ) × (k ≤ later)
+        × ((s : StackState) → zRun.state later ≡ s → Live s → IsMove (zRun.step later))) [
+    | zero ↦ (zero, omega, λ s e hl. tt)
+    | suc zero ↦ (suc zero, omega, λ s e hl. tt)
+    | suc (suc zero) ↦ (suc (suc zero), omega, λ s e hl. tt)
+    | suc (suc (suc zero)) ↦ (suc (suc (suc zero)), omega, λ s e hl. tt)
+    | suc (suc (suc (suc n))) ↦ (suc (suc (suc (suc n))), omega, λ s e hl.
+        absurd (subst (λ x. Live x) (sym e) hl))
+  ];
+}
+
+abbrev zRuns : Runs_B leafProgram port_zero_w 64 leafInvR zRun
+zRuns = (leafStarts, zFair)
+
+abbrev zEnds : Ends zRun (returned ret0v) []
+zEnds = (suc (suc (suc (suc zero))), refl)
+
+-- ---- The K-indexed layer.
+
+mod _ ⦃R : Resources⦄ (T : Table ℕ) where
+
+  -- `ResProof` mentions K only in its header; all three fields are K-free.
+  abbrev resproof_ignore_K :
+      {w : FunctionId → ℕ} {code : CodeTable} {K K' : Claim {0, 0}}
+      {Admitted : List Value → Type 0} {B : ℕ}
+      → ResProof T w code K Admitted B → ResProof T w code K' Admitted B
+  resproof_ignore_K r =
+    record { entry_le = r.entry_le; row = r.row; entry_need = r.entry_need }
+
+  abbrev may_end_as_tableK :
+      (K : Claim {0, 0}) (trace : List Event)
+      → ∥ MayEndAs K (aborted table_overflow) trace ∥₁
+  may_end_as_tableK K trace = ∣ tt ∣₁
+
+  abbrev ending_ret_K :
+      (K : Claim {0, 0}) → (hK : KZeroOK K)
+      → (v : Value) (callers : List Caller) (o : Outcome) (tr : List Event)
+      → v ≡ ret0v
+      → ending zero (at_node (ret v) callers) ≡ some o
+      → ¬ (o ≡ aborted stack_overflow) × ∥ MayEndAs K o tr ∥₁
+  ending_ret_K K hK v [] o tr hv h =
+    let ho : o ≡ returned v = sym (some_injK h) in
+    let e : returned ret0v ≡ o = sym (ap returned hv) ∙ sym ho in
+    let ne : ¬ (o ≡ aborted stack_overflow) = λ eq. omega (ap outcome_tagK (e ∙ eq)) in
+    let may0 : ∥ MayEndAs K (returned ret0v) tr ∥₁ = ∣ (zero, omega, refl, hK tr) ∣₁ in
+    (ne, subst (λ x. ∥ MayEndAs K x tr ∥₁) e may0)
+  ending_ret_K K hK v (c ∷ cs) o tr hv h = absurd (no_none_some h)
+
+  abbrev halts_toy_K :
+      {w : FunctionId → ℕ} {code : CodeTable}
+      {Admitted : List Value → Type 0} {B : ℕ}
+      {st : StackThread} {o : Outcome} {tr : List Event}
+      → (K : Claim {0, 0}) → (hK : KZeroOK K)
+      → LiveMatchR T w code Admitted B st.thread st.frames st.used
+      → ending zero st.thread ≡ some o
+      → ¬ (o ≡ aborted stack_overflow) × ∥ MayEndAs K o tr ∥₁
+  halts_toy_K {o = o} {tr = tr} K hK
+      (lmr {callers = callers} r0 (rmr_ret {v = v}) ctx credit tr0) h =
+    ending_ret_K K hK v callers o tr tr0 h
+  halts_toy_K {o = o} {tr = tr} K hK
+      (lmr r0 (rmr_reserve {room = room} {next = next} lic) ctx credit tr0) h =
+    absurd (no_none_some h)
+  halts_toy_K {o = o} {tr = tr} K hK
+      (lmr r0 (rmr_choose {arity = arity} {next = next} lics) ctx credit tr0) h =
+    absurd (no_none_some h)
+  halts_toy_K {o = o} {tr = tr} K hK
+      (lmr r0 (rmr_call {callee = callee} {args = args} {result = result} {next = next}
+        toyid hid hgen hadm hres next_lic) ctx credit tr0) h =
+    absurd (no_none_some h)
+
+  abbrev ending_clause_tableK :
+      {K : Claim {0, 0}} {o : Outcome} {trace : List Event}
+      → o ≡ aborted table_overflow
+      → ¬ (o ≡ aborted stack_overflow) × ∥ MayEndAs K o trace ∥₁
+  ending_clause_tableK {K = K} {o = o} {trace = trace} e =
+    (λ eq. omega (ap outcome_abort_tagK e, ap outcome_abort_tagK eq),
+     subst (λ x. ∥ MayEndAs K x trace ∥₁) (sym e) (may_end_as_tableK K trace))
+
+  abbrev ending_step_K :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable}
+      {Admitted : List Value → Type 0} {B : ℕ}
+      → (hin : InToyR p code Admitted)
+      → (K : Claim {0, 0}) → (hK : KZeroOK K)
+      → (inv : Invocation) → RequiresToyR Admitted inv
+      → (r : RunB p w B inv) → Runs_B p w B inv r
+      → (ts0 : ToyStateR T w code Admitted B (r.state zero))
+      → (t0 : ℕ)
+      → {s : StackState} → (hs : s ≡ r.state t0)
+      → (s' : StackState) → (step : StackStep p w B s s')
+      → (o : Outcome) (tr : List Event)
+      → s' ≡ StackState.halted o tr
+      → ¬ (o ≡ aborted stack_overflow) × ∥ MayEndAs K o tr ∥₁
+  ending_step_K {w = w} {code = code} {Admitted = Admitted} hin K hK
+      inv hinv r runs ts0 t0 hs s' (chooses next callers choice awake) o tr e =
+    absurd (omega (ap stack_tagK e))
+  ending_step_K {w = w} {code = code} {Admitted = Admitted} hin K hK
+      inv hinv r runs ts0 t0 hs s' (reserves room next callers awake) o tr e =
+    absurd (omega (ap stack_tagK e))
+  ending_step_K {w = w} {code = code} {Admitted = Admitted} hin K hK
+      inv hinv r runs ts0 t0 hs s' (calls callee arguments result next callers le awake) o tr e =
+    absurd (omega (ap stack_tagK e))
+  ending_step_K {w = w} {code = code} {Admitted = Admitted} hin K hK
+      inv hinv r runs ts0 t0 hs s' (calls_fault callee arguments result next callers over awake)
+      o tr e =
+    absurd (omega (ap stack_tagK e))
+  ending_step_K {w = w} {code = code} {Admitted = Admitted} hin K hK
+      inv hinv r runs ts0 t0 hs s' (returns le awake) o tr e =
+    absurd (omega (ap stack_tagK e))
+  ending_step_K {w = w} {code = code} {Admitted = Admitted} {B = B} hin K hK
+      inv hinv r runs ts0 t0 {s = s} hs s'
+      (halts {st = st} {world = world} {outcome = outcome} h awake) o tr e =
+    let ts_prev : ToyStateR T w code Admitted B (live st world) =
+      subst (λ x. ToyStateR T w code Admitted B x) (sym hs)
+        (run_toy T hin r ts0 t0).0 in
+    let e_o : outcome ≡ o = ap halted_outcomeK e in
+    let e_tr : world.trace ≡ tr = ap halted_traceK e in
+    let hres = halts_toy_K K hK ts_prev h in
+    (λ eq. hres.0 (e_o ∙ eq),
+     subst (λ y. ∥ MayEndAs K o y ∥₁) e_tr
+       (subst (λ x. ∥ MayEndAs K x world.trace ∥₁) e_o hres.1))
+  ending_step_K {w = w} {code = code} {Admitted = Admitted} {B = B} hin K hK
+      inv hinv r runs ts0 t0 {s = s} hs s'
+      (table_exhausts {st = st} {world = world} h awake) o tr e =
+    let e_o : aborted table_overflow ≡ o = ap halted_outcomeK e in
+    let e_tr : world.trace ≡ tr = ap halted_traceK e in
+    let hres = ending_clause_tableK {K = K} {o = aborted table_overflow}
+      {trace = world.trace} refl in
+    (λ eq. hres.0 (e_o ∙ eq),
+     subst (λ y. ∥ MayEndAs K o y ∥₁) e_tr
+       (subst (λ x. ∥ MayEndAs K x world.trace ∥₁) e_o hres.1))
+
+  abbrev ending_stepB_K :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable}
+      {Admitted : List Value → Type 0} {B : ℕ}
+      → (hin : InToyR p code Admitted)
+      → (K : Claim {0, 0}) → (hK : KZeroOK K)
+      → (inv : Invocation) → RequiresToyR Admitted inv
+      → (r : RunB p w B inv) → Runs_B p w B inv r
+      → (ts0 : ToyStateR T w code Admitted B (r.state zero))
+      → (t0 : ℕ)
+      → {s s' : StackState} → (sb : StepB p w B s s')
+      → (hs : s ≡ r.state t0) → (hs' : s' ≡ r.state (suc t0))
+      → (o : Outcome) (tr : List Event)
+      → s' ≡ StackState.halted o tr
+      → ((r.state t0 ≡ StackState.halted o tr)
+          → ¬ (o ≡ aborted stack_overflow) × ∥ MayEndAs K o tr ∥₁)
+      → ¬ (o ≡ aborted stack_overflow) × ∥ MayEndAs K o tr ∥₁
+  ending_stepB_K {p = p} {w = w} {code = code} {Admitted = Admitted} {B = B}
+      hin K hK inv hinv r runs ts0 t0 stutter hs hs' o tr e k =
+    k (sym hs ∙ e)
+  ending_stepB_K {p = p} {w = w} {code = code} {Admitted = Admitted} {B = B}
+      hin K hK inv hinv r runs ts0 t0 (actual step) hs hs' o tr e k =
+    let step' : StackStep p w B _ (r.state (suc t0)) =
+      subst (λ x. StackStep p w B _ x) hs' step in
+    ending_step_K {p = p} {w = w} {code = code} {Admitted = Admitted} {B = B}
+      hin K hK inv hinv r runs ts0 t0 hs (r.state (suc t0)) step' o tr (sym hs' ∙ e)
+
+  abbrev ending_toy_at_K :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable}
+      {Admitted : List Value → Type 0} {B : ℕ}
+      → (hin : InToyR p code Admitted)
+      → (K : Claim {0, 0}) → (hK : KZeroOK K)
+      → (inv : Invocation) → RequiresToyR Admitted inv
+      → (r : RunB p w B inv) → Runs_B p w B inv r
+      → (ts0 : ToyStateR T w code Admitted B (r.state zero))
+      → (t : ℕ) → (o : Outcome) (tr : List Event)
+      → r.state t ≡ StackState.halted o tr
+      → ¬ (o ≡ aborted stack_overflow) × ∥ MayEndAs K o tr ∥₁
+  ending_toy_at_K {p = p} hin K hK inv hinv r runs ts0 zero o tr e =
+    absurd (subst (λ s. Starts_B p inv s) e runs.0)
+  ending_toy_at_K {p = p} {w = w} {code = code} {Admitted = Admitted} {B = B}
+      hin K hK inv hinv r runs ts0 (suc t0) o tr e =
+    ending_stepB_K {p = p} {w = w} {code = code} {Admitted = Admitted} {B = B}
+      hin K hK inv hinv r runs ts0 t0 (r.step t0) refl refl o tr e
+      (λ e'. ending_toy_at_K {p = p} {w = w} {code = code} {Admitted = Admitted} {B = B}
+        hin K hK inv hinv r runs ts0 t0 o tr e')
+
+  abbrev ending_toy_K :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable}
+      {Admitted : List Value → Type 0} {B : ℕ}
+      → (hin : InToyR p code Admitted)
+      → (K : Claim {0, 0}) → (hK : KZeroOK K)
+      → (rp : ResProof T w code K Admitted B)
+      → (inv : Invocation) → RequiresToyR Admitted inv
+      → (r : RunB p w B inv) → Runs_B p w B inv r
+      → (o : Outcome) (tr : List Event) → Ends r o tr
+      → ¬ (o ≡ aborted stack_overflow) × ∥ MayEndAs K o tr ∥₁
+  ending_toy_K {p = p} {w = w} {code = code} {Admitted = Admitted} {B = B}
+      hin K hK rp inv hinv r runs o tr ends =
+    let rpToy : ResProof T w code K_toy Admitted B = resproof_ignore_K rp in
+    let ts0 : ToyStateR T w code Admitted B (r.state zero) =
+      starts_toy T {p = p} hin rpToy inv hinv r runs.0 in
+    ending_toy_at_K {p = p} {w = w} {code = code} {Admitted = Admitted} {B = B}
+      hin K hK inv hinv r runs ts0 ends.0 o tr ends.1
+
+  -- ---- K-indexed HasRes.
+
+  abbrev has_res_K :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable}
+      {Admitted : List Value → Type 0} {B : ℕ}
+      → (hin : InToyR p code Admitted)
+      → (K : Claim {0, 0}) → (hK : KZeroOK K)
+      → ResProof T w code K Admitted B → Keep_BR Admitted p w K B
+  has_res_K {p = p} {w = w} {code = code} {Admitted = Admitted} {B = B}
+      hin K hK rp inv hinv r runs =
+    let rpToy : ResProof T w code K_toy Admitted B = resproof_ignore_K rp in
+    let nfna : NoStackFault r × NoStackAbort r =
+      keep_no_faults T {p = p} hin rp inv hinv r runs in
+    let all_end : (o : Outcome) (tr : List Event) → Ends r o tr
+        → ¬ (o ≡ aborted stack_overflow) × ∥ MayEndAs K o tr ∥₁ =
+      λ o tr ends.
+        ending_toy_K {p = p} {w = w} {code = code} {Admitted = Admitted} {B = B}
+          hin K hK rp inv hinv r runs o tr ends in
+    let total : (it : Assumptions) → K.total ≡ some it
+        → (o : Outcome) × (tr : List Event) × Ends r o tr
+          × ¬ (o ≡ aborted stack_overflow) × ∥ MayEndAs K o tr ∥₁ =
+      λ it htot.
+        let e = ends_exists_toy2 T {p = p} {w = w} {code = code} {Admitted = Admitted} {B = B}
+          hin rpToy inv hinv r runs nfna.0 in
+        let cl = ending_toy_K {p = p} {w = w} {code = code} {Admitted = Admitted} {B = B}
+          hin K hK rp inv hinv r runs e.0 e.1 e.2 in
+        (e.0, e.1, e.2, cl.0, cl.1) in
+    (nfna.0, nfna.1, all_end, total)
+
+  abbrev HasResR_K :
+      (Admitted : List Value → Type 0) → (p : Program) → (w : FunctionId → ℕ)
+      → (code : CodeTable) → (K : Claim {0, 0}) → (B : ℕ) → Type (𝓁 + 2)
+  HasResR_K Admitted p w code K B =
+      KZeroOK K → HasResR T Admitted p w code K B
+
+  abbrev has_res_HasRes_K :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable}
+      {Admitted : List Value → Type 0} {K : Claim {0, 0}} {B : ℕ}
+      → KZeroOK K → HasResR T Admitted p w code K B
+  has_res_HasRes_K {K = K} hK hin rp =
+    has_res_K hin K hK rp
+
+  -- ---- Refutation of arbitrary-K HasRes at the leaf (B = 64).
+
+  abbrev hasresR_leaf_K_bad_false :
+      (h : HasResR T PortNilArgs leafProgram port_zero_w port_leafBody K_bad 64) → ⊥
+  hasresR_leaf_K_bad_false h =
+    let keep : Keep_BR PortNilArgs leafProgram port_zero_w K_bad 64 =
+      h leafInToy (resproof_ignore_K (leafResProof T 64)) in
+    let cl = keep leafInvR leafRequiresR zRun zRuns in
+    let endcl = cl.2 (returned ret0v) [] zEnds in
+    ∥∥₁_elim endcl.1 ⊥_prop (λ a. a.3)
