@@ -1,0 +1,35 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- RQ1 M1: concrete leaf replay for the non-`K_toy` claim `K_unit`.  Instantiates
+-- the arbitrary-K fair replay corollary at the concrete leaf MIR run.
+
+mod ResKLeaf where
+from RattleGuarantees.Guarantee use Assumptions
+from RattleStack.ConcreteT1 use leafBodyC, leafInToyC, leafResProofNil
+from RattleStack.LeafClose use lcFairRun, lcMirNoStackExhaust, lcMirRun, lcStartsB
+from RattleStack.L2SimInhabit {0} use inv0, st0, worldEmpty
+from RattleStack.PortR {0} use PortNilArgs, leafRequiresR
+from RattleStack.Replay use RunBE, Runs_BE
+from RattleStack.ResJudge {0} use ResProof
+from RattleStack.ResK {0} use resproof_ignore_K
+from RattleStack.ResKModel use K_unit, k_unit_KZeroOK
+from RattleStack.ResKReplay use replay_has_res_fair_K_R
+from RattleStack.ResourcesInst {0} use modelR, modelT
+from RattleStack.Theorem1Closed {0} use EndsAsK_E, EndsTotalE, NoStackAbortBE, NoStackFaultBE
+from RattleStack.Toy {0} use toy_w
+from RattleStack.ToyProgram {0} use leafProgram
+
+abbrev pub lcLeafReplay_unit :
+    (it : Assumptions) →
+    (rB : RunBE leafProgram toy_w 64 inv0)
+      × Runs_BE leafProgram toy_w 64 inv0 rB
+      × NoStackFaultBE rB × NoStackAbortBE rB
+      × EndsAsK_E K_unit rB × EndsTotalE K_unit rB
+lcLeafReplay_unit it =
+  let rp : ResProof ⦃R = modelR⦄ modelT toy_w leafBodyC K_unit PortNilArgs 64 =
+    resproof_ignore_K ⦃R = modelR⦄ modelT (leafResProofNil ⦃R = modelR⦄ modelT) in
+  replay_has_res_fair_K_R ⦃R = modelR⦄ modelT {p = leafProgram} {w = toy_w} {code = leafBodyC}
+    {B = 64} {world0 = worldEmpty} {inv = inv0} {Admitted = PortNilArgs} {K = K_unit}
+    leafInToyC k_unit_KZeroOK rp lcMirRun st0 lcStartsB lcMirNoStackExhaust it
+    (lcFairRun ⦃R = modelR⦄ modelT it) leafRequiresR

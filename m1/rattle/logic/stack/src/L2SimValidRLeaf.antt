@@ -1,0 +1,45 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- RQ1 M1/L2: concrete leaf instance of the InToyR B4 bridge.
+--
+-- `leaf_valid_sound_to_no_stack_fault_R` instantiates
+-- `L2SimValidR.valid_sound_to_no_stack_fault_R` at the concrete leaf program,
+-- `leafInToyC` / `leafResProofNil` over `NilArgsC`, the concrete halting `leafRun`
+-- with `leafRuns`, and the concrete flat `callRun` with `validCall` / `phiAgreeCall`
+-- and the halting simulation `l2simHalting`.
+
+mod L2SimValidRLeaf where
+from Prim.Native.Nat use suc, zero, ℕ
+from RattleAssertions.Assertion {0} use Resources
+from RattleAssertions.Ghost {0} use Table
+from RattleDenotation.Operations use Invocation
+from RattleDenotation.Program use Program
+from RattleGuarantees.Guarantee use Claim
+from RattleLanguage.Syntax use FunctionId
+from RattleLanguage.Value use Value
+from RattleStack.Check use Cert, Instr, ToyFaulted, ToyRun, Valid
+from RattleStack.ConcreteT1 use
+    NilArgsC, leafBodyC, leafInToyC, leafResProofNil, leafRun, leafRuns
+from RattleStack.InToyFix {0} use InToyR
+from RattleStack.L2Sim {0} use L2Sim, PhiAgree
+from RattleStack.L2SimHalting {0} use l2simHalting
+from RattleStack.L2SimInhabit {0} use callCode, callRun, flatCert, inv0, phiAgreeCall, validCall
+from RattleStack.L2SimValidR {0} use valid_sound_to_no_stack_fault_R
+from RattleStack.PortR {0} use RequiresToyR, leafRequiresR
+from RattleStack.ResJudge {0} use CodeTable, ResProof
+from RattleStack.StackMachine use NoStackAbort, NoStackFault, RunB, Runs_B
+from RattleStack.Toy {0} use K_toy, toy_w
+from RattleStack.ToyProgram {0} use leafProgram
+from std.List use List, []
+
+mod _ ⦃R : Resources⦄ (T : Table ℕ) where
+
+  abbrev pub leaf_valid_sound_to_no_stack_fault_R :
+      (((t : ℕ) → ToyFaulted (callRun.state t) → ⊥) → NoStackFault leafRun)
+    × (NoStackFault leafRun × NoStackAbort leafRun)
+  leaf_valid_sound_to_no_stack_fault_R =
+    valid_sound_to_no_stack_fault_R T leafProgram toy_w leafBodyC callCode [] flatCert
+      NilArgsC K_toy 64
+      validCall phiAgreeCall leafInToyC (leafResProofNil T) inv0 leafRequiresR
+      leafRun callRun leafRuns l2simHalting

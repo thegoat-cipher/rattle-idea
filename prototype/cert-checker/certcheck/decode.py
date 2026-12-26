@@ -9,11 +9,14 @@ and compiler/backend/x86/encode/src/table.rt):
     Push / Pop / SubRspImm / AddRspImm / LeaRsp / LeaRspRbp / MovRbpRsp /
     LeaRbp / OtherRbpWrite / CallRel / CallInd / JmpRel / JmpInd / Jcc / Ret /
     Guard / StackOp / Neutral / NonConstRsp (non-immediate rsp write; the
-    checker maps it to unsupported_rsp or to a DynEntry, section 1.4).
+    checker maps it to unsupported_rsp, a DynEntry, or a matched frame
+    restore).  LeaStackAddr covers lea GPR,[rsp/rbp+disp] stack-address
+    computations (never a stack-pointer write by itself).
 
 Rejected as ``unsupported_instr``: enter, leave, ret imm16, far ret, string
-ops, xlat, syscall/int/ud2/hlt, pushfq/popfq, loop*, push/pop segment,
-non-VEX movaps (0F 28/29), x87, unknown SSE/AVX forms, 0x67/segment prefixes,
+ops, xlat, syscall/int/ud2/hlt (runtime-only; excluded from the certified
+user-code subset), pushfq/popfq, loop*, push/pop segment, x87, unknown
+SSE/AVX forms, 0x67/segment prefixes,
 LOCK on unsupported opcodes, and F2/F3/66 prefixes on forms outside the
 extended table.  Rejected as ``decode``: byte sequences that are not valid
 long-mode encodings in this table (unassigned opcodes, bad ModRM extension,
@@ -57,7 +60,8 @@ class Instr:
     reg: Optional[str] = None          # Pop register, indirect call/jmp register, Guard compared reg, mov_rsp_reg source
     form: Optional[str] = None         # NonConstRsp form tag
     writes_rbp: bool = False           # instruction also makes rbp Top (e.g. mov rbp,[rsp+d])
-    dest_reg: Optional[str] = None     # GPR destination of a RIP-relative pointer load (neutral mov/lea)
+    dest_reg: Optional[str] = None     # GPR destination (RIP-relative load, LeaStackAddr)
+    store_reg: Optional[str] = None    # GPR source of a stack-memory store
 
     @property
     def end(self) -> int:
@@ -232,7 +236,7 @@ def _mem_load_to(pc: int, m: dict, width: int, dest: str, form: str = "mov_rsp_m
 def _mem_store_from(pc: int, m: dict, width: int, src: str, **kw) -> Instr:
     if m["base"] in ("rsp", "rbp"):
         return _mk(pc, "StackOp", base=m["base"], disp=m["disp"], width=width,
-                   is_write=True, **kw)
+                   is_write=True, store_reg=src, **kw)
     return _mk(pc, "Neutral", **kw)
 
 
@@ -563,7 +567,7 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                 if base == "rsp":
                     return fin(instr("LeaRbp", imm=disp))
                 return fin(instr("OtherRbpWrite"))
-            raise DecodeError("unsupported_operand", "lea of stack address into another GPR")
+            return fin(instr("LeaStackAddr", imm=disp, base=base, dest_reg=dest))
         # non-stack base (rip or other)
         if dest == "rsp":
             return fin(instr("NonConstRsp", form="lea_rsp_base"))
@@ -1196,6 +1200,11 @@ def _two_byte(c: _Cur, pc: int, rex: _Rex, pos: int, fin, instr,
             return fin(instr("Neutral"))
         raise DecodeError("unsupported_instr", "F3 0F 1E is not endbr64")
 
+    # ud2 / syscall: runtime-only instructions, excluded from the certified
+    # user-code subset (never decoded as Neutral).
+    if op2 in (0x0B, 0x05):
+        raise DecodeError("unsupported_instr", "runtime-only instruction excluded from user-code subset")
+
     if pF0 and (pF2 or pF3):
         raise DecodeError("unsupported_instr", "LOCK with F2/F3 prefix")
     if p66 and (pF2 or pF3):
@@ -1543,9 +1552,19 @@ def _two_byte(c: _Cur, pc: int, rex: _Rex, pos: int, fin, instr,
     if op2 == 0x38:
         raise DecodeError("unsupported_instr", "0F 38 non-VEX form not in subset")
 
-    # 0F 28/29 non-VEX movaps is deliberately outside the subset.
+    # non-VEX movaps/movapd (0F 28/29, optional 66)
     if op2 in (0x28, 0x29):
-        raise DecodeError("unsupported_instr", "0F 28/29 movaps not in subset")
+        if pF0:
+            raise DecodeError("unsupported_instr", "LOCK on SSE move")
+        if pF2 or pF3:
+            raise DecodeError("unsupported_instr", "0F 28/29 prefix not in subset")
+        m = _modrm(c, rex)
+        if m["mod"] == 3:
+            return fin(instr("Neutral"))
+        if m["base"] in ("rsp", "rbp"):
+            return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=16,
+                             is_read=(op2 == 0x28), is_write=(op2 == 0x29)))
+        return fin(instr("Neutral"))
 
     if p66 or pF2 or pF3 or pF0:
         raise DecodeError("unsupported_instr", f"prefixed 0F {op2:#x} not in subset")

@@ -835,7 +835,7 @@ lcMirStep (suc (suc zero)) = lcMirStep2
 lcMirStep (suc (suc (suc zero))) = lcMirStep3
 lcMirStep (suc (suc (suc (suc n)))) = Step.pauses lcS4
 
-abbrev lcMirRun : MIRRun leafProgram worldEmpty inv0
+abbrev pub lcMirRun : MIRRun leafProgram worldEmpty inv0
 lcMirRun = record {
   state = lcMirState;
   step = lcMirStep;
@@ -864,14 +864,14 @@ abbrev lcHaltedRunnableFalse : (m : MayHang) (id : ℕ)
     → is_runnable m lcS4 id ≡ false
 lcHaltedRunnableFalse m id = refl
 
-abbrev lcMirNoStackExhaust : (t : ℕ) → NotStackExhaustStep (lcMirStep t)
+abbrev pub lcMirNoStackExhaust : (t : ℕ) → NotStackExhaustStep (lcMirStep t)
 lcMirNoStackExhaust zero = tt
 lcMirNoStackExhaust (suc zero) = tt
 lcMirNoStackExhaust (suc (suc zero)) = tt
 lcMirNoStackExhaust (suc (suc (suc zero))) = tt
 lcMirNoStackExhaust (suc (suc (suc (suc n)))) = tt
 
-abbrev lcStartsB : Starts_B leafProgram inv0 (live st0 worldEmpty)
+abbrev pub lcStartsB : Starts_B leafProgram inv0 (live st0 worldEmpty)
 lcStartsB = leafStarts
 
 mod _ ⦃R : Resources⦄ (T : Table ℕ) where
@@ -888,7 +888,7 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
   lcMirMissedWritesTrue now (suc (suc (suc zero))) = refl
   lcMirMissedWritesTrue now (suc (suc (suc (suc n)))) = refl
 
-  abbrev lcFairRun : (it : Assumptions) → IsFair (may_block it) lcRun
+  abbrev pub lcFairRun : (it : Assumptions) → IsFair (may_block it) lcRun
   lcFairRun it = record {
     to_threads = λ id now.
       let later : ℕ = suc (suc (suc (suc now))) in

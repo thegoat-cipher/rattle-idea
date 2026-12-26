@@ -13,8 +13,11 @@ pub mod HasRes
 pub mod InToyFix
 pub mod KeepBE
 pub mod L2Sim
+pub mod L2SimBridge
 pub mod L2SimHalting
 pub mod L2SimInhabit
+pub mod L2SimValidR
+pub mod L2SimValidRLeaf
 pub mod L3
 pub mod L3Closure
 pub mod LeafClose
@@ -24,6 +27,9 @@ pub mod PortR2
 pub mod Replay
 pub mod ResJudge
 pub mod ResK
+pub mod ResKLeaf
+pub mod ResKModel
+pub mod ResKReplay
 pub mod ResourcesInst
 pub mod StackMachine
 pub mod Term

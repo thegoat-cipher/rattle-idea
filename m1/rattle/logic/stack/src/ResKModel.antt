@@ -1,0 +1,130 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- RQ1 M1: concrete model/leaf instantiations at `modelR`/`modelT`, a non-`K_toy`
+-- zero-accepting claim `K_unit`, the tables-wrapper leaf instance, non-empty-argument
+-- `puProgram`/`OneU8` instances, and threshold negatives transported to `modelT`.
+
+mod ResKModel where
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌<◌, ◌-◌
+from RattleAssertions.Assertion {0} use Resources
+from RattleAssertions.Ghost {0} use Table
+from RattleDenotation.Program use Program
+from RattleGuarantees.Guarantee use Claim, MayEndAs, Assumptions, usual_assumptions
+from RattleLanguage.Syntax use FunctionId
+from RattleLanguage.Value use Value
+from RattleStack.InToyFix {0} use InToyR, leafInToy, leafInToyTables, leafProgramT, leafResProof
+from RattleStack.P03Concrete use OneU8, puBody, puProgram, pu_zero_w, puInToy, pu_keep_R, puHasRes
+from RattleStack.PortR {0} use
+    HasResR, Keep_BR, PortNilArgs, leaf_keep_tables_R, port_zero_w, port_leafBody
+from RattleStack.ResK {0} use
+    KZeroOK, has_res_K, HasResR_K, has_res_HasRes_K, k_toy_KZeroOK, resproof_ignore_K
+from RattleStack.ResJudge {0} use CodeTable, ResProof
+from RattleStack.ResourcesInst {0} use modelR, modelT
+from RattleStack.StackMachine use ToyArgs
+from RattleStack.Toy {0} use
+    K_toy, toy_w, codeP0, codeP1, codeP2, codeP3, no_P0_at_64, no_P1_at_111, no_P2_at_96, no_P3_at_103
+from RattleStack.ToyProgram {0} use leafProgram
+from std.Bool use false
+from std.List use List
+from std.Option use none, some
+from std.Path use refl, ◌≡◌
+
+-- ---- A non-`K_toy` claim that accepts status zero with any trace.
+
+abbrev pub K_unit : Claim {0, 0}
+K_unit = record {
+  always = λ _. Unit {0};
+  ensures = λ _ _. Unit {0};
+  may_panic = false;
+  total = some usual_assumptions;
+  detaches = false;
+  limit = none;
+}
+
+abbrev pub k_unit_KZeroOK : KZeroOK K_unit
+k_unit_KZeroOK trace = tt
+
+-- ---- Tables-wrapper leaf at the concrete model.
+
+abbrev pub leaf_keep_tables_R_model :
+    Keep_BR PortNilArgs leafProgramT port_zero_w K_toy 64
+leaf_keep_tables_R_model = leaf_keep_tables_R ⦃R = modelR⦄ modelT 64
+
+-- ---- Arbitrary-K `Keep_BR`/`HasResR` at the concrete model.
+
+abbrev pub has_res_K_model :
+    {p : Program} {w : FunctionId → ℕ} {code : CodeTable}
+    {Admitted : List Value → Type 0} {K : Claim {0, 0}} {B : ℕ}
+    → KZeroOK K
+    → InToyR p code Admitted
+    → ResProof ⦃R = modelR⦄ modelT w code K Admitted B
+    → Keep_BR Admitted p w K B
+has_res_K_model {p = p} {w = w} {code = code} {Admitted = Admitted}
+    {K = K} {B = B} hK hin rp =
+  has_res_K ⦃R = modelR⦄ modelT {p = p} {w = w} {code = code}
+    {Admitted = Admitted} {B = B} hin K hK rp
+
+abbrev pub HasResR_unit_model :
+    {p : Program} {w : FunctionId → ℕ} {code : CodeTable}
+    {Admitted : List Value → Type 0} {B : ℕ}
+    → HasResR ⦃R = modelR⦄ modelT Admitted p w code K_unit B
+HasResR_unit_model = has_res_HasRes_K ⦃R = modelR⦄ modelT {K = K_unit} k_unit_KZeroOK
+
+abbrev pub leaf_keep_unit_model :
+    Keep_BR PortNilArgs leafProgram port_zero_w K_unit 64
+leaf_keep_unit_model =
+  has_res_K ⦃R = modelR⦄ modelT {p = leafProgram} {w = port_zero_w}
+    {code = port_leafBody} {Admitted = PortNilArgs} {B = 64}
+    leafInToy K_unit k_unit_KZeroOK
+    (resproof_ignore_K ⦃R = modelR⦄ modelT {K = K_toy} {K' = K_unit}
+      (leafResProof ⦃R = modelR⦄ modelT 64))
+
+abbrev pub leaf_keep_tables_unit_model :
+    Keep_BR PortNilArgs leafProgramT port_zero_w K_unit 64
+leaf_keep_tables_unit_model =
+  has_res_K ⦃R = modelR⦄ modelT {p = leafProgramT} {w = port_zero_w}
+    {code = port_leafBody} {Admitted = PortNilArgs} {B = 64}
+    leafInToyTables K_unit k_unit_KZeroOK
+    (resproof_ignore_K ⦃R = modelR⦄ modelT {K = K_toy} {K' = K_unit}
+      (leafResProof ⦃R = modelR⦄ modelT 64))
+
+-- ---- `KZeroOK K_toy` recovers the `HasResR` instance at `K_toy` from `has_res_HasRes_K`.
+
+abbrev pub has_resR_toy_model :
+    {p : Program} {w : FunctionId → ℕ} {code : CodeTable}
+    {Admitted : List Value → Type 0} {B : ℕ}
+    → HasResR ⦃R = modelR⦄ modelT Admitted p w code K_toy B
+has_resR_toy_model = has_res_HasRes_K ⦃R = modelR⦄ modelT {K = K_toy} k_toy_KZeroOK
+
+-- ---- Threshold negatives transported to `modelT`.
+
+abbrev pub no_P0_at_64_model :
+    (B : ℕ) → ResProof ⦃R = modelR⦄ modelT toy_w codeP0 K_toy ToyArgs B
+    → B ≡ 64 → ⊥
+no_P0_at_64_model B p eq = no_P0_at_64 ⦃R = modelR⦄ modelT B p eq
+
+abbrev pub no_P1_at_111_model :
+    (B : ℕ) → ResProof ⦃R = modelR⦄ modelT toy_w codeP1 K_toy ToyArgs B
+    → B ≡ 111 → ⊥
+no_P1_at_111_model B p eq = no_P1_at_111 ⦃R = modelR⦄ modelT B p eq
+
+abbrev pub no_P2_at_96_model :
+    (B : ℕ) → ResProof ⦃R = modelR⦄ modelT toy_w codeP2 K_toy ToyArgs B
+    → B ≡ 96 → ⊥
+no_P2_at_96_model B p eq = no_P2_at_96 ⦃R = modelR⦄ modelT B p eq
+
+abbrev pub no_P3_at_103_model :
+    (B : ℕ) → ResProof ⦃R = modelR⦄ modelT toy_w codeP3 K_toy ToyArgs B
+    → B ≡ 103 → ⊥
+no_P3_at_103_model B p eq = no_P3_at_103 ⦃R = modelR⦄ modelT B p eq
+
+-- ---- Non-empty-argument `puProgram`/`OneU8` instances at `modelT`.
+
+abbrev pub pu_keep_R_model : (B : ℕ) → Keep_BR OneU8 puProgram pu_zero_w K_toy B
+pu_keep_R_model = pu_keep_R ⦃R = modelR⦄ modelT
+
+abbrev pub puHasRes_model : (B : ℕ)
+    → HasResR ⦃R = modelR⦄ modelT OneU8 puProgram pu_zero_w puBody K_toy B
+puHasRes_model = puHasRes ⦃R = modelR⦄ modelT

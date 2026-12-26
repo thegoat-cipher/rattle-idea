@@ -1,6 +1,6 @@
 # certcheck — rq1-stack-cert/1 prototype checker (Python 3, stdlib only)
 
-Working dir: `D:\rq1-work\work-checker`. Design source:
+Working dir: `D:\rq1-work\work-checker4`. Design source:
 `research/certificate-checker-design-2026-12-23.md` (+ corrected budget arithmetic from
 `research/esig-probing-memo-2026-12-23.md` §3–4 and `research/runtime-handshake-impl-2026-12-23.md`).
 
@@ -17,11 +17,19 @@ Working dir: `D:\rq1-work\work-checker`. Design source:
   fixtures, 79 baseline unittest cases (A1–A32 + positives + extra codes).
 - `tests/realfixtures.py`, `tests/test_hardening.py` — synthesized realistic multi-PT_LOAD ELF
   fixtures (RX/RW, RELA, rodata slots, backend-shaped prologue/epilogue/SSE streams; synthesized
-  from backend encoding specs, not a real Rattle build) and 18 hardening cases (decoder, P2 policy,
-  dynamic sites, real-ELF); 97 cases total.
+  from backend encoding specs, not a real Rattle build) and hardening cases (decoder, P2 policy,
+  dynamic sites, real-ELF).
+- `tests/test_rattle_frame.py` — Rattle frame-shape cases (lea stack addresses, non-VEX
+  movaps/movapd, above-entry frame saves, matched frame restores, rbp tracking,
+  runtime-only instruction scope).
+- `tests/test_analyzer_jumptable_probes.py` — analyzer intra-function jump-table
+  CFG edges (raw and RELA slots, out-of-range/mid targets, external tail jumps,
+  unreadable slots) and explicit probe witnesses for matched frame-restore drops
+  (rsp/rbp bases, guarded/unguarded, missing/gap witnesses, incoming
+  jump-table targets). 125 cases total.
 - `tests/last_run.txt` — exact verbose output of the last test run.
 
-Run: `python -m unittest discover -s tests` from `D:\rq1-work\work-checker2`.
+Run: `python -m unittest discover -s tests` from `D:\rq1-work\work-checker4\prototype\cert-checker`.
 
 ## Supported instruction subset (decoder)
 
@@ -46,7 +54,7 @@ pause, `F3 0F 1E FA` endbr64; `F0` (LOCK) only on `xchg` (`86/87`), `xadd` (`0F 
 | `C6 /0`, `C7 /0` (+`66` imm16) | mov r/m, imm8/imm16/imm32 | Neutral / StackOp / OtherRbpWrite / NonConstRsp (mov rsp,imm) / partial_rsp |
 | `B0–B7` | mov r8, imm8 | Neutral (spl/bpl → NonConstRsp/OtherRbpWrite when REX) |
 | `B8–BF` | mov r32/r64, imm32/imm64 | Neutral / OtherRbpWrite / NonConstRsp |
-| `8D` | lea r, m | LeaRsp (`rsp←rsp+disp`), LeaRspRbp (`rsp←rbp+disp`), LeaRbp (`rbp←[rsp+disp]`), Neutral, OtherRbpWrite, NonConstRsp, unsupported_operand |
+| `8D` | lea r, m | LeaRsp (`rsp←rsp+disp`), LeaRspRbp (`rsp←rbp+disp`), LeaRbp (`rbp←rsp+disp`), LeaStackAddr (GPR←`rsp/rbp+disp` stack-address computation), Neutral, OtherRbpWrite, NonConstRsp |
 | `69/6B` | imul r, r/m, imm32/imm8 | Neutral / StackOp / OtherRbpWrite / NonConstRsp / unsupported_operand |
 | `80/81/83` /0–/7 (+`66` 16-bit) | group-1 imm ALU (add,or,adc,sbb,and,sub,xor,cmp) | SubRspImm/AddRspImm for add/sub rsp with REX.W; Neutral/OtherRbpWrite/StackOp/NonConstRsp/partial_rsp otherwise |
 | `00–3D` (r/m forms), `84/85` (+`66` 16-bit) | add/or/adc/sbb/and/sub/xor/cmp, test | Neutral / StackOp / OtherRbpWrite / NonConstRsp / partial_rsp / Guard (`cmp r,r15` either order, REX.W, `39`/`3B`; `reg` records the compared GPR) |
@@ -65,6 +73,7 @@ pause, `F3 0F 1E FA` endbr64; `F0` (LOCK) only on `xchg` (`86/87`), `xadd` (`0F 
 | `0F A3/AB/BB` | bt/bts/btc r/m,r | Neutral / StackOp (read or read+write) / OtherRbpWrite / NonConstRsp / partial_rsp |
 | `0F B0/B1`, `0F C0/C1` (+`F0` LOCK) | cmpxchg / xadd r/m,r | Neutral / StackOp (read+write) / OtherRbpWrite / NonConstRsp / partial_rsp |
 | `0F 10/11` (+`66`/`F2`/`F3`) | movups/movupd/movss/movsd xmm, xmm/m | Neutral / StackOp (read/write; width 16/4/8) |
+| `0F 28/29` (+`66`) | non-VEX movaps/movapd xmm, xmm/m | Neutral / StackOp (read/write; width 16) |
 | `66/F3 0F 6F/7F` | movdqa/movdqu xmm, xmm/m | Neutral / StackOp (read/write; width 16) |
 | `66 0F 6E/7E` | movd/movq xmm, r/m and r/m, xmm | Neutral / StackOp (width 4/8) / OtherRbpWrite / NonConstRsp / unsupported_operand |
 | `0F 2E` (+`66`) | ucomiss/ucomisd xmm, xmm/m | Neutral / StackOp (read; width 4/8) |
@@ -82,15 +91,23 @@ pause, `F3 0F 1E FA` endbr64; `F0` (LOCK) only on `xchg` (`86/87`), `xadd` (`0F 
 `mov rsp,[mem]`, `pop rsp`, `lea rsp,[other+disp]`, `mov rsp,imm` (literal DynEntry candidate),
 partial `spl` writes, ALU/inc/shift/cmov/imul/xchg writing rsp. The checker rejects it
 `unsupported_rsp` unless a `DynEntry` covers the pc (`tls` → `tls_charge`; witness verification →
-`dynamic_witness`; hull `[lo, hi+max_delta]`). `LeaRspRbp` (`lea rsp,[rbp+disp]`) is modeled with
-the tracked rbp interval: new depth = `rbp_depth - disp`; rbp Top → `fp_unknown`, negative depth →
-`rsp_underflow`.
+`dynamic_witness`; hull `[lo, hi+max_delta]`) or the write is a matched frame restore: a
+`mov rsp,reg` whose register is defined by `lea reg,[rsp/rbp+disp]` on the same straight-line
+fall-through segment with no intervening write to `reg`, no rsp/rbp change, no call, no incoming
+intra-function branch into `(lea, mov]`, and lookback at most 64 instructions. Matched rsp-base
+restores type `rsp` as `[lo-disp, hi-disp]`; rbp-base restores use the tracked rbp interval
+(`fp_unknown` if Top); negative depth rejects `rsp_underflow`, and no `DynEntry` is needed.
+`LeaRspRbp` (`lea rsp,[rbp+disp]`) is modeled with the tracked rbp interval: new depth =
+`rbp_depth - disp`; rbp Top → `fp_unknown`, negative depth → `rsp_underflow`.
 
 Rejected as `unsupported_instr` (recognized x86 but outside the subset): `enter`, `leave`, `ret imm16`,
 far call/jmp/ret, string ops (`A4–AF`), `xlat`, `syscall`, `int`, `int3`, `ud2`, `hlt`, `pushfq/popfq`,
 `loop*`, `jrcxz`, push/pop segment, `mov` to/from segment regs, `pop r/m` (`8F`), `FF /3,/5,/7`
-handled as decode, non-VEX `movaps` (`0F 28/29`), x87/MMX, unknown SSE/AVX/VEX forms, rotations
+handled as decode, x87/MMX, unknown SSE/AVX/VEX forms, rotations
 (`D0–D3 /0–/3`), LOCK on unsupported opcodes, and `66`/`F2`/`F3` on forms outside the table.
+`ud2` (`0F 0B`) and `syscall` (`0F 05`) are explicitly runtime-only user-instruction exclusions:
+they remain `unsupported_instr` and are never Neutral; certifying runtime/panic code needs a
+separate runtime-only category outside this user-code subset.
 Rejected as `decode`: unassigned long-mode opcodes (`06,07,0E,16,17,1E,1F,27,2F,37,3F,60,61,62,82,
 9A,CE,D4,D5,D6,EA,F1`), bad ModRM extensions (`C6/C7 != /0`, `FE` not /0,/1, `FF /3,/5,/7`,
 group-3 extension > 7), `lea` reg form, LOCK with register operand, instructions > 15 bytes.
@@ -114,9 +131,14 @@ window pass follows resolved intra-function `jmp [rip+slot]` jump-table edges.
   `E_rt` does not include reserve (`E_rt^A = 16 + X_rt`); `B_root <= MAX_B = 2^40` (prototype choice).
 - `E_sig + W_max <= reserve` is checked at the end and rejects `window_exceeded` if violated
   (W_max returned in `Verdict.meta`).
-- Access bounds follow design §2.4 literally: `loD = lo - disp`, `hiD = hi - disp`, range
-  `[loD, hiD+w)`, `max(0, hiD+w) <= frame_bound`, store with `hiD < 0` → `access_above_entry`,
-  `rsp`-relative `disp < 0` in a function containing `CallRel/CallInd` → `red_zone_call`.
+- Access bounds follow design §2.4: `loD = lo - disp`, `hiD = hi - disp`, range
+  `[loD, hiD+w)`, `max(0, hiD+w) <= frame_bound`, `rsp`-relative `disp < 0` in a function
+  containing `CallRel/CallInd` → `red_zone_call`. Store rule (`_store_access_ok`): a store is
+  admitted only if (a) `loD >= 8` (entirely below the entry return-address slot `[0,8)`), or
+  (b) `hiD + w <= 0` and it is a single 8-byte pure store (`is_write and not is_read`,
+  `w == 8`) of a callee-saved GPR (`rbp, rbx, r12–r15`), the above-entry frame save shape
+  `mov [rsp+8],rbp`. Other writes overlapping depths `0..7` or above-entry non-save stores reject
+  `access_above_entry`. Loads above entry remain allowed; loads never trigger this rule.
 - Push requires `hi+8 <= phi` and `hi+16 <= phi`; pop requires `8 <= lo` and `hi+8 <= phi`;
   call requires exact depth, `lo % 16 == 8`, `lo+8 <= phi`.
 - Indirect closure is checked for RIP-relative read-only pointer slots (`call/jmp [rip+disp]`):
@@ -128,13 +150,29 @@ window pass follows resolved intra-function `jmp [rip+slot]` jump-table edges.
 - P2 move-first window applies under both `claim` and `explicit` policies (the explicit policy adds
   P3 page-probe witnesses on top of P1+P2). `s` is the net lowering hull since the last guard reset
   (clamped at 0; push/sub/lea-lowering/call add, pop/add/lea-raising subtract, dynamic site adds
-  `max_delta`; join = max). `E_sig + W_max > reserve` rejects `window_exceeded`.
+  `max_delta`, matched frame restore adds `-disp`; join = max). For a non-rsp test-first guard
+  (`cmp reg,r15; jcc outside`) the reset is placed at the legacy immediate `mov rsp,reg` or at a
+  matched `mov rsp,reg` whose defining `lea reg,[rsp/rbp+disp]` precedes the guard. `E_sig + W_max > reserve` rejects `window_exceeded`.
+  Under `explicit`, every large static lowering requires a `ProbeWitness` at the lowering pc:
+  `SubRspImm >= 4096`, `LeaRsp <= -4096`, or a matched `mov rsp,reg` frame restore whose shared
+  matcher delta `-disp >= 4096` (and no `DynEntry` covers the pc). The analyzer synthesizes such
+  witnesses from consecutive preceding rsp-based stack stores for all three shapes.
 - Dynamic entries (stage L1 interpretation): `DynEntry` pc must be a `NonConstRsp` instruction.
   `literal` verifies only `mov rsp, imm` with `0 <= imm <= max_delta` (negative immediates reject);
   `rodata_const` verifies only `mov rsp, [rip+disp]` whose effective address equals `source`, source
   readable from a PF_W-clear PT_LOAD word of the instruction's width (4 or 8 bytes) ≤ `max_delta`;
   hull `[lo, hi+max_delta]`. `scope`/`alloc` treat `max_delta` as the hull amount; `tls` rejects
-  `tls_charge`.
+  `tls_charge`. A matched `mov rsp,reg` frame restore needs no DynEntry; if a DynEntry is listed on
+  it, normal DynEntry witness verification applies.
+- Analyzer tracks rbp depth intervals alongside rsp: emits `rbp_lo/rbp_hi` while known and
+  resets rbp to Top after `pop rbp`, loads into rbp, or other rbp writes; `mov rbp,rsp` and
+  `lea rbp,[rsp+disp]` establish the interval.
+- Analyzer synthesizes intra-function CFG edges for `jmp [rip+slot]` when the PF_W-clear slot
+  resolves (`_ro_pointer`) to a decoded instruction start in the same function (the pc's
+  `targets` lists the containing function id); a resolved value that is not a certified entry or
+  an in-function instruction start fails `target_closure`; external-entry tail jumps remain
+  tail-validated (depth 0); unreadable/writable slots remain `unsupported_indirect` (the checker
+  applies well-formedness only and adds no edge).
 - Resource caps: image 1 GiB, cert 64 MiB, JSON depth 8, functions 2^20, pcs/instructions per
   function 2^20, total instructions 2^26, function size 64 MiB, addresses `MAX_ADDR = 2^40`,
   frame/interval `MAX_PHI = 2^40`, targets per site 65536, probes 65536, touch list 4096, dynamic 65536.

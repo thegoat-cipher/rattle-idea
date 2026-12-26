@@ -47,6 +47,11 @@ MAX_THRESHOLD = (1 << 63) - 1
 RESERVE = 4112
 MIN_E_RT = 16
 
+# Callee-saved GPRs whose 8-byte pure store is accepted as an above-entry
+# frame save (Rattle prologue shape mov [rsp+8],rbp and siblings).
+FRAME_SAVE_REGS = frozenset(("rbp", "rbx", "r12", "r13", "r14", "r15"))
+FRAME_RESTORE_LOOKBACK = 64
+
 
 @dataclass
 class _FuncState:
@@ -56,6 +61,7 @@ class _FuncState:
     idx_by_pc: Dict[int, int]
     dyn_map: Dict[int, DynEntry]
     has_call: bool
+    restores: Dict[int, Tuple[str, int, int]] = field(default_factory=dict)
     w_max: int = 0
 
 
@@ -94,6 +100,117 @@ def _contains(claim: PcEntry, out_lo: int, out_hi: int, out_rbp: Optional[Tuple[
 
 def _child_instrs_next_exists(idx: int, n: int) -> bool:
     return idx + 1 < n
+
+
+def _store_access_ok(is_write: bool, is_read: bool, width: int, loD: int,
+                     hiD: int, store_reg: Optional[str]) -> bool:
+    """Return True iff a stack store stays outside the caller return slot.
+
+    Access interval is the checker's abstract depth interval [D, D+width) with
+    D in [loD, hiD] over the claimed rsp interval.  A store is admissible when:
+      * it is a single 8-byte pure store of a callee-saved GPR and the whole
+        interval lies strictly above depth 0 (hiD + width <= 0): the Rattle
+        above-entry frame save (mov [rsp+8],rbp); or
+      * loD >= 8: entirely below the entry return-address slot [0, 8).
+    Stores that touch depths 0..7 (the return-address slot) or above-entry
+    non-save stores are rejected as access_above_entry.
+    """
+    if not is_write:
+        return True
+    if hiD + width <= 0:
+        return (not is_read and width == 8 and store_reg in FRAME_SAVE_REGS)
+    return loD >= 8
+
+
+def _incoming_targets(instrs: List[Instr], entry: int, size: int,
+                      elf: Optional[ElfImage] = None) -> Set[int]:
+    """Intra-function branch targets (direct and resolved jump-table slots)."""
+    inc: Set[int] = set()
+    end = entry + size
+    for ins in instrs:
+        if ins.cls in ("Jcc", "JmpRel"):
+            t = ins.pc + ins.length + (ins.imm or 0)
+            if entry <= t < end:
+                inc.add(t)
+        elif ins.cls == "JmpInd" and ins.mem_kind == "mem_rip" and elf is not None:
+            slot = ins.pc + ins.length + (ins.rip_disp or 0)
+            val = _ro_pointer(elf, slot)
+            if val is not None and entry <= val < end:
+                inc.add(val)
+    return inc
+
+
+def _match_frame_restore(instrs: List[Instr], idx: int, entry: int, size: int,
+                         incoming: Set[int]) -> Optional[Tuple[str, int, int]]:
+    """Match a mov rsp,reg to an earlier lea of that reg from rsp/rbp.
+
+    Returns (base, disp, lea_pc) when the register is defined by
+    lea reg,[base+disp] (base rsp/rbp) on the same straight-line fall-through
+    segment, with no intervening write to the register, no rsp/rbp change
+    (other than guarded trap branches), no call, and no incoming intra-function
+    branch into (lea, mov].  Conservative: unknown Neutral instructions and all
+    other classes abort the match.  Lookback is bounded to keep checking linear.
+    """
+    if idx <= 0 or idx >= len(instrs):
+        return None
+    ins = instrs[idx]
+    if ins.cls != "NonConstRsp" or ins.form != "mov_rsp_reg" or not ins.reg:
+        return None
+    reg = ins.reg
+    if reg == "rsp":
+        return None
+    end = entry + size
+    c = idx - 1
+    steps = 0
+    rbp_written = False
+    while c >= 0 and steps < FRAME_RESTORE_LOOKBACK:
+        q = instrs[c]
+        if q.cls == "LeaStackAddr" and q.dest_reg == reg and q.base in ("rsp", "rbp"):
+            if q.base == "rbp" and rbp_written:
+                return None
+            for k in range(c + 1, idx + 1):
+                if instrs[k].pc in incoming:
+                    return None
+            return (q.base, q.imm or 0, q.pc)
+        if reg == "rbp" and q.cls == "LeaRbp":
+            for k in range(c + 1, idx + 1):
+                if instrs[k].pc in incoming:
+                    return None
+            return ("rsp", q.imm or 0, q.pc)
+        if q.cls == "Guard":
+            steps += 1
+            c -= 1
+            continue
+        if q.cls == "Jcc":
+            tgt = q.pc + q.length + (q.imm or 0)
+            prev = instrs[c - 1] if c > 0 else None
+            if entry <= tgt < end:
+                return None
+            if not (prev is not None and prev.cls == "Guard" and prev.end == q.pc):
+                return None
+            steps += 1
+            c -= 1
+            continue
+        if q.cls == "StackOp":
+            if not (q.is_write and not q.is_read):
+                return None
+            steps += 1
+            c -= 1
+            continue
+        if q.cls in ("LeaRbp", "MovRbpRsp", "OtherRbpWrite"):
+            if reg == "rbp":
+                return None
+            rbp_written = True
+            steps += 1
+            c -= 1
+            continue
+        if q.cls == "LeaStackAddr":
+            # dest_reg != reg here (candidate case handled above)
+            steps += 1
+            c -= 1
+            continue
+        return None
+    return None
 
 
 def _ro_pointer(elf: ElfImage, slot_addr: int) -> Optional[int]:
@@ -314,8 +431,16 @@ def _check_function(f: FuncCert, cert: StackCert, ctx: _Ctx) -> _FuncState:
 
     has_call = any(i.cls in ("CallRel", "CallInd") for i in instrs)
 
+    incoming = _incoming_targets(instrs, f.entry, f.size, elf)
+    restores: Dict[int, Tuple[str, int, int]] = {}
+    for idx, i in enumerate(instrs):
+        if i.cls == "NonConstRsp" and i.form == "mov_rsp_reg":
+            m = _match_frame_restore(instrs, idx, f.entry, f.size, incoming)
+            if m is not None:
+                restores[i.pc] = m
+
     st = _FuncState(cert=f, instrs=instrs, by_pc=by_pc, idx_by_pc=idx_by_pc,
-                    dyn_map=dyn_map, has_call=has_call)
+                    dyn_map=dyn_map, has_call=has_call, restores=restores)
 
     # ---- per-PC ascending: domain, targets, transfer, edge containment ----
     for idx, (p, ins) in enumerate(zip(f.pcs, instrs)):
@@ -522,9 +647,17 @@ def _check_function(f: FuncCert, cert: StackCert, ctx: _Ctx) -> _FuncState:
                           and not (f.entry <= target < f.entry + f.size))
             if trap_guard and prev_guard.reg not in (None, "rsp"):
                 # Test-first LowerStack shape: cmp reg,r15; jcc overflow; mov rsp,reg.
+                # Also allow the Rattle prologue interleaving (frame save/lea rbp
+                # between the guard branch and mov rsp,reg) when mov rsp,reg is
+                # justified by a matched lea reg,[rsp/rbp+disp] before the guard.
                 nxt = instrs[idx + 1] if idx + 1 < len(instrs) else None
-                if not (nxt is not None and nxt.pc == ins.end and nxt.cls == "NonConstRsp"
-                        and nxt.form == "mov_rsp_reg" and nxt.reg == prev_guard.reg):
+                legacy = (nxt is not None and nxt.pc == ins.end and nxt.cls == "NonConstRsp"
+                          and nxt.form == "mov_rsp_reg" and nxt.reg == prev_guard.reg)
+                matched = any(
+                    k > idx and q.cls == "NonConstRsp" and q.pc in restores
+                    and q.reg == prev_guard.reg and restores[q.pc][2] < prev_guard.pc
+                    for k, q in enumerate(instrs[idx + 1:], start=idx + 1))
+                if not (legacy or matched):
                     trap_guard = False
             if f.entry <= target < f.entry + f.size:
                 if target not in start_set:
@@ -593,28 +726,45 @@ def _check_function(f: FuncCert, cert: StackCert, ctx: _Ctx) -> _FuncState:
 
         elif cls == "StackOp":
             _check_access(f, p, rbp, ins.base, ins.disp, ins.width, ins.is_write, ins.is_read,
-                          ins.writes_rbp, has_call, at)
+                          ins.writes_rbp, has_call, at, store_reg=ins.store_reg)
             if ins.writes_rbp:
                 out_rbp = None
             if not _child_instrs_next_exists(idx, len(instrs)):
                 raise Reject("decode_overrun", "stack op falls off end of region", at=at)
             edges.append(starts[idx + 1])
 
-        elif cls == "Neutral":
+        elif cls in ("Neutral", "LeaStackAddr"):
             if not _child_instrs_next_exists(idx, len(instrs)):
                 raise Reject("decode_overrun", "falls off end of region", at=at)
             edges.append(starts[idx + 1])
 
         elif cls == "NonConstRsp":
             dyn = dyn_map.get(pc)
-            if dyn is None:
-                raise Reject("unsupported_rsp", f"non-constant rsp write ({ins.form}) without DynEntry", at=at)
-            if dyn.kind == "tls":
-                raise Reject("tls_charge", "tls DynEntry is not admissible in this backend", at=at)
-            _verify_dyn_witness(elf, ins, pc, dyn, at)
-            if hi + dyn.max_delta > MAX_PHI:
-                raise Reject("interval_overflow", "dynamic hull exceeds MAX_PHI", at=at)
-            out_lo, out_hi = lo, hi + dyn.max_delta
+            rest = restores.get(pc)
+            if dyn is not None:
+                if dyn.kind == "tls":
+                    raise Reject("tls_charge", "tls DynEntry is not admissible in this backend", at=at)
+                _verify_dyn_witness(elf, ins, pc, dyn, at)
+                if hi + dyn.max_delta > MAX_PHI:
+                    raise Reject("interval_overflow", "dynamic hull exceeds MAX_PHI", at=at)
+                out_lo, out_hi = lo, hi + dyn.max_delta
+            elif rest is not None:
+                base, disp, _lea_pc = rest
+                if base == "rsp":
+                    nl, nh = lo - disp, hi - disp
+                    why = "matched mov rsp,reg"
+                else:
+                    if rbp is None:
+                        raise Reject("fp_unknown", "matched mov rsp,reg uses rbp while rbp is Top", at=at)
+                    nl, nh = rbp[0] - disp, rbp[1] - disp
+                    why = "matched mov rsp,reg from rbp"
+                if nl < 0:
+                    raise Reject("rsp_underflow", f"{why} raises rsp above entry", at=at)
+                if nh > MAX_PHI:
+                    raise Reject("interval_overflow", f"{why} depth > MAX_PHI", at=at)
+                out_lo, out_hi = nl, nh
+            else:
+                raise Reject("unsupported_rsp", f"non-constant rsp write ({ins.form}) without DynEntry or matched frame setup", at=at)
             if not _child_instrs_next_exists(idx, len(instrs)):
                 raise Reject("decode_overrun", "dynamic site falls off end of region", at=at)
             edges.append(starts[idx + 1])
@@ -658,7 +808,7 @@ def _check_pc_alignment(f: FuncCert, starts: List[int]) -> None:
 
 def _check_access(f: FuncCert, p: PcEntry, rbp: Optional[Tuple[int, int]], base: Optional[str],
                   disp: int, width: int, is_write: bool, is_read: bool, writes_rbp: bool,
-                  has_call: bool, at: At) -> None:
+                  has_call: bool, at: At, store_reg: Optional[str] = None) -> None:
     """Section 2.4 access bounds for an [rsp+disp]/[rbp+disp] operand."""
     if base == "rsp":
         loD = p.lo - disp
@@ -670,8 +820,12 @@ def _check_access(f: FuncCert, p: PcEntry, rbp: Optional[Tuple[int, int]], base:
         hiD = rbp[1] - disp
     else:
         return  # non-stack memory operand: ignored for the stack bound
-    if is_write and hiD < 0:
-        raise Reject("access_above_entry", "store to stack address above entry_rsp", at=at)
+    if is_write and not _store_access_ok(is_write, is_read, width, loD, hiD, store_reg):
+        if hiD + width <= 0:
+            raise Reject("access_above_entry",
+                         "above-entry store is not an 8-byte callee-saved frame save", at=at)
+        raise Reject("access_above_entry",
+                     "store overlaps entry return-address slot or lies above entry_rsp", at=at)
     bound = hiD + width
     if (bound if bound > 0 else 0) > f.frame_bound:
         raise Reject("frame_bound", f"stack access bound {bound} exceeds frame_bound", at=at)
@@ -723,8 +877,8 @@ def _cfg_successors(st: _FuncState, idx: int, f: FuncCert, ctx: _Ctx) -> List[in
     nxt = [st.instrs[idx + 1].pc] if idx + 1 < n else []
     cls = ins.cls
     if cls in ("Push", "Pop", "SubRspImm", "AddRspImm", "LeaRsp", "LeaRspRbp", "MovRbpRsp",
-               "LeaRbp", "OtherRbpWrite", "CallRel", "CallInd", "Guard", "StackOp",
-               "Neutral", "NonConstRsp"):
+               "LeaRbp", "LeaStackAddr", "OtherRbpWrite", "CallRel", "CallInd", "Guard",
+               "StackOp", "Neutral", "NonConstRsp"):
         return nxt
     if cls == "Jcc":
         target = ins.pc + ins.length + (ins.imm or 0)
@@ -774,11 +928,19 @@ def _check_window(f: FuncCert, st: _FuncState, ctx: _Ctx) -> int:
             if not (f.entry <= target < f.entry + f.size):
                 if ins.reg in (None, "rsp"):
                     guard_reset_at.add(jc.pc)
-                elif idx + 2 < n:
-                    mv = instrs[idx + 2]
-                    if (mv.pc == jc.end and mv.cls == "NonConstRsp"
-                            and mv.form == "mov_rsp_reg" and mv.reg == ins.reg):
-                        guard_reset_at.add(mv.pc)
+                else:
+                    if idx + 2 < n:
+                        mv = instrs[idx + 2]
+                        if (mv.pc == jc.end and mv.cls == "NonConstRsp"
+                                and mv.form == "mov_rsp_reg" and mv.reg == ins.reg):
+                            guard_reset_at.add(mv.pc)
+                    for k in range(idx + 2, n):
+                        mv = instrs[k]
+                        rest = st.restores.get(mv.pc)
+                        if (mv.cls == "NonConstRsp" and rest is not None
+                                and mv.reg == ins.reg and rest[2] < ins.pc):
+                            guard_reset_at.add(mv.pc)
+                            break
     entry_pc = st.instrs[0].pc
     s_in: Dict[int, int] = {entry_pc: 0}
     w_max = 0
@@ -810,7 +972,11 @@ def _check_window(f: FuncCert, st: _FuncState, ctx: _Ctx) -> int:
                 delta = -(ins.imm or 0)
             elif ins.cls == "NonConstRsp":
                 dyn = st.dyn_map.get(pc)
-                delta = dyn.max_delta if dyn is not None else 0
+                if dyn is not None:
+                    delta = dyn.max_delta
+                else:
+                    rest = st.restores.get(pc)
+                    delta = -(rest[1]) if rest is not None else 0
             out_s = s + delta
             if out_s < 0:
                 out_s = 0
@@ -836,6 +1002,27 @@ def _check_window(f: FuncCert, st: _FuncState, ctx: _Ctx) -> int:
 
 # ---- Stage C: probe policy ---------------------------------------------------
 
+def _static_drop_amount(ins: Instr, restores: Dict[int, Tuple[str, int, int]],
+                        dyn_map: Optional[Dict[int, DynEntry]] = None) -> int:
+    """Static rsp-lowering amount of an instruction for P3 probe rules.
+
+    SubRspImm: imm; LeaRsp: -imm; matched mov rsp,reg frame restore: -disp
+    (the shared matcher delta, same as the P2 window pass).  A DynEntry on the
+    pc takes precedence over a matched restore (dynamic lowering, not static).
+    """
+    if ins.cls == "SubRspImm":
+        return ins.imm or 0
+    if ins.cls == "LeaRsp":
+        return -(ins.imm or 0)
+    if ins.cls == "NonConstRsp":
+        if dyn_map is not None and ins.pc in dyn_map:
+            return 0
+        rest = restores.get(ins.pc)
+        if rest is not None:
+            return -(rest[1])
+    return 0
+
+
 def _check_probes(cert: StackCert, ctx: _Ctx, states: Dict[int, _FuncState], policy: str) -> None:
     if policy == "claim":
         for f in cert.functions:
@@ -856,14 +1043,10 @@ def _check_probes(cert: StackCert, ctx: _Ctx, states: Dict[int, _FuncState], pol
             prev = w.drop_pc
         wmap = {w.drop_pc: w for w in f.probes}
 
-        # every large static lowering must have a witness
+        # every large static lowering must have a witness (including matched
+        # mov rsp,reg frame restores whose matched delta -disp >= 4096)
         for ins in st.instrs:
-            big = False
-            if ins.cls == "SubRspImm" and (ins.imm or 0) >= 4096:
-                big = True
-            elif ins.cls == "LeaRsp" and (ins.imm or 0) <= -4096:
-                big = True
-            if big and ins.pc not in wmap:
+            if _static_drop_amount(ins, st.restores, st.dyn_map) >= 4096 and ins.pc not in wmap:
                 raise Reject("probe_missing", f"no ProbeWitness for drop at {ins.pc:#x}",
                              at=(mid, ins.pc))
 
@@ -877,12 +1060,17 @@ def _check_probe_witness(f: FuncCert, st: _FuncState, w: ProbeWitness, ctx: _Ctx
     if drop_idx is None:
         raise Reject("probe_unexpected", "drop_pc is not a decoded instruction start", at=at)
     ins = st.instrs[drop_idx]
-    if ins.cls == "SubRspImm":
-        drop_amt = ins.imm or 0
-    elif ins.cls == "LeaRsp":
-        drop_amt = -(ins.imm or 0)
+    if ins.cls in ("SubRspImm", "LeaRsp"):
+        drop_amt = _static_drop_amount(ins, st.restores, st.dyn_map)
+    elif ins.cls == "NonConstRsp":
+        rest = st.restores.get(w.drop_pc)
+        if rest is None or w.drop_pc in st.dyn_map:
+            raise Reject("probe_unexpected",
+                         "drop_pc is not a SubRspImm/LeaRsp/matched-restore lowering", at=at)
+        drop_amt = -(rest[1])
     else:
-        raise Reject("probe_unexpected", "drop_pc is not a SubRspImm/LeaRsp lowering", at=at)
+        raise Reject("probe_unexpected",
+                     "drop_pc is not a SubRspImm/LeaRsp/matched-restore lowering", at=at)
     if drop_amt <= 0:
         raise Reject("probe_unexpected", "drop_pc is not a positive lowering", at=at)
 

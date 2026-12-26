@@ -1,3 +1,15 @@
+test_intra_jump_table_edge_propagates_state (test_analyzer_jumptable_probes.TestAnalyzerJumpTable.test_intra_jump_table_edge_propagates_state) ... ok
+test_intra_jump_table_rela_addend_accepted (test_analyzer_jumptable_probes.TestAnalyzerJumpTable.test_intra_jump_table_rela_addend_accepted) ... ok
+test_jump_table_external_entry_tail_jump_checked (test_analyzer_jumptable_probes.TestAnalyzerJumpTable.test_jump_table_external_entry_tail_jump_checked) ... ok
+test_jump_table_pointer_out_of_range_or_mid_rejected_consistent (test_analyzer_jumptable_probes.TestAnalyzerJumpTable.test_jump_table_pointer_out_of_range_or_mid_rejected_consistent) ... ok
+test_jump_table_target_blocks_matched_restore_incoming (test_analyzer_jumptable_probes.TestAnalyzerJumpTable.test_jump_table_target_blocks_matched_restore_incoming) ... ok
+test_jump_table_unreadable_slot_stays_unsupported (test_analyzer_jumptable_probes.TestAnalyzerJumpTable.test_jump_table_unreadable_slot_stays_unsupported) ... ok
+test_multiple_intra_jump_table_edges_in_range (test_analyzer_jumptable_probes.TestAnalyzerJumpTable.test_multiple_intra_jump_table_edges_in_range) ... ok
+test_explicit_guarded_matched_restore_with_probe_accepts (test_analyzer_jumptable_probes.TestExplicitMatchedRestoreProbes.test_explicit_guarded_matched_restore_with_probe_accepts) ... ok
+test_explicit_matched_restore_missing_probe_rejected (test_analyzer_jumptable_probes.TestExplicitMatchedRestoreProbes.test_explicit_matched_restore_missing_probe_rejected) ... ok
+test_explicit_matched_restore_probe_gap_rejected (test_analyzer_jumptable_probes.TestExplicitMatchedRestoreProbes.test_explicit_matched_restore_probe_gap_rejected) ... ok
+test_explicit_matched_restore_unguarded_over_reserve_rejected (test_analyzer_jumptable_probes.TestExplicitMatchedRestoreProbes.test_explicit_matched_restore_unguarded_over_reserve_rejected) ... ok
+test_explicit_rbp_based_matched_restore_probe_accepts (test_analyzer_jumptable_probes.TestExplicitMatchedRestoreProbes.test_explicit_rbp_based_matched_restore_probe_accepts) ... ok
 test_A10_init_array (test_certcheck.TestAttackTable.test_A10_init_array) ... ok
 test_A11_writable_text (test_certcheck.TestAttackTable.test_A11_writable_text) ... ok
 test_A12_icf_alias (test_certcheck.TestAttackTable.test_A12_icf_alias) ... ok
@@ -106,8 +118,24 @@ test_lea_rsp_rbp_edges (test_hardening.TestRealElf.test_lea_rsp_rbp_edges) ... o
 test_realistic_pie_analyzer_and_checker (test_hardening.TestRealElf.test_realistic_pie_analyzer_and_checker) ... ok
 test_realistic_pie_closure_and_elf_mutations (test_hardening.TestRealElf.test_realistic_pie_closure_and_elf_mutations) ... ok
 test_realistic_pie_dynamic_site (test_hardening.TestRealElf.test_realistic_pie_dynamic_site) ... ok
-System.Management.Automation.RemoteException
+test_above_entry_callee_saved_saves_accept (test_rattle_frame.TestAboveEntryFrameSave.test_above_entry_callee_saved_saves_accept) ... ok
+test_above_entry_non_save_or_ra_slot_rejected (test_rattle_frame.TestAboveEntryFrameSave.test_above_entry_non_save_or_ra_slot_rejected) ... ok
+test_below_return_slot_write_still_accepts (test_rattle_frame.TestAboveEntryFrameSave.test_below_return_slot_write_still_accepts) ... ok
+test_rattle_prologue_with_above_entry_save (test_rattle_frame.TestAboveEntryFrameSave.test_rattle_prologue_with_above_entry_save) ... ok
+test_backend_shaped_analyzer_tracks_rbp (test_rattle_frame.TestMatchedFrameRestore.test_backend_shaped_analyzer_tracks_rbp) ... ok
+test_guard_wrong_register_does_not_authorize_matcher (test_rattle_frame.TestMatchedFrameRestore.test_guard_wrong_register_does_not_authorize_matcher) ... ok
+test_matched_raise_above_entry_rejects_rsp_underflow (test_rattle_frame.TestMatchedFrameRestore.test_matched_raise_above_entry_rejects_rsp_underflow) ... ok
+test_matched_restore_from_rbp_requires_and_uses_rbp_interval (test_rattle_frame.TestMatchedFrameRestore.test_matched_restore_from_rbp_requires_and_uses_rbp_interval) ... ok
+test_rattle_function_analyzer_and_checker_accept (test_rattle_frame.TestMatchedFrameRestore.test_rattle_function_analyzer_and_checker_accept) ... ok
+test_unguarded_matched_lea_mov_accepts_without_dynentry (test_rattle_frame.TestMatchedFrameRestore.test_unguarded_matched_lea_mov_accepts_without_dynentry) ... ok
+test_unmatched_or_clobbered_restore_rejected (test_rattle_frame.TestMatchedFrameRestore.test_unmatched_or_clobbered_restore_rejected) ... ok
+test_window_reset_and_exceed_for_matched_frame_restore (test_rattle_frame.TestMatchedFrameRestore.test_window_reset_and_exceed_for_matched_frame_restore) ... ok
+test_lea_stack_address_forms (test_rattle_frame.TestRattleDecoder.test_lea_stack_address_forms) ... ok
+test_non_vex_movaps_and_siblings (test_rattle_frame.TestRattleDecoder.test_non_vex_movaps_and_siblings) ... ok
+test_stack_store_records_source_register (test_rattle_frame.TestRattleDecoder.test_stack_store_records_source_register) ... ok
+test_ud2_and_syscall_runtime_only_rejected (test_rattle_frame.TestRattleDecoder.test_ud2_and_syscall_runtime_only_rejected) ... ok
+
 ----------------------------------------------------------------------
-Ran 97 tests in 0.521s
-System.Management.Automation.RemoteException
+Ran 125 tests in 0.342s
+
 OK

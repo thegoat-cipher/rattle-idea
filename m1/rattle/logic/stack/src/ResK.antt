@@ -57,7 +57,7 @@ from std.Path use ap, refl, subst, sym, ◌≡◌, ◌∙◌
 -- An ending at `returned ret0v` carries status zero (`int u8 (pos status) ≡ ret0v`
 -- forces the status) and `calls_in trace`.  This is the exact K content the toy
 -- ending classification needs.
-abbrev KZeroOK : (K : Claim {0, 0}) → Type 0
+abbrev pub KZeroOK : (K : Claim {0, 0}) → Type 0
 KZeroOK K = (trace : List Event) → K.ensures zero (calls_in trace)
 
 abbrev K_bad : Claim {0, 0}
@@ -70,7 +70,7 @@ K_bad = record {
   limit = none;
 }
 
-abbrev k_toy_KZeroOK : KZeroOK K_toy
+abbrev pub k_toy_KZeroOK : KZeroOK K_toy
 k_toy_KZeroOK trace = refl
 
 abbrev k_bad_not_OK : KZeroOK K_bad → ⊥
@@ -243,7 +243,7 @@ zEnds = (suc (suc (suc (suc zero))), refl)
 mod _ ⦃R : Resources⦄ (T : Table ℕ) where
 
   -- `ResProof` mentions K only in its header; all three fields are K-free.
-  abbrev resproof_ignore_K :
+  abbrev pub resproof_ignore_K :
       {w : FunctionId → ℕ} {code : CodeTable} {K K' : Claim {0, 0}}
       {Admitted : List Value → Type 0} {B : ℕ}
       → ResProof T w code K Admitted B → ResProof T w code K' Admitted B
@@ -418,7 +418,7 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
 
   -- ---- K-indexed HasRes.
 
-  abbrev has_res_K :
+  abbrev pub has_res_K :
       {p : Program} {w : FunctionId → ℕ} {code : CodeTable}
       {Admitted : List Value → Type 0} {B : ℕ}
       → (hin : InToyR p code Admitted)
@@ -445,13 +445,13 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
         (e.0, e.1, e.2, cl.0, cl.1) in
     (nfna.0, nfna.1, all_end, total)
 
-  abbrev HasResR_K :
+  abbrev pub HasResR_K :
       (Admitted : List Value → Type 0) → (p : Program) → (w : FunctionId → ℕ)
       → (code : CodeTable) → (K : Claim {0, 0}) → (B : ℕ) → Type (𝓁 + 2)
   HasResR_K Admitted p w code K B =
       KZeroOK K → HasResR T Admitted p w code K B
 
-  abbrev has_res_HasRes_K :
+  abbrev pub has_res_HasRes_K :
       {p : Program} {w : FunctionId → ℕ} {code : CodeTable}
       {Admitted : List Value → Type 0} {K : Claim {0, 0}} {B : ℕ}
       → KZeroOK K → HasResR T Admitted p w code K B

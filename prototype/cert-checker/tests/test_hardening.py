@@ -152,8 +152,8 @@ class TestDecoderHardening(Base):
 
     def test_frozen_rejections_preserved(self):
         for h, code in (
-            ("0f28c0", "unsupported_instr"),      # non-VEX movaps
-            ("660f28c0", "unsupported_instr"),    # 66 movaps
+            ("0f12c0", "unsupported_instr"),      # movhlps outside subset
+            ("660f12c0", "unsupported_instr"),    # 66 movhlps outside subset
             ("0f6bc0", "unsupported_instr"),      # MMX packssdw
             ("6650", "unsupported_instr"),        # 66 push
             ("f30f1efb", "unsupported_instr"),    # not endbr64
@@ -168,7 +168,6 @@ class TestDecoderHardening(Base):
 
     def test_stack_pointer_escapes_rejected(self):
         for h in (
-            "488d4508",        # lea rax,[rbp+8]
             "4889e0",          # mov rax,rsp
             "66480f6ec4",      # movq xmm0,rsp
             "480f45c4",        # cmovne rax,rsp
@@ -498,9 +497,11 @@ class TestRealElf(Base):
         self.assertAccept(v)
         self.assertEqual(v.meta["phi"], {0: 32})
         self.assertEqual(v.meta["w_max"], 32)
-        with self.assertRaises(AnalyzerFailure) as cm:
-            analyze(elf, [FuncSpec(0, rf.BACKEND_F, len(rf.backend_shaped_bytes()))], 0)
-        self.assertEqual(cm.exception.cls, "fp_unknown")
+        # analyzer now tracks rbp intervals and emits the backend frame shape
+        cert, cb2 = analyze(elf, [FuncSpec(0, rf.BACKEND_F, len(rf.backend_shaped_bytes()))], 0)
+        self.assertEqual(cert.functions[0].frame_bound, 32)
+        self.assertTrue(any(p.rbp_lo is not None for p in cert.functions[0].pcs))
+        self.assertAccept(check(elf, cb2))
 
     def test_lea_rsp_rbp_edges(self):
         # lea rsp,[rbp+8] with rbp Top -> fp_unknown

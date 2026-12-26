@@ -815,7 +815,7 @@ toy_inv_start_R {p = p} {code = code} {Admitted = Admitted} {world0 = world0} {i
     (ttr_init {inv = inv} hinv, hw.0, hw.1) in
   subst (λ st. ToyStateInvR Admitted p inv st) (sym r.starts) inv0
 
-abbrev toy_run_inv_R :
+abbrev pub toy_run_inv_R :
     {p : Program} {code : CodeTable} {Admitted : List Value → Type 0}
     {world0 : World} {inv : Invocation}
     → (hin : InToyR p code Admitted) → (hinv : RequiresToyR Admitted inv)
@@ -1430,7 +1430,7 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
     fairMIR_to_fairBE_R r rB erases moves
       (fair_to_fairMIR_R r may_hang hmay hinv hfair)
 
-  abbrev may_block_toy_R :
+  abbrev pub may_block_toy_R :
       (Admitted : List Value → Type 0) (it : Assumptions) (th : Thread)
       → ToyThreadR Admitted th → may_block it th ≡ false
   may_block_toy_R Admitted it th hth =

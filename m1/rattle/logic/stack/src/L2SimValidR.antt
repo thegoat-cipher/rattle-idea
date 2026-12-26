@@ -1,0 +1,49 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- RQ1 M1/L2: the B4 `valid_sound_to_no_stack_fault` statement for the repaired,
+-- inhabited `InToyR` relation.
+--
+-- The legacy statement in `L2Sim` takes the uninhabited `InToy` premise and uses
+-- `Toy.keep_no_faults`.  Here the premise is `InToyR p code Admitted` with
+-- `ResProof` over the same `Admitted` family and `RequiresToyR`, and the tree-level
+-- no-fault conjunct comes from `PortR.keep_no_faults`.  The L2 half is unchanged.
+
+mod L2SimValidR {𝓁} where
+from Prim.Native.Nat use suc, zero, ℕ
+from RattleAssertions.Assertion {𝓁} use Resources
+from RattleAssertions.Ghost {𝓁} use Table
+from RattleDenotation.Operations use Invocation
+from RattleDenotation.Program use Program
+from RattleGuarantees.Guarantee use Claim
+from RattleLanguage.Syntax use FunctionId
+from RattleLanguage.Value use Value
+from RattleStack.Check use Cert, Instr, ToyFaulted, ToyRun, Valid
+from RattleStack.InToyFix {𝓁} use InToyR
+from RattleStack.L2Sim {𝓁} use L2Sim, PhiAgree, l2sim_no_call_fault_to_no_stack_fault
+from RattleStack.PortR {𝓁} use RequiresToyR, keep_no_faults
+from RattleStack.ResJudge {𝓁} use CodeTable, ResProof
+from RattleStack.StackMachine use NoStackAbort, NoStackFault, RunB, Runs_B
+from std.List use List
+
+mod _ ⦃R : Resources⦄ (T : Table ℕ) where
+
+  abbrev pub valid_sound_to_no_stack_fault_R :
+      (p : Program) (w : FunctionId → ℕ) (code : CodeTable)
+      (codeL : FunctionId → List Instr) (table : List FunctionId) (cert : Cert)
+      (Admitted : List Value → Type 0) (K : Claim {0, 0}) (B : ℕ)
+      → Valid codeL table cert
+      → PhiAgree w cert
+      → InToyR p code Admitted
+      → ResProof T w code K Admitted B
+      → (inv : Invocation) → RequiresToyR Admitted inv
+      → (rB : RunB p w B inv) → (rT : ToyRun codeL table cert B)
+      → Runs_B p w B inv rB
+      → L2Sim p w B inv codeL table cert rB rT
+      → (((t : ℕ) → ToyFaulted (rT.state t) → ⊥) → NoStackFault rB)
+        × (NoStackFault rB × NoStackAbort rB)
+  valid_sound_to_no_stack_fault_R p w code codeL table cert Admitted K B v agree hin
+      rp inv hinv rB rT runs sim =
+    (l2sim_no_call_fault_to_no_stack_fault {p = p} {w = w} {B = B} {inv = inv}
+       {codeL = codeL} {table = table} {cert = cert} {rB = rB} {rT = rT} sim,
+     keep_no_faults T hin rp inv hinv rB runs)

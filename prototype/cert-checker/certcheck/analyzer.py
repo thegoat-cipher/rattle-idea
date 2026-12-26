@@ -4,19 +4,29 @@ Scope: emits certificates for small hand-built ELF fixtures (the section 1.7
 worked example shape and the M2.0 three-function fixture).  It is a *reference
 analyzer*, not a production one:
 
-* forward worklist dataflow over the rsp interval domain with Bot for unreached
-  PCs; a completion pass seeds unreached PCs with [0,0] and enlarges claims to a
-  post-fixpoint; widening after 64 updates per PC (to MAX_PHI) is deliberately
-  crude: a loop that needs widening almost always fails at a call/ret
-  exactness check and no certificate is emitted;
-* rbp is always claimed Top (absent) -- sound over-approximation; functions
-  that read/write through rbp fail with fp_unknown-style diagnostics;
+* forward worklist dataflow over the rsp interval domain plus an optional rbp
+  depth interval (None = Top) with Bot for unreached PCs; a completion pass
+  seeds unreached PCs with ([0,0], rbp Top) and enlarges claims to a
+  post-fixpoint; widening after 64 updates per PC (to MAX_PHI, or rbp to
+  [0,MAX_PHI]) is deliberately crude: a loop that needs widening almost always
+  fails at a call/ret exactness check and no certificate is emitted;
+* rbp intervals are tracked through mov rbp,rsp; lea rbp,[rsp+disp]; loads
+  into rbp and other rbp writes reset rbp to Top exactly as the checker does;
+* matched mov rsp,reg frame restores (lea reg,[rsp/rbp+disp] on the same
+  straight-line segment, shared checker matcher) are typed like LeaRsp /
+  LeaRspRbp without a DynEntry; unmatched NonConstRsp sites fail with
+  ``unsupported_dynamic``;
 * indirect targets: RIP-relative read-only pointer slots are read at link time;
   register-indirect sites use a linear last-write heuristic over
   ``mov reg, [rip+disp]`` loads plus optional explicit hints;
-* dynamic sites fail with ``unsupported_dynamic`` (stage L1 out of scope);
+* intra-function jump-table CFG edges are synthesized for ``jmp [rip+slot]``
+  when the read-only slot resolves to a decoded instruction start in the same
+  function (matching checker edge rules); out-of-range/mid-instruction pointers
+  fail with ``target_closure`` and unreadable slots remain
+  ``unsupported_indirect``;
 * explicit probe witnesses are synthesized from consecutive preceding stack
-  stores for SubRspImm/LeaRsp drops >= 4096.
+  stores for SubRspImm/LeaRsp drops >= 4096 and matched mov rsp,reg frame
+  restores whose matched delta ``-disp`` is >= 4096.
 
 Diagnostics are ``AnalyzerFailure(class, detail, at)``; no partial certificate
 is ever returned.
@@ -33,7 +43,10 @@ from .canonical import (
     Analyzer, Budget, DynEntry, FuncCert, Image, PcEntry, ProbeWitness, Root,
     StackCert, FORMAT_V1, serialize_cert,
 )
-from .checker import MAX_PHI, RESERVE, _ro_pointer
+from .checker import (
+    MAX_PHI, RESERVE, _incoming_targets, _match_frame_restore, _ro_pointer,
+    _static_drop_amount, _store_access_ok,
+)
 from .decode import Instr, decode_region
 from .elf import ElfImage, parse_elf
 from .errors import Reject
@@ -63,35 +76,88 @@ def _join_rsp(a: Tuple[int, int], b: Tuple[int, int]) -> Tuple[int, int]:
     return (min(a[0], b[0]), max(a[1], b[1]))
 
 
-def _transfer_out(ins: Instr, state: Tuple[int, int]) -> Tuple[int, int]:
-    """Unchecked rsp transfer for dataflow iteration (clamped, no errors)."""
-    lo, hi = state
+def _join_rbp(a, b):
+    if a is None or b is None:
+        return None
+    return (min(a[0], b[0]), max(a[1], b[1]))
+
+
+def _join_state(a, b):
+    return (min(a[0], b[0]), max(a[1], b[1]), _join_rbp(a[2], b[2]))
+
+
+def _transfer_out(ins: Instr, state, restore=None):
+    """Unchecked state transfer for dataflow iteration (clamped, no errors).
+
+    State is (rsp_lo, rsp_hi, rbp_interval_or_None).  rbp None is Top.
+    """
+    lo, hi, rbp = state
     cls = ins.cls
     if cls == "Push":
-        return (lo + 8, hi + 8)
+        return (lo + 8, min(MAX_PHI, hi + 8), rbp)
     if cls == "Pop":
-        return (max(0, lo - 8), max(0, hi - 8))
+        out_rbp = None if ins.reg == "rbp" else rbp
+        return (max(0, lo - 8), max(0, hi - 8), out_rbp)
     if cls == "SubRspImm":
         imm = ins.imm or 0
-        return (lo + imm, min(MAX_PHI, hi + imm))
+        return (lo + imm, min(MAX_PHI, hi + imm), rbp)
     if cls == "AddRspImm":
         imm = ins.imm or 0
-        return (max(0, lo - imm), max(0, hi - imm))
+        return (max(0, lo - imm), max(0, hi - imm), rbp)
     if cls == "LeaRsp":
         disp = ins.imm or 0
         if disp >= 0:                  # rsp rises, depth falls
             amt = disp
-            return (max(0, lo - amt), max(0, hi - amt))
+            return (max(0, lo - amt), max(0, hi - amt), rbp)
         amt = -disp                    # rsp lowers, depth grows
-        return (lo + amt, min(MAX_PHI, hi + amt))
+        return (lo + amt, min(MAX_PHI, hi + amt), rbp)
+    if cls == "LeaRspRbp":
+        disp = ins.imm or 0
+        if rbp is None:
+            return (lo, hi, rbp)
+        nl, nh = rbp[0] - disp, rbp[1] - disp
+        return (max(0, nl), min(MAX_PHI, nh), rbp)
+    if cls == "MovRbpRsp":
+        return (lo, hi, (lo, hi))
+    if cls == "LeaRbp":
+        disp = ins.imm or 0
+        nl, nh = lo - disp, hi - disp
+        if nl < 0 or nh < 0:
+            out_rbp = None
+        elif nh > MAX_PHI:
+            out_rbp = None
+        else:
+            out_rbp = (nl, nh)
+        return (lo, hi, out_rbp)
+    if cls == "OtherRbpWrite":
+        return (lo, hi, None)
+    if cls == "StackOp":
+        return (lo, hi, None if ins.writes_rbp else rbp)
     if cls == "NonConstRsp":
-        return (lo, hi)
-    return (lo, hi)
+        if restore is not None:
+            base, disp, _lea_pc = restore
+            if base == "rsp":
+                nl, nh = lo - disp, hi - disp
+                return (max(0, nl), min(MAX_PHI, nh), rbp)
+            if rbp is None:
+                return (lo, hi, rbp)
+            nl, nh = rbp[0] - disp, rbp[1] - disp
+            return (max(0, nl), min(MAX_PHI, nh), rbp)
+        return (lo, hi, rbp)
+    return (lo, hi, rbp)
 
 
 def _func_successors(ins: Instr, pc_index: int, ninstr: int, starts: List[int],
-                     f: FuncSpec, instrs: List[Instr]) -> List[int]:
-    """Intra-function CFG successors; validates direct targets (decode_mid)."""
+                     f: FuncSpec, instrs: List[Instr], elf: ElfImage,
+                     entries_map: Dict[int, List[int]]) -> List[int]:
+    """Intra-function CFG successors; validates direct targets (decode_mid).
+
+    A resolved ``jmp [rip+slot]`` whose read-only slot value is a certified
+    function entry is an external tail jump (checked in the validation pass, no
+    intra-function edge); a value that is a decoded instruction start in this
+    function is an intra-function jump-table edge to that pc.  Any other
+    readable slot value fails ``target_closure`` (same as the checker).
+    """
     nxt = [starts[pc_index + 1]] if pc_index + 1 < ninstr else []
     cls = ins.cls
     if cls == "JmpRel":
@@ -114,13 +180,29 @@ def _func_successors(ins: Instr, pc_index: int, ninstr: int, starts: List[int],
                     and instrs[pc_index - 1].end == ins.pc):
                 raise AnalyzerFailure("decode_mid", f"jcc target {target:#x} leaves function", (f.mir_id, ins.pc))
         return out
-    if cls in ("Ret", "JmpInd"):
-        if cls == "JmpInd" and ins.mem_kind == "mem_rip":
-            return []  # resolved separately; loop/table edges are not synthesized
+    if cls == "Ret":
+        return []
+    if cls == "JmpInd":
+        if ins.mem_kind == "mem_rip":
+            slot = ins.pc + ins.length + (ins.rip_disp or 0)
+            val = _ro_pointer(elf, slot)
+            if val is None:
+                return []              # unreadable slot: validation fails conservatively
+            if val in entries_map:
+                return []              # external tail jump (validated separately)
+            if f.entry <= val < f.entry + f.size:
+                if val in starts:
+                    return [val]       # intra-function jump-table edge
+                raise AnalyzerFailure("target_closure",
+                                      f"jump-table pointer {val:#x} matches no instruction start",
+                                      (f.mir_id, ins.pc))
+            raise AnalyzerFailure("target_closure",
+                                  f"jump-table pointer {val:#x} matches no certified entry or target",
+                                  (f.mir_id, ins.pc))
         return []
     if cls in ("Push", "Pop", "SubRspImm", "AddRspImm", "LeaRsp", "LeaRspRbp", "MovRbpRsp",
-               "LeaRbp", "OtherRbpWrite", "CallRel", "CallInd", "Guard", "StackOp",
-               "Neutral", "NonConstRsp"):
+               "LeaRbp", "LeaStackAddr", "OtherRbpWrite", "CallRel", "CallInd", "Guard",
+               "StackOp", "Neutral", "NonConstRsp"):
         return nxt
     return nxt
 
@@ -189,12 +271,21 @@ def _analyze_function(elf: ElfImage, fs: FuncSpec, fmap: Dict[int, FuncSpec],
     # CFG successors (validates decode_mid)
     succ: List[List[int]] = []
     for idx, ins in enumerate(instrs):
-        succ.append(_func_successors(ins, idx, n, starts, fs, instrs))
+        succ.append(_func_successors(ins, idx, n, starts, fs, instrs, elf, entries_map))
+
+    # matched mov rsp,reg frame restores (shared checker matcher)
+    incoming = _incoming_targets(instrs, fs.entry, fs.size, elf)
+    restores: Dict[int, Tuple[str, int, int]] = {}
+    for idx, ins in enumerate(instrs):
+        if ins.cls == "NonConstRsp" and ins.form == "mov_rsp_reg":
+            m = _match_frame_restore(instrs, idx, fs.entry, fs.size, incoming)
+            if m is not None:
+                restores[ins.pc] = m
 
     # ---- phase 1: reachable fixpoint from entry (Bot elsewhere) ----
-    state: Dict[int, Tuple[int, int]] = {}
+    state = {}  # pc -> (rsp_lo, rsp_hi, rbp_interval_or_None)
     entry_pc = starts[0]
-    state[entry_pc] = (0, 0)
+    state[entry_pc] = (0, 0, None)
     updates: Dict[int, int] = {}
     work = [entry_pc]
     inq = {entry_pc}
@@ -207,16 +298,21 @@ def _analyze_function(elf: ElfImage, fs: FuncSpec, fmap: Dict[int, FuncSpec],
         if steps > step_budget:
             raise AnalyzerFailure("resource_limit", "dataflow step budget", (mid, pc))
         idx = idx_by_pc[pc]
-        out = _transfer_out(instrs[idx], state[pc])
+        out = _transfer_out(instrs[idx], state[pc], restores.get(pc))
         for s in succ[idx]:
             cur = state.get(s)
             if cur is None:
                 new = out
             else:
-                new = _join_rsp(cur, out)
+                new = _join_state(cur, out)
                 updates[s] = updates.get(s, 0) + 1
-                if updates[s] > 64 and new[1] > cur[1]:
-                    new = (new[0], MAX_PHI)  # crude widening
+                if updates[s] > 64:
+                    nlo, nhi, nr = new
+                    if nhi > cur[1]:
+                        nhi = MAX_PHI  # crude widening
+                    if nr is not None and cur[2] is not None and nr != cur[2]:
+                        nr = (0, MAX_PHI)
+                    new = (nlo, nhi, nr)
             if new != cur:
                 state[s] = new
                 if s not in inq:
@@ -224,14 +320,14 @@ def _analyze_function(elf: ElfImage, fs: FuncSpec, fmap: Dict[int, FuncSpec],
                     inq.add(s)
 
     # ---- phase 2: completion: every decoded pc gets a claim forming a post-fixpoint ----
-    claimed: Dict[int, Tuple[int, int]] = {pc: state.get(pc, (0, 0)) for pc in starts}
+    claimed = {pc: state.get(pc, (0, 0, None)) for pc in starts}
     for _round in range(20000):
         changed = False
         for idx, pc in enumerate(starts):
-            out = _transfer_out(instrs[idx], claimed[pc])
+            out = _transfer_out(instrs[idx], claimed[pc], restores.get(pc))
             for s in succ[idx]:
                 cur = claimed[s]
-                new = _join_rsp(cur, out)
+                new = _join_state(cur, out)
                 if new != cur:
                     claimed[s] = new
                     changed = True
@@ -250,7 +346,7 @@ def _analyze_function(elf: ElfImage, fs: FuncSpec, fmap: Dict[int, FuncSpec],
 
     for idx, ins in enumerate(instrs):
         pc = ins.pc
-        lo, hi = claimed[pc]
+        lo, hi, rbp = claimed[pc]
         at = (mid, pc)
 
         if ins.cls == "Neutral":
@@ -261,17 +357,44 @@ def _analyze_function(elf: ElfImage, fs: FuncSpec, fmap: Dict[int, FuncSpec],
                     prov[ins.dest_reg] = sorted(entries_map[val])
             continue
 
+        if ins.cls == "LeaStackAddr":
+            continue
+
         if ins.cls == "NonConstRsp":
-            raise AnalyzerFailure("unsupported_dynamic", f"non-constant rsp write ({ins.form}) at {pc:#x}", at)
+            rest = restores.get(pc)
+            if rest is None:
+                raise AnalyzerFailure("unsupported_dynamic",
+                                      f"non-constant rsp write ({ins.form}) at {pc:#x}", at)
+            base, disp, _lea_pc = rest
+            if base == "rsp":
+                if disp >= 0:
+                    if disp > lo:
+                        raise AnalyzerFailure("rsp_underflow", "matched mov rsp,reg raises above entry", at)
+                else:
+                    if hi + (-disp) > MAX_PHI:
+                        raise AnalyzerFailure("interval", "matched mov rsp,reg overflow", at)
+            else:
+                if rbp is None:
+                    raise AnalyzerFailure("fp_unknown", "matched mov rsp,reg uses rbp while rbp Top", at)
+                nl, nh = rbp[0] - disp, rbp[1] - disp
+                if nl < 0:
+                    raise AnalyzerFailure("rsp_underflow", "matched mov rsp,reg from rbp raises above entry", at)
+                if nh > MAX_PHI:
+                    raise AnalyzerFailure("interval", "matched mov rsp,reg from rbp overflow", at)
+            continue
 
         if ins.cls == "Guard":
             continue
 
         if ins.cls == "StackOp":
             if ins.base == "rbp":
-                raise AnalyzerFailure("fp_unknown", "analyzer claims rbp Top; rbp-based access unsupported", at)
-            loD, hiD = lo - ins.disp, hi - ins.disp
-            if ins.is_write and hiD < 0:
+                if rbp is None:
+                    raise AnalyzerFailure("fp_unknown", "rbp Top; rbp-based access unsupported", at)
+                loD, hiD = rbp[0] - ins.disp, rbp[1] - ins.disp
+            else:
+                loD, hiD = lo - ins.disp, hi - ins.disp
+            if not _store_access_ok(ins.is_write, ins.is_read, ins.width, loD, hiD,
+                                    ins.store_reg):
                 raise AnalyzerFailure("access_above_entry", "store above entry_rsp", at)
             bound = hiD + ins.width
             req_bound.append(max(0, bound))
@@ -307,9 +430,23 @@ def _analyze_function(elf: ElfImage, fs: FuncSpec, fmap: Dict[int, FuncSpec],
                     raise AnalyzerFailure("interval", "lea rsp overflow", at)
             continue
         if ins.cls == "LeaRspRbp":
-            raise AnalyzerFailure("fp_unknown",
-                                  "analyzer claims rbp Top; lea rsp,[rbp+disp] unsupported", at)
-        if ins.cls in ("MovRbpRsp", "LeaRbp", "OtherRbpWrite"):
+            if rbp is None:
+                raise AnalyzerFailure("fp_unknown",
+                                      "lea rsp,[rbp+disp] while rbp is Top", at)
+            disp = ins.imm or 0
+            nl, nh = rbp[0] - disp, rbp[1] - disp
+            if nl < 0:
+                raise AnalyzerFailure("rsp_underflow", "lea rsp,[rbp+disp] raises above entry", at)
+            if nh > MAX_PHI:
+                raise AnalyzerFailure("interval", "lea rsp,[rbp+disp] overflow", at)
+            continue
+        if ins.cls == "LeaRbp":
+            disp = ins.imm or 0
+            nl, nh = lo - disp, hi - disp
+            if (nl >= 0 and nh >= 0) and nh > MAX_PHI:
+                raise AnalyzerFailure("interval", "rbp interval > MAX_PHI", at)
+            continue
+        if ins.cls in ("MovRbpRsp", "OtherRbpWrite"):
             continue
 
         if ins.cls == "CallRel":
@@ -331,8 +468,11 @@ def _analyze_function(elf: ElfImage, fs: FuncSpec, fmap: Dict[int, FuncSpec],
             if ins.cls == "CallInd":
                 if ins.mem_kind == "mem_stack":
                     if ins.base == "rbp":
-                        raise AnalyzerFailure("fp_unknown", "rbp Top", at)
-                    loD, hiD = lo - ins.disp, hi - ins.disp
+                        if rbp is None:
+                            raise AnalyzerFailure("fp_unknown", "rbp Top", at)
+                        loD, hiD = rbp[0] - ins.disp, rbp[1] - ins.disp
+                    else:
+                        loD, hiD = lo - ins.disp, hi - ins.disp
                     req_bound.append(max(0, hiD + 8))
                 if lo != hi:
                     raise AnalyzerFailure("rsp_not_exact", f"indirect call at non-exact depth [{lo},{hi}]", at)
@@ -369,26 +509,26 @@ def _analyze_function(elf: ElfImage, fs: FuncSpec, fmap: Dict[int, FuncSpec],
                 raise AnalyzerFailure("ret_offset", f"ret at depth {lo}", at)
             continue
 
-    # frame bound: max of claimed hi over all pcs and all requirements
-    phi = max([8] + [claimed[pc][1] for pc in starts] + req_bound)
+    # frame bound: max of claimed rsp/rbp upper bounds and all requirements
+    rbp_his = [claimed[pc][2][1] for pc in starts if claimed[pc][2] is not None]
+    phi = max([8] + [claimed[pc][1] for pc in starts] + rbp_his + req_bound)
     if phi > MAX_PHI:
         raise AnalyzerFailure("interval", "phi exceeds MAX_PHI", (mid, fs.entry))
 
     pcs = []
     for idx, ins in enumerate(instrs):
         pc = ins.pc
-        lo, hi = claimed[pc]
+        lo, hi, rbp = claimed[pc]
         t = targets.get(pc)
-        pcs.append(PcEntry(pc=pc, lo=lo, hi=hi, targets=t))
+        if rbp is None:
+            pcs.append(PcEntry(pc=pc, lo=lo, hi=hi, targets=t))
+        else:
+            pcs.append(PcEntry(pc=pc, lo=lo, hi=hi, rbp_lo=rbp[0], rbp_hi=rbp[1], targets=t))
 
     probes: List[ProbeWitness] = []
     if probe_policy == "explicit":
         for idx, ins in enumerate(instrs):
-            drop_amt = 0
-            if ins.cls == "SubRspImm":
-                drop_amt = ins.imm or 0
-            elif ins.cls == "LeaRsp":
-                drop_amt = -(ins.imm or 0)
+            drop_amt = _static_drop_amount(ins, restores)
             if drop_amt < 4096:
                 continue
             # collect maximal consecutive preceding rsp-based stores
@@ -399,7 +539,7 @@ def _analyze_function(elf: ElfImage, fs: FuncSpec, fmap: Dict[int, FuncSpec],
                 q = instrs[j]
                 if q.cls != "StackOp" or not q.is_write or q.base != "rsp":
                     break
-                qlo, qhi = claimed[q.pc]
+                qlo, qhi, _qrbp = claimed[q.pc]
                 if qlo != qhi:
                     break
                 k = qlo - q.disp
@@ -443,7 +583,8 @@ def _resolve_indirect(elf: ElfImage, fs: FuncSpec, ins: Instr, starts: List[int]
             return list(entries_map[val])
         if ins.cls == "JmpInd" and val in starts:
             return [fs.mir_id]
-        raise AnalyzerFailure("unsupported_indirect", f"pointer slot value {val:#x} not an entry", at)
+        raise AnalyzerFailure("target_closure",
+                              f"indirect pointer {val:#x} matches no certified entry or target", at)
     if ins.mem_kind == "reg":
         reg = ins.reg or ""
         if reg in prov:

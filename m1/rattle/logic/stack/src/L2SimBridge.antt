@@ -1,0 +1,136 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- RQ1 M1/L2: generic all-step bridge from `Valid` + `PhiAgree` to
+-- `CallFitsState` / `NotStackExhaustStep`.
+--
+-- `FlatCallBudget` is the named flat-side call-budget guard: every live flat
+-- state whose instruction is `call_direct g` has `used + cert.φ g ≤ B`.  The
+-- step-level lemma `flatCallFitsMir` takes exactly that budget as an explicit
+-- premise; `flat_run_call_fits` lifts it to an arbitrary `ToyRun` and time `t`,
+-- using `PhiAgree` to convert the certificate budget into the `w`-budget of the
+-- corresponding canonical MIR call step.  The non-exhaust component is the
+-- scheduled move's `Unit`.
+
+mod L2SimBridge {𝓁} where
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌
+from RattleDenotation.Operations use Call, Invocation, Op, call
+from RattleDenotation.Program use Program, enter
+from RattleLanguage.Syntax use FunctionId
+from RattleLanguage.Types use Concrete
+from RattleLanguage.Value use Callee, Value
+from RattleMachine.Machine use Step, StepBy, is_asleep, running
+from RattleMachine.Thread use Caller, ThreadStep, at_node
+from RattleMachine.World use World
+from RattleStack.Check use
+    Cert, Instr, ToyCaller, ToyRun, ToyState, Valid, call_direct, call_indirect, toy_live
+from RattleStack.L2Sim {𝓁} use PhiAgree
+from RattleStack.L2SimInhabit {𝓁} use flatCallFitsMir, phiCallBudget
+from RattleStack.Replay use CallFitsState, NotStackExhaustStep
+from RattleStack.StackMachine use StackThread, live
+from RattleTrees.Node use op
+from RattleTrees.Tree use root
+from native.List use get_elem?
+from std.Bool use false
+from std.List use List, [], ◌∷◌
+from std.Logic use inr
+from std.Option use some
+from std.Path use ap, refl, subst, sym, ◌≡◌
+
+-- The flat-side call-budget guard: every live flat call site to `g` fits `cert.φ`.
+abbrev pub FlatCallBudget :
+    (codeL : FunctionId → List Instr) → (table : List FunctionId) → (cert : Cert)
+    → (B : ℕ) → (rT : ToyRun codeL table cert B) → Type 0
+FlatCallBudget codeL table cert B rT =
+    (t : ℕ) (f : FunctionId) (pc d used : ℕ) (cs : List ToyCaller) (g : FunctionId)
+    → rT.state t ≡ toy_live f pc d used cs
+    → get_elem? (codeL f) pc ≡ some (call_direct g)
+    → used + cert.φ g ≤ B
+
+-- The same guard for resolved indirect calls (`t_call_indirect_ok`).
+abbrev pub FlatCallBudgetIndirect :
+    (codeL : FunctionId → List Instr) → (table : List FunctionId) → (cert : Cert)
+    → (B : ℕ) → (rT : ToyRun codeL table cert B) → Type 0
+FlatCallBudgetIndirect codeL table cert B rT =
+    (t : ℕ) (f : FunctionId) (pc d used : ℕ) (cs : List ToyCaller)
+      (site : ℕ) (g : FunctionId)
+    → rT.state t ≡ toy_live f pc d used cs
+    → get_elem? (codeL f) pc ≡ some (call_indirect site)
+    → rT.resolved t ≡ some g
+    → used + cert.φ g ≤ B
+
+-- The canonical MIR call step corresponding to a flat `call_direct g` call.
+abbrev brMirCallsStep :
+    (p : Program) (world : World) (callee : Callee) (args : List Value) (result : Concrete)
+    (next : Caller) (callers : List Caller) (awake : is_asleep world zero ≡ false)
+    → Step p
+        (running [ at_node (op (inr (call callee args result)) next) callers ] world)
+        (running [ at_node (root (enter p (call callee args result))) (next ∷ callers) ] world)
+brMirCallsStep p world callee args result next callers awake =
+  Step.schedules
+    [ at_node (op (inr (call callee args result)) next) callers ]
+    world zero
+    (at_node (op (inr (call callee args result)) next) callers)
+    refl awake
+    (StepBy.moves (ThreadStep.calls (call callee args result) next callers))
+
+-- Generic all-step bridge: at any time `t` of any flat run with the budget guard,
+-- a flat direct call to `g` (with the MIR used-credit and callee-id agreement)
+-- yields the fitting, non-stack-exhausting canonical MIR call step.
+abbrev pub flat_run_call_fits :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ}
+    {codeL : FunctionId → List Instr} {table : List FunctionId} {cert : Cert}
+    → Valid codeL table cert
+    → PhiAgree w cert
+    → (rT : ToyRun codeL table cert B)
+    → FlatCallBudget codeL table cert B rT
+    → (t : ℕ) (f : FunctionId) (pc d used : ℕ) (cs : List ToyCaller) (g : FunctionId)
+    → rT.state t ≡ toy_live f pc d used cs
+    → get_elem? (codeL f) pc ≡ some (call_direct g)
+    → (st : StackThread) → st.used ≡ used
+    → (callee : Callee) → callee.id ≡ g
+    → (args : List Value) (result : Concrete)
+    → (next : Caller) (callers : List Caller) (world : World)
+    → (awake : is_asleep world zero ≡ false)
+    → CallFitsState w B (live st world)
+        (brMirCallsStep p world callee args result next callers awake)
+      × NotStackExhaustStep (brMirCallsStep p world callee args result next callers awake)
+flat_run_call_fits {p = p} {w = w} {B = B} {codeL = codeL} {table = table} {cert = cert}
+    v agree rT guard t f pc d used cs g hstate hcode st hused callee hg
+    args result next callers world awake =
+  let hb : used + cert.φ g ≤ B = guard t f pc d used cs g hstate hcode in
+  flatCallFitsMir {p = p} {w = w} {B = B} {codeL = codeL} {table = table} {cert = cert}
+    v agree f pc d used g hcode hb st hused callee hg args result next callers world awake
+
+-- The indirect-call version: the resolved call target `g` has the certificate
+-- budget from the flat-side guard, converted to `w` by `PhiAgree`.
+abbrev pub flat_run_indirect_call_fits :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ}
+    {codeL : FunctionId → List Instr} {table : List FunctionId} {cert : Cert}
+    → Valid codeL table cert
+    → PhiAgree w cert
+    → (rT : ToyRun codeL table cert B)
+    → FlatCallBudgetIndirect codeL table cert B rT
+    → (t : ℕ) (f : FunctionId) (pc d used : ℕ) (cs : List ToyCaller)
+      (site : ℕ) (g : FunctionId)
+    → rT.state t ≡ toy_live f pc d used cs
+    → get_elem? (codeL f) pc ≡ some (call_indirect site)
+    → rT.resolved t ≡ some g
+    → (st : StackThread) → st.used ≡ used
+    → (callee : Callee) → callee.id ≡ g
+    → (args : List Value) (result : Concrete)
+    → (next : Caller) (callers : List Caller) (world : World)
+    → (awake : is_asleep world zero ≡ false)
+    → CallFitsState w B (live st world)
+        (brMirCallsStep p world callee args result next callers awake)
+      × NotStackExhaustStep (brMirCallsStep p world callee args result next callers awake)
+flat_run_indirect_call_fits {p = p} {w = w} {B = B} {codeL = codeL} {table = table}
+    {cert = cert} v agree rT guard t f pc d used cs site g hstate hcode hres
+    st hused callee hg args result next callers world awake =
+  let hb : used + cert.φ g ≤ B = guard t f pc d used cs site g hstate hcode hres in
+  let hw : used + w g ≤ B = phiCallBudget {w = w} {cert = cert} agree g used B hb in
+  let h1 : used + w g ≡ st.used + w g = ap (λ u. u + w g) (sym hused) in
+  let hw1 : st.used + w g ≤ B = subst (λ k. k ≤ B) h1 hw in
+  let h2 : st.used + w g ≡ st.used + w callee.id = ap (λ z. st.used + w z) (sym hg) in
+  let hw2 : st.used + w callee.id ≤ B = subst (λ k. k ≤ B) h2 hw1 in
+  (hw2, tt)

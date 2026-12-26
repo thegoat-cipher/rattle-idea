@@ -1,0 +1,124 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- RQ1 M1: arbitrary-K replay and old-step extended guarantee.  Given `KZeroOK K`
+-- and a K-indexed `ResProof`, the K-generic ending layer of `ResK` composes with
+-- the old-only replay of `PortR2` to produce `Keep_BE_R` clauses for every
+-- replayed run whose steps are all old.
+
+mod ResKReplay where
+from Prim.Native.Nat use ℕ
+from RattleAssertions.Assertion {0} use Resources
+from RattleAssertions.Ghost {0} use Table
+from RattleDenotation.Operations use Invocation
+from RattleDenotation.Program use Program
+from RattleGuarantees.Guarantee use Claim, Assumptions, may_block
+from RattleLanguage.Syntax use FunctionId
+from RattleLanguage.Value use Value
+from RattleMachine.Fairness use IsFair
+from RattleMachine.World use World
+from RattleStack.InToyFix {0} use InToyR
+from RattleStack.PortR {0} use RequiresToyR
+from RattleStack.PortR2 use
+    ToyStateInvR, fair_to_fairMIR_R, may_block_toy_R, replay_run_res_R, runOfR, toy_run_inv_R
+from RattleStack.Replay use FairMIR, MIRRun, NotStackExhaustStep, OldStepBE, RunBE, Runs_BE
+from RattleStack.ResJudge {0} use CodeTable, ResProof
+from RattleStack.ResK {0} use KZeroOK, has_res_K, resproof_ignore_K
+from RattleStack.StackMachine use RunB, Runs_B, StackThread, Starts_B, live
+from RattleStack.Theorem1Closed {0} use
+    EndsAsK_E, EndsTotalE, NoStackAbortBE, NoStackFaultBE, old_runB, old_runs_B
+from RattleStack.Toy {0} use K_toy
+from std.List use List
+
+abbrev pub Keep_BE_R_old :
+    (Admitted : List Value → Type 0) → (p : Program) → (w : FunctionId → ℕ)
+    → (K : Claim {0, 0}) → (B : ℕ) → Type 0
+Keep_BE_R_old Admitted p w K B =
+    (inv : Invocation) → RequiresToyR Admitted inv
+  → (r : RunBE p w B inv) → ((t : ℕ) → OldStepBE (r.step t))
+  → Runs_BE p w B inv r
+  → NoStackFaultBE r × NoStackAbortBE r × EndsAsK_E K r × EndsTotalE K r
+
+mod _ ⦃R : Resources⦄ (T : Table ℕ) where
+
+  abbrev has_res_old_BE_K :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+      {inv : Invocation} {Admitted : List Value → Type 0} {K : Claim {0, 0}}
+      → (hin : InToyR p code Admitted)
+      → (hK : KZeroOK K)
+      → (rp : ResProof T w code K Admitted B)
+      → (r : RunBE p w B inv)
+      → ((t : ℕ) → OldStepBE (r.step t))
+      → (hreq : RequiresToyR Admitted inv)
+      → (runsE : Runs_BE p w B inv r)
+      → NoStackFaultBE r × NoStackAbortBE r × EndsAsK_E K r × EndsTotalE K r
+  has_res_old_BE_K {p = p} {w = w} {B = B} {inv = inv}
+      {Admitted = Admitted} {K = K} hin hK rp r oldh hreq runsE =
+    let rb : RunB p w B inv = old_runB r oldh in
+    let runsB : Runs_B p w B inv rb = old_runs_B r oldh runsE in
+    let k = has_res_K T hin K hK rp inv hreq rb runsB in
+    (k.0, k.1, k.2, k.3)
+
+  abbrev pub has_res_K_old_BE :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable}
+      {Admitted : List Value → Type 0} {K : Claim {0, 0}} {B : ℕ}
+      → (hin : InToyR p code Admitted)
+      → (hK : KZeroOK K)
+      → ResProof T w code K Admitted B
+      → Keep_BE_R_old Admitted p w K B
+  has_res_K_old_BE hin hK rp inv hreq r oldh runsE =
+    has_res_old_BE_K hin hK rp r oldh hreq runsE
+
+  abbrev pub replay_has_res_K_R :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+      {world0 : World} {inv : Invocation}
+      {Admitted : List Value → Type 0} {K : Claim {0, 0}}
+      → (hin : InToyR p code Admitted)
+      → (hK : KZeroOK K)
+      → (rp : ResProof T w code K Admitted B)
+      → (r : MIRRun p world0 inv) → (st0 : StackThread)
+      → Starts_B p inv (live st0 world0)
+      → ((t : ℕ) → NotStackExhaustStep (r.step t))
+      → FairMIR r
+      → (hreq : RequiresToyR Admitted inv)
+      → (rB : RunBE p w B inv)
+        × (Runs_BE p w B inv rB)
+        × NoStackFaultBE rB × NoStackAbortBE rB
+        × EndsAsK_E K rB × EndsTotalE K rB
+  replay_has_res_K_R {p = p} {w = w} {code = code} {B = B} {world0 = world0}
+      {inv = inv} {Admitted = Admitted} {K = K} hin hK rp r st0 hs nse fair hreq =
+    let rpToy : ResProof T w code K_toy Admitted B = resproof_ignore_K T rp in
+    let rr = replay_run_res_R ⦃R = R⦄ T {p = p} {w = w} {B = B} {code = code}
+      {world0 = world0} {inv = inv} {Admitted = Admitted} hin rpToy r st0 hs nse fair hreq in
+    let rB : RunBE p w B inv = rr.0 in
+    let runs : Runs_BE p w B inv rB = rr.1 in
+    let oldsteps : (t : ℕ) → OldStepBE (rB.step t) = rr.3 in
+    let k = has_res_old_BE_K hin hK rp rB oldsteps hreq runs in
+    (rB, runs, k.0, k.1, k.2, k.3)
+
+  abbrev pub replay_has_res_fair_K_R :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+      {world0 : World} {inv : Invocation}
+      {Admitted : List Value → Type 0} {K : Claim {0, 0}}
+      → (hin : InToyR p code Admitted)
+      → (hK : KZeroOK K)
+      → (rp : ResProof T w code K Admitted B)
+      → (r : MIRRun p world0 inv) → (st0 : StackThread)
+      → Starts_B p inv (live st0 world0)
+      → ((t : ℕ) → NotStackExhaustStep (r.step t))
+      → (it : Assumptions)
+      → IsFair (may_block it) (runOfR T r)
+      → (hreq : RequiresToyR Admitted inv)
+      → (rB : RunBE p w B inv)
+        × (Runs_BE p w B inv rB)
+        × NoStackFaultBE rB × NoStackAbortBE rB
+        × EndsAsK_E K rB × EndsTotalE K rB
+  replay_has_res_fair_K_R {p = p} {w = w} {code = code} {B = B} {world0 = world0}
+      {inv = inv} {Admitted = Admitted} {K = K} hin hK rp r st0 hs nse it hfair hreq =
+    let hinv : (t : ℕ) → ToyStateInvR Admitted p inv (r.state t) =
+      λ t. toy_run_inv_R {p = p} {code = code} {Admitted = Admitted} {world0 = world0}
+        {inv = inv} hin hreq r st0 hs nse t in
+    let fair : FairMIR r =
+      fair_to_fairMIR_R T {p = p} {Admitted = Admitted} {world0 = world0} {inv = inv} r
+        (may_block it) (may_block_toy_R T Admitted it) hinv hfair in
+    replay_has_res_K_R hin hK rp r st0 hs nse fair hreq

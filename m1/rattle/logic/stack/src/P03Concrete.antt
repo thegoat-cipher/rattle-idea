@@ -557,13 +557,13 @@ puFunction = record {
   body = pc_rest;
 }
 
-abbrev puBody : CodeTable
+abbrev pub puBody : CodeTable
 puBody _ _ = ret0
 
-abbrev OneU8 : List Value → Type 0
+abbrev pub OneU8 : List Value → Type 0
 OneU8 args = args ≡ (ret0v ∷ [])
 
-abbrev puProgram : Program
+abbrev pub puProgram : Program
 puProgram = record {
   declarations = leafDecls;
   functions = λ g. cond (ltb g 6) (some puFunction) none;
@@ -735,7 +735,7 @@ abbrev pu_no_foreign :
 pu_no_foreign g neg =
   ap (λ b. cond b (some puFunction) none) (pu_ltb_false_of_not_toy g neg)
 
-abbrev puInToy : InToyR puProgram puBody OneU8
+abbrev pub puInToy : InToyR puProgram puBody OneU8
 puInToy = record {
   main_fn = (puFunction, pu_fun zero (inl refl));
   functions = λ g toyid. (puFunction, pu_fun g toyid);
@@ -748,7 +748,7 @@ puInToy = record {
   no_statics = refl;
 }
 
-abbrev pu_zero_w : FunctionId → ℕ
+abbrev pub pu_zero_w : FunctionId → ℕ
 pu_zero_w _ = zero
 
 abbrev puInv : Invocation

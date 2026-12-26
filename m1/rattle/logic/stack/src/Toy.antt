@@ -666,12 +666,12 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
     omega (hx, p.entry_need arg harg)
 
   -- N2a: no proof at main's own frame alone (P0 at B = 64).
-  abbrev no_P0_at_64 :
+  abbrev pub no_P0_at_64 :
       (B : ℕ) → ResProof T toy_w codeP0 K_toy ToyArgs B → B ≡ 64 → ⊥
   no_P0_at_64 B p eq = omega (subst (λ k. 96 ≤ k) eq (P0_threshold B p))
 
   -- N2b: the audit's counterexample is not constructible under the universal predicate.
-  abbrev no_P2_at_96 :
+  abbrev pub no_P2_at_96 :
       (B : ℕ) → ResProof T toy_w codeP2 K_toy ToyArgs B → B ≡ 96 → ⊥
   no_P2_at_96 B p eq =
     let arg : List Value = [ Value.int u8 (pos 1) ] in
@@ -686,11 +686,11 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
       (B : ℕ) → ResProof T toy_w codeP0 K_toy ToyArgs B → B ≡ 95 → ⊥
   no_P0_at_95 B p eq = omega (subst (λ k. 96 ≤ k) eq (P0_threshold B p))
 
-  abbrev no_P1_at_111 :
+  abbrev pub no_P1_at_111 :
       (B : ℕ) → ResProof T toy_w codeP1 K_toy ToyArgs B → B ≡ 111 → ⊥
   no_P1_at_111 B p eq = omega (subst (λ k. 112 ≤ k) eq (P1_threshold B p))
 
-  abbrev no_P3_at_103 :
+  abbrev pub no_P3_at_103 :
       (B : ℕ) → ResProof T toy_w codeP3 K_toy ToyArgs B → B ≡ 103 → ⊥
   no_P3_at_103 B p eq = omega (subst (λ k. 104 ≤ k) eq (P3_threshold B p))
 

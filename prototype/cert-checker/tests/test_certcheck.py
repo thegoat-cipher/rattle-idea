@@ -681,7 +681,7 @@ class TestExtraRejects(Base):
         self.assertReject(check(self.elf, ser(c)), "frame_bound")
 
     def test_R_unsupported_operand(self):
-        for body in (hx("488d4508") + hx("c3"),          # lea rax,[rbp+8]
+        for body in (hx("4889e0") + hx("c3"),            # mov rax,rsp
                      hx("488944c400") + hx("c3")):        # mov [rsp+rax*8],rax
             elf, cb = self._single_body_cert(body, pcs=[dict(pc=MAIN, lo=0, hi=0)])
             self.assertReject(check(elf, cb), "unsupported_operand")
@@ -692,7 +692,7 @@ class TestExtraRejects(Base):
                            (hx("0f0b"), "unsupported_instr"),        # ud2
                            (hx("0f05"), "unsupported_instr"),        # syscall
                            (hx("cc"), "unsupported_instr"),          # int3
-                           (hx("0f28c0"), "unsupported_instr"),      # SSE movaps
+                           (hx("0f12c0"), "unsupported_instr"),      # SSE movhlps outside subset
                            (hx("06"), "decode"),                     # invalid in long mode
                            (hx("ffd8"), "decode")):                  # FF /3 invalid
             elf, cb = self._single_body_cert(body, pcs=[dict(pc=MAIN, lo=0, hi=0)])
