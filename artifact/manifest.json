@@ -1349,13 +1349,13 @@
     },
     "README.md": {
       "category": "reports",
-      "sha256": "a3cf0ca6da18885898a16e288b7243e6670cae0b4e60e087a49c48bdd11eba33",
-      "bytes": 123588
+      "sha256": "d7632eeff9826e553ee6d239e5438bd94e72a7ff94eb1c3a93d7ea6d288b77ae",
+      "bytes": 131325
     },
     "STACK-BOUNDED.md": {
       "category": "reports",
-      "sha256": "206954a8bb18fa408608f37f3b19b41dce057195ba19b4db3b3ba119c11935c8",
-      "bytes": 206705
+      "sha256": "738b47a0989f335cae4a2ea49531ce7816bad8f599dc8a4477b878d39d68e3c1",
+      "bytes": 218373
     },
     "design-decisions.md": {
       "category": "reports",
@@ -1364,8 +1364,8 @@
     },
     "evaluation-plan.md": {
       "category": "reports",
-      "sha256": "24fdb1cd849a52ca8f93e09e423ed5e4cf56844026d913e4111d052302696eff",
-      "bytes": 150379
+      "sha256": "5b5b1f986810436e7b9f146eb1feab0c306a6fc0ee14ddc0e720a6ea3287af34",
+      "bytes": 152689
     },
     "first-actions.md": {
       "category": "reports",
@@ -1379,8 +1379,8 @@
     },
     "m1-status.md": {
       "category": "reports",
-      "sha256": "6e3d211bff5d5456e48d5d53db7efad176eeb8a20f2c3cbef9b7a4dda32529b9",
-      "bytes": 217580
+      "sha256": "1150598c57fac0ca2461a56c828d6b2580302d551127e8d01999dc4d99b4f778",
+      "bytes": 223318
     },
     "p0-budget-interface.md": {
       "category": "reports",
@@ -1389,8 +1389,8 @@
     },
     "paper-outline.md": {
       "category": "reports",
-      "sha256": "f796a652d17975cd630b12b14844cc772ca6fd546ff555cf8575940fbfbe2e3a",
-      "bytes": 108202
+      "sha256": "0007e48a8ee8c270ea9e1fbdfd585b72b92e1f6b700c56b9c7af216495a3ad4d",
+      "bytes": 112184
     },
     "proof-obligations.md": {
       "category": "reports",
@@ -1399,8 +1399,8 @@
     },
     "research/README.md": {
       "category": "reports",
-      "sha256": "84feb774f1469fa2c58bd9de2167845ebf5ca645d0f0cb93813590897ddd027a",
-      "bytes": 95470
+      "sha256": "c35fd0d7b7ab0cd9372cb79dfa588b7bf03c05008d414742cb5ee7288e0fe4c6",
+      "bytes": 101931
     },
     "research/allow-h1-design-2026-12-23.md": {
       "category": "reports",
@@ -1476,6 +1476,11 @@
       "category": "reports",
       "sha256": "488c55d8823eb61311756bea6d88fa5909359f998c1f723e91af910611fc1025",
       "bytes": 20271
+    },
+    "research/docs-1803-2026-12-26.md": {
+      "category": "reports",
+      "sha256": "a538da8845d7774a88084001550229bb05dc82ead8845b0e035f918e3391b29f",
+      "bytes": 15341
     },
     "research/docs-729-2026-12-24.md": {
       "category": "reports",
@@ -1887,7 +1892,7 @@
     {
       "id": "file-hashes",
       "status": "pass",
-      "note": "156 files hashed into manifest.json and checksums.sha256"
+      "note": "157 files hashed into manifest.json and checksums.sha256"
     }
   ],
   "assumed": [
@@ -1937,7 +1942,7 @@
     },
     {
       "id": "runtime handshake",
-      "note": "RuntimeConfig fields and preamble check exist only as unbuilt source edits in D:\\rq1-work\\runtime-handshake and D:\\rq1-work\\work-runtime; not built, re-proved or merged."
+      "note": "RuntimeConfig fields and preamble check exist only as unbuilt source edits in D:\\rq1-work\\runtime-handshake, D:\\rq1-work\\work-runtime and fresh D:\\rq1-work\\work-runtime2 (full 33-file patch + 5 comment markers; missing exit-125 Prepares case and TheConstants listing copy; report runtime-integration-2026-12-26.md); not built, re-proved or merged; do not merge yet."
     },
     {
       "id": "evaluation harness",
@@ -2239,7 +2244,7 @@
       },
       {
         "id": "runtime handshake",
-        "note": "RuntimeConfig fields and preamble check exist only as unbuilt source edits in D:\\rq1-work\\runtime-handshake and D:\\rq1-work\\work-runtime; not built, re-proved or merged."
+        "note": "RuntimeConfig fields and preamble check exist only as unbuilt source edits in D:\\rq1-work\\runtime-handshake, D:\\rq1-work\\work-runtime and fresh D:\\rq1-work\\work-runtime2 (full 33-file patch + 5 comment markers; missing exit-125 Prepares case and TheConstants listing copy; report runtime-integration-2026-12-26.md); not built, re-proved or merged; do not merge yet."
       },
       {
         "id": "evaluation harness",
@@ -2322,7 +2327,7 @@
       "handshake_code": "Handshake_code(E,B) obligation; L3 record defines shape, no inhabitant",
       "handshake_ok": "Handshake_ok launch premise; L3 record over Input",
       "new_syscalls": [],
-      "status_detail": "L3.antt proves room_A_to_B/room_B_to_A/room_equiv/handshake_form_b; source edits in D:\\rq1-work\\work-runtime unbuilt/unproved; main repo unchanged"
+      "status_detail": "L3.antt proves room_A_to_B/room_B_to_A/room_equiv/handshake_form_b; source edits in D:\\rq1-work\\work-runtime/work-runtime2 unbuilt/unproved; main repo unchanged; report runtime-integration-2026-12-26.md"
     },
     "reproduce": null
   }

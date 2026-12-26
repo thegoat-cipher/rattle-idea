@@ -4,6 +4,8 @@ Six independent audits/research passes over the working set, run against the rep
 the Rattle checkout at `3237c14`. Each report is self-contained; none of the root notes were
 modified by the agents. This index records what landed, what it changes, and what to do next.
 
+Current status (2026-12-26): the toy library is green at **1803 declarations in 31 modules** (0 rejected, 0 holes; `ResK` 43, `H1StepMatch` 8, `L2SimHalting` 17 added); see the last section, **2026-12-26 batch (1803)**, for the latest reports and artifact state.
+
 | Report | Scope | Headline |
 |---|---|---|
 | [`../audit/consistency-audit-2026-12-22.md`](../audit/consistency-audit-2026-12-22.md) | Cross-document consistency, numeric claims, cross-references, LF/byte checks | The 180-declaration check was re-run and confirmed. Gate-definition conflict, non-reproducible 102-declaration note, `φ` formula conflict, commit-date label, dangling refs. |
@@ -781,3 +783,58 @@ New since the 1734 pass:
   `prototype/eval/` remains a dry-run harness (125 rows: 69 pass, 0 fail, 56 blocked; not paper
   results); `prototype/budget/` 27/27 tests; `prototype/cert-checker/` 79/79 tests (reference
   model only); `prototype/manifest/` sample only.
+
+
+---
+
+## 2026-12-26 batch (1803)
+
+New reports and artifact state for the 2026-12-26 pass:
+
+| File | Scope |
+|---|---|
+| [`checker-hardening-2026-12-26.md`](checker-hardening-2026-12-26.md) | `prototype/cert-checker` hardened 79 → 97 tests: legacy prefixes/16-bit forms, `cmov`/`setcc`/`bswap`/prefetch/bit ops, `xchg`/`xadd`/`cmpxchg`, SSE/SSE2, VEX subset, any-GPR `Guard`, `LeaRspRbp`; P2 window in claim/explicit; dynamic-edge tightening; synthesized realistic PIE/backend-shaped ELF fixtures (`tests/realfixtures.py`, `tests/test_hardening.py`); remaining `lea GPR,[rbp+disp]`, non-VEX `movaps`, dynamic `mov rsp,reg`, analyzer rbp/jump tables, no real ELF |
+| [`arbk-2026-12-26.md`](arbk-2026-12-26.md) | `ResK.antt` 43 (commit `90bc832`, library 1778/29): `ResProof` K-agnostic (`resproof_ignore_K`), `KZeroOK K := (trace) → K.ensures zero (calls_in trace)`, generic `has_res_K`/`HasResR_K`/`has_res_HasRes_K`, concrete zero-weight leaf run `zRun`/`zRuns`/`zEnds`, and `hasresR_leaf_K_bad_false` refuting unrestricted arbitrary-K `HasResR` at the leaf (`B=64`, `K_bad` with `ensures = ⊥`); `KZeroOK` sufficient, not claimed necessary; 3f candidate list |
+| [`proof-closures-2026-12-26.md`](proof-closures-2026-12-26.md) | `H1StepMatch.antt` 8 + `L2SimHalting.antt` 17 (commit `394d91a`, library 1803/31): all-constructor `StepMatchPossible` wrapper (per-constructor lemmas + dispatcher; single-term route hit 18 GiB cap), non-degenerate halting `l2simHalting` over `ConcreteT1.leafRun`/`L2SimInhabit.callRun` (phase-changing `simEqR`, `Runs_B`, all 8 fields), `l2simHaltingNoStackFault`, root-call `valid_phi_leaf_call_fits`, `haltingClosure`; H1 cell-level iff/countermodel still blocked on trusted `Model` API; failed/reverted routes and exact cap evidence |
+| [`runtime-integration-2026-12-26.md`](runtime-integration-2026-12-26.md) | Fresh `work-runtime2` carries the full 33-file runtime patch on `rattle-src` (22-file delta needed 11 first-round files) + 5 comment-only markers = 38 files; only green check is the pre-existing stack library (29/1778 at that time); `behavior/src`/`Budget.antt` exceed 12 GiB cap; new blockers: exit-125 `Prepares` case in `compiler/backend/refinement/threads/src/Start.antt`, `TheConstants` listing copy in `bootstrap/mounts/generate.sh`; per-file re-prove-vs-build list; **do not merge yet** |
+| [`real-elf-2026-12-26.md`](real-elf-2026-12-26.md) | No genuine x86-64 ELF produced: no prebuilt Rattle/stage0 artifact; host lacks Linux toolchain; debug `antt.exe` exceeds 12 GiB cap even for `RattleReference.Prelude`/`std.Path`; extracted missing `x86-model` from git store (576/576 lock hashes), ported mounts generator to Python (509 files) in `work-elf`; eval unchanged 125 = 69/0/56; zero blocked rows solely on an ELF; P3.5 blocked; addendum records hardened 97-test decoder compatibility re-check |
+| [`docs-1803-2026-12-26.md`](docs-1803-2026-12-26.md) | Status-doc reconciliation to 1803/31 and the 2026-12-26 batch: old→new claims, files changed, unresolved items, artifact refresh (`M1-toy-partial-1803`, 157 checksum entries), verification |
+
+2026-12-26 status (1803):
+
+- **Library is green at 1803 declarations in 31 modules** (Allow 6, Check 111, ConcreteT1 87,
+  H1Link 33, H1StepMatch 8, HasRes 90, InToyFix 62, KeepBE 89, L2Sim 54, L2SimHalting 17,
+  L2SimInhabit 47, L3 50, L3Closure 49, LeafClose 80, Lib 0, P03Concrete 83, PortR 171,
+  PortR2 124, Replay 85, ResJudge 4, ResK 43, ResourcesInst 25, StackMachine 72, Term 70,
+  Theorem1 16, Theorem1Closed 12, Theorem1L3 7, Toy 124, ToyProgram 35, Vacuity 92,
+  Witness 57; sum 1803), 0 rejected, 0 holes; 229 dependency modules; repo and checker tree
+  byte-identical, LF-only, no BOM, no `axiom`/`postulate`/`opaque`/`sorry`/`admit`. Exact
+  command `antt.exe check --arena-nodes 33554432 --memory-limit 8GiB --no-cache -j 1 logic\stack\src`
+  via `check-stack.ps1 -Tree D:\rq1-work\rattle-src\rattle` → exit 0, ~11.9 s, peak
+  18430.8 MB at the 18.0 GiB Job Object cap; warnings unused-import only. Verified at
+  library commits `394d91a` on `90bc832` on `e36a3c4`, 2026-12-26.
+- **History:** 1735 (`b3d0f13`, 28 modules) → `ResK.antt` 43 (new module, 29 modules) →
+  1778 (`90bc832`) → `H1StepMatch.antt` 8 + `L2SimHalting.antt` 17 (two new modules,
+  31 modules) → 1803 (`394d91a`); `e36a3c4` carries the cert-checker hardening and refreshed
+  dry-run eval outputs.
+- **Still open:** arbitrary-K `HasRes`/`Keep_BR` without a K-side `ensures` assumption
+  (proved under `KZeroOK` in `ResK`, refuted without it at the leaf); arbitrary-program
+  `L3ModelL3R`/`HypToyL3R` (leaf refuted by `L3Closure`; unrestricted legacy `L3ModelL3` at
+  the leaf not refuted); old `codeP0`–`codeP3` concrete `InToyR` inhabitants (P0 blocked;
+  P1–P3 blockers documented; `puInToy` supplied; P0–P3 threshold realizations unachieved);
+  legacy `Replay`/`KeepBE`/`Theorem1*` still on legacy `InToy`; the generic all-step
+  `Valid` + `PhiAgree` → `CallFitsState` bridge and compiled flat/tree simulation
+  (`L2SimHalting` proves the non-degenerate halting `l2simHalting`); `NotStackExhaustStep`;
+  executable/MIR correspondence; `valid_sound` → `Keep_B`; H1 cell-level iff/countermodel
+  (blocked: trusted `RattleSep.Proofs.Model` exports only `build_model`) and
+  `StepBMatchPossible`/`AllowSound` threading (`StepMatchPossible` wrapper proved);
+  general `MeetsClaim_φ`/`L3Model` unknown beyond leaf instances; runtime copies unbuilt
+  (**do not merge yet**); no real ELF, proved analyzer, real x86 checker, handshake preamble
+  or executable evaluation. M1 is not green.
+- **Artifact/prototype status:** `artifact/` refreshed to 1803/31 in the 2026-12-26 pass
+  (`M1-toy-partial-1803`, 1803 declarations / 31 modules including `ResK` 43,
+  `H1StepMatch` 8 and `L2SimHalting` 17; 157 checksum entries, `RESULT: PASS`, never
+  invokes `antt`; static scan only). `prototype/eval/` remains a dry-run harness (125 rows:
+  69 pass, 0 fail, 56 blocked; refreshed hashes `3b70664a...` / `1b4d8bd7...`; not paper
+  results); `prototype/budget/` 27/27 tests; `prototype/cert-checker/` 97/97 tests
+  (reference model only, synthesized fixtures); `prototype/manifest/` sample only.

@@ -9,7 +9,7 @@ audit D.4, §(e); `README.md:18–35`; only Python reference prototypes exist at
 target statement, abstract, artifact status, and manifest schema agree. Sections are the
 planned paper sections; unverified points are marked `[check]`.
 
-**Status date:** 2026-12-25. **M1 is not green** at the 1735-declaration, 28-module state
+**Status date:** 2026-12-26. **M1 is not green** at the 1803-declaration, 31-module state
 (0 rejected, 0 holes; `has_res` is proved for `K_toy` over the inhabited wrapper-aware
 `InToyR` in `PortR` and, vacuously, under legacy `InToy`, which `ToyProgram.intoy_uninhabited`
 proves uninhabited; `LeafClose` closes `NoResidualAbort K_toy leafProgram`, constructs
@@ -22,7 +22,12 @@ concrete closed `modelR : Resources` and `modelT : Table ℕ` from trusted
 and `rowP0_model`–`rowP3_model` added in the 1701 batch (`ResourcesInst` 17 → 24); the 1735
 batch adds `P2_universal_model` (commit `b3d0f13`, `ResourcesInst` 24 → 25, `Toy.P2_universal`
 now `pub`), so universal P2 at 8256 is added as `P2_universal_model` (`Toy.P2_universal` is now
-`pub`); `H1Link` (33, commit
+`pub`); the 2026-12-26 batch adds `ResK` (43: `KZeroOK`, `resproof_ignore_K`, generic
+`has_res_K`/`HasResR_K`, `hasresR_leaf_K_bad_false`), `H1StepMatch` (8: the all-constructor
+`StepMatchPossible` wrapper) and `L2SimHalting` (17: non-degenerate halting `l2simHalting`
+over `leafRun`/`callRun`, `l2simHaltingNoStackFault`, root-call `valid_phi_leaf_call_fits`,
+`haltingClosure`), reaching 1803 declarations in 31 modules (commits `90bc832`/`394d91a`);
+`H1Link` (33, commit
 `76e1a9f`) adds concrete carrier semantics `AllowHolds n g` on `modelR.Carrier`,
 `AllowPossible`/`allow_possible`, carrier moves, credit `AllowCredit_calls`/`AllowSound`/
 `AllowSoundSt`/`AllowSoundSt_calls`/`model_live_sound`, and the `Saved`/`CtxPossible`
@@ -34,18 +39,28 @@ split/rejoin invariant (`CtxPossible_nil`/`CtxPossible_call`/`CtxPossible_return
 witnesses; `P03Concrete` proves old `codeP0`–`codeP3` blocked (P0 by `p0_no_codeP0`/
 `p0_not_intoy_nil`; P1–P3 blockers documented) and supplies a new non-empty-argument `InToyR`
 inhabitant `puInToy` with `puRequires`/`puResProof`/`pu_keep_R` for all `B`/`puHasRes`;
-arbitrary-`K` `HasRes`/`Keep_BR`, arbitrary-program `L3ModelL3R`/`HypToyL3R` (unrestricted
+arbitrary-`K` `HasRes`/`Keep_BR` without a K-side `ensures` assumption (with `KZeroOK K`,
+`ResK.has_res_K`/`HasResR_K` prove it; unrestricted arbitrary-K `HasResR` is refuted at the
+leaf by `hasresR_leaf_K_bad_false`), arbitrary-program `L3ModelL3R`/`HypToyL3R` (unrestricted
 legacy `L3ModelL3` at the leaf not refuted), the remaining H1 residuals (cell-level
 iff/countermodel for the old restore — blocked: `RattleSep.Proofs.Model` exports only
-`build_model`; exact needed trusted lemma in `research/h1-link-2026-12-25.md` — and the
-reverted all-constructor `step_match_enter` wrapper theorem, `StepMatchPossible` hit kernel
-`ResourceLimit` unfolding `each_below` at 18 and 20 GiB; call/return semantics are
-`CtxPossible_call`/`CtxPossible_return`), old `codeP0`–`codeP3` `InToyR` inhabitants (P0–P3 threshold
-realizations unachieved), non-degenerate `L2Sim`/flat-MIR simulation, `NotStackExhaustStep`
-and executable/MIR correspondence remain open; artifact/ is refreshed to 1735/28 (commit
-`a7efc79`, `M1-toy-partial-1735`, 145 checksum entries, `RESULT: PASS`; earlier
-`M1-toy-partial-1701` in `5e22a45`, 141 checksum entries; refreshed separately for the
-1735/28 library — see [`m1-status.md`](m1-status.md)).
+`build_model`; exact needed trusted lemma in `research/h1-link-2026-12-25.md` — and
+`StepBMatchPossible`/`AllowSound` threading; `H1StepMatch` 8 proves the all-constructor
+`StepMatchPossible` wrapper; call/return semantics are `CtxPossible_call`/`CtxPossible_return`),
+old `codeP0`–`codeP3` `InToyR` inhabitants (P0–P3 threshold
+realizations unachieved), the generic all-step `Valid` + `PhiAgree` → `CallFitsState` bridge
+and compiled flat/tree simulation (`L2SimHalting` proves the non-degenerate halting
+`l2simHalting`), `NotStackExhaustStep`
+and executable/MIR correspondence remain open; artifact/ is refreshed to 1803/31 (2026-12-26
+pass, `M1-toy-partial-1803`, 1803 declarations / 31 modules including `ResK` 43,
+`H1StepMatch` 8 and `L2SimHalting` 17; 157 checksum entries, `RESULT: PASS`; earlier
+`M1-toy-partial-1735` in `a7efc79`, 145 entries; `M1-toy-partial-1701` in `5e22a45`, 141
+entries — see [`m1-status.md`](m1-status.md)). Reports for the 2026-12-26 batch:
+`research/checker-hardening-2026-12-26.md` (cert-checker 97 tests), `research/arbk-2026-12-26.md`,
+`research/proof-closures-2026-12-26.md`, `research/runtime-integration-2026-12-26.md`
+(33-file patch in `work-runtime2`, unbuilt, **do not merge yet**),
+`research/real-elf-2026-12-26.md` (no genuine ELF; zero blocked eval rows are ELF-only;
+P3.5 blocked), `research/docs-1803-2026-12-26.md`.
 
 ---
 
@@ -64,8 +79,8 @@ and executable/MIR correspondence remain open; artifact/ is refreshed to 1735/28
 > into an explicit refusal. We give the full target statement, a 25-item precondition ledger,
 > and a mechanized core in AnTT: an instrumented MIR machine with a one-directional
 > projection, an allowance-indexed toy calculus with threshold necessity, and a
-> certificate-soundness theorem for a toy ISA. The core checks at 1735 declarations in 28
-> modules with 0 rejected, 0 holes, and no new axioms (2026-12-25), but M1 is not green:
+> certificate-soundness theorem for a toy ISA. The core checks at 1803 declarations in 31
+> modules with 0 rejected, 0 holes, and no new axioms (2026-12-26), but M1 is not green:
 > `has_res` is proved for `K_toy` over the inhabited wrapper-aware `InToyR` and only
 > vacuously under legacy `InToy` (proved uninhabited); `LeafClose` closes the leaf residual
 > abort hypothesis, gives concrete leaf `MIRRun`/`FairMIR`/`IsFair`/`Starts_B` and replay,
@@ -83,10 +98,14 @@ and executable/MIR correspondence remain open; artifact/ is refreshed to 1735/28
 > `MeetsClaim_φ`, and restricts `L3ModelL3R` to returned runs; `P03Concrete` proves old
 > `codeP0`–`codeP3` blocked (P0 by `p0_no_codeP0`/`p0_not_intoy_nil`; P1–P3 blockers
 > documented) and supplies a new non-empty-argument `InToyR` inhabitant `puInToy` with
-> `puRequires`/`puResProof`/`pu_keep_R` for all `B`/`puHasRes`. Arbitrary-`K` `HasRes`/`Keep_BR`,
-> arbitrary-program `L3ModelL3R`/`HypToyL3R`, the cell-level H1 iff/countermodel and the
-> reverted `step_match_enter` wrapper theorem, old `codeP0`–`codeP3` inhabitants (P0–P3 threshold realizations
-> unachieved), non-degenerate `L2Sim`,
+> `puRequires`/`puResProof`/`pu_keep_R` for all `B`/`puHasRes`; `ResK` proves arbitrary-`K`
+> `HasRes`/`Keep_BR` for every claim with `KZeroOK K` and refutes it without that side
+> condition at the leaf; `H1StepMatch` proves the all-constructor `step_match_enter` wrapper
+> `StepMatchPossible`; `L2SimHalting` gives a non-degenerate halting `L2Sim` over the
+> concrete leaf run. Arbitrary-program `L3ModelL3R`/`HypToyL3R`, the cell-level H1
+> iff/countermodel and `StepBMatchPossible`/`AllowSound` threading, old `codeP0`–`codeP3`
+> inhabitants (P0–P3 threshold realizations unachieved), the generic all-step
+> `Valid`+`PhiAgree` → `CallFitsState` bridge and compiled flat/tree simulation,
 > `NotStackExhaustStep` and executable/MIR correspondence remain open. We do not yet have an
 > end-to-end real-system theorem: no proved analyzer, executable checker or runtime preamble
 > exists (only Python reference prototypes and a dry-run harness), and the runtime handshake
@@ -155,7 +174,9 @@ uninhabited by `ToyProgram.intoy_uninhabited`); the leaf hypotheses are closed i
 `InToyR` inhabitants blocked/documented in `P03Concrete.antt` (P0 by `p0_no_codeP0`/
 `p0_not_intoy_nil`; P1–P3 blockers documented; new non-empty-argument `puInToy` supplied
 with `puRequires`/`puResProof`/`pu_keep_R` for all `B`/`puHasRes`; P0–P3 threshold
-realizations unachieved), non-degenerate `L2Sim`, `NotStackExhaustStep` and executable/MIR
+realizations unachieved), the generic all-step `Valid` + `PhiAgree` → `CallFitsState` bridge
+and compiled flat/tree simulation (`L2SimHalting.antt` 17 proves the non-degenerate halting
+`l2simHalting`), `NotStackExhaustStep` and executable/MIR
 correspondence still open; `ResourcesInst.antt` supplies the concrete `Resources`/`Table`
 model instance (now with `P1_model`–`P3_model` (P2 per-`x`) and `rowP0_model`–`rowP3_model`;
 universal P2 at 8256 is added as `P2_universal_model` (`Toy.P2_universal` is now `pub`)), and `H1Link.antt` (33, `76e1a9f`) supplies concrete carrier
@@ -163,37 +184,38 @@ semantics `AllowHolds`/`AllowPossible`/`allow_possible`, carrier moves, the
 `AllowCredit_calls`/`AllowSoundSt`/`AllowSoundSt_calls`/`model_live_sound` stack-credit link,
 and the `Saved`/`CtxPossible` split/rejoin invariant, leaving the cell-level iff/countermodel
 (blocked: `RattleSep.Proofs.Model` exports only `build_model`; exact needed trusted lemma in
-`research/h1-link-2026-12-25.md`) and the reverted all-constructor `step_match_enter` wrapper
-theorem (`StepMatchPossible` hit kernel `ResourceLimit` unfolding `each_below` at 18 and
-20 GiB) open; (4) `Keep_B`
+`research/h1-link-2026-12-25.md`) and `StepBMatchPossible`/`AllowSound` threading (the
+all-constructor `StepMatchPossible` wrapper is proved in `H1StepMatch.antt` 8) open; (4) `Keep_B`
 missing conjuncts, a `P4` with a `system_call`, and the restricted
 S1 statement; (5) decide CPP/ITP vs MVP-C.
 
 ---
 
-## Artifact status (2026-12-25; honest evidence line)
+## Artifact status (2026-12-26; honest evidence line)
 
-- Toy AnTT library `m1/rattle/logic/stack/` (28 modules: `Allow`, `Check`, `ConcreteT1`,
-  `H1Link`, `HasRes`, `InToyFix`, `KeepBE`, `L2Sim`, `L2SimInhabit`, `L3`, `L3Closure`,
-  `LeafClose`, `Lib`, `P03Concrete`, `PortR`, `PortR2`, `Replay`, `ResJudge`, `ResourcesInst`,
+- Toy AnTT library `m1/rattle/logic/stack/` (31 modules: `Allow`, `Check`, `ConcreteT1`,
+  `H1Link`, `H1StepMatch`, `HasRes`, `InToyFix`, `KeepBE`, `L2Sim`, `L2SimHalting`, `L2SimInhabit`, `L3`, `L3Closure`,
+  `LeafClose`, `Lib`, `P03Concrete`, `PortR`, `PortR2`, `Replay`, `ResJudge`, `ResK`, `ResourcesInst`,
   `StackMachine`, `Term`, `Theorem1`, `Theorem1Closed`, `Theorem1L3`, `Toy`, `ToyProgram`,
-  `Vacuity`, `Witness`): **1735
+  `Vacuity`, `Witness`): **1803
   declarations admitted, 0 rejected, 0 holes** (`Allow` 6, `Check` 111, `ConcreteT1` 87,
-  `H1Link` 33, `HasRes` 90, `InToyFix` 62, `KeepBE` 89, `L2Sim` 54, `L2SimInhabit` 47,
+  `H1Link` 33, `H1StepMatch` 8, `HasRes` 90, `InToyFix` 62, `KeepBE` 89, `L2Sim` 54,
+  `L2SimHalting` 17, `L2SimInhabit` 47,
   `L3` 50, `L3Closure` 49, `LeafClose` 80, `Lib` 0, `P03Concrete` 83, `PortR` 171,
-  `PortR2` 124, `Replay` 85, `ResJudge` 4, `ResourcesInst` 25, `StackMachine` 72, `Term` 70,
+  `PortR2` 124, `Replay` 85, `ResJudge` 4, `ResK` 43, `ResourcesInst` 25, `StackMachine` 72, `Term` 70,
   `Theorem1` 16, `Theorem1Closed` 12, `Theorem1L3` 7, `Toy` 124, `ToyProgram` 35, `Vacuity` 92,
-  `Witness` 57; sum 1735; 229
+  `Witness` 57; sum 1803; 229
   dependency modules; history: round 0 180, round 1 220, partial round-2
   239, round 2 279, round 3 457, L3 507, L2Sim 561, Replay 640, HasRes 729, late batch 753,
   989 batch 989, 1341 batch 1341, 1465 batch 1465, LeafClose 1545, ResourcesInst 1562,
   L3Closure 1611, P03Concrete 1694, ResourcesInst +7 (17 → 24) 1701, H1Link 33 1734,
-  ResourcesInst +1 (24 → 25: `P2_universal_model`) 1735). No new
+  ResourcesInst +1 (24 → 25: `P2_universal_model`) 1735, ResK 43 1778, H1StepMatch 8 +
+  L2SimHalting 17 1803). No new
   `axiom`/trusted primitive; no trusted `.antt` file edited. Exact check:
   `antt.exe check --arena-nodes 33554432 --memory-limit 8GiB --no-cache -j 1 logic\stack\src`
-  (exit 0, ~13 s; warnings unused-import only; verified at library commit `b3d0f13` on top of
-  `76e1a9f`, docs at `a7efc79` + this pass; the safe wrapper defaults to an 18 GiB Job Object
-  cap because a 16 GiB cap OOMs at this size).
+  (exit 0, ~11.9 s; warnings unused-import only; verified at library commit `394d91a` on
+  `90bc832` on `e36a3c4`, docs/artifact at the 2026-12-26 pass; peak 18430.8 MB at the 18 GiB
+  Job Object cap because a 16 GiB cap OOMs at this size).
 - Checked in the toy: `project_step`, `project_run`/`project_run_of_runs` to a local
   `ErasedRun` (`state`/`step` shape; no fairness/goal transfer into `Keep_B`); `ResProof`
   indexed by `Admitted` with a row per admitted argument list; P0/P1/P3 universal over
@@ -278,8 +300,10 @@ S1 statement; (5) decide CPP/ITP vs MVP-C.
   added as `P2_universal_model` (`Toy.P2_universal` is now `pub`); no new module, no `Lib.antt`
   change, no trusted file edited; 1735 declarations / 28 modules; report
   [`research/docs-1735-2026-12-25.md`](research/docs-1735-2026-12-25.md)).
-- Open/blocking: `HasRes`/`Keep_BR` for arbitrary `K` (only `K_toy` closed; `Theorem1.antt`
-  still takes it as a hypothesis); `theorem1_leaf_toy_R`/`theorem1_with_mir_keep_R` stay
+- Open/blocking: `HasRes`/`Keep_BR` for arbitrary `K` without a K-side `ensures` assumption
+  (`ResK.antt` 43 proves `has_res_K`/`HasResR_K` for every claim with `KZeroOK K` and
+  refutes unrestricted arbitrary-K `HasResR` at the leaf via `hasresR_leaf_K_bad_false`;
+  `Theorem1.antt` still takes it as a hypothesis); `theorem1_leaf_toy_R`/`theorem1_with_mir_keep_R` stay
   unclosed because their universal `is_built`/`handshake_code` fields are false over arbitrary
   `Exec`; `theorem1_l3_toy_R` takes `hseq`/`L3ModelL3R`/`HypToyL3R` in general (at the leaf
   `HypToyL3R`/`HypL3R` and `L3ModelL3R` are refuted by `L3Closure`; unrestricted legacy
@@ -287,8 +311,11 @@ S1 statement; (5) decide CPP/ITP vs MVP-C.
   `Replay`/`KeepBE`/`Theorem1*` still take legacy `InToy` (uninhabited); old `codeP0`–`codeP3`
   have no concrete `InToyR` inhabitants (`P03Concrete` proves P0 blocked, documents P1–P3
   blockers, and supplies a new non-empty-argument `puInToy`; P0–P3 threshold realizations
-  unachieved); non-degenerate `L2Sim`/flat-MIR simulation (`l2simCall`
-  has constant `callR` and pure-stutter `stutterRun`, no `Starts_B`/`Runs_B`/`FairB`);
+  unachieved); the generic all-step `Valid` + `PhiAgree` → `CallFitsState` bridge and
+  compiled flat/tree simulation (`l2simCall` has constant `callR` and pure-stutter
+  `stutterRun`, no `Starts_B`/`Runs_B`/`FairB`; `L2SimHalting.antt` 17 adds the non-degenerate
+  halting `l2simHalting` over `leafRun`/`callRun`, `l2simHaltingNoStackFault`, root-call
+  `valid_phi_leaf_call_fits` and `haltingClosure`);
   `NotStackExhaustStep` not derivable from `InToy`/`ToyCode` alone; executable/MIR
   correspondence (`RunOf`/`Explanation` → `MIRRun`) beyond the leaf instance; the
   `valid_sound` → `Keep_B` link; general `MeetsClaim_φ`/`L3Model` unknown beyond the leaf
@@ -297,33 +324,40 @@ S1 statement; (5) decide CPP/ITP vs MVP-C.
   carrier moves, `AllowCredit_calls`/`AllowSoundSt`/`AllowSoundSt_calls`/`model_live_sound`,
   `Saved`/`CtxPossible` split/rejoin invariant): cell-level iff/countermodel for the old restore
   (blocked: `RattleSep.Proofs.Model` exports only `build_model`; carrier cells/`holds`/
-  `table_at` private; exact needed trusted lemma in `research/h1-link-2026-12-25.md`) and the
-  reverted all-constructor `step_match_enter` wrapper theorem (`StepMatchPossible` hit kernel
-  `ResourceLimit` unfolding `each_below` at 18 and 20 GiB; call/return semantics are
-  `CtxPossible_call`/`CtxPossible_return`); universal P2 at 8256 is added as `P2_universal_model` (`Toy.P2_universal` is now `pub`) (the concrete `Resources`/`Table` model instance is
+  `table_at` private; exact needed trusted lemma in `research/h1-link-2026-12-25.md`) and
+  `StepBMatchPossible`/`AllowSound` threading (the all-constructor `StepMatchPossible` wrapper
+  is proved in `H1StepMatch.antt` 8; call/return semantics are
+  `CtxPossible_call`/`CtxPossible_return`); `ResK.antt` 43 adds the `KZeroOK` arbitrary-K
+  layer and leaf refutation, `H1StepMatch.antt` 8 the wrapper, `L2SimHalting.antt` 17 the
+  non-degenerate halting `L2Sim`; universal P2 at 8256 is added as `P2_universal_model` (`Toy.P2_universal` is now `pub`) (the concrete `Resources`/`Table` model instance is
   constructed by `ResourcesInst`, and all four P-code tables now have concrete `ResProof`/
   `ResRow` instances at `modelT`: `P0_model`–`P3_model` (P2 per-`x`), `rowP0_model`–`rowP3_model`);
   `allocate_stack`/`find_thread_local`
   per-call charges; `Valid.probe`/`ProbeOK` policy split; `Term.antt`'s old `RootFuel` unused;
   `table_exhausts` classified as `aborted table_overflow`, not proved impossible; generic
-  `Rule.Logic`/`Leads`/`Measure` rules. Runtime edits in `D:\rq1-work\runtime-handshake` and
-  fixed copy `D:\rq1-work\work-runtime` (`MainReserveAtLeast`/`counts_main_reserve`, `is_for`/
-  `with_main_runtime_reserve` checks, bootstrap `0 (reserve + 16)`, tied constants, startup
-  `X_rt` lemma stub, arity propagation across 22 files) are source-level, unbuilt/unproved,
-  and need re-proof/regeneration before merge.
+  `Rule.Logic`/`Leads`/`Measure` rules. Runtime edits in `D:\rq1-work\runtime-handshake`,
+  `D:\rq1-work\work-runtime` and fresh `D:\rq1-work\work-runtime2` (the full 33-file patch
+  on `rattle-src` plus 5 comment-only markers; missing exit-125 `Prepares` case and
+  `TheConstants` listing copy noted) are source-level, unbuilt/unproved, and need
+  re-proof/regeneration before merge (**do not merge yet**; report
+  `research/runtime-integration-2026-12-26.md`). `research/real-elf-2026-12-26.md` records
+  no genuine x86-64 ELF produced (debug `antt.exe` exceeds the 12 GiB cap; zero blocked eval
+  rows are ELF-only; P3.5 blocked).
 - `V` is a proof relation, not a decidable boolean checker (`Valid` is a record of obligations
   over `get_elem?`; no `Dec`/`decode`/`check`). A Python 3 stdlib `rq1-stack-cert/1` checker
   prototype exists at `prototype/cert-checker/` (canonical JSON, ELF64 reader, x86-64 decoder
   subset, `V(E,C)` with corrected budget arithmetic `reserve == 4112`/`E_rt >= 16`/
   `threshold = B_root + E_rt + E_sig`, interval post-fixpoint, probe policies, 50 frozen codes,
-  reference analyzer for small fixtures; 79/79 tests pass) — a behavioral reference model with
-  known gaps (decoder subset limits, P2 window in both policies, analyzer no
-  widening/dynamic/register jump tables, A14 tested at 65,537 targets), not the proved checker.
+  reference analyzer for small fixtures; 97/97 tests pass after the 2026-12-26 hardening:
+  decoder forms, P2 window in claim/explicit, dynamic-edge tests, synthesized realistic
+  PIE/backend-shaped ELF fixtures) — a behavioral reference model with known gaps
+  (`lea GPR,[rbp+disp]`, non-VEX `movaps`, dynamic `mov rsp,reg` witnesses, analyzer
+  rbp/jump tables, no real Rattle ELF), not the proved checker.
 - Other prototypes/artifact: `prototype/budget/` 27/27 tests (Python stdlib P0 prototype, not
   P0); `prototype/manifest/` sample output only (toy manifest generator); `prototype/eval/`
   dry-run E1'–E12' harness (125 rows: 69 pass, 0 fail, 56 blocked; deterministic manifest;
   parses captured 753/15 log; never invokes `antt`; harness-shape checks only, not paper
-  results); `artifact/` package skeleton (commit `9cc291f`; refreshed to 1735/28 (`M1-toy-partial-1735`, 1735 declarations / 28 modules including `H1Link` 33 and `ResourcesInst` 25; commit `a7efc79`, 145 checksum entries, `RESULT: PASS`): `verify.py`, `reproduce.ps1`, `manifest.json`, `checksums.sha256`,
+  results); `artifact/` package skeleton (commit `9cc291f`; refreshed to 1803/31 (`M1-toy-partial-1803`, 1803 declarations / 31 modules including `ResK` 43, `H1StepMatch` 8 and `L2SimHalting` 17; 2026-12-26 pass, 157 checksum entries, `RESULT: PASS`): `verify.py`, `reproduce.ps1`, `manifest.json`, `checksums.sha256`,
   `verify-output.txt`, README; never invokes `antt`; not the P3.5 generated manifest and not paper results). No proved analyzer, real x86-64 ELF
   checker, codegen pipeline, executable evaluation or runtime preamble exists. No paper
   evaluation has been run; all numbers in the evaluation plan are planning envelopes.
@@ -386,7 +420,7 @@ S1 statement; (5) decide CPP/ITP vs MVP-C.
   4. The runtime-handshake design: effective claimed room after `claim_stack` compared
      against `B_root + E_rt + E_sig` before `main`, refusal `exit_group(H_fail)` outside every
      contract; `E_rt` algebra and defaults are `[check]`/proposed.
-  5. The mechanized core in AnTT (1735 declarations in 28 modules, 0 rejected, 0 holes, no
+  5. The mechanized core in AnTT (1803 declarations in 31 modules, 0 rejected, 0 holes, no
      new axioms; M1 not green: `has_res` proved for `K_toy` over `InToyR` and vacuously under
      legacy `InToy` (proved uninhabited), `LeafClose` closes the leaf `NoResidualAbort`,
      supplies concrete leaf `MIRRun`/`FairMIR`/`IsFair`/`Starts_B` and `lcLeafReplay`,
@@ -567,7 +601,7 @@ S1 statement; (5) decide CPP/ITP vs MVP-C.
   finite certificate, decoder, boolean check, and prove `check c = true ↔ Valid c`. A Python 3
   stdlib `rq1-stack-cert/1` reference checker exists at `prototype/cert-checker/` (canonical
   JSON, ELF64 reader, x86-64 decoder subset, `V(E,C)` with corrected budget arithmetic,
-  interval post-fixpoint, probe policies, 50 frozen codes, analyzer for small fixtures; 79/79
+  interval post-fixpoint, probe policies, 50 frozen codes, analyzer for small fixtures; 97/97
   tests) — a reference model only, with known gaps (decoder subset limits, P2 window in both
   policies, analyzer no widening/dynamic/register jump tables, A14 tested at 65,537 targets),
   not the proved checker and does not discharge `L2.decode`/`V_sound`.
@@ -824,9 +858,9 @@ been run; no measured numbers exist.** A **dry-run** E1'–E12' harness exists a
 [`prototype/eval/`](prototype/eval/) (125 rows: 69 pass, 0 fail, 56 blocked; deterministic
 manifest; parses a captured 753/15 toy check log; never invokes `antt`; harness-shape checks
 only, **not paper results**), alongside Python prototypes `prototype/budget/` (27/27 tests),
-`prototype/cert-checker/` (79/79 tests; reference model only, not the proved checker),
+`prototype/cert-checker/` (97/97 tests; reference model only, not the proved checker),
 `prototype/manifest/` (sample only), and the [`artifact/`](artifact/) package skeleton
-(refreshed to 1735/28 (`M1-toy-partial-1735`, 1735 declarations / 28 modules including `H1Link` 33 and `ResourcesInst` 25; commit `a7efc79`, 145 checksum entries, `RESULT: PASS`); not the P3.5 build
+(refreshed to 1803/31 (`M1-toy-partial-1803`, 1803 declarations / 31 modules including `ResK` 43, `H1StepMatch` 8 and `L2SimHalting` 17; 2026-12-26 pass, 157 checksum entries, `RESULT: PASS`); not the P3.5 build
 output). Lead with E2' (teeth), E9'
 (precision), E10' (interface), and
 E11' (falsification-first), because they answer "does it work"; E12' is the artifact and
@@ -913,7 +947,7 @@ Limitations (own up front; every item is a reviewer/audit finding that must be s
   degenerately (`L2SimInhabit.l2simCall`). The toy `Valid`/`ProbeWitness` still
   encodes page-spaced touches for `sub ≥ 4096`; the real system's `L2.probe` is the corrected
   two-part obligation (in-span + pre-check window). A Python reference checker prototype
-  exists at `prototype/cert-checker/` (79/79 tests; decoder subset, P2 window and analyzer
+  exists at `prototype/cert-checker/` (97/97 tests; decoder subset, P2 window and analyzer
   gaps; reference model only, not the proved checker).
 - **Symbolic `w` untested:** every toy theorem is instantiated at `toy_w`; no
   `(w) → Side → ResProof w` symbolic theorem, no `Side` record; `P0_sym`/`P2_sym` missing.
@@ -1041,7 +1075,7 @@ free-memory/cgroup handshake check.
 
 One paragraph: the paper gives the diagnosis and formal witness, the specification
 (`Keep^B_K`, `⊢_res^w`, the 25-premise ledger), the certificate/handshake architecture, and
-a mechanized toy core (1735 declarations in 28 modules, 0 rejected, 0 holes, no new axioms;
+a mechanized toy core (1803 declarations in 31 modules, 0 rejected, 0 holes, no new axioms;
 M1 not green: `LeafClose` closes the leaf residual-abort hypothesis and proves the fully
 closed leaf theorem, refutes the universal leaf `is_built`/`handshake_code` fields;
 `ResourcesInst` constructs a concrete `Resources`/`Table ℕ` model instance from the trusted
@@ -1059,20 +1093,20 @@ new non-empty-argument `InToyR` inhabitant `puInToy` with `puRequires`/`puResPro
 `pu_keep_R` for all `B`/`puHasRes`; and arbitrary-`K` `HasRes`/`Keep_BR`,
 arbitrary-program `L3ModelL3R`/`HypToyL3R`, the cell-level H1 iff/countermodel (blocked:
 `RattleSep.Proofs.Model` exports only `build_model`; exact needed trusted lemma in
-`research/h1-link-2026-12-25.md`) and the reverted all-constructor `step_match_enter` wrapper
-theorem (`StepMatchPossible` hit kernel `ResourceLimit` unfolding `each_below` at 18 and
-20 GiB; call/return semantics are `CtxPossible_call`/`CtxPossible_return`), old `codeP0`–`codeP3` inhabitants (P0–P3 threshold realizations
+`research/h1-link-2026-12-25.md`) and `StepBMatchPossible`/`AllowSound` threading (the
+all-constructor `StepMatchPossible` wrapper is proved in `H1StepMatch.antt` 8;
+call/return semantics are `CtxPossible_call`/`CtxPossible_return`), old `codeP0`–`codeP3` inhabitants (P0–P3 threshold realizations
 unachieved), non-degenerate `L2Sim`,
 `NotStackExhaustStep` and executable/MIR correspondence remain open; legacy `InToy` is
 proved uninhabited); the artifact is the toy library plus
 status, the `STACK-BOUNDED` manifest schema, a Python reference checker prototype
-(`prototype/cert-checker/`, 79/79 tests), a budget prototype (`prototype/budget/`, 27/27),
+(`prototype/cert-checker/`, 97/97 tests), a budget prototype (`prototype/budget/`, 27/27),
 a manifest-generator sample (`prototype/manifest/`), a dry-run eval harness
 (`prototype/eval/`: 125 rows, 69 pass, 0 fail, 56 blocked; harness shape only, not paper
-results), and an `artifact/` package skeleton (refreshed to 1735/28 (`M1-toy-partial-1735`, 1735 declarations / 28 modules including `H1Link` 33 and `ResourcesInst` 25; commit `a7efc79`, 145 checksum entries, `RESULT: PASS`); not the P3.5
+results), and an `artifact/` package skeleton (refreshed to 1803/31 (`M1-toy-partial-1803`, 1803 declarations / 31 modules including `ResK` 43, `H1StepMatch` 8 and `L2SimHalting` 17; 2026-12-26 pass, 157 checksum entries, `RESULT: PASS`); not the P3.5
 output). Planned harnesses
 E1'–E12' and the generated manifest are future work; runtime fixes in
-`D:\rq1-work\work-runtime` are source-level and unbuilt. All claims trace to
+`D:\rq1-work\work-runtime` (and fresh `work-runtime2` with the full 33-file patch) are source-level and unbuilt; **do not merge yet**. All claims trace to
 Specification S1 (target) and the residual ledger. No end-to-end real-system theorem or
 paper evaluation result is claimed.
 
@@ -1085,7 +1119,7 @@ paper evaluation result is claimed.
 | 1 | Escape hatch is real and precisely located. | Must claim | "Rattle's guarantee admits a stack overflow at any function entry, and `MayEndAs _ (aborted _) _ = Unit` lets any non-panic abort satisfy `ensures`." Evidence: `Guarantee.antt:71`; `Machine.antt:57–64`; `first-actions.md` §2. |
 | 2 | Stack channel is the one closed; heap/table/type/panic remain. | Must claim (as specification) | "We specify a closure of the stack channel for the sequential fragment: `Keep^B_K` forbids `StackFault` and explicit `aborted stack_overflow`; heap, table, type, permitted panic, threads and FFI remain open and are listed." Do not say "we close the escape hatch" in present end-to-end tense. |
 | 3 | Specification and mechanized core are contributions. | Must claim | "We give the specification, the 25-item ledger, and a mechanized core of its proof." |
-| 4 | M1 core status. | Must claim (honest) | "AnTT core checks at 1735 declarations in 28 modules, 0 rejected, 0 holes, no new axioms; M1 is not green: `has_res` is proved for `K_toy` over `InToyR` and vacuously under legacy `InToy` (proved uninhabited), `LeafClose` closes `NoResidualAbort K_toy leafProgram`, supplies concrete leaf `MIRRun`/`FairMIR`/`IsFair`/`Starts_B`/replay, refutes the universal `is_built`/`handshake_code` fields over `Exec`, and proves the fully closed leaf `theorem1_leaf_toy_R_closed`/`_closed_keep`; `ResourcesInst` builds concrete closed `modelR : Resources` and `modelT : Table ℕ` from trusted `RattleSep.Proofs.Model.build_model (a_table ℕ zero)` and instantiates `Allow`/`Res`/`ResProof`/`Keep_BR`/`HasRes` at it (`model-only`; legacy `InToy` remains vacuous), with `P1_model`–`P3_model` (P2 per-`x`) and `rowP0_model`–`rowP3_model` added in the 1701 batch, and `P2_universal_model` added in the 1735 batch (universal P2 at 8256 is added as `P2_universal_model` (`Toy.P2_universal` is now `pub`)); `H1Link` (33, `76e1a9f`) adds concrete carrier semantics `AllowHolds`/`AllowPossible`/`allow_possible`, carrier moves, the `AllowCredit_calls`/`AllowSoundSt`/`AllowSoundSt_calls`/`model_live_sound` stack-credit link and the `Saved`/`CtxPossible` split/rejoin invariant, proving the possibility-level link from `Allow modelT n` to `StackThread.used`/`B`; `L3Closure` refutes `HypToyL3R`/`HypL3R` and `L3ModelL3R` at the leaf and inhabits `LeafHypPointed`/`T1CoreR`/`SequentialSubset leafProgram`/`MeetsClaim_φ` at the leaf with returned-run-restricted witnesses; `P03Concrete` proves old `codeP0`–`codeP3` blocked (P0 by `p0_no_codeP0`/`p0_not_intoy_nil`; P1–P3 blockers documented) and supplies a new non-empty-argument `InToyR` inhabitant `puInToy` with `puRequires`/`puResProof`/`pu_keep_R` for all `B`/`puHasRes`; arbitrary-`K` `HasRes`/`Keep_BR`, arbitrary-program `L3ModelL3R`/`HypToyL3R` (unrestricted legacy `L3ModelL3` at the leaf not refuted), the cell-level H1 iff/countermodel (blocked: `RattleSep.Proofs.Model` exports only `build_model`; exact needed trusted lemma in `research/h1-link-2026-12-25.md`) and the reverted `step_match_enter` wrapper theorem (`StepMatchPossible` hit kernel `ResourceLimit` unfolding `each_below` at 18 and 20 GiB; call/return semantics are `CtxPossible_call`/`CtxPossible_return`) (all four P-code tables have concrete `ResProof`/`ResRow` instances at `modelT`), old `codeP0`–`codeP3` inhabitants (P0–P3 threshold realizations unachieved), non-degenerate `L2Sim`, `NotStackExhaustStep` and executable/MIR correspondence remain open." No "M1 green". |
+| 4 | M1 core status. | Must claim (honest) | "AnTT core checks at 1803 declarations in 31 modules, 0 rejected, 0 holes, no new axioms; M1 is not green: `has_res` is proved for `K_toy` over `InToyR` and vacuously under legacy `InToy` (proved uninhabited), `LeafClose` closes `NoResidualAbort K_toy leafProgram`, supplies concrete leaf `MIRRun`/`FairMIR`/`IsFair`/`Starts_B`/replay, refutes the universal `is_built`/`handshake_code` fields over `Exec`, and proves the fully closed leaf `theorem1_leaf_toy_R_closed`/`_closed_keep`; `ResourcesInst` builds concrete closed `modelR : Resources` and `modelT : Table ℕ` from trusted `RattleSep.Proofs.Model.build_model (a_table ℕ zero)` and instantiates `Allow`/`Res`/`ResProof`/`Keep_BR`/`HasRes` at it (`model-only`; legacy `InToy` remains vacuous), with `P1_model`–`P3_model` (P2 per-`x`) and `rowP0_model`–`rowP3_model` added in the 1701 batch, and `P2_universal_model` added in the 1735 batch (universal P2 at 8256 is added as `P2_universal_model` (`Toy.P2_universal` is now `pub`)); `H1Link` (33, `76e1a9f`) adds concrete carrier semantics `AllowHolds`/`AllowPossible`/`allow_possible`, carrier moves, the `AllowCredit_calls`/`AllowSoundSt`/`AllowSoundSt_calls`/`model_live_sound` stack-credit link and the `Saved`/`CtxPossible` split/rejoin invariant, proving the possibility-level link from `Allow modelT n` to `StackThread.used`/`B`; `L3Closure` refutes `HypToyL3R`/`HypL3R` and `L3ModelL3R` at the leaf and inhabits `LeafHypPointed`/`T1CoreR`/`SequentialSubset leafProgram`/`MeetsClaim_φ` at the leaf with returned-run-restricted witnesses; `P03Concrete` proves old `codeP0`–`codeP3` blocked (P0 by `p0_no_codeP0`/`p0_not_intoy_nil`; P1–P3 blockers documented) and supplies a new non-empty-argument `InToyR` inhabitant `puInToy` with `puRequires`/`puResProof`/`pu_keep_R` for all `B`/`puHasRes`; arbitrary-`K` `HasRes`/`Keep_BR` without a K-side `ensures` assumption (`ResK` proves `has_res_K`/`HasResR_K` for every `K` with `KZeroOK K` and refutes unrestricted arbitrary-K `HasResR` at the leaf via `hasresR_leaf_K_bad_false`), arbitrary-program `L3ModelL3R`/`HypToyL3R` (unrestricted legacy `L3ModelL3` at the leaf not refuted), the cell-level H1 iff/countermodel (blocked: `RattleSep.Proofs.Model` exports only `build_model`; exact needed trusted lemma in `research/h1-link-2026-12-25.md`) and `StepBMatchPossible`/`AllowSound` threading (`H1StepMatch` 8 proves the all-constructor `StepMatchPossible` wrapper; call/return semantics are `CtxPossible_call`/`CtxPossible_return`) (all four P-code tables have concrete `ResProof`/`ResRow` instances at `modelT`), old `codeP0`–`codeP3` inhabitants (P0–P3 threshold realizations unachieved), the generic all-step `Valid` + `PhiAgree` → `CallFitsState` bridge and compiled flat/tree simulation (`L2SimHalting` 17 proves the non-degenerate halting `l2simHalting`), `NotStackExhaustStep` and executable/MIR correspondence remain open." No "M1 green". |
 | 5 | `V` is a relation; executable checker future work. | Must claim | "A checker relation `V(φ,E,π,ρ)` over a toy ISA; the finite certificate, decoder, boolean check and `Dec` instance are future work." Must not say "decidable checker validates" or "N1 fixtures return false". |
 | 6 | Analyzer untrusted; checker is trust boundary. | Must claim | "The analyzer is untrusted; the checker relation is the trust boundary (executable form future work)." Must not say "the analyzer is verified". |
 | 7 | Runtime handshake design. | Must claim (hedged) | "A trusted preamble checks the effective claimed room after `claim_stack` against `B + E_rt + E_sig` and exits `exit_group(H_fail)` before `main`; refusal is outside every contract." Must not say "verified/checked handshake" or "confirms memory covers the budget". |
@@ -1094,9 +1128,9 @@ paper evaluation result is claimed.
 | 10 | Probe/move-first rule. | Must claim | "`claim_stack`'s probe maps the claimed span; `L2.probe` must prove in-span access and bound the move-first window (`MakeRoom`/`OpenFrame`) ≤ `reserve` or test-first." Must not claim a page-touch rule is already proved or that it is needed for the claimed span. |
 | 11 | "from contracts to machine code" / old title. | Must not (current) | Use *Specifying and Mechanizing Stack-Bounded Totality*; no machine-code pipeline yet. |
 | 12 | "We prove Theorem 1." | Must not | "We state Specification S1 (target theorem) and mechanize a core." |
-| 13 | "The logic proves the weighted sum along every active chain." | Must not | "The judgment tracks an allowance index; `has_res` is proved for `K_toy` only, arbitrary-`K` `HasRes` is open, and the real `L1.replay`/`L3` link is missing." |
+| 13 | "The logic proves the weighted sum along every active chain." | Must not | "The judgment tracks an allowance index; `has_res` is proved for `K_toy`, for arbitrary `K` with `KZeroOK K` in `ResK` (and refuted without a K-side `ensures` assumption at the leaf), and the real `L1.replay`/`L3` link is missing." |
 | 14 | "Loops and recursion are handled." | Must not | "Finite unrolling and structural recursion are mechanized; `Leads`/`Measure` are future work; loops are bounded." |
-| 15 | "The `Allow` cell enforces no free restore." | Must not (as real-system theorem) | "The toy ghost-cell pile (`Allow` 6) blocks the old `Ghost.change` restore term and `d_call.spend` is consumed by `step_match_enter`/`ResCtx`; `ResourcesInst.antt` (25) constructs concrete closed `modelR : Resources` and `modelT : Table ℕ` from trusted `RattleSep.Proofs.Model.build_model (a_table ℕ zero)` and instantiates `allowModel`/`allowModel_zero`/`allow_spend_model`/`allow_split_model`/`allow_rejoin_model`, ground 96/32 moves, `res_ret_model`, `P0_model`–`P3_model` (P2 per-`x`), `rowP0_model`–`rowP3_model`, `leaf_keep_R_model`, `has_res_model`, closing the H1 'no concrete semantic model instance' residual; `H1Link.antt` (33, `76e1a9f`) adds concrete carrier semantics `AllowHolds n g` on `modelR.Carrier`, `AllowPossible`/`allow_possible`, carrier moves, `AllowCredit_calls`/`AllowSound`/`AllowSoundSt`/`AllowSoundSt_calls`/`model_live_sound` and the `Saved`/`CtxPossible` split/rejoin invariant, proving the possibility-level stack-credit link from `Allow modelT n` to `StackThread.used`/`B`; the cell-level iff/countermodel for the old restore (blocked: `RattleSep.Proofs.Model` exports only `build_model`; exact needed trusted lemma in `research/h1-link-2026-12-25.md`) and the reverted all-constructor `step_match_enter` wrapper theorem (`StepMatchPossible` hit kernel `ResourceLimit` unfolding `each_below` at 18 and 20 GiB; call/return semantics are `CtxPossible_call`/`CtxPossible_return`) remain open; universal P2 at 8256 is added as `P2_universal_model` (`Toy.P2_universal` is now `pub`)." Vacuity findings: legacy `InToy` is proved uninhabited (`ToyProgram.intoy_uninhabited`), so legacy-`InToy` theorems (`has_res`, `step_match`/`run_match`, `Witness`, `Theorem1`'s `in_toy`) are vacuous; `Vacuity.antt` proves `T1Hyp`/`T1Hyp_toy`/`HypL3`/`HypToyL3` empty, `Keep_BE` for `leafProgram` empty for all `K`/`B` (`keepBE_leaf_false`), `Keep_B` at `B = 0` empty, leaf `henter` empty, and `HasRes`/`HasResNoFaults` inhabited only vacuously. |
+| 15 | "The `Allow` cell enforces no free restore." | Must not (as real-system theorem) | "The toy ghost-cell pile (`Allow` 6) blocks the old `Ghost.change` restore term and `d_call.spend` is consumed by `step_match_enter`/`ResCtx`; `ResourcesInst.antt` (25) constructs concrete closed `modelR : Resources` and `modelT : Table ℕ` from trusted `RattleSep.Proofs.Model.build_model (a_table ℕ zero)` and instantiates `allowModel`/`allowModel_zero`/`allow_spend_model`/`allow_split_model`/`allow_rejoin_model`, ground 96/32 moves, `res_ret_model`, `P0_model`–`P3_model` (P2 per-`x`), `rowP0_model`–`rowP3_model`, `leaf_keep_R_model`, `has_res_model`, closing the H1 'no concrete semantic model instance' residual; `H1Link.antt` (33, `76e1a9f`) adds concrete carrier semantics `AllowHolds n g` on `modelR.Carrier`, `AllowPossible`/`allow_possible`, carrier moves, `AllowCredit_calls`/`AllowSound`/`AllowSoundSt`/`AllowSoundSt_calls`/`model_live_sound` and the `Saved`/`CtxPossible` split/rejoin invariant, proving the possibility-level stack-credit link from `Allow modelT n` to `StackThread.used`/`B`; the cell-level iff/countermodel for the old restore (blocked: `RattleSep.Proofs.Model` exports only `build_model`; exact needed trusted lemma in `research/h1-link-2026-12-25.md`) and `StepBMatchPossible`/`AllowSound` threading (the all-constructor `StepMatchPossible` wrapper is proved in `H1StepMatch` 8; call/return semantics are `CtxPossible_call`/`CtxPossible_return`; `ResK` 43 proves arbitrary-K `HasRes` under `KZeroOK` and refutes it without a K-side `ensures` assumption at the leaf; `L2SimHalting` 17 proves the non-degenerate halting `l2simHalting`) remain open; universal P2 at 8256 is added as `P2_universal_model` (`Toy.P2_universal` is now `pub`)." Vacuity findings: legacy `InToy` is proved uninhabited (`ToyProgram.intoy_uninhabited`), so legacy-`InToy` theorems (`has_res`, `step_match`/`run_match`, `Witness`, `Theorem1`'s `in_toy`) are vacuous; `Vacuity.antt` proves `T1Hyp`/`T1Hyp_toy`/`HypL3`/`HypToyL3` empty, `Keep_BE` for `leafProgram` empty for all `K`/`B` (`keepBE_leaf_false`), `Keep_B` at `B = 0` empty, leaf `henter` empty, and `HasRes`/`HasResNoFaults` inhabited only vacuously. |
 | 16 | "The handshake confirms memory covers the budget." | Must not | "The handshake checks the limit/claimed span; memory availability (E7) is an environment premise; overcommit/cgroup can still OOM." (R3-01) |
 | 17 | "The handshake is proved on real Linux." | Must not | "The preamble is trusted; the model/runtime effective-room lemma is `[check]`." |
 | 18 | "Simulation/step repertoire is complete." | Must not | "`project_step` runs decorated→MIR; `Replay.antt` adds `StackStepE` (`performs`/`violates`/`calls_platform`/`misuses_platform`/`cleans_up`/`wakes_up`/`exhausts_any`) and proves `replay_step`/`replay_run` conditional on `NotStackExhaustStep`/`NoSpawnStep`/`CallFits`/`FairMIR`; `allocate_stack`/`find_thread_local` are not per-call charges and `Keep_BE` is not linked to `has_res`." (R1-02, R1-03) |
@@ -1116,12 +1150,12 @@ paper evaluation result is claimed.
 | 32 | "Every fair run including SIGKILL satisfies `ensures`." | Must not | "Externally killed runs get `always`/`limit`/`has_not_crashed` and an `Explanation` only, per `MeetsClaim`." |
 | 33 | "Preamble failure satisfies the contract / `H_fail` is a reserved status." | Must not | "Pre-main launch-failure outcome outside the claim; `H_fail` is not a reserved numeric status (any `u8` return is legal); use a stderr marker/`always` clause." (R3-09) |
 | 34 | "`find_thread_local` is a per-call frame charge in `φ(f)`." | Must not | "In this backend `main` reads the static copy with `r14 = 0`; a spawned thread's copy is `locals_size` at thread start; charge TLS to `locals_size`/thread startup, not `φ(f)`." (D2) |
-| 35 | "`stack_overflow` is `CLOSED_BY_THEOREM` / `CLOSED_FOR_TOY_SUBSET_ONLY`." | Must not | "`has_res` is proved for `K_toy` over `InToyR` and vacuously under legacy `InToy`; `LeafClose` closes the leaf `NoResidualAbort K_toy leafProgram` and proves the fully closed leaf theorem `theorem1_leaf_toy_R_closed`/`_closed_keep`; `L3Closure` refutes `HypToyL3R`/`HypL3R` and `L3ModelL3R` at the leaf and inhabits `LeafHypPointed`/`T1CoreR`/`SequentialSubset leafProgram`/`MeetsClaim_φ` there; `ResourcesInst` supplies a concrete `Resources`/`Table` model instance (model-only) with `P1_model`–`P3_model` (P2 per-`x`) and `rowP0_model`–`rowP3_model`; `P03Concrete` proves old `codeP0`–`codeP3` blocked and supplies a new non-empty-argument `InToyR` inhabitant `puInToy` (P0–P3 threshold realizations unachieved); arbitrary-`K` `HasRes`, the remaining H1 residuals (cell-level iff/countermodel and the reverted `step_match_enter` wrapper theorem; possibility-level link proved in `H1Link.antt` 33) and the real-system link remain open, so use `DEFINED_NOT_LINKED` / `OPEN_PENDING_HAS_RES`." |
-| 36 | "`valid_sound` proves fault-freedom / connects to `Keep_B` / `fixtValid` is a checker run." | Must not | "`valid_sound` constrains live states only; faulted runs satisfy it vacuously; no `NoCallFault` premise, no `Keep_B` link; `Valid.frame`/`Valid.probe` unused in base `valid_sound`; `fixtValid` is a `Valid` proof fixture, not a checker acceptance. `L2Sim.antt` proves `valid_sound_to_no_stack_fault` conditional on `L2Sim` (inhabited only degenerately by `l2simCall`)." |
+| 35 | "`stack_overflow` is `CLOSED_BY_THEOREM` / `CLOSED_FOR_TOY_SUBSET_ONLY`." | Must not | "`has_res` is proved for `K_toy` over `InToyR` and vacuously under legacy `InToy`; `LeafClose` closes the leaf `NoResidualAbort K_toy leafProgram` and proves the fully closed leaf theorem `theorem1_leaf_toy_R_closed`/`_closed_keep`; `L3Closure` refutes `HypToyL3R`/`HypL3R` and `L3ModelL3R` at the leaf and inhabits `LeafHypPointed`/`T1CoreR`/`SequentialSubset leafProgram`/`MeetsClaim_φ` there; `ResourcesInst` supplies a concrete `Resources`/`Table` model instance (model-only) with `P1_model`–`P3_model` (P2 per-`x`) and `rowP0_model`–`rowP3_model`; `P03Concrete` proves old `codeP0`–`codeP3` blocked and supplies a new non-empty-argument `InToyR` inhabitant `puInToy` (P0–P3 threshold realizations unachieved); arbitrary-`K` `HasRes` without a K-side `ensures` assumption (proved under `KZeroOK` by `ResK` 43, refuted without it at the leaf), the remaining H1 residuals (cell-level iff/countermodel and `StepBMatchPossible`/`AllowSound` threading; the all-constructor `StepMatchPossible` wrapper is proved in `H1StepMatch` 8; possibility-level link proved in `H1Link.antt` 33; the non-degenerate halting `l2simHalting` is in `L2SimHalting` 17) and the real-system link remain open, so use `DEFINED_NOT_LINKED` / `OPEN_PENDING_HAS_RES`." |
+| 36 | "`valid_sound` proves fault-freedom / connects to `Keep_B` / `fixtValid` is a checker run." | Must not | "`valid_sound` constrains live states only; faulted runs satisfy it vacuously; no `NoCallFault` premise, no `Keep_B` link; `Valid.frame`/`Valid.probe` unused in base `valid_sound`; `fixtValid` is a `Valid` proof fixture, not a checker acceptance. `L2Sim.antt` proves `valid_sound_to_no_stack_fault` conditional on `L2Sim` (the original `l2simCall` inhabitant is degenerate; `L2SimHalting` 17 adds the non-degenerate halting `l2simHalting`)." |
 | 39 | "The leaf `NoResidualAbort` is open / no concrete leaf `MIRRun`/`IsFair`/`Starts_B` / universal `is_built`/`handshake_code` is the remaining gap." | Must not (stale after `LeafClose`) | "`LeafClose.antt` proves `lcLeafNoResidual : NoResidualAbort K_toy leafProgram`, supplies concrete leaf `lcMirRun`/`lcFairMIR`/`lcFairRun`/`lcStartsB`/`lcMirNoStackExhaust` and `lcLeafReplay`, refutes the universal `is_built`/`handshake_code` fields over `Exec` (`lcNotUniversalBuilt`/`lcNotUniversalHandshake`/`lcEmptyPreambleNoHandshake`, strongest variant `lcIsBuiltToHandshake`), and proves the fully closed `theorem1_leaf_toy_R_closed`/`_closed_keep`; `theorem1_leaf_toy_R`/`theorem1_with_mir_keep_R` stay unclosed because their universal fields are false." |
-| 40 | "No concrete semantic `Resources`/`Table` model instance exists / `Allow`'s table is only a section parameter." | Must not (stale after `ResourcesInst`) | "`ResourcesInst.antt` (25: 24 at `1270a29` on top of `30e077f`, plus `P2_universal_model` at `b3d0f13`) constructs closed `modelR : Resources` and `modelT : Table ⦃R = modelR⦄ ℕ` from the trusted `RattleSep.Proofs.Model.build_model (a_table ℕ zero)` and instantiates `allowModel`/`allowModel_zero`/`allow_spend_model`/`allow_split_model`/`allow_rejoin_model`, ground 96/32 moves, `res_ret_model`, `P0_model`–`P3_model` (P2 per-`x`), `rowP0_model`–`rowP3_model`, `leaf_keep_R_model`, `has_res_model`; `H1Link.antt` (33, `76e1a9f`) adds concrete carrier `AllowHolds`/`AllowPossible`/`allow_possible`, carrier moves, `AllowCredit_calls`/`AllowSound`/`AllowSoundSt`/`AllowSoundSt_calls`/`model_live_sound` and the `Saved`/`CtxPossible` split/rejoin invariant, proving the possibility-level stack-credit link from `Allow modelT n` to `StackThread.used`/`B`; the residual caveats are the cell-level iff/countermodel for the old restore (blocked: `RattleSep.Proofs.Model` exports only `build_model`; exact needed trusted lemma in `research/h1-link-2026-12-25.md`) and the reverted all-constructor `step_match_enter` wrapper theorem (`StepMatchPossible` hit kernel `ResourceLimit` unfolding `each_below` at 18 and 20 GiB; call/return semantics are `CtxPossible_call`/`CtxPossible_return`); universal P2 at 8256 is added as `P2_universal_model` (`Toy.P2_universal` is now `pub`) by the 1735 batch." |
+| 40 | "No concrete semantic `Resources`/`Table` model instance exists / `Allow`'s table is only a section parameter." | Must not (stale after `ResourcesInst`) | "`ResourcesInst.antt` (25: 24 at `1270a29` on top of `30e077f`, plus `P2_universal_model` at `b3d0f13`) constructs closed `modelR : Resources` and `modelT : Table ⦃R = modelR⦄ ℕ` from the trusted `RattleSep.Proofs.Model.build_model (a_table ℕ zero)` and instantiates `allowModel`/`allowModel_zero`/`allow_spend_model`/`allow_split_model`/`allow_rejoin_model`, ground 96/32 moves, `res_ret_model`, `P0_model`–`P3_model` (P2 per-`x`), `rowP0_model`–`rowP3_model`, `leaf_keep_R_model`, `has_res_model`; `H1Link.antt` (33, `76e1a9f`) adds concrete carrier `AllowHolds`/`AllowPossible`/`allow_possible`, carrier moves, `AllowCredit_calls`/`AllowSound`/`AllowSoundSt`/`AllowSoundSt_calls`/`model_live_sound` and the `Saved`/`CtxPossible` split/rejoin invariant, proving the possibility-level stack-credit link from `Allow modelT n` to `StackThread.used`/`B`; the residual caveats are the cell-level iff/countermodel for the old restore (blocked: `RattleSep.Proofs.Model` exports only `build_model`; exact needed trusted lemma in `research/h1-link-2026-12-25.md`) and `StepBMatchPossible`/`AllowSound` threading (the all-constructor `StepMatchPossible` wrapper is proved in `H1StepMatch.antt` 8; call/return semantics are `CtxPossible_call`/`CtxPossible_return`); universal P2 at 8256 is added as `P2_universal_model` (`Toy.P2_universal` is now `pub`) by the 1735 batch; `ResK` 43 proves arbitrary-K `HasRes` under `KZeroOK` and refutes it without a K-side `ensures` assumption at the leaf; `L2SimHalting` 17 proves the non-degenerate halting `l2simHalting`." |
 | 41 | "`HypToyL3R`/`HypL3R`/`L3ModelL3R` at the leaf are open / `L3Closure` proves them." | Must not | "`L3Closure.antt` (49, commit `aaabd75`) refutes `HypToyL3R`/`HypL3R` at the leaf via the empty-preamble `lcBadExec` (`l3cNotHypToyL3R`/`l3cNotHypToyL3R_handshake`/`l3cNotHypL3R`) and `L3ModelL3R` at the leaf via the aborting run `l3cErunAbort` (`l3cNotL3ModelL3R`); it inhabits `LeafHypPointed`/`T1CoreR` (`l3cLeafHypPointed`/`l3cLeafCore`), `SequentialSubset leafProgram` (`l3cSequential`; universal refuted `l3cNotUniversalSequential`) and `MeetsClaim_φ leafProgram zero K_toy 64 leafExec` (`l3cMeetsClaim`), and supplies returned-run-restricted `L3ModelL3R`/legacy witnesses (`l3cModelR_returned`/`l3cLegacyModel_returned`/`l3cLeafWitnessLegacy`) and `l3cLeafConcl`; unrestricted legacy `L3ModelL3` at the leaf is not refuted, and arbitrary-program `L3ModelL3R` remains open." |
 | 42 | "Old `codeP0`–`codeP3` have concrete `InToyR` inhabitants / `P03Concrete` proves P0–P3 thresholds for concrete programs." | Must not (stale after `P03Concrete`) | "`P03Concrete.antt` (83, commit `4c6d887`) proves old `codeP0`–`codeP3` cannot get concrete `InToyR` inhabitants — a concrete MIR `Statement.call` denotation continues with `finish_with` (returns `ret0` for `u8`, `node fault` for ill-typed values), while `ToyCodeW.tw_call`/`ToyCodeA.ta_call` only allow constant continuations `call_tree g args (λ _. t)`; P0 is formally blocked (`p0_no_codeP0`/`p0_not_intoy_nil`), P1–P3 blockers are documented (handled-call obstruction; P2 recursion calls; P1 state-dependent `loop3`; P3 `choose (fin 1)` not MIR-producible), and a new non-empty-argument `InToyR` inhabitant `puInToy` is supplied with `puRequires`/`puResProof`/`pu_keep_R` for all `B`/`puHasRes`; P0–P3 threshold realizations for concrete programs remain unachieved, and `pu_keep_R`/`puHasRes` code is trivial `ret0` with no concrete `Runs_B`/fair run for `puProgram`." |
-| 43 | "H1 semantic link is fully proved / `H1Link` settles the cell-level iff and the `step_match_enter` wrapper theorem." | Must not (overclaim after `H1Link`) | "`H1Link.antt` (33, commit `76e1a9f`) adds concrete carrier semantics `AllowHolds n g` on `modelR.Carrier`, `AllowPossible n := Possible (Allow modelT n)`, `allow_possible : (n) → AllowPossible n`, carrier moves `AllowHolds_drop`/`AllowHolds_rejoin`/`AllowHolds_split_upd`/`AllowHolds_spend_upd`, credit `AllowCredit_calls`/`AllowSound`/`AllowSound_zero`/`AllowSoundSt`/`AllowSoundSt_zero`/`AllowSoundSt_calls`/`model_live_sound`, weakening `AllowPossible_drop`/`AllowPossible_drop_model`, and the `Saved`/`CtxPossible` split/rejoin invariant (`CtxPossible_nil`/`CtxPossible_call`/`CtxPossible_return`/`CtxPossible_allow`/`model_ctx_nil`), proving the possibility-level stack-credit link from `Allow modelT n` to `StackThread.used`/`B`. Still open: cell-level iff ('`Allow modelT n` iff cells `0..n-1`') and semantic countermodel for the old restore (blocked: `RattleSep.Proofs.Model` exports only `build_model`; carrier cells/`holds`/`table_at` private; exact needed trusted lemma — public `holds_table_cells`, public carrier access/constructor, or public `not_restore` — in `research/h1-link-2026-12-25.md`), and the reverted all-constructor `step_match_enter` wrapper theorem (`StepMatchPossible`: kernel check unfolded `each_below` and hit `ResourceLimit` at 18 and 20 GiB; call/return semantics are `CtxPossible_call`/`CtxPossible_return`; `AllowSound` not threaded through `step_match_enter`); universal P2 at 8256 is added as `P2_universal_model` (`Toy.P2_universal` is now `pub`)." |
+| 43 | "H1 semantic link is fully proved / `H1Link` settles the cell-level iff and the `step_match_enter` wrapper theorem." | Must not (overclaim after `H1Link`) | "`H1Link.antt` (33, commit `76e1a9f`) adds concrete carrier semantics `AllowHolds n g` on `modelR.Carrier`, `AllowPossible n := Possible (Allow modelT n)`, `allow_possible : (n) → AllowPossible n`, carrier moves `AllowHolds_drop`/`AllowHolds_rejoin`/`AllowHolds_split_upd`/`AllowHolds_spend_upd`, credit `AllowCredit_calls`/`AllowSound`/`AllowSound_zero`/`AllowSoundSt`/`AllowSoundSt_zero`/`AllowSoundSt_calls`/`model_live_sound`, weakening `AllowPossible_drop`/`AllowPossible_drop_model`, and the `Saved`/`CtxPossible` split/rejoin invariant (`CtxPossible_nil`/`CtxPossible_call`/`CtxPossible_return`/`CtxPossible_allow`/`model_ctx_nil`), proving the possibility-level stack-credit link from `Allow modelT n` to `StackThread.used`/`B`. Still open: cell-level iff ('`Allow modelT n` iff cells `0..n-1`') and semantic countermodel for the old restore (blocked: `RattleSep.Proofs.Model` exports only `build_model`; carrier cells/`holds`/`table_at` private; exact needed trusted lemma — public `holds_table_cells`, public carrier access/constructor, or public `not_restore` — in `research/h1-link-2026-12-25.md`), and `StepBMatchPossible`/`AllowSound` threading (the all-constructor `StepMatchPossible` wrapper is proved in `H1StepMatch.antt` 8; call/return semantics are `CtxPossible_call`/`CtxPossible_return`); `ResK` 43 adds the `KZeroOK` arbitrary-K layer and leaf refutation; `L2SimHalting` 17 adds the non-degenerate halting `l2simHalting`; universal P2 at 8256 is added as `P2_universal_model` (`Toy.P2_universal` is now `pub`)." |
 | 37 | "`Keep_B` is the paper's full `Keep^B_K`." | Must not | "Toy `Keep_B` omits `Effects`/`Allowed` and the partial-claim `ensures` clause; `FairB` is not `IsFair`." (R2-04, R2-08) |
 | 38 | "Toy thresholds 96/112/`64+(x+1)·32`/8256/104 are real bounds." | Must not | "Toy-only numbers; they under-count return slots and alignment; label every occurrence toy (R1-08)." |
