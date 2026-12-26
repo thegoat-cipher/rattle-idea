@@ -21,10 +21,10 @@ from RattleTrees.Tree use root
 from RattleStack.Allow {𝓁} use Allow, Top, allow_rejoin
 from RattleStack.H1Link {𝓁} use MatchPossible, CtxPossible_call, CtxPossible_return
 from RattleStack.ResJudge {𝓁} use CodeTable
-from RattleStack.StackMachine use ActiveFrame, StackState, StackStep, StackThread, chooses, reserves, calls, calls_fault, returns, halts, live, table_exhausts
+from RattleStack.StackMachine use ActiveFrame, StackState, StackStep, StepB, StackThread, actual, chooses, reserves, calls, calls_fault, returns, halts, live, stutter, table_exhausts
 from RattleStack.Toy {𝓁} use
     MatchState, ResMatch, ResCtx, LiveMatch, rc_cons, lm, rm_choose,
-    rm_reserve, rm_call, rm_ret, step_match_enter
+    rm_reserve, rm_call, rm_ret, step_match_enter, stepB_match_enter
 from RattleSpecs.Proofs.SepAssertion {𝓁} use along, ◌⨾◌
 from std.Bool use false
 from std.List use List, ◌∷◌
@@ -227,3 +227,16 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
   StepMatchPossible {p = p} {w = w} henter
       (table_exhausts {st = st} {world = world} h awake) ms hp =
     stepMatch_table_exhausts {p = p} {w = w} henter {st = st} {world = world} h awake ms hp
+
+  abbrev pub StepBMatchPossible :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+      → (henter : (callee : Callee) (args : List Value) (result : Concrete)
+          → enter p (call callee args result) ≡ code callee.id args)
+      → {s s' : StackState}
+      → (step : StepB p w B s s')
+      → (ms : MatchState T w code B s)
+      → MatchPossible T w code B s ms
+      → MatchPossible T w code B s' (stepB_match_enter T {p = p} henter step ms)
+  StepBMatchPossible {p = p} {w = w} henter (actual step) ms hp =
+    StepMatchPossible {p = p} {w = w} henter step ms hp
+  StepBMatchPossible {p = p} {w = w} henter stutter ms hp = hp

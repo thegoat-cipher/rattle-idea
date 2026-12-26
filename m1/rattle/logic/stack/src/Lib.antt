@@ -8,6 +8,7 @@ pub mod Check
 pub mod ConcreteT1
 pub mod H1Link
 pub mod H1StepMatch
+pub mod H1StepSound
 pub mod HasRes
 pub mod InToyFix
 pub mod KeepBE

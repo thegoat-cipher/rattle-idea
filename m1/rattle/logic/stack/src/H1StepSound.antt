@@ -1,0 +1,52 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- RQ1 M1/H1: model-level credit soundness through the all-constructor
+-- `StepMatchPossible` / `StepBMatchPossible` wrappers: every live-to-live step
+-- yields `AllowSoundSt` for the resulting stack thread.
+
+mod H1StepSound {𝓁} where
+from Prim.Native.Nat use ℕ
+from RattleDenotation.Operations use call
+from RattleDenotation.Program use Program, enter
+from RattleLanguage.Syntax use FunctionId
+from RattleLanguage.Types use Concrete
+from RattleLanguage.Value use Callee, Value
+from RattleMachine.World use World
+from RattleStack.H1Link {𝓁} use AllowSoundSt, MatchPossible, model_live_sound
+from RattleStack.H1StepMatch {𝓁} use StepMatchPossible
+from RattleStack.ResourcesInst {𝓁} use modelR, modelT
+from RattleStack.ResJudge {𝓁} use CodeTable
+from RattleStack.StackMachine use StackStep, StepB, StackThread, actual, live, stutter
+from RattleStack.Toy {𝓁} use MatchState, step_match_enter
+from std.List use List
+from std.Path use ◌≡◌
+
+abbrev pub stepMatch_AllowSoundSt :
+    {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+    → (henter : (callee : Callee) (args : List Value) (result : Concrete)
+        → enter p (call callee args result) ≡ code callee.id args)
+    → {st st' : StackThread} {world world' : World}
+    → (step : StackStep p w B (live st world) (live st' world'))
+    → (ms : MatchState ⦃R = modelR⦄ modelT w code B (live st world))
+    → MatchPossible ⦃R = modelR⦄ modelT w code B (live st world) ms
+    → AllowSoundSt B st'
+stepMatch_AllowSoundSt {p = p} {w = w} henter step ms hp =
+  model_live_sound
+    (step_match_enter ⦃R = modelR⦄ modelT {p = p} henter step ms)
+    (StepMatchPossible ⦃R = modelR⦄ modelT {p = p} {w = w} henter step ms hp)
+
+abbrev pub stepBMatch_AllowSoundSt :
+    {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+    → (henter : (callee : Callee) (args : List Value) (result : Concrete)
+        → enter p (call callee args result) ≡ code callee.id args)
+    → {st st' : StackThread} {world world' : World}
+    → (step : StepB p w B (live st world) (live st' world'))
+    → (ms : MatchState ⦃R = modelR⦄ modelT w code B (live st world))
+    → MatchPossible ⦃R = modelR⦄ modelT w code B (live st world) ms
+    → AllowSoundSt B st'
+stepBMatch_AllowSoundSt {p = p} {w = w} henter (actual step) ms hp =
+  stepMatch_AllowSoundSt {p = p} {w = w} henter step ms hp
+
+stepBMatch_AllowSoundSt {p = p} {w = w} henter stutter ms hp =
+  model_live_sound ms hp
