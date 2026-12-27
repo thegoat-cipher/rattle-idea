@@ -14,6 +14,7 @@ pub mod InToyFix
 pub mod KeepBE
 pub mod L2Sim
 pub mod L2SimBridge
+pub mod L2SimBudget
 pub mod L2SimHalting
 pub mod L2SimInhabit
 pub mod L2SimValidR

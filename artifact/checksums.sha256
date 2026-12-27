@@ -16,7 +16,8 @@ bd28f46a6254e991d382a9083ff2ca7d76c41d5c9387ae800405f54f6aa9a4c6  m1/rattle/logi
 5f263e301accbaf7b8182c1e42ff1d7733f1acc391e0fdd26505b2e6563b87eb  m1/rattle/logic/stack/src/InToyFix.antt
 bebfabdc324e290816bb8fee5e72b3406d319bc6b04aeff91e65d81309cc683e  m1/rattle/logic/stack/src/KeepBE.antt
 b8a4f0bf68e67965acb20ba902162508f42b6aea38320e92e5ec7275ac0149ca  m1/rattle/logic/stack/src/L2Sim.antt
-c50ff84eaa586b3923b86a18248b43b2d9bfc2578189a5e962548df45b8058f4  m1/rattle/logic/stack/src/L2SimBridge.antt
+9c2bfbb28644104a9df6d4bedaad04ac50f13d75cec30475fde0e509f98239e3  m1/rattle/logic/stack/src/L2SimBridge.antt
+ef638498c1a064601f50c977569142f0d3221602bf75b81f2a237a972cf9edcc  m1/rattle/logic/stack/src/L2SimBudget.antt
 05ed833757bb562d365b8dbc6be8d580e174b70774dc3bb072c60cf19cc34ff4  m1/rattle/logic/stack/src/L2SimHalting.antt
 a2134aa0a5c8865ff5e29eeb72f41d48b93c848aaa4bd7e4ef09b899bb18114d  m1/rattle/logic/stack/src/L2SimInhabit.antt
 6c6f06e190ab530cb823f5e4d9bca55823cdefb4d722bb6755514fb71adbfbfa  m1/rattle/logic/stack/src/L2SimValidR.antt
@@ -25,7 +26,7 @@ dee4de0b4e1ef6ff7ac022648cd28f05d5be283eac720933ee5f27665bae321b  m1/rattle/logi
 b241f62689642784718c09642a250e27ff27250d49888afa93d66dfdf3dcded4  m1/rattle/logic/stack/src/L3Closure.antt
 14e2601118669305647eff08c7f3ff66ff376c9fbd1ca18f2ebc7b7ab8197c8f  m1/rattle/logic/stack/src/LeafClose.antt
 c5020f5c09940a249dac88a0638f57bb3666e9a3d26239cf44cf3b711d58440e  m1/rattle/logic/stack/src/LeafK.antt
-ab5aec931c92b8bde9a0d0d43152c2fe4e1470dc0ea0228b3cc11f896feec13e  m1/rattle/logic/stack/src/Lib.antt
+52f6e278a26b2e425ce4da205fd86014a177af4e674fe312996464dfd3011938  m1/rattle/logic/stack/src/Lib.antt
 68db77a451ac94f06e0ef5b6608a48c38c5af678bed08b547ea9ed5f838d1844  m1/rattle/logic/stack/src/P03Concrete.antt
 89c48623fc9df73a888157a66c3009ae5b20fe814e428453cedef82af577a839  m1/rattle/logic/stack/src/PortR.antt
 482a379cc41db1563a8487e767eed4c6d8f4eeecd66de154a559a10d7170901e  m1/rattle/logic/stack/src/PortR2.antt
@@ -132,6 +133,7 @@ c99873a25ac155301f2a40d467454ff410a28ac3dcd1afe67c4463ffb96c4150  research/check
 253747b795ba44dd32c05ef329ac166ee113c9e3cbfab414957d1087ce8b1050  research/checker-crossbase-lea-2026-12-26.md
 0742cafd306a6a4b9a5090ed961a7a53cfbdb9bd5d99853fc1f0eb95e734b217  research/checker-forms-round2-2026-12-27.md
 258d562e72721d1ce16f859b47d2e0bfc9c028bb66ca808d4a47a9cd12d15c43  research/checker-hardening-2026-12-26.md
+7b595c9d1fae63fc9cc2a278f0ef3391d95e5bd6005fc8e7663cca95e7071d40  research/checker-hardening-round3-2026-12-27.md
 5603b3b934d3345465f54818a0a2d0bfb8a812097460c13720a75cef0f8535b2  research/checker-leave-ripmem-2026-12-26.md
 36123b73f4c40552f652cd911d9d2276c4152c4b99e37c26151187714e116b8f  research/checker-pointerarith-2026-12-26.md
 fd63f9b1d2b213c6bb133271abe76a150e094b21ae3fe005069ce684b242a2f2  research/checker-rattleframe-2026-12-26.md
@@ -177,6 +179,7 @@ cd7bce8c4876a48ea11ed5845b6885c41213676d476c2fa678636a9aadf45228  research/keepb
 34001d164189d2b1cd89ead62fb8ee35aa3b38a7e43aa9f871d4d613b83022c3  research/l2sim-2026-12-24.md
 392f014524fee296dfe743c1a60570f1d9734745f63bb61165bb23de87d21fa3  research/l2sim-generic-2026-12-26.md
 69a68a4f29c42f75eeb7758beceb7627304a04f62ae67a34a7aa2ab3a191f8ed  research/l2sim-inhabit-2026-12-24.md
+8f42405fe25742ef77afbdae984e98910205f4767bb36d3845df72734272a09d  research/l2sim3-2026-12-27.md
 2715ec30c8b9bd1ac02cfa826f17185b922ad2dff668259dda05f47b1e98f96d  research/l3-2026-12-24.md
 7c64ce5db4ed29a0516b2eac46f1f132586df8b9afc749f59a0fdb532c96ee3d  research/l3model-2026-12-25.md
 576a63ee2e1f71ea7c9219c89f7b9d924b0ee259fc575fa13482ac23c2ecaa16  research/leaf-close-2026-12-24.md

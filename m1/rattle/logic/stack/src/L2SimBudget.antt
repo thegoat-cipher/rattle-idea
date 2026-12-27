@@ -1,0 +1,54 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- RQ1 M1/L2: canonical call-step fit and the `RunB` step match wrapper.
+
+mod L2SimBudget {𝓁} where
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌
+from RattleAssertions.Assertion {𝓁} use Resources
+from RattleAssertions.Ghost {𝓁} use Table
+from RattleDenotation.Operations use Invocation, call
+from RattleDenotation.Program use Program, enter
+from RattleLanguage.Syntax use FunctionId
+from RattleLanguage.Types use Concrete
+from RattleLanguage.Value use Callee, Value
+from RattleMachine.Machine use is_asleep
+from RattleMachine.Thread use Caller
+from RattleMachine.World use World
+from RattleStack.H1Link {𝓁} use MatchPossible
+from RattleStack.H1StepMatch {𝓁} use StepBMatchPossible
+from RattleStack.L2SimBridge {𝓁} use brMirCallsStep
+from RattleStack.Replay use CallFitsState, NotStackExhaustStep
+from RattleStack.ResJudge {𝓁} use CodeTable
+from RattleStack.StackMachine use RunB, StackThread, live
+from RattleStack.Toy {𝓁} use MatchState, stepB_match_enter
+from std.Bool use false
+from std.List use List
+from std.Path use ◌≡◌
+
+-- The canonical MIR call step fits exactly when its `w`-budget holds.
+abbrev pub callFitsState_brMirCallsStep :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ}
+    → (st : StackThread) (world : World) (callee : Callee) (args : List Value) (result : Concrete)
+    → (next : Caller) (callers : List Caller) (awake : is_asleep world zero ≡ false)
+    → st.used + w callee.id ≤ B
+    → CallFitsState w B (live st world)
+        (brMirCallsStep p world callee args result next callers awake)
+      × NotStackExhaustStep
+        (brMirCallsStep p world callee args result next callers awake)
+callFitsState_brMirCallsStep st world callee args result next callers awake le = (le, tt)
+
+mod _ ⦃R : Resources⦄ (T : Table ℕ) where
+
+  -- Single-step `RunB` correspondence: `StepBMatchPossible` at any run step.
+  abbrev pub runB_step_match :
+      {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ} {inv : Invocation}
+      → (henter : (callee : Callee) (args : List Value) (result : Concrete)
+          → enter p (call callee args result) ≡ code callee.id args)
+      → (r : RunB p w B inv) → (t : ℕ)
+      → (ms : MatchState T w code B (r.state t))
+      → MatchPossible T w code B (r.state t) ms
+      → MatchPossible T w code B (r.state (suc t))
+          (stepB_match_enter T {p = p} henter (r.step t) ms)
+  runB_step_match {p = p} {w = w} henter r t ms hp =
+    StepBMatchPossible T {p = p} {w = w} henter (r.step t) ms hp

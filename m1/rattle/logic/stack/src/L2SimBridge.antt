@@ -60,7 +60,7 @@ FlatCallBudgetIndirect codeL table cert B rT =
     → used + cert.φ g ≤ B
 
 -- The canonical MIR call step corresponding to a flat `call_direct g` call.
-abbrev brMirCallsStep :
+abbrev pub brMirCallsStep :
     (p : Program) (world : World) (callee : Callee) (args : List Value) (result : Concrete)
     (next : Caller) (callers : List Caller) (awake : is_asleep world zero ≡ false)
     → Step p
