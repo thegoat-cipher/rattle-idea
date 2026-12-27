@@ -4,7 +4,7 @@ Six independent audits/research passes over the working set, run against the rep
 the Rattle checkout at `3237c14`. Each report is self-contained; none of the root notes were
 modified by the agents. This index records what landed, what it changes, and what to do next.
 
-Current status (2026-12-27, ninth batch): the toy library is green at **1851 declarations in 39 modules** (0 rejected, 0 holes; `TableWitness` 18 stays; library commit `d29e743`; cert-checker **268 tests** at `0034605` on `66ca182`); 2026-12-27 tooling round — `certcheck/tooling.py` (strict `rq1-stack-cert-job/1` job parser, P2/P3 policy wiring, `emit_certificate`/`emit_job` analyzer driver, canonical `rq1-stack-cert-manifest/1` sidecar with `parse_manifest_bytes`/`verify_manifest_bytes`), `certcheck/emit_cli.py` (`emit|verify|verify-manifest`), 20 new tests in `tests/test_tooling.py`, deterministic byte-built x86-64 ELF64 static PIE fixture `tests/fixtures_elf/` (`rattle_shapes_pie.elf`, sha256 `76b8090c...`, 16384 B, 12 remaining real-Rattle-ELF rejection points); earlier 2026-12-26 hardening: explicit `Leave` (`C9`) semantics, RIP-relative/absolute non-branch memory metadata and push/pop r/m64 memory forms; refresh eval outputs (`E7-SUITE` 268; `E7-SUITE` inputs hash `tests_sha256=1ea045d8b83c`; results sha256 `d60c1fe3...`, manifest sha256 `529ee270...`); the E11' tabletop documentary report stays documentary-only (`E11-TABLETOP` blocked); see the last section, **2026-12-27 batch (cert-checker 268, tooling + ELF fixtures)**, for the latest reports and artifact state.
+Current status (2026-12-27, batch 2 / tenth pass): the toy library is green at **1876 declarations in 40 modules** (0 rejected, 0 holes; `LeafK` 25 new module, `TableWitness` 18 and `ResK` 43 with visibility-only `pub` marks; library commit `07276ef` on `1737bfa` on `0034605`; cert-checker **313 tests** at `6bd11dd` on `07276ef`); 2026-12-27 widening/forms round — bounded threshold widening in the analyzer (`WIDEN_AFTER = 64`, ladder `(64, 256, 1024, 4096, 16384, 65536, 1<<20, 1<<24, 1<<32, MAX_PHI)`, per-component snapping, phase-2 post-fixpoint still sound; stable-depth loops accepted, growing loops rejected), decoder forms `shld`/`shrd` (`0F A4/A5/AC/AD`), `movbe` (`0F 38 F0/F1`), `crc32` (`F2 0F 38 F0/F1` incl. `66 F2 0F 38 F1`), indexed operand metadata (`index_reg`/`scale`/`sib_base_reg`), shared-resolver reject codes `indexed_stack_access`/`stack_ptr_escape`, `enter`/`ret imm16` still `unsupported_instr`, Rattle end-to-end fixtures, 45 new tests in `tests/test_widen_and_forms.py` (`tests/test_certcheck.py` unchanged, sha256 `1ea045d8b83c`); earlier 2026-12-27 tooling round at `0034605` (`certcheck/tooling.py` strict `rq1-stack-cert-job/1` job parser, P2/P3 policy wiring, `emit_certificate`/`emit_job` analyzer driver, canonical `rq1-stack-cert-manifest/1` sidecar, `certcheck/emit_cli.py`, 20 new tests in `tests/test_tooling.py`, deterministic byte-built x86-64 ELF64 static PIE fixture `tests/fixtures_elf/`); refresh eval outputs (`E7-SUITE` 313; `E7-SUITE` inputs hash `tests_sha256=1ea045d8b83c`; results sha256 `579a57b4...`, manifest sha256 `b247fb14...`, eval manifest.yaml sha256 `713c2c18...`); artifact refreshed to 1876/40 (`M1-toy-partial-1876`, 313 cert tests, 209 checksum entries, `RESULT: PASS`; peak 18431.3 MB at the 18.0 GB cap); the E11' tabletop documentary report stays documentary-only (`E11-TABLETOP` blocked); see the last section, **2026-12-27 batch 2 (LeafK 40/1876, cert-checker 313)**, for the latest reports and artifact state.
 
 | Report | Scope | Headline |
 |---|---|---|
@@ -1326,4 +1326,74 @@ on `7a793f8`; library unchanged at 39 modules / 1851 declarations, cert-checker 
   `MeetsClaim_φ`/`L3Model`; runtime copies unbuilt, **do not merge yet**; no real ELF,
   proved analyzer, real x86 checker, handshake preamble or executable evaluation; E11'
   tabletop rows stay blocked; M1 is not green).
+
+---
+
+## 2026-12-27 batch 2 (LeafK 40/1876, cert-checker 313)
+
+New reports and artifact state for the 2026-12-27 tenth pass: library commit `07276ef` (on
+`1737bfa` on `0034605`) adds `LeafK` 25 reaching **40 modules / 1876 declarations**;
+cert-checker commit `6bd11dd` (on `07276ef`) reaches **313 tests**; artifact refreshed to
+`M1-toy-partial-1876` (313 cert tests, 208 checksum entries before this docs pass, 209 after):
+
+| File | Scope |
+|---|---|
+| [`leafk-2026-12-27.md`](leafk-2026-12-27.md) | New module `LeafK.antt` (25 declarations; `pub mod LeafK` in `Lib.antt`, 39 exports + `Lib` = 40 modules; visibility-only `pub` marks in `ResK` 2 and `TableWitness` 5): `leafCoreK`, `leafWitnessRK`, `theorem1_leaf_K_core`, `theorem1_leaf_unit_R_core`, `theorem1_leaf_toy_K_core`, `leafNoResidualK`, `theorem1_leaf_K_closed` (closed leaf theorem for arbitrary `K` under `KZeroOK K` and `K.total ≡ some A`); private `twToStepBE`/`twOldOf`/`twIsMoveBE`/`twFairBE`/`twOldStepBE`, public `twRunBE`/`twRunsBE`/`twEndsBE` (embedding `TableWitness.twRun` into the extended decorated machine); `twEndClauses_K`, `tw_table_ends_K`, `tw_table_total_K`, `tw_ends_table_K`, generic `tw_table_overflow_clause`, `tw_table_overflow_unit`/`tw_table_overflow_toy`, `twRun_keep_K`, `tw_table_total_unit`/`tw_table_total_toy`; canonical wrapper check on `rattle-src` exit 0, 40 modules / 1876 declarations admitted, 0 rejected, 0 holes, peak process/job 18431.3 MB at the 18.0 GB cap; failed routes/reverts documented; no new axioms/trusted edits |
+| [`checker-widen-forms-2026-12-27.md`](checker-widen-forms-2026-12-27.md) | cert-checker 268 -> 313 tests (45 new tests in `tests/test_widen_and_forms.py`; `tests/test_certcheck.py` unchanged, sha256 `1EA045D8B83CD208F405EE6C63D8CB1E26F129481FCCB3108FD19E7BEB486035`): bounded threshold widening in the analyzer (`WIDEN_AFTER = 64`, `_WIDEN_THRESHOLDS = (64, 256, 1024, 4096, 16384, 65536, 1<<20, 1<<24, 1<<32, MAX_PHI)`, per-component snapping, phase-2 post-fixpoint still sound; stable-depth loops accepted, growing loops rejected); decoder forms `shld`/`shrd` (`0F A4/A5/AC/AD`), `movbe` (`0F 38 F0/F1`), `crc32` (`F2 0F 38 F0/F1` incl. `66 F2 0F 38 F1`); indexed operand metadata (`index_reg`/`scale`/`sib_base_reg`; `base_reg`/`mem_kind` shape preserved); shared-resolver reject codes `indexed_stack_access`/`stack_ptr_escape` in `errors.py` (52 codes); `enter`/`ret imm16` still `unsupported_instr` with exact reasons; Rattle end-to-end fixtures (leave prologue/lea, spilled restore + push/pop r/m, jump table + leave, matched `mov rsp,reg` restore); remaining limits (segment-scoped escape tracking, non-indexed `push qword [reg]` Neutral, P2 call-in-loop window, no proved x86 checker); README deltas section applied to `prototype/cert-checker/README.md` |
+| [`docs-1876-2026-12-27.md`](docs-1876-2026-12-27.md) | Status-doc reconciliation to 40/1876 and checker 313 (2026-12-27 tenth pass): verified state, LeafK and widening/forms summaries, eval hashes (`579a57b4...`/`b247fb14...`/`713c2c18...`), artifact 40/1876 checker 313 209 checksums, tests/hashes, limits, commit chain, files changed, verification |
+
+2026-12-27 batch-2 status (1876 / 40 modules, cert-checker 313):
+
+- **Library:** 1876 declarations in 40 modules (`LeafK` 25 new; per-module counts otherwise
+  unchanged: `TableWitness` 18, `ResK` 43, etc.), 0 rejected, 0 holes, 229 dependency modules;
+  canonical check exit 0, peak process/job 18431.3 MB at the 18.0 GB Job Object cap; all 40
+  `.antt` files byte-identical, LF-only, no BOM, zero CR; `Lib.antt` adds `pub mod LeafK`
+  (39 `pub mod` exports, `Lib` module 40; 39 + Lib = 40 modules); visibility-only `pub` marks
+  in `ResK` (2: `may_end_as_tableK`, `ending_clause_tableK`) and `TableWitness` (5: `twStarts`,
+  `twRun`, `twFair`, `twRuns`, `twEnds`). Closed leaf theorem for arbitrary `K` under
+  `KZeroOK K` and `K.total ≡ some A` (`theorem1_leaf_K_closed`, generic `leafNoResidualK`),
+  `TableWitness.twRun` embedded into the extended machine (`twRunBE`/`twRunsBE`/`twEndsBE`),
+  arbitrary-`K` table-ending corollaries (`twEndClauses_K`/`tw_table_ends_K`/`tw_table_total_K`/
+  `tw_table_overflow_clause`/`twRun_keep_K`).
+- **History:** 39/1851 (`d29e743`) -> ... -> cert-checker 268, eval refresh (`E7-SUITE` 268),
+  artifact 1851/39 checker 268 (`0034605`) -> docs reconcile to checker 268 (`1737bfa`;
+  `docs-268`) -> `LeafK` 25, 40 modules / 1876 declarations (`07276ef`) -> cert-checker 313,
+  eval refresh (`E7-SUITE` 313, tests_sha256 `1ea045d8b83c`, results `579a57b4...`, manifest
+  `b247fb14...`, manifest.yaml `713c2c18...`), artifact 1876/40 checker 313 (`6bd11dd`) -> docs
+  reconcile to 40/1876 + checker 313 (this pass; `docs-1876`).
+- **Cert-checker:** 313/313 tests (`prototype/cert-checker`); 268 existing + 45 new tests in
+  `tests/test_widen_and_forms.py` (`TestBoundedWidening` 7, `TestIndexedStackDerivedAccess` 8,
+  `TestStackPtrEscape` 6, `TestShldShrd` 7, `TestMovbeCrc32` 11, `TestEnterRetImm16Frozen` 2,
+  `TestRattleEndToEnd` 4); `tests/test_certcheck.py` unchanged, sha256
+  `1EA045D8B83CD208F405EE6C63D8CB1E26F129481FCCB3108FD19E7BEB486035`; bounded threshold widening
+  (`WIDEN_AFTER = 64`, ladder to `MAX_PHI`, per-component snapping, phase-2 post-fixpoint
+  unchanged), `shld`/`shrd` (`0F A4/A5/AC/AD`), `movbe` (`0F 38 F0/F1`), `crc32`
+  (`F2 0F 38 F0/F1` incl. `66 F2 0F 38 F1`), indexed operand metadata
+  (`index_reg`/`scale`/`sib_base_reg`; `base_reg`/`mem_kind` shape preserved), shared-resolver
+  reject codes `indexed_stack_access`/`stack_ptr_escape` (52 codes); `enter`/`ret imm16` still
+  `unsupported_instr` with exact reasons; Rattle end-to-end fixtures; remaining gaps: escape
+  tracking straight-line-segment scoped, non-indexed `push qword [reg]` through provenance
+  still Neutral, storing `rsp`/`rbp` itself is not escape, P2 window still accumulates call
+  depth around loops, no proved x86 checker.
+- **Artifact/prototype status:** `artifact/` refreshed to 1876/40 (`M1-toy-partial-1876`, 1876
+  declarations / 40 modules including `LeafK` 25, `TableWitness` 18, `ResK` 43, `ResKModel` 14,
+  `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5,
+  `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 313 cert tests, 209 checksum
+  entries after this report (208 before), `RESULT: PASS`, never invokes `antt`; static scan
+  only; `Lib.antt` exports 39 modules; generator `modules_declared: 39` + `Lib` = 40; docstring
+  40/1876 and 313/313; `verify.py` manifest generator `modules_declared` check 39).
+  `prototype/eval/` remains a dry-run harness (125 rows: 69 pass, 0 fail, 56 blocked; refreshed
+  hashes `579a57b4...` / `b247fb14...`; not paper results); `prototype/budget/` 27/27 tests;
+  `prototype/cert-checker/` 313/313 tests (reference model only, synthesized + deterministic
+  byte-built fixtures); `prototype/manifest/` sample only.
+- **Still open:** arbitrary-`K` `HasRes`/`Keep_BR` without a K-side `ensures` assumption
+  (arbitrary-`K` `HasResR` unrestricted refuted at the leaf; `KZeroOK K` sufficient and
+  `theorem1_leaf_K_closed` closes the leaf theorem for arbitrary `K` under `KZeroOK K` and
+  `K.total ≡ some A`); arbitrary-program `L3ModelL3R`/`HypToyL3R`; old `codeP0`–`codeP3`
+  concrete `InToyR` inhabitants; legacy `Replay`/`KeepBE`/`Theorem1*` on legacy `InToy`;
+  `L2SimBridge` guards and compiled flat/tree simulation; `NotStackExhaustStep`;
+  executable/MIR correspondence; `valid_sound` -> `Keep_B`; H1 cell-level iff/countermodel and
+  concrete-state `AllowSound` threading; general `MeetsClaim_φ`/`L3Model`; runtime copies
+  unbuilt, **do not merge yet**; no real ELF, proved analyzer, real x86 checker, handshake
+  preamble or executable evaluation; E11' tabletop rows stay blocked; M1 is not green.
 

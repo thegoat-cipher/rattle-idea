@@ -10,7 +10,7 @@ Everything here is checked against the Rattle tree at commit `3237c14` (commit d
 2026-12-17; notes checked 2026-12-20); proposed definitions and lemmas are marked
 **[proposed]** and unresolved points **[check]**. A partial M1 toy AnTT library now exists
 and has been checked under AnTT ([`m1/rattle/logic/stack/`](m1/rattle/logic/stack/)) at
-**1851 declarations in 39 modules** (round 0: 180; round 1: 220; partial round-2 baseline:
+**1876 declarations in 40 modules** (round 0: 180; round 1: 220; partial round-2 baseline:
 239; round 2: 279; round 3: 457; then L3 507, L2Sim 561, Replay 640, HasRes 729, Theorem1 16
 + Theorem1Closed 14 + Theorem1L3 7 → 753; then ToyProgram 35 + L2SimInhabit 47 → 835;
 InToyFix 60 → 895; KeepBE 89 + Replay +6 + HasRes +1 + Theorem1Closed −2 → 989; then
@@ -26,8 +26,11 @@ H1StepMatch.antt 9 (+`StepBMatchPossible`) and H1StepSound.antt 2 (new module, `
 ResKLeaf.antt 1, L2SimBridge.antt 5, L2SimValidR.antt 1 and L2SimValidRLeaf.antt 1 (six new
 modules, +27 declarations, `Lib` adds six `pub mod` lines) → **1833 at 38 modules**; then
 TableWitness.antt 18 (new module, `Lib` adds `pub mod TableWitness`) → **1851 at 39
-modules**; verified at library commit `d29e743` on `d60dad8`, docs/artifact at `0034605` on `66ca182`
-on `7a793f8` on `25465b6` on `d5b4e30` on `ed3fd28` on `7826f32` on `a908441` (on `71713cc` on `d29e743`), 2026-12-27);
+modules**; then LeafK.antt 25 (new module, `Lib` adds `pub mod LeafK`, 39 exports + `Lib` = 40
+modules; visibility-only `pub` marks in `ResK` 2 and `TableWitness` 5) → **1876 at 40
+modules**; verified at library commit `07276ef` (on `1737bfa` on `0034605` on `66ca182`
+on `7a793f8` on `25465b6` on `d5b4e30` on `ed3fd28` on `7826f32` on `a908441` on `71713cc` on `d29e743`),
+docs/artifact at `6bd11dd` on `07276ef`, 2026-12-27);
 
 The 2026-12-26 third batch (library commit `ff924d5` on `fa9c8f9`) adds six new modules:
 `ResKModel.antt` (14: `K_unit`/`k_unit_KZeroOK`, `has_res_K_model`, `HasResR_unit_model`,
@@ -194,6 +197,46 @@ real-Rattle-ELF rejection points). It refreshes the dry-run eval outputs (125 ro
 `research/checker-tooling-elf-2026-12-27.md`, `research/docs-268-2026-12-27.md`. The artifact
 package is refreshed to 1851/39 (`M1-toy-partial-1851`, 39 modules / 1851 declarations, 268 cert
 tests, 204 checksum entries, `RESULT: PASS`).
+
+The 2026-12-27 tenth batch lands in two commits: `07276ef` (on `1737bfa` on `0034605`) advances
+the library from 1851/39 to **1876 declarations in 40 modules** by adding `LeafK.antt` (25
+declarations; `pub mod LeafK` in `Lib.antt`, now 39 `pub mod` exports + `Lib` = 40 modules) with
+visibility-only `pub` marks in `ResK` (`may_end_as_tableK`, `ending_clause_tableK`, 2) and
+`TableWitness` (`twStarts`, `twRun`, `twFair`, `twRuns`, `twEnds`, 5; per-module counts unchanged
+otherwise). `LeafK` content: `leafCoreK`, `leafWitnessRK`, `theorem1_leaf_K_core`,
+`theorem1_leaf_unit_R_core`, `theorem1_leaf_toy_K_core`, `leafNoResidualK`, and
+`theorem1_leaf_K_closed` (closed leaf theorem for arbitrary `K` under `KZeroOK K` and
+`K.total ≡ some A`); private `twToStepBE`/`twOldOf`/`twIsMoveBE`/`twFairBE`/`twOldStepBE`,
+public `twRunBE`/`twRunsBE`/`twEndsBE` (embedding `TableWitness.twRun` into the extended
+decorated machine); `twEndClauses_K` (`NoStackFaultBE × NoStackAbortBE × EndsAsK_E K twRunBE ×
+EndsTotalE K twRunBE` for arbitrary `K` under `KZeroOK`), `tw_table_ends_K`, `tw_table_total_K`,
+`tw_ends_table_K`, `tw_table_overflow_clause` (generic table-overflow ending clause for all `K`),
+`tw_table_overflow_unit`/`tw_table_overflow_toy`, `twRun_keep_K`, and
+`tw_table_total_unit`/`tw_table_total_toy`. Canonical wrapper check on `rattle-src`: exit 0,
+40 modules / 1876 declarations admitted, 0 rejected, 0 holes, peak process/job **18431.3 MB**
+at the 18.0 GB cap. Report `research/leafk-2026-12-27.md`; docs pass `1737bfa`
+(`research/docs-268-2026-12-27.md`).
+
+`6bd11dd` (on `07276ef`) advances `prototype/cert-checker` 268 → **313 tests** (+45 new tests in
+`tests/test_widen_and_forms.py`; `tests/test_certcheck.py` unchanged, sha256
+`1EA045D8B83CD208F405EE6C63D8CB1E26F129481FCCB3108FD19E7BEB486035`): bounded threshold widening
+in the analyzer (`WIDEN_AFTER = 64`, ladder `(64, 256, 1024, 4096, 16384, 65536, 1<<20, 1<<24,
+1<<32, MAX_PHI)`, per-component snapping, phase-2 post-fixpoint still sound; stable-depth loops
+accepted, growing loops rejected); decoder forms `shld`/`shrd` (`0F A4/A5/AC/AD`), `movbe`
+(`0F 38 F0/F1`), `crc32` (`F2 0F 38 F0/F1` incl. `66 F2 0F 38 F1`); indexed operand metadata
+(`index_reg`/`scale`/`sib_base_reg`; `base_reg`/`mem_kind` shape preserved); shared-resolver
+conservative rejections `indexed_stack_access` and `stack_ptr_escape` (new reject codes in
+`errors.py`, 52 codes total); `enter`/`ret imm16` still `unsupported_instr` with exact reasons;
+Rattle end-to-end fixtures (leave prologue/lea, spilled restore + push/pop r/m, jump table +
+leave, matched `mov rsp,reg` restore). It refreshes the dry-run eval outputs (125 rows = 69 pass /
+0 fail / 56 blocked; `E7-SUITE` expects `Ran 313 tests, OK (exit 0)` and `n == 313`; `E7-SUITE`
+inputs hash `tests_sha256=1ea045d8b83c`; results sha256
+`579a57b4a344384909f2fdd3bda833bd6e1c7f0246bdc31fb4a367f50734ac9e`, manifest sha256
+`b247fb14af1b7887ab4b77d43c07fc5d7c104f9c7e2876b8e49a6543f3f61bb5`, eval manifest.yaml sha256
+`713c2c18d58ebe5c52704a4475912b0339af43265be98ef02181b428a85551ce`) and refreshes the artifact
+to 40 modules / 1876 declarations (`M1-toy-partial-1876`, 313 cert tests, 208 checksum entries
+before this docs pass, `RESULT: PASS`). Reports: `research/checker-widen-forms-2026-12-27.md`
+and `research/docs-1876-2026-12-27.md` (this docs pass; 209 checksum entries after the report).
 
 The 2026-12-26 first two batches add `ResK.antt` (43: `KZeroOK`, `resproof_ignore_K`, generic
 `has_res_K`/`HasResR_K`/`has_res_HasRes_K`, concrete zero-weight leaf run, and the leaf
@@ -430,13 +473,13 @@ a partial manifest plus manifest-generator prototype,
 a Python `rq1-stack-cert/1` checker prototype, a **dry-run** evaluation harness
 (`prototype/eval/`: 125 rows, 69 pass, 0 fail, 56 blocked; harness shape only, not paper
 results; no `antt` run) and an [`artifact/`](artifact/) package skeleton (commit `9cc291f`;
-`verify.py`, `reproduce.ps1`, `manifest.json`, `checksums.sha256`, README; refreshed to 1851/39 (`M1-toy-partial-1851`, 1851 declarations / 39 modules including `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-27 pass, 268 cert tests, 204 checksum entries, `RESULT: PASS`)) — see [`m1-status.md`](m1-status.md). No proved
+`verify.py`, `reproduce.ps1`, `manifest.json`, `checksums.sha256`, README; refreshed to 1876/40 (`M1-toy-partial-1876`, 1876 declarations / 40 modules including `LeafK` 25, `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-27 pass, 313 cert tests, 209 checksum entries, `RESULT: PASS`)) — see [`m1-status.md`](m1-status.md). No proved
 analyzer, real x86 checker or runtime preamble is built; the runtime handshake edits exist
 only as unbuilt source-level work in private copies (`D:\rq1-work\runtime-handshake`, fixed
 copy `D:\rq1-work\work-runtime`, plus the fresh `work-runtime2` with the full 33-file
 patch, still unbuilt/unproved; **do not merge yet**), the witness candidates were not
 compiled/run, the P0 budget prototype passes 27/27 tests, and the cert-checker prototype
-passes 268/268 tests (2026-12-27 tooling round: strict `rq1-stack-cert-job/1` job parser, P2/P3 policy wiring, `emit_certificate`/`emit_job` analyzer driver, canonical `rq1-stack-cert-manifest/1` sidecar + verification, `certcheck/emit_cli.py emit|verify|verify-manifest`, 20 tests in `tests/test_tooling.py`, deterministic byte-built x86-64 ELF64 static PIE fixture `tests/fixtures_elf/rattle_shapes_pie.elf` with 12 remaining real-Rattle-ELF rejection points; hardened 2026-12-26: cross-base spilled restore slot tracking, `LeaStackAddr`-derived stack access resolution, 64-bit `mov GPR,rbp` copy origins and provenance-preserving pointer arithmetic, rbp-Top gap fallback for rbp-based accesses/restores/spilled slots, neutral integer codegen forms, explicit `Leave` (`C9`) transfer/interval/window/probe semantics, RIP-relative/absolute non-branch memory metadata, and push/pop r/m64 memory forms).
+passes 313/313 tests (2026-12-27 widening/forms round: bounded threshold widening, `shld`/`shrd`/`movbe`/`crc32`, indexed operand metadata with `indexed_stack_access`/`stack_ptr_escape` reject codes, Rattle end-to-end fixtures, 45 tests in `tests/test_widen_and_forms.py`; 2026-12-27 tooling round: strict `rq1-stack-cert-job/1` job parser, P2/P3 policy wiring, `emit_certificate`/`emit_job` analyzer driver, canonical `rq1-stack-cert-manifest/1` sidecar + verification, `certcheck/emit_cli.py emit|verify|verify-manifest`, 20 tests in `tests/test_tooling.py`, deterministic byte-built x86-64 ELF64 static PIE fixture `tests/fixtures_elf/rattle_shapes_pie.elf` with 12 remaining real-Rattle-ELF rejection points; hardened 2026-12-26: cross-base spilled restore slot tracking, `LeaStackAddr`-derived stack access resolution, 64-bit `mov GPR,rbp` copy origins and provenance-preserving pointer arithmetic, rbp-Top gap fallback for rbp-based accesses/restores/spilled slots, neutral integer codegen forms, explicit `Leave` (`C9`) transfer/interval/window/probe semantics, RIP-relative/absolute non-branch memory metadata, and push/pop r/m64 memory forms).
 
 ---
 
@@ -527,20 +570,20 @@ allocating, panicking, multithreaded, or FFI code.
 | [m1-status.md](m1-status.md) | Current M1 kill-gate status: items 1–6 against §6, what typechecks/proved, what remains, toy deviations and `[check]`s, stop-trigger assessment (a–f), stored N2 evidence, verified check command/result. **M1 is not green.** |
 | [STACK-BOUNDED.md](STACK-BOUNDED.md) | M1 partial design-stage `STACK-BOUNDED` manifest (adapts evaluation-plan §11): exact toy checked/defined declarations, residual channels, assumptions/obligations, proposed handshake fields. Not a generated build output. |
 | [p0-budget-interface.md](p0-budget-interface.md) | Proposed P0 canonical budget grammar, weight symbols `w(f)`, table/side-condition hashing, `need_f(params)` vs allowance-indexed clause, reconciled with D6 and the AnTT toy (`[check]` against actual P0). |
-| [m1/](m1/README.md) | Verified partial M1 AnTT toy library at `m1/rattle/logic/stack/` (LF, byte-identical to the checked copy; 1851 declarations in 39 modules at library commit `d29e743` on `d60dad8`, docs/artifact at `0034605` on `66ca182` on `7a793f8` on `25465b6` on `d5b4e30` on `ed3fd28` on `7826f32` on `a908441` (on `71713cc` on `d29e743`), 2026-12-27): drop-in instructions, exact check commands/result, environment note. |
+| [m1/](m1/README.md) | Verified partial M1 AnTT toy library at `m1/rattle/logic/stack/` (LF, byte-identical to the checked copy; 1876 declarations in 40 modules at library commit `07276ef` on `1737bfa` on `0034605` on `66ca182` on `7a793f8` on `25465b6` on `d5b4e30` on `ed3fd28` on `7826f32` on `a908441` (on `71713cc` on `d29e743`), docs/artifact at `6bd11dd` on `07276ef`, 2026-12-27): drop-in instructions, exact check commands/result, environment note. |
 | [evaluation-plan.md](evaluation-plan.md) | E1–E10 procedures/metrics/pass conditions and the `STACK-BOUNDED` manifest schema (P3.5). |
 | [paper-outline.md](paper-outline.md) | §1–§9 paper outline, abstract draft, claim wording/hedges, must/must-not claims checklist, closest-prior framing. |
 | [related-work-notes.md](related-work-notes.md) | Primary-source capability table (CompCert, Quantitative CompCert, Stack-Aware CompCert, CompCertELF, CakeML space cost, CerCo, Atmosphere, verifier/resource systems, stack analyzers), novelty framing, BibTeX. |
 | [runtime-notes.md](runtime-notes.md) | Grounded Rattle runtime startup trace (`run_program`, `claim_stack`, `r15`, `main_thunk`), handshake placement, exit statuses, `RuntimeConfig` field/test wiring. |
 | [witness-notes.md](witness-notes.md) | Exact surface syntax, 16 MiB local-array and recursion candidate witnesses, `tests/programs` scan and anchors. |
-| [research/](research/README.md) | 2026-12-22 expansion (related-work audit, hostile review, evaluation design, Rattle source verification), the 2026-12-23 batch (draft reports, certificate-checker, `NoResidualAbort`, `E_sig`/probing, runtime handshake, P0 prototype, witness reproduction, bibliography) and the 2026-12-24 batch (`merge-round3`, `status-reconciliation`, `l3`, `l2sim`, `replay`, `hasres`, `thm1-wire`, `runtime-fixes`, `cert-checker`, `docs-729`, `docs-753`, `l2sim-inhabit`, `intoy-fix`, `keepbe`, `eval-harness`, `docs-989`, `concrete-t1`, `port-intoyr`, `vacuity-audit`, `docs-1341`, `portr2`, `artifact`, `docs-1465`, `leaf-close`, `docs-1545`, `artifact-refresh-2026-12-24`, `artifact-refresh-1545-2026-12-25`, `final-audit-2026-12-25`, `docs-cleanup-2026-12-25`, `resources-instance-2026-12-25`, `l3model-2026-12-25`, `docs-1611-2026-12-25`, `p03-intoyr-2026-12-25`, `artifact-refresh-1611-2026-12-25`, `docs-1694-2026-12-25`, `modelp-2026-12-25`, `docs-1701-2026-12-25`, `h1-link-2026-12-25`, `docs-1734-2026-12-25`, `docs-1735-2026-12-25`, `checker-hardening-2026-12-26`, `arbk-2026-12-26`, `proof-closures-2026-12-26`, `runtime-integration-2026-12-26`, `real-elf-2026-12-26`, `h1-step-sound-2026-12-26`, `docs-1803-2026-12-26`, `docs-1806-2026-12-26`, `reskmodel-2026-12-26`, `reskreplay-2026-12-26`, `reskleaf-2026-12-26`, `l2sim-generic-2026-12-26`, `checker-rattleframe-2026-12-26`, `checker-analyzer-2026-12-26`, `docs-1833-2026-12-26`, `checker-restoreprov-2026-12-26`, `docs-145-2026-12-26`, `table-witness-2026-12-26`, `checker-crossbase-lea-2026-12-26`, `docs-1851-2026-12-26`, `checker-pointerarith-2026-12-26`, `e11-tabletop-2026-12-26`, `docs-195-2026-12-26`, `checker-rbpfallback-ops-2026-12-26`, `docs-218-2026-12-26`, `checker-leave-ripmem-2026-12-26`, `docs-248-2026-12-26`, `checker-tooling-elf-2026-12-27`, `docs-268-2026-12-27`). Index in `research/README.md`. |
-| [research/drafts/](research/drafts/) | Historical isolated-check snapshots of the layers merged in round 3 (`Term.antt` 70, `Witness.antt` 57 + `Theorem1.antt` 13, `Allow.antt` pile); the checked library is under `m1/rattle/logic/stack/src/` at 1851 declarations in 39 modules. L2 additions were never a separate draft file. |
-| [audit/](audit/) | 2026-12-22 audits (consistency, deep M1 library audit, implementation round 1) and 2026-12-23 reports (`doc-corrections`, `paper-eval-revision`, `implementation-round-2`); round-3 merge check in `research/merge-round3-2026-12-24.md` (457 declarations), the 2026-12-24 module reports in `research/` (729 → 753 declarations), the 989 batch reports (`l2sim-inhabit`, `intoy-fix`, `keepbe`, `eval-harness`; 989 declarations) the 1341 batch reports (`concrete-t1`, `port-intoyr`, `vacuity-audit`; 1341 declarations), the 1465 batch (`portr2`, `artifact`, `docs-1465`; 1465 declarations in 23 modules), the 1545 batch (`leaf-close`, `docs-1545`; 1545 declarations in 24 modules), the 1562 batch (`resources-instance`; 1562 declarations in 25 modules), the 1611 batch (`l3model`, `docs-1611`; 1611 declarations in 26 modules), the 1694 batch (`p03-intoyr`, `docs-1694`; 1694 declarations in 27 modules), the 1701 batch (`modelp`, `docs-1701`; 1701 declarations in 27 modules), the 1734 batch (`h1-link`, `docs-1734`; 1734 declarations in 28 modules), the 1735 batch (`docs-1735`; 1735 declarations in 28 modules), the 2026-12-26 first two batches (`checker-hardening`, `arbk`, `proof-closures`, `runtime-integration`, `real-elf`, `h1-step-sound`, `docs-1803`, `docs-1806`; 1806 declarations in 32 modules), the 2026-12-26 third batch (`reskmodel`, `reskreplay`, `reskleaf`, `l2sim-generic`, `checker-rattleframe`, `checker-analyzer`, `docs-1833`; 1833 declarations in 38 modules), the 2026-12-26 fourth batch (`checker-restoreprov`, `docs-145`; cert-checker 145), the 2026-12-26 fifth batch (`table-witness`; 39 modules, 1851 declarations, cert-checker 168; `checker-crossbase-lea`, `docs-1851`), the 2026-12-26 sixth batch (`checker-pointerarith`; cert-checker 195; E11 `e11-tabletop` documentary mapping; `docs-195`), the 2026-12-26 seventh batch (`checker-rbpfallback-ops`; cert-checker 218; rbp-Top gap fallback + neutral integer codegen forms; `docs-218`), and the 2026-12-26 eighth batch (`checker-leave-ripmem`; cert-checker 248; explicit Leave C9 semantics, RIP-relative/absolute non-branch memory metadata, push/pop r/m64 memory forms; `docs-248`), and the 2026-12-27 ninth batch (`checker-tooling-elf`; cert-checker 268; tooling layer `certcheck/tooling.py`/`certcheck/emit_cli.py`, 20 tests in `tests/test_tooling.py`, deterministic byte-built ELF64 static PIE fixture `tests/fixtures_elf/`; `docs-268`). |
-| [artifact/](artifact/README.md) | Artifact package skeleton (commit `9cc291f`): `verify.py` (static 39-module/1851 toy-library scan, 27/27 budget and 268/268 cert-checker tests, dry-run eval harness, manifest generator, hashes; never invokes `antt`), `reproduce.ps1`, `manifest.json`, `checksums.sha256`, `verify-output.txt`, README; current stage `M1-toy-partial-1851`, `RESULT: PASS`; **refreshed to 1851/39 (`M1-toy-partial-1851`, 1851 declarations / 39 modules including `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-27 pass, 268 cert tests, 204 checksum entries, `RESULT: PASS`); not the P3.5 build output and not paper results. See [`research/artifact-2026-12-24.md`](research/artifact-2026-12-24.md). |
+| [research/](research/README.md) | 2026-12-22 expansion (related-work audit, hostile review, evaluation design, Rattle source verification), the 2026-12-23 batch (draft reports, certificate-checker, `NoResidualAbort`, `E_sig`/probing, runtime handshake, P0 prototype, witness reproduction, bibliography) and the 2026-12-24 batch (`merge-round3`, `status-reconciliation`, `l3`, `l2sim`, `replay`, `hasres`, `thm1-wire`, `runtime-fixes`, `cert-checker`, `docs-729`, `docs-753`, `l2sim-inhabit`, `intoy-fix`, `keepbe`, `eval-harness`, `docs-989`, `concrete-t1`, `port-intoyr`, `vacuity-audit`, `docs-1341`, `portr2`, `artifact`, `docs-1465`, `leaf-close`, `docs-1545`, `artifact-refresh-2026-12-24`, `artifact-refresh-1545-2026-12-25`, `final-audit-2026-12-25`, `docs-cleanup-2026-12-25`, `resources-instance-2026-12-25`, `l3model-2026-12-25`, `docs-1611-2026-12-25`, `p03-intoyr-2026-12-25`, `artifact-refresh-1611-2026-12-25`, `docs-1694-2026-12-25`, `modelp-2026-12-25`, `docs-1701-2026-12-25`, `h1-link-2026-12-25`, `docs-1734-2026-12-25`, `docs-1735-2026-12-25`, `checker-hardening-2026-12-26`, `arbk-2026-12-26`, `proof-closures-2026-12-26`, `runtime-integration-2026-12-26`, `real-elf-2026-12-26`, `h1-step-sound-2026-12-26`, `docs-1803-2026-12-26`, `docs-1806-2026-12-26`, `reskmodel-2026-12-26`, `reskreplay-2026-12-26`, `reskleaf-2026-12-26`, `l2sim-generic-2026-12-26`, `checker-rattleframe-2026-12-26`, `checker-analyzer-2026-12-26`, `docs-1833-2026-12-26`, `checker-restoreprov-2026-12-26`, `docs-145-2026-12-26`, `table-witness-2026-12-26`, `checker-crossbase-lea-2026-12-26`, `docs-1851-2026-12-26`, `checker-pointerarith-2026-12-26`, `e11-tabletop-2026-12-26`, `docs-195-2026-12-26`, `checker-rbpfallback-ops-2026-12-26`, `docs-218-2026-12-26`, `checker-leave-ripmem-2026-12-26`, `docs-248-2026-12-26`, `checker-tooling-elf-2026-12-27`, `docs-268-2026-12-27`, `leafk-2026-12-27`, `checker-widen-forms-2026-12-27`, `docs-1876-2026-12-27`). Index in `research/README.md`. |
+| [research/drafts/](research/drafts/) | Historical isolated-check snapshots of the layers merged in round 3 (`Term.antt` 70, `Witness.antt` 57 + `Theorem1.antt` 13, `Allow.antt` pile); the checked library is under `m1/rattle/logic/stack/src/` at 1876 declarations in 40 modules. L2 additions were never a separate draft file. |
+| [audit/](audit/) | 2026-12-22 audits (consistency, deep M1 library audit, implementation round 1) and 2026-12-23 reports (`doc-corrections`, `paper-eval-revision`, `implementation-round-2`); round-3 merge check in `research/merge-round3-2026-12-24.md` (457 declarations), the 2026-12-24 module reports in `research/` (729 → 753 declarations), the 989 batch reports (`l2sim-inhabit`, `intoy-fix`, `keepbe`, `eval-harness`; 989 declarations) the 1341 batch reports (`concrete-t1`, `port-intoyr`, `vacuity-audit`; 1341 declarations), the 1465 batch (`portr2`, `artifact`, `docs-1465`; 1465 declarations in 23 modules), the 1545 batch (`leaf-close`, `docs-1545`; 1545 declarations in 24 modules), the 1562 batch (`resources-instance`; 1562 declarations in 25 modules), the 1611 batch (`l3model`, `docs-1611`; 1611 declarations in 26 modules), the 1694 batch (`p03-intoyr`, `docs-1694`; 1694 declarations in 27 modules), the 1701 batch (`modelp`, `docs-1701`; 1701 declarations in 27 modules), the 1734 batch (`h1-link`, `docs-1734`; 1734 declarations in 28 modules), the 1735 batch (`docs-1735`; 1735 declarations in 28 modules), the 2026-12-26 first two batches (`checker-hardening`, `arbk`, `proof-closures`, `runtime-integration`, `real-elf`, `h1-step-sound`, `docs-1803`, `docs-1806`; 1806 declarations in 32 modules), the 2026-12-26 third batch (`reskmodel`, `reskreplay`, `reskleaf`, `l2sim-generic`, `checker-rattleframe`, `checker-analyzer`, `docs-1833`; 1833 declarations in 38 modules), the 2026-12-26 fourth batch (`checker-restoreprov`, `docs-145`; cert-checker 145), the 2026-12-26 fifth batch (`table-witness`; 39 modules, 1851 declarations, cert-checker 168; `checker-crossbase-lea`, `docs-1851`), the 2026-12-26 sixth batch (`checker-pointerarith`; cert-checker 195; E11 `e11-tabletop` documentary mapping; `docs-195`), the 2026-12-26 seventh batch (`checker-rbpfallback-ops`; cert-checker 218; rbp-Top gap fallback + neutral integer codegen forms; `docs-218`), and the 2026-12-26 eighth batch (`checker-leave-ripmem`; cert-checker 248; explicit Leave C9 semantics, RIP-relative/absolute non-branch memory metadata, push/pop r/m64 memory forms; `docs-248`), and the 2026-12-27 ninth batch (`checker-tooling-elf`; cert-checker 268; tooling layer `certcheck/tooling.py`/`certcheck/emit_cli.py`, 20 tests in `tests/test_tooling.py`, deterministic byte-built ELF64 static PIE fixture `tests/fixtures_elf/`; `docs-268`), and the 2026-12-27 tenth batch (`leafk`; 40 modules, 1876 declarations, `LeafK` 25; cert-checker 313; bounded widening, `shld`/`shrd`/`movbe`/`crc32`, `indexed_stack_access`/`stack_ptr_escape` reject codes, Rattle end-to-end fixtures; `checker-widen-forms`, `docs-1876`). |
+| [artifact/](artifact/README.md) | Artifact package skeleton (commit `9cc291f`): `verify.py` (static 40-module/1876 toy-library scan, 27/27 budget and 313/313 cert-checker tests, dry-run eval harness, manifest generator, hashes; never invokes `antt`), `reproduce.ps1`, `manifest.json`, `checksums.sha256`, `verify-output.txt`, README; current stage `M1-toy-partial-1876`, `RESULT: PASS`; **refreshed to 1876/40 (`M1-toy-partial-1876`, 1876 declarations / 40 modules including `LeafK` 25, `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-27 pass, 313 cert tests, 209 checksum entries, `RESULT: PASS`); not the P3.5 build output and not paper results. See [`research/artifact-2026-12-24.md`](research/artifact-2026-12-24.md). |
 | [prototype/budget/](prototype/budget/README.md) | P0 canonical budget Python stdlib prototype: parser, normalizer, hashing, evaluator, CLI, 27/27 passing tests; not a P0 implementation. |
 | [prototype/manifest/](prototype/manifest/) | Manifest-generator prototype (`gen_manifest.py`, README, sample check log and sample manifest; Python stdlib); sample output only, not the P3.5 generated manifest. |
 | [prototype/eval/](prototype/eval/) | Dry-run E1'–E12' evaluation harness skeleton: runner, manifest generator/verifier, static preregistration tables, captured 753/15 toy check log; 125 rows (69 pass, 0 fail, 56 blocked); deterministic manifest; parses a captured log and never invokes `antt`; harness-shape checks only, not paper results and not an E1–E10 execution. |
-| [prototype/cert-checker/](prototype/cert-checker/README.md) | Python 3 stdlib `rq1-stack-cert/1` checker prototype: canonical JSON, ELF64 reader, x86-64 decoder subset, `V(E,C)` with corrected budget arithmetic (`reserve == 4112`, `E_rt >= 16`, `threshold = B_root + E_rt + E_sig`), interval post-fixpoint, probe policies, 50 frozen codes, reference analyzer for small fixtures; 268/268 tests pass (`python -m unittest discover -s tests`), 2026-12-27 tooling round (`certcheck/tooling.py` strict `rq1-stack-cert-job/1` job parser, P2/P3 policy wiring, `emit_certificate`/`emit_job` analyzer driver, canonical `rq1-stack-cert-manifest/1` sidecar with `parse_manifest_bytes`/`verify_manifest_bytes`; `certcheck/emit_cli.py emit|verify|verify-manifest`; 20 new tests in `tests/test_tooling.py`; deterministic byte-built x86-64 ELF64 static PIE fixture `tests/fixtures_elf/rattle_shapes_pie.elf`, 16384 B, sha256 `76b8090c...`; 12 remaining real-Rattle-ELF rejection points), hardened 2026-12-26 (decoder forms, P2 window in claim/explicit policies, dynamic-edge tightening, realistic PIE/backend ELF fixtures, Rattle frame shape with `LeaStackAddr`/non-VEX `movaps`/above-entry callee-saved frame saves/protected return slot `[0,8)`/matched `mov rsp,reg` restores/analyzer rbp intervals, analyzer intra-function jump-table CFG edges for resolved `jmp [rip+slot]` read-only slots, explicit probe witnesses for matched restore drops >= 4096, 64-bit `mov GPR,rsp` copy origins, spilled stack-pointer restore provenance with exact static rsp drift, targeted rbp fallbacks, cross-base spilled restore slots canonicalized via the tracked in-block rbp-rsp gap and exact static rsp drift, `LeaStackAddr`-derived stack access resolution (`[reg+k]` accesses mapped to stack depth with rsp drift tracking; overwrite/branch/call/rbp-write ends provenance; rbp Top rejects `fp_unknown`, except via the tracked in-block rbp-rsp gap fallback), 64-bit `mov GPR,rbp` copy origins, provenance-preserving pointer arithmetic (exact 64-bit `add/sub reg,imm` incl. accumulator `05`/`2D`, `lea reg,[reg+k]`, `inc/dec reg`, pure 64-bit `mov reg,reg` copies) feeding accesses, matched restores and spilled-slot origins, rbp-Top gap fallback for rbp-based `LeaStackAddr` accesses/direct rbp `StackOp`s/call-jmp `[rbp+disp]`/probe touches/matched restores/rbp-slot spilled origins (checker+analyzer; unmatched rbp Top still `fp_unknown`), decoder neutral integer codegen forms (`xchg` accumulator 90–97 with REX.B/66/REX.W, `98`/`99` cbw/cwde/cdqe/cwd/cdq/cqo, `9F` lahf, `9B` wait, endbr64, multi-byte nop), explicit `Leave` class for `C9` (transfer `rsp := rbp; pop rbp` with depth `rbp_depth - 8`, rbp Top, saved-rbp read bound `rbp_hi + 8`, rbp-Top gap fallback, non-singleton interval bounds, P2 window drop accounting, P3 explicit probe requirement/synthesis via `_leave_drop_amount`), RIP-relative/absolute non-branch memory metadata (`mem_kind="mem_rip"/"abs"`, `base_reg=None`, Neutral with width/read/write/dest/store; branch RIP handling unchanged), and push r/m64 memory (`FF /6`) / pop r/m64 register-memory (`8F /0`) forms with stack source/destination bounds, red-zone, `fp_unknown` gap fallback, and spilled-restore matcher abort on memory pop; remaining gaps: `enter` (`C8`) and `ret imm16` rejected, privileged/runtime forms rejected, indexed forms, non-exact/unknown pointer arithmetic, drift through unknown writes, crude widening, no proved x86 checker; reference model only, not the proved checker. |
+| [prototype/cert-checker/](prototype/cert-checker/README.md) | Python 3 stdlib `rq1-stack-cert/1` checker prototype: canonical JSON, ELF64 reader, x86-64 decoder subset, `V(E,C)` with corrected budget arithmetic (`reserve == 4112`, `E_rt >= 16`, `threshold = B_root + E_rt + E_sig`), interval post-fixpoint, probe policies, 52 codes, reference analyzer for small fixtures; 313/313 tests pass (`python -m unittest discover -s tests`), 2026-12-27 widening/forms round (bounded threshold widening `WIDEN_AFTER = 64` ladder to `MAX_PHI`, per-component snapping, phase-2 post-fixpoint unchanged; `shld`/`shrd` `0F A4/A5/AC/AD`, `movbe` `0F 38 F0/F1`, `crc32` `F2 0F 38 F0/F1` incl. `66 F2 0F 38 F1`; indexed operand metadata `index_reg`/`scale`/`sib_base_reg` with `indexed_stack_access`/`stack_ptr_escape` reject codes; `enter`/`ret imm16` still `unsupported_instr` with exact reasons; Rattle end-to-end fixtures; 45 new tests in `tests/test_widen_and_forms.py`), 2026-12-27 tooling round (`certcheck/tooling.py` strict `rq1-stack-cert-job/1` job parser, P2/P3 policy wiring, `emit_certificate`/`emit_job` analyzer driver, canonical `rq1-stack-cert-manifest/1` sidecar with `parse_manifest_bytes`/`verify_manifest_bytes`; `certcheck/emit_cli.py emit|verify|verify-manifest`; 20 new tests in `tests/test_tooling.py`; deterministic byte-built x86-64 ELF64 static PIE fixture `tests/fixtures_elf/rattle_shapes_pie.elf`, 16384 B, sha256 `76b8090c...`; 12 remaining real-Rattle-ELF rejection points), hardened 2026-12-26 (decoder forms, P2 window in claim/explicit policies, dynamic-edge tightening, realistic PIE/backend ELF fixtures, Rattle frame shape with `LeaStackAddr`/non-VEX `movaps`/above-entry callee-saved frame saves/protected return slot `[0,8)`/matched `mov rsp,reg` restores/analyzer rbp intervals, analyzer intra-function jump-table CFG edges for resolved `jmp [rip+slot]` read-only slots, explicit probe witnesses for matched restore drops >= 4096, 64-bit `mov GPR,rsp` copy origins, spilled stack-pointer restore provenance with exact static rsp drift, targeted rbp fallbacks, cross-base spilled restore slots canonicalized via the tracked in-block rbp-rsp gap and exact static rsp drift, `LeaStackAddr`-derived stack access resolution (`[reg+k]` accesses mapped to stack depth with rsp drift tracking; overwrite/branch/call/rbp-write ends provenance; rbp Top rejects `fp_unknown`, except via the tracked in-block rbp-rsp gap fallback), 64-bit `mov GPR,rbp` copy origins, provenance-preserving pointer arithmetic (exact 64-bit `add/sub reg,imm` incl. accumulator `05`/`2D`, `lea reg,[reg+k]`, `inc/dec reg`, pure 64-bit `mov reg,reg` copies) feeding accesses, matched restores and spilled-slot origins, rbp-Top gap fallback for rbp-based `LeaStackAddr` accesses/direct rbp `StackOp`s/call-jmp `[rbp+disp]`/probe touches/matched restores/rbp-slot spilled origins (checker+analyzer; unmatched rbp Top still `fp_unknown`), decoder neutral integer codegen forms (`xchg` accumulator 90–97 with REX.B/66/REX.W, `98`/`99` cbw/cwde/cdqe/cwd/cdq/cqo, `9F` lahf, `9B` wait, endbr64, multi-byte nop), explicit `Leave` class for `C9` (transfer `rsp := rbp; pop rbp` with depth `rbp_depth - 8`, rbp Top, saved-rbp read bound `rbp_hi + 8`, rbp-Top gap fallback, non-singleton interval bounds, P2 window drop accounting, P3 explicit probe requirement/synthesis via `_leave_drop_amount`), RIP-relative/absolute non-branch memory metadata (`mem_kind="mem_rip"/"abs"`, `base_reg=None`, Neutral with width/read/write/dest/store; branch RIP handling unchanged), and push r/m64 memory (`FF /6`) / pop r/m64 register-memory (`8F /0`) forms with stack source/destination bounds, red-zone, `fp_unknown` gap fallback, and spilled-restore matcher abort on memory pop; remaining gaps: `enter` (`C8`) and `ret imm16` rejected, privileged/runtime forms rejected, indexed stack-derived accesses rejected `indexed_stack_access`, post-escape non-stack reads rejected `stack_ptr_escape` (straight-line-segment scoped; non-indexed `push qword [reg]` through provenance still Neutral; storing rsp/rbp itself is not escape), non-exact/unknown pointer arithmetic, drift through unknown writes, no proved x86 checker; reference model only, not the proved checker. |
 | [witnesses/](witnesses/README.md) | Candidate witness sources `w_frame_16m.rt`, `w_frame_5m.rt`, `w_rec.rt`, `w_heap.rt`; surface-syntax verified only, never compiled/proved/run (no `rattle` binary). |
 
 **Reading order:** `first-actions.md` → `design-decisions.md` → `proof-obligations.md` →
@@ -735,12 +778,12 @@ again (results sha256 `e2057567...`, manifest `1fb8c356...`; 125 rows = 69/0/56)
 batch (`71713cc` on `d29e743`) adds `TableWitness` 18 (39 modules / 1851 declarations) and
 advances the cert-checker 145 → **168 tests** (cross-base spilled restore slots,
 `LeaStackAddr`-derived stack accesses), refreshing eval outputs again (results sha256
-`818d1700...`, manifest `7c99a856...`; 125 rows = 69/0/56, cert-checker 195), then the seventh batch (`d5b4e30`) advances the cert-checker 195 → **218 tests** (rbp-Top gap fallback, neutral integer codegen forms) and refreshes eval outputs to results sha256 `d0ab4336...`, manifest `bac868b6...` (125 rows = 69/0/56, cert-checker 218), then the eighth batch (`7a793f8`) advances the cert-checker 218 → **248 tests** (explicit Leave C9 semantics, RIP-relative/absolute memory metadata, push/pop r/m64 memory forms) and refreshes eval outputs to results sha256 `f9a5cc9c...`, manifest `39b1f977...` (125 rows = 69/0/56, cert-checker 248), then the ninth batch (`0034605`) advances the cert-checker 248 → **268 tests** (2026-12-27 tooling round: strict `rq1-stack-cert-job/1` job parser, P2/P3 policy wiring, `emit_certificate`/`emit_job` analyzer driver, canonical `rq1-stack-cert-manifest/1` sidecar, `emit_cli`, 20 tests in `tests/test_tooling.py`, deterministic byte-built ELF64 static PIE fixture `tests/fixtures_elf/`) and refreshes eval outputs to results sha256 `d60c1fe3...`, manifest `529ee270...` (125 rows = 69/0/56, cert-checker 268); the runtime report records the
+`818d1700...`, manifest `7c99a856...`; 125 rows = 69/0/56, cert-checker 195), then the seventh batch (`d5b4e30`) advances the cert-checker 195 → **218 tests** (rbp-Top gap fallback, neutral integer codegen forms) and refreshes eval outputs to results sha256 `d0ab4336...`, manifest `bac868b6...` (125 rows = 69/0/56, cert-checker 218), then the eighth batch (`7a793f8`) advances the cert-checker 218 → **248 tests** (explicit Leave C9 semantics, RIP-relative/absolute memory metadata, push/pop r/m64 memory forms) and refreshes eval outputs to results sha256 `f9a5cc9c...`, manifest `39b1f977...` (125 rows = 69/0/56, cert-checker 248), then the ninth batch (`0034605`) advances the cert-checker 248 → **268 tests** (2026-12-27 tooling round: strict `rq1-stack-cert-job/1` job parser, P2/P3 policy wiring, `emit_certificate`/`emit_job` analyzer driver, canonical `rq1-stack-cert-manifest/1` sidecar, `emit_cli`, 20 tests in `tests/test_tooling.py`, deterministic byte-built ELF64 static PIE fixture `tests/fixtures_elf/`) and refreshes eval outputs to results sha256 `d60c1fe3...`, manifest `529ee270...` (125 rows = 69/0/56, cert-checker 268), then `07276ef` adds `LeafK.antt` 25 (arbitrary-`K` closed leaf theorem, `TableWitness` `twRun` embedding and arbitrary-`K` table-ending corollaries; visibility-only `pub` marks in `ResK` 2 and `TableWitness` 5; `Lib` 39 exports + `Lib` = 40 modules) reaching **1876 declarations in 40 modules**, and `6bd11dd` advances the cert-checker 268 → **313 tests** (bounded threshold widening, `shld`/`shrd`/`movbe`/`crc32`, indexed operand metadata with `indexed_stack_access`/`stack_ptr_escape` rejection codes, Rattle end-to-end fixtures; 45 new tests in `tests/test_widen_and_forms.py`) and refreshes eval outputs to results sha256 `579a57b4...`, manifest `b247fb14...` (125 rows = 69/0/56, cert-checker 313); the runtime report records the
 33-file patch in `work-runtime2` (**do not merge yet**), and the real-ELF report records no
 ELF produced and zero rows blocked solely on an ELF (P3.5 blocked). An
 [`artifact/`](artifact/) package
 skeleton (commit `9cc291f`: `verify.py`, `reproduce.ps1`, `manifest.json`, `checksums.sha256`,
-README; refreshed to 1851/39 (`M1-toy-partial-1851`, 1851 declarations / 39 modules including `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-27 pass, 268 cert tests, 204 checksum entries, `RESULT: PASS`)) landed alongside. Key
+README; refreshed to 1876/40 (`M1-toy-partial-1876`, 1876 declarations / 40 modules including `LeafK` 25, `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-27 pass, 313 cert tests, 209 checksum entries, `RESULT: PASS`)) landed alongside. Key
 findings: legacy `InToy` is provably **uninhabited**, so legacy-`InToy` theorems
 (`HasRes.has_res`, `Toy.step_match`/`run_match`, `Witness`, `T1Hyp.in_toy`) are vacuous;
 `InToyR` is inhabited and the toy match/HasRes layer is ported to it in `PortR.antt` (`has_res`
@@ -815,7 +858,11 @@ memory forms) in the eighth 2026-12-26 pass, and to cert-checker 268 (2026-12-27
 strict `rq1-stack-cert-job/1` job parser, P2/P3 policy wiring, `emit_certificate`/`emit_job`
 analyzer driver, canonical `rq1-stack-cert-manifest/1` sidecar, `certcheck/emit_cli.py`,
 20 tests in `tests/test_tooling.py`, deterministic byte-built ELF64 static PIE fixture
-`tests/fixtures_elf/`) in the ninth pass on 2026-12-27; the reports hold the full corrections and repair order.
+`tests/fixtures_elf/`) in the ninth pass on 2026-12-27, and to the 1876/40 library state
+(`LeafK` 25) with cert-checker 313 (bounded threshold widening, `shld`/`shrd`/`movbe`/`crc32`,
+indexed operand metadata and `indexed_stack_access`/`stack_ptr_escape` reject codes, Rattle
+end-to-end fixtures, 45 tests in `tests/test_widen_and_forms.py`) in the tenth pass on
+2026-12-27; the reports hold the full corrections and repair order.
 
 - **Complete (design):** grounded source reading, formal counterexample, instrumented
   semantics definitions, theorem statement + precondition ledger, L1/L2/L3 proof-obligation
@@ -828,18 +875,18 @@ analyzer driver, canonical `rq1-stack-cert-manifest/1` sidecar, `certcheck/emit_
   `InToyFix`, `KeepBE`, `ConcreteT1`, `PortR`, `PortR2`, `LeafClose`, `ResourcesInst`,
   `L3Closure`, `P03Concrete`, `H1Link`, `ResK`, `ResKModel`, `ResKReplay`, `ResKLeaf`,
   `H1StepMatch`, `H1StepSound`, `L2SimBridge`, `L2SimValidR`, `L2SimValidRLeaf`,
-  `L2SimHalting`, `TableWitness`, `Vacuity`)
+  `L2SimHalting`, `TableWitness`, `LeafK`, `Vacuity`)
   typechecks under Rattle @
-  `3237c14` with no new `axiom`/trusted primitive: `RattleStack`: 39 modules, **1851
+  `3237c14` with no new `axiom`/trusted primitive: `RattleStack`: 40 modules, **1876
   declarations admitted**, 0 rejected, 0 holes; 229 dependency modules elaborated (per
   module: `Allow` 6, `Check` 111, `ConcreteT1` 87, `H1Link` 33, `H1StepMatch` 9, `H1StepSound` 2, `HasRes` 90,
   `InToyFix` 62, `KeepBE` 89, `L2Sim` 54, `L2SimBridge` 5, `L2SimHalting` 17, `L2SimInhabit` 47,
   `L2SimValidR` 1, `L2SimValidRLeaf` 1, `L3` 50,
-  `L3Closure` 49, `LeafClose` 80, `Lib` 0, `P03Concrete` 83, `PortR` 171, `PortR2` 124,
+  `L3Closure` 49, `LeafClose` 80, `LeafK` 25, `Lib` 0, `P03Concrete` 83, `PortR` 171, `PortR2` 124,
   `Replay` 85, `ResJudge` 4, `ResK` 43, `ResKLeaf` 1, `ResKModel` 14, `ResKReplay` 5,
   `ResourcesInst` 25, `StackMachine` 72, `TableWitness` 18, `Term` 70,
   `Theorem1` 16, `Theorem1Closed` 12, `Theorem1L3` 7, `Toy` 124, `ToyProgram` 35, `Vacuity` 92,
-  `Witness` 57; sum 1851;
+  `Witness` 57; sum 1876;
   round 3 was 457 = 6/111/0/4/72/124/70/13/57;
   round 2 was 279 = 2/81/0/4/72/120; round 1 was 220 with 2/81/0/4/56/77; round 0 was 180
   with 2/80/0/4/33/61; partial round-2 baseline was 239 with 2/81/0/4/72/80). The fresh
@@ -1056,7 +1103,7 @@ analyzer driver, canonical `rq1-stack-cert-manifest/1` sidecar, `certcheck/emit_
   2026-12-26 batch to 1833 in 38 modules (`ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1,
   `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1; `ff924d5`), then the fourth/fifth
   2026-12-26 batches to 1851 in 39 modules (`TableWitness` 18; `d29e743`; cert-checker 168 at
-  `71713cc`; cert-checker 195 at `7826f32`, with `checker-pointerarith` and `e11-tabletop`; cert-checker 218 at `d5b4e30`, with `checker-rbpfallback-ops` and `docs-218`; cert-checker 248 at `7a793f8`, with `checker-leave-ripmem` and `docs-248`; cert-checker 268 at `0034605`, with `checker-tooling-elf` and `docs-268`). `project_run` is a
+  `71713cc`; cert-checker 195 at `7826f32`, with `checker-pointerarith` and `e11-tabletop`; cert-checker 218 at `d5b4e30`, with `checker-rbpfallback-ops` and `docs-218`; cert-checker 248 at `7a793f8`, with `checker-leave-ripmem` and `docs-248`; cert-checker 268 at `0034605`, with `checker-tooling-elf` and `docs-268`), then the tenth 2026-12-27 batch to **1876 in 40 modules** (`LeafK` 25 at `07276ef`, with `leafk-2026-12-27.md`; cert-checker 313 at `6bd11dd`, with `checker-widen-forms-2026-12-27.md` and `docs-1876-2026-12-27.md`). `project_run` is a
   local `ErasedRun` only. See
   [`m1-status.md`](m1-status.md), [`m1/README.md`](m1/README.md),
   [`STACK-BOUNDED.md`](STACK-BOUNDED.md).
@@ -1118,13 +1165,22 @@ analyzer driver, canonical `rq1-stack-cert-manifest/1` sidecar, `certcheck/emit_
   generated `STACK-BOUNDED` manifest (the current
   [`STACK-BOUNDED.md`](STACK-BOUNDED.md) is a design-stage partial manifest; a Python stdlib
   manifest-generator prototype is at [`prototype/manifest/`](prototype/manifest/)); a
-  refreshed artifact package (the [`artifact/`](artifact/) skeleton is refreshed to 1851/39 (`M1-toy-partial-1851`, 1851 declarations / 39 modules including `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-27 pass, 268 cert tests, 204 checksum entries, `RESULT: PASS`); report
+  refreshed artifact package (the [`artifact/`](artifact/) skeleton is refreshed to 1876/40 (`M1-toy-partial-1876`, 1876 declarations / 40 modules including `LeafK` 25, `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-27 pass, 313 cert tests, 209 checksum entries, `RESULT: PASS`); report
   [`research/artifact-2026-12-24.md`](research/artifact-2026-12-24.md) and
   [`research/artifact-refresh-1545-2026-12-25.md`](research/artifact-refresh-1545-2026-12-25.md)); a P0
   implementation of [`p0-budget-interface.md`](p0-budget-interface.md) (the
   `prototype/budget/` Python prototype passes 27/27 tests but is not P0). The
-  `prototype/cert-checker/` Python 3 stdlib `rq1-stack-cert/1` checker prototype (268/268
-  tests; 2026-12-27 tooling round: strict `rq1-stack-cert-job/1` job parser, P2/P3 policy
+  `prototype/cert-checker/` Python 3 stdlib `rq1-stack-cert/1` checker prototype (313/313
+  tests; 2026-12-27 widening/forms round: bounded threshold widening in the analyzer
+  (`WIDEN_AFTER = 64`, ladder `(64, 256, 1024, 4096, 16384, 65536, 1<<20, 1<<24, 1<<32,
+  MAX_PHI)`, per-component snapping, phase-2 post-fixpoint still sound; stable-depth loops
+  accepted, growing loops rejected), decoder forms `shld`/`shrd` (`0F A4/A5/AC/AD`), `movbe`
+  (`0F 38 F0/F1`), `crc32` (`F2 0F 38 F0/F1` incl. `66 F2 0F 38 F1`), indexed operand
+  metadata (`index_reg`/`scale`/`sib_base_reg`; `base_reg`/`mem_kind` shape preserved),
+  shared-resolver conservative rejections `indexed_stack_access` and `stack_ptr_escape` (new
+  reject codes, 52 total), `enter`/`ret imm16` still `unsupported_instr` with exact reasons,
+  Rattle end-to-end fixtures, 45 new tests in `tests/test_widen_and_forms.py`; earlier
+  2026-12-27 tooling round: strict `rq1-stack-cert-job/1` job parser, P2/P3 policy
   wiring, `emit_certificate`/`emit_job` analyzer driver, canonical `rq1-stack-cert-manifest/1`
   sidecar with `parse_manifest_bytes`/`verify_manifest_bytes`, `certcheck/emit_cli.py
   emit|verify|verify-manifest`, 20 tests in `tests/test_tooling.py`, deterministic byte-built
@@ -1132,7 +1188,7 @@ analyzer driver, canonical `rq1-stack-cert-manifest/1` sidecar, `certcheck/emit_
   `76b8090c...`; 8 certified + 4 uncertified probe functions; 12 remaining real-Rattle-ELF
   rejection points); canonical JSON, ELF64 reader, x86-64 decoder subset, `V(E,C)` with corrected budget
   arithmetic `reserve == 4112`/`E_rt >= 16`/`threshold = B_root + E_rt + E_sig`, interval
-  post-fixpoint, probe policies, 50 frozen codes, reference analyzer for small fixtures;
+  post-fixpoint, probe policies, 52 codes, reference analyzer for small fixtures;
   hardened 2026-12-26 with decoder forms, P2 window in claim/explicit, dynamic-edge tests,
   synthesized realistic PIE/backend-shaped ELF fixtures, Rattle frame shape (`LeaStackAddr`,
   non-VEX `movaps`/`movapd`, above-entry callee-saved frame saves protecting return slot
@@ -1146,9 +1202,9 @@ analyzer driver, canonical `rq1-stack-cert-manifest/1` sidecar, `certcheck/emit_
   ends provenance; rbp Top rejects fp_unknown), 64-bit `mov GPR,rbp` copy origins, and
   provenance-preserving pointer arithmetic (exact 64-bit add/sub reg,imm incl. accumulator
   05/2D, lea reg,[reg+k], inc/dec, pure 64-bit mov reg,reg copies) feeding accesses, matched
-  restores and spilled-slot origins, rbp-Top gap fallback for rbp-based accesses/restores/spilled slots with P2 window delta `-(gap + disp)` (unmatched rbp Top still `fp_unknown`), decoder neutral integer codegen forms (xchg accumulator 90–97, cbw/cwde/cdqe, cwd/cdq/cqo, lahf, wait, endbr64, multi-byte nop), explicit `Leave` for C9 (transfer `rsp := rbp; pop rbp`, depth `rbp_depth - 8`, rbp Top, saved-rbp read bound `rbp_hi + 8`, rbp-Top gap fallback, non-singleton interval bounds, P2 window drop accounting, P3 explicit probe requirement/synthesis), RIP-relative/absolute non-branch memory metadata (`mem_kind="mem_rip"/"abs"`, `base_reg=None`, Neutral with width/read/write/dest/store; branch RIP handling unchanged), and push r/m64 memory / pop r/m64 register-memory forms with stack bounds, red-zone, `fp_unknown` gap fallback and spilled-restore matcher abort on memory pop; 2026-12-27 tooling round: `certcheck/tooling.py` strict `rq1-stack-cert-job/1` job parser, P2/P3 policy wiring, `emit_certificate`/`emit_job` analyzer driver, canonical `rq1-stack-cert-manifest/1` sidecar with `parse_manifest_bytes`/`verify_manifest_bytes`, `certcheck/emit_cli.py emit|verify|verify-manifest`, 20 tests in `tests/test_tooling.py`, deterministic byte-built x86-64 ELF64 static PIE fixture `tests/fixtures_elf/rattle_shapes_pie.elf`, 16384 B, sha256 `76b8090c...`, 8 certified + 4 uncertified probe functions, 12 remaining real-Rattle-ELF rejection points) is a behavioral reference model
-  only; gaps: `enter` (C8) and `ret imm16` rejected, privileged/runtime forms rejected, indexed forms, non-exact/unknown pointer arithmetic, drift
-  through unknown writes, crude analyzer widening, no proved x86 checker.
+  restores and spilled-slot origins, rbp-Top gap fallback for rbp-based accesses/restores/spilled slots with P2 window delta `-(gap + disp)` (unmatched rbp Top still `fp_unknown`), decoder neutral integer codegen forms (xchg accumulator 90–97, cbw/cwde/cdqe, cwd/cdq/cqo, lahf, wait, endbr64, multi-byte nop), explicit `Leave` for C9 (transfer `rsp := rbp; pop rbp`, depth `rbp_depth - 8`, rbp Top, saved-rbp read bound `rbp_hi + 8`, rbp-Top gap fallback, non-singleton interval bounds, P2 window drop accounting, P3 explicit probe requirement/synthesis), RIP-relative/absolute non-branch memory metadata (`mem_kind="mem_rip"/"abs"`, `base_reg=None`, Neutral with width/read/write/dest/store; branch RIP handling unchanged), and push r/m64 memory / pop r/m64 register-memory forms with stack bounds, red-zone, `fp_unknown` gap fallback and spilled-restore matcher abort on memory pop; 2026-12-27 tooling round: `certcheck/tooling.py` strict `rq1-stack-cert-job/1` job parser, P2/P3 policy wiring, `emit_certificate`/`emit_job` analyzer driver, canonical `rq1-stack-cert-manifest/1` sidecar with `parse_manifest_bytes`/`verify_manifest_bytes`, `certcheck/emit_cli.py emit|verify|verify-manifest`, 20 tests in `tests/test_tooling.py`, deterministic byte-built x86-64 ELF64 static PIE fixture `tests/fixtures_elf/rattle_shapes_pie.elf`, 16384 B, sha256 `76b8090c...`, 8 certified + 4 uncertified probe functions, 12 remaining real-Rattle-ELF rejection points); 2026-12-27 widening/forms round: bounded threshold widening (`WIDEN_AFTER = 64`, ladder to `MAX_PHI`, per-component snapping, phase-2 post-fixpoint unchanged), `shld`/`shrd` (`0F A4/A5/AC/AD`), `movbe` (`0F 38 F0/F1`), `crc32` (`F2 0F 38 F0/F1` incl. `66 F2 0F 38 F1`), indexed operand metadata (`index_reg`/`scale`/`sib_base_reg`; `base_reg`/`mem_kind` shape preserved), shared-resolver reject codes `indexed_stack_access`/`stack_ptr_escape` (52 codes), Rattle end-to-end fixtures, 45 tests in `tests/test_widen_and_forms.py` (`tests/test_certcheck.py` unchanged) is a behavioral reference model
+  only; gaps: `enter` (C8) and `ret imm16` rejected, privileged/runtime forms rejected, indexed stack-derived accesses rejected `indexed_stack_access` and post-escape non-stack reads `stack_ptr_escape` (straight-line-segment scoped; non-indexed `push qword [reg]` through provenance still Neutral; storing rsp/rbp itself is not escape), non-exact/unknown pointer arithmetic, drift
+  through unknown writes, no proved x86 checker.
   The four `witnesses/` candidate sources are surface-syntax verified only; they were never
   compiled, proved or run (no `rattle` binary). The `Term`/`Witness`/`Theorem1`/`Allow`/L2
   layers are merged in round 3, `L3`/`L2Sim`/`Replay`/`HasRes`/`ToyProgram`/`L2SimInhabit`/
@@ -1188,14 +1244,21 @@ analyzer driver, canonical `rq1-stack-cert-manifest/1` sidecar, `certcheck/emit_
   `L2SimValidR` 1 and `L2SimValidRLeaf` 1 (`ff924d5`; `Lib` adds six `pub mod` lines, 37
   exports / 42 lines / 774 bytes; 1833 declarations in 38 modules), then `TableWitness` 18
   (`d29e743`; `Lib` adds `pub mod TableWitness`, 38 exports / 43 lines / 795 bytes;
-  **1851 declarations in 39 modules**), with the cert-checker at 268/268 tests (`0034605`:
-  2026-12-27 tooling round — strict `rq1-stack-cert-job/1` job parser, P2/P3 policy wiring,
-  `emit_certificate`/`emit_job` analyzer driver, canonical `rq1-stack-cert-manifest/1`
-  sidecar, `emit_cli emit|verify|verify-manifest`, 20 tests in `tests/test_tooling.py`,
-  deterministic byte-built ELF64 static PIE fixture `tests/fixtures_elf/`; earlier 248-test
-  hardening at `7a793f8`: explicit `Leave` (`C9`) transfer/interval/window/probe semantics,
-  RIP-relative/absolute non-branch memory metadata, push/pop r/m64 memory forms;
-  `research/checker-tooling-elf-2026-12-27.md`, `research/checker-leave-ripmem-2026-12-26.md`).
+  **1851 declarations in 39 modules**), then `LeafK` 25 (`07276ef`; `Lib` adds
+  `pub mod LeafK`, 39 exports; visibility-only `pub` marks in `ResK` 2 and `TableWitness` 5;
+  **1876 declarations in 40 modules**), with the cert-checker at 313/313 tests (`6bd11dd`:
+  2026-12-27 widening/forms round — bounded threshold widening, `shld`/`shrd`/`movbe`/`crc32`,
+  indexed operand metadata with `indexed_stack_access`/`stack_ptr_escape` reject codes,
+  Rattle end-to-end fixtures, 45 tests in `tests/test_widen_and_forms.py`; earlier
+  2026-12-27 tooling round at `0034605`: strict `rq1-stack-cert-job/1` job parser, P2/P3
+  policy wiring, `emit_certificate`/`emit_job` analyzer driver, canonical
+  `rq1-stack-cert-manifest/1` sidecar, `emit_cli emit|verify|verify-manifest`, 20 tests in
+  `tests/test_tooling.py`, deterministic byte-built ELF64 static PIE fixture
+  `tests/fixtures_elf/`; earlier 248-test hardening at `7a793f8`: explicit `Leave` (`C9`)
+  transfer/interval/window/probe semantics, RIP-relative/absolute non-branch memory metadata,
+  push/pop r/m64 memory forms; `research/leafk-2026-12-27.md`,
+  `research/checker-widen-forms-2026-12-27.md`, `research/checker-tooling-elf-2026-12-27.md`,
+  `research/checker-leave-ripmem-2026-12-26.md`).
 - **Open `[check]` research obligations:** model-vs-runtime effective-room lemma (design
   algebra in `research/runtime-handshake-impl-2026-12-23.md`,
   `research/esig-probing-memo-2026-12-23.md` and `research/l3-2026-12-24.md`; `L3.antt`
@@ -1554,15 +1617,15 @@ analyzer driver, canonical `rq1-stack-cert-manifest/1` sidecar, `certcheck/emit_
    `MeetsClaim_φ` inhabited, returned-run `L3Model` witnesses supplied);
    no completed-run elimination beyond `Keep_B`'s witness.**
 6. `STACK-BOUNDED.md` checked-versus-assumed manifest — **delivered as design-stage partial
-   manifest, not generated build output; refreshed 2026-12-27 ninth pass with the 1851-declaration
-   check, the 39 modules and checker 268; a Python stdlib manifest-generator prototype is at
+   manifest, not generated build output; refreshed 2026-12-27 tenth pass with the 1876-declaration
+   check, the 40 modules and checker 313; a Python stdlib manifest-generator prototype is at
    [`prototype/manifest/`](prototype/manifest/) (sample only); a Python 3 stdlib
    `rq1-stack-cert/1` checker prototype is at [`prototype/cert-checker/`](prototype/cert-checker/)
-   (268/268 tests; reference model only, not the proved checker; 2026-12-27 tooling round: `certcheck/tooling.py`, `certcheck/emit_cli.py`, 20 tests in `tests/test_tooling.py`, deterministic byte-built ELF64 static PIE fixture `tests/fixtures_elf/rattle_shapes_pie.elf`; earlier explicit Leave C9, RIP-relative/absolute memory metadata, push/pop r/m64 memory forms); a dry-run evaluation harness
+   (313/313 tests; reference model only, not the proved checker; 2026-12-27 widening/forms round: bounded threshold widening, `shld`/`shrd`/`movbe`/`crc32`, indexed operand metadata with `indexed_stack_access`/`stack_ptr_escape` reject codes, Rattle end-to-end fixtures, 45 tests in `tests/test_widen_and_forms.py`; earlier 2026-12-27 tooling round: `certcheck/tooling.py`, `certcheck/emit_cli.py`, 20 tests in `tests/test_tooling.py`, deterministic byte-built ELF64 static PIE fixture `tests/fixtures_elf/rattle_shapes_pie.elf`; earlier explicit Leave C9, RIP-relative/absolute memory metadata, push/pop r/m64 memory forms); a dry-run evaluation harness
    is at [`prototype/eval/`](prototype/eval/) (125 rows: 69 pass, 0 fail, 56 blocked; harness
    shape only, not paper results); an [`artifact/`](artifact/) package skeleton exists
    (commit `9cc291f`: `verify.py`, `reproduce.ps1`, `manifest.json`, `checksums.sha256`,
-   README; refreshed to 1851/39 (`M1-toy-partial-1851`, 1851 declarations / 39 modules including `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-27 pass, 268 cert tests, 204 checksum entries, `RESULT: PASS`)).**
+   README; refreshed to 1876/40 (`M1-toy-partial-1876`, 1876 declarations / 40 modules including `LeafK` 25, `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-27 pass, 313 cert tests, 209 checksum entries, `RESULT: PASS`)).**
 
 If those fail inside the time box, stop and rescope before building the analyzer. Per the
 stop rule, do not build the analyzer, real x86 checker, runtime preamble or E1–E10 harness
@@ -1603,7 +1666,13 @@ the 32-week (~7.5-month) breakdown are in [`m1-killgate.md`](m1-killgate.md) §6
   at `3237c14`; environment notes and check commands are in [`m1/README.md`](m1/README.md).
 - This repository is a standalone research working set; it does not modify the Rattle tree.
 - Commit identity for this repository: `cipher <counterintelligenceoffice@gmail.com>`. The
-  2026-12-27 ninth docs pass (39 modules / 1851 declarations, cert-checker 268, 2026-12-27
+  2026-12-27 tenth docs pass (40 modules / 1876 declarations with `LeafK` 25, cert-checker 313,
+  2026-12-27 widening/forms round: bounded threshold widening, `shld`/`shrd`/`movbe`/`crc32`,
+  indexed operand metadata with `indexed_stack_access`/`stack_ptr_escape` reject codes, Rattle
+  end-to-end fixtures, 45 tests in `tests/test_widen_and_forms.py`) was written against
+  `6bd11dd` ("Cert-checker 313: widening/forms; artifact 1876/40, 208 checksums") on `07276ef`
+  ("LeafK: arbitrary-K closed leaf theorem, TableWitness embedding, table-ending corollaries
+  (40 modules, 1876 decls)") on `1737bfa` (docs-268) on `0034605`, 2026-12-27; the ninth 2026-12-27 docs pass (39 modules / 1851 declarations, cert-checker 268, 2026-12-27
   tooling round: strict `rq1-stack-cert-job/1` job parser, P2/P3 policy wiring,
   `emit_certificate`/`emit_job` analyzer driver, canonical `rq1-stack-cert-manifest/1` sidecar,
   `certcheck/emit_cli.py`, 20 tests in `tests/test_tooling.py`, deterministic byte-built ELF64
@@ -1777,11 +1846,16 @@ the 32-week (~7.5-month) breakdown are in [`m1-killgate.md`](m1-killgate.md) §6
   and [`research/docs-248-2026-12-26.md`](research/docs-248-2026-12-26.md), and the 2026-12-27
   ninth batch in
   [`research/checker-tooling-elf-2026-12-27.md`](research/checker-tooling-elf-2026-12-27.md)
-  and [`research/docs-268-2026-12-27.md`](research/docs-268-2026-12-27.md). The `artifact/`
-  package is refreshed to 1851/39 (`M1-toy-partial-1851`, 1851 declarations / 39 modules
-  including `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1,
+  and [`research/docs-268-2026-12-27.md`](research/docs-268-2026-12-27.md), and the tenth
+  2026-12-27 batch in
+  [`research/leafk-2026-12-27.md`](research/leafk-2026-12-27.md),
+  [`research/checker-widen-forms-2026-12-27.md`](research/checker-widen-forms-2026-12-27.md)
+  and [`research/docs-1876-2026-12-27.md`](research/docs-1876-2026-12-27.md). The `artifact/`
+  package is refreshed to 1876/40 (`M1-toy-partial-1876`, 1876 declarations / 40 modules
+  including `LeafK` 25, `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1,
   `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and
-  `L2SimHalting` 17; 2026-12-27 pass, 268 cert tests, 204 checksum entries, `RESULT: PASS`; earlier 2026-12-26 passes:
+  `L2SimHalting` 17; 2026-12-27 pass, 313 cert tests, 209 checksum entries, `RESULT: PASS`; earlier 2026-12-27 passes:
+  ninth pass `M1-toy-partial-1851`, 268 cert tests, 204 entries; earlier 2026-12-26 passes:
   eighth pass `M1-toy-partial-1851`, 248 cert tests, 193 entries; seventh pass `M1-toy-partial-1851`, 218 cert tests, 190 entries; sixth pass
   `M1-toy-partial-1851`, 195 cert tests, 187 entries; 1806/32 `M1-toy-partial-1806`, 160 entries, and 1803/31 `M1-toy-partial-1803`, 157
   entries); earlier refreshes: 1735/28 in `a7efc79` (145 entries), 1701/27 in `5e22a45` (`M1-toy-partial-1701`,

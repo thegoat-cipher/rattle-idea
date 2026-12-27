@@ -1,6 +1,7 @@
 # certcheck — rq1-stack-cert/1 prototype checker (Python 3, stdlib only)
 
-Working dir: `D:\rq1-work\work-checker9`. Design source:
+Working dir: `D:\rq1-work\work-checker10` (2026-12-27 widening/forms round; earlier
+`work-checker9`). Design source:
 `research/certificate-checker-design-2026-12-23.md` (+ corrected budget arithmetic from
 `research/esig-probing-memo-2026-12-23.md` §3–4 and `research/runtime-handshake-impl-2026-12-23.md`).
 
@@ -72,7 +73,16 @@ Working dir: `D:\rq1-work\work-checker9`. Design source:
   `analyzer_failed`), cross-policy direction, strict manifest parse/verify/tamper
   detection, `emit_cli` subprocess exit codes, and the deterministic ELF fixture
   (decode coverage, claim/explicit certificates, extra-function regions, remaining
-  rejection probes). 268 cases total (248 existing + 20 new; `tests/test_certcheck.py`
+  rejection probes).
+- `tests/test_widen_and_forms.py` — 45 cases (2026-12-27): bounded threshold widening
+  (`WIDEN_AFTER = 64`, ladder `(64, 256, 1024, 4096, 16384, 65536, 1<<20, 1<<24, 1<<32,
+  MAX_PHI)`, per-component snapping; stable-depth loops accepted, growing loops rejected),
+  indexed stack-derived accesses rejected `indexed_stack_access`, post-escape non-stack reads
+  rejected `stack_ptr_escape`, `shld`/`shrd` (`0F A4/A5/AC/AD`), `movbe` (`0F 38 F0/F1`),
+  `crc32` (`F2 0F 38 F0/F1` incl. `66 F2 0F 38 F1`), frozen `enter`/`ret imm16` rejections,
+  and Rattle end-to-end fixtures (leave prologue/lea, spilled restore + push/pop r/m, jump
+  table + leave, matched `mov rsp,reg` restore).
+  313 cases total (268 existing + 45 new; `tests/test_certcheck.py`
   unchanged, sha256 `1EA045D8B83CD208F405EE6C63D8CB1E26F129481FCCB3108FD19E7BEB486035`).
 - `tests/fixtures_elf/` — deterministic byte-built x86-64 ELF64 static PIE fixture:
   `rattle_pie.py` (builder), `build_fixtures.py` (regeneration script),
@@ -84,7 +94,7 @@ Working dir: `D:\rq1-work\work-checker9`. Design source:
   `README.md` (layout, expected results, 12 remaining real-Rattle-ELF rejection points).
 - `tests/last_run.txt` — exact verbose output of the last test run.
 
-Run: `python -m unittest discover -s tests` from `D:\rq1-work\work-checker9\prototype\cert-checker`.
+Run: `python -m unittest discover -s tests` from `D:\rq1-work\work-checker10\prototype\cert-checker`.
 
 ## Supported instruction subset (decoder)
 
@@ -124,6 +134,9 @@ reject `unsupported_instr`.
 | `FF /2`, `FF /4` | call/jmp r/m64 | CallInd / JmpInd (reg, [rip+disp], [rsp/rbp+disp], other-mem) |
 | `86/87` (+`F0` LOCK) | xchg r/m,r | Neutral / StackOp (read+write) / OtherRbpWrite / NonConstRsp (`xchg_rsp`, `partial_rsp`) |
 | `C0/C1/D0–D3` /4–/7 | shl/shr/sar by imm8/1/CL | Neutral / StackOp / OtherRbpWrite / NonConstRsp |
+| `0F A4/A5/AC/AD` | shld/shrd r/m,r,imm8/CL | Neutral (dest read+write, source reg read) / StackOp (read+write) / OtherRbpWrite / NonConstRsp; source rsp/rbp → unsupported_operand; LOCK/F2/F3 → unsupported_instr |
+| `0F 38 F0/F1` | movbe r, r/m / r/m, r | Neutral / StackOp / OtherRbpWrite / NonConstRsp (no flags); reg-form source rsp/rbp → unsupported_operand |
+| `F2 0F 38 F0/F1` (`66 F2 0F 38 F1` allowed) | crc32 r, r/m | Neutral / StackOp (read; width 1/2/4/8) / OtherRbpWrite / NonConstRsp; `66`+`F0` rejected; F3/F0 or other `0F 38` sub-opcodes → unsupported_instr |
 | `63` | movsxd r, r/m32 | Neutral / StackOp / OtherRbpWrite / NonConstRsp |
 | `0F B6/B7/BE/BF`, `0F AF` | movzx/movsx, imul r,r/m | Neutral / StackOp / OtherRbpWrite / NonConstRsp |
 | `0F 40–4F` | cmovcc r, r/m | Neutral / StackOp / OtherRbpWrite / NonConstRsp / unsupported_operand |
@@ -163,8 +176,14 @@ so stack bounds are unaffected (branch `call/jmp [rip+disp]` handling is unchang
 `dest_reg="rax"` plus `extra_writes=(other,)` (both operands written). Pure 64-bit reg-reg movs
 also record `src_reg` (provenance copy); exact 64-bit `add/sub reg,imm`, `lea reg,[reg+k]`,
 `inc/dec reg` record `arith_op`/`arith_imm` (signed delta applied to `dest_reg`). 32-bit forms
-and all other ALU operations carry no exact-adjustment metadata. Indexed `[reg+index*scale]`
-leaves `base_reg=None` and stays neutral/unchecked.
+and all other ALU operations carry no exact-adjustment metadata. Indexed operands
+(`[base+index*scale]`, no-base SIB `[index*scale+disp]`) keep the frozen `base_reg=None`,
+`mem_kind=None` shape and carry `index_reg`/`scale`/`sib_base_reg` metadata; an indexed
+operand whose base or index GPR has active `LeaStackAddr` provenance is rejected
+`indexed_stack_access` by the shared resolver, while non-provenance indexed operands stay
+non-stack `Neutral` (stack base + index still rejects `unsupported_operand` at decode).
+`shld`/`shrd` writing the provenance register invalidate provenance; `movbe`/`crc32` follow
+the same rule (no invented adjustment metadata).
 
 `NonConstRsp` = a write to rsp that is not a static immediate add/sub/lea/push/pop: `mov rsp,reg`,
 `mov rsp,[mem]`, `pop rsp`, `lea rsp,[other+disp]`, `mov rsp,imm` (literal DynEntry candidate),
@@ -235,8 +254,16 @@ like an rsp-based access (including `red_zone_call`); unmatched rbp Top still re
 `fp_unknown` in both checker and analyzer. The same gap fallback applies to direct rbp-based
 `StackOp` accesses, `call/jmp [rbp+disp]` memory operands, and probe-witness rbp touch stores.
 The access then undergoes the normal `_check_access` bounds, above-entry store, frame_bound and
-red-zone checks (checker and analyzer). If provenance is absent/ended or the base is indexed,
-the access stays non-stack `Neutral` as before.
+red-zone checks (checker and analyzer). Indexed operands (`index_reg`/`sib_base_reg`) whose
+base or index GPR carries active provenance reject `indexed_stack_access` in the shared
+resolver (checker and analyzer, at the operand pc). Stack-pointer escape: after a stack-derived
+pointer (active provenance) is stored to non-stack memory (Neutral write or non-stack `pop r/m`),
+any later non-stack `Neutral` read (or non-stack `push r/m` read) in the same straight-line
+segment rejects `stack_ptr_escape`; escape state resets at incoming targets, calls/jmps/rets
+and `leave` (same segment scope as provenance). Storing `rsp`/`rbp` itself to non-stack
+memory is not treated as escape, and non-indexed `push qword [reg]` through a provenance
+register is still non-stack Neutral. If provenance is absent/ended, the access stays non-stack
+`Neutral` as before.
 `LeaRspRbp` (`lea rsp,[rbp+disp]`) is modeled with the tracked rbp interval: new depth =
 `rbp_depth - disp`; rbp Top → `fp_unknown` unless a straight-line in-block rbp origin exists
 (`lea rbp,[rsp+d]` or `mov rbp,rsp` within the same 64-instruction lookback, no intervening rsp/rbp
@@ -274,6 +301,16 @@ incremented rsp; rbp is unchanged) with the normal store rule (`access_above_ent
 base, RIP-relative, absolute) carry metadata but do not affect stack bounds. Memory `pop` aborts
 spilled-slot/frame-restore matching conservatively.
 
+Bounded threshold widening (analyzer dataflow only; phase-2 completion pass still requires a
+post-fixpoint and the checker re-validates containment, so emitted certificates stay sound):
+`WIDEN_AFTER = 64` with `_WIDEN_THRESHOLDS = (64, 256, 1024, 4096, 16384, 65536, 1<<20, 1<<24,
+1<<32, MAX_PHI)`; `updates[s]` counts only real state changes and resets after each escalation;
+only the component that grew is snapped (rsp hi upward; rbp lo downward and rbp hi upward,
+component-wise). A loop with stable depth converges to exact claims (no widening needed); a
+loop that grows depth per lap escalates to `MAX_PHI` and is rejected (`interval` for `sub rsp`
+growth, `rsp_not_exact` for `push` growth). Widening only accelerates dataflow; it adds no
+accepted loop shape beyond an exact fixpoint.
+
 Rejected as `unsupported_instr` (recognized x86 but outside the subset): `enter`, `ret imm16`,
 far call/jmp/ret, string ops (`A4–AF`), `xlat`, `syscall`, `int`, `int3`, `ud2`, `hlt`, `pushfq/popfq`,
 `loop*`, `jrcxz`, push/pop segment, `mov` to/from segment regs, `FF /3,/5,/7`
@@ -284,6 +321,12 @@ handled as decode, x87/MMX, unknown SSE/AVX/VEX forms, rotations
 `ud2` (`0F 0B`) and `syscall` (`0F 05`) are explicitly runtime-only user-instruction exclusions:
 they remain `unsupported_instr` and are never Neutral; certifying runtime/panic code needs a
 separate runtime-only category outside this user-code subset.
+`enter imm16, imm8` (`C8`) and `ret imm16` (`C2`) stay `unsupported_instr` with exact reasons:
+for `imm8 > 0`, `enter` also copies `imm8` frame pointers (hidden multi-access semantics a
+single `Instr` class cannot express; no Rattle/backend path emits it, and frozen tests require
+`c8000000`/`c8` rejection); `ret imm16` leaves `rsp` at `entry_rsp + 8 + imm16` (depth
+`-(8+imm16)`), outside the certificate's non-negative depth domain and the `Ret` exit
+convention (`lo == hi == 0`, no post-state), and frozen tests require `unsupported_instr`.
 Rejected as `decode`: unassigned long-mode opcodes (`06,07,0E,16,17,1E,1F,27,2F,37,3F,60,61,62,82,
 9A,CE,D4,D5,D6,EA,F1`), bad ModRM extensions (`C6/C7 != /0`, `FE` not /0,/1, `FF /3,/5,/7`,
 group-3 extension > 7), `lea` reg form, LOCK with register operand, instructions > 15 bytes.
@@ -376,6 +419,7 @@ window pass follows resolved intra-function `jmp [rip+slot]` jump-table edges.
 - Resource caps: image 1 GiB, cert 64 MiB, JSON depth 8, functions 2^20, pcs/instructions per
   function 2^20, total instructions 2^26, function size 64 MiB, addresses `MAX_ADDR = 2^40`,
   frame/interval `MAX_PHI = 2^40`, targets per site 65536, probes 65536, touch list 4096, dynamic 65536.
-- All 50 rejection codes of §2.10 appear in the code. `missing_pc_invariant` is only a defensive
+- All 52 rejection codes appear in the code (the 50 §2.10 codes plus `indexed_stack_access`
+  and `stack_ptr_escape`). `missing_pc_invariant` is only a defensive
   branch (unreachable while pcs alignment is checked first); `window_exceeded` is reused for
   `E_sig + W_max > reserve`.
