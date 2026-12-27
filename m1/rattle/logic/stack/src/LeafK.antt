@@ -1,0 +1,230 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- RQ1 M1: K-generic closed leaf theorem at `KZeroOK` plus table-leaf
+-- corollaries.  The closed leaf Theorem 1 is K-polymorphic once the K-side
+-- acceptance obligation is exposed; `K_unit` is the concrete non-`K_toy`
+-- instance.
+
+mod LeafK where
+
+from Prim.Native.Nat use suc, zero, ℕ
+from RattleAssertions.Assertion {0} use Resources
+from RattleAssertions.Ghost {0} use Table
+from RattleDenotation.Platform use Event
+from RattleGuarantees.Guarantee use Claim, MayEndAs, Assumptions, usual_assumptions
+from RattleLanguage.Syntax use stack_overflow, table_overflow
+from RattleMachine.Machine use Outcome, aborted
+from RattleStack.ConcreteT1 use
+    leafEndsShape, leafEnvLedger, leafErun, leafExec, leafHandshakeOk, leafInToyC, leafResProofNil,
+    leafRun, leafRuns, leafSequential, leafTotal
+from RattleStack.InToyFix {0} use leafInToyTables, leafProgramT, leafResProof
+from RattleStack.L2SimInhabit {0} use inv0
+from RattleStack.L3 use
+    EnvLedger, Exec, FairNonKilled, Handshake_code, Handshake_ok, Input, IsBuiltFrom_φ,
+    NoResidualAbort, Requires, RunOf, SequentialSubset, Side, TableAgree
+from RattleStack.LeafClose use lcLeafNoResidual
+from RattleStack.PortR {0} use
+    PortNilArgs, leafInvR, leafRequiresR, port_zero_w, port_leafBody
+from RattleStack.PortR2 use ConclL3R, L3WitnessR, T1CoreR, theorem1_at_witness_core_R
+from RattleStack.Replay use
+    EndsE, FairBE, IsMoveE, OldStepBE, RunBE, Runs_BE, StackStepE, StepBE, actualE, stutterE
+from RattleStack.ResK {0} use
+    KZeroOK, ending_clause_tableK, has_res_HasRes_K, has_res_K, k_toy_KZeroOK, resproof_ignore_K
+from RattleStack.ResKModel use K_unit, k_unit_KZeroOK
+from RattleStack.ResKReplay use has_res_K_old_BE
+from RattleStack.StackMachine use
+    Ends, IsMove, NoStackAbort, NoStackFault, StackState, StepB, actual, stutter
+from RattleStack.TableWitness use twFair, twRun, twRuns, twStarts
+from RattleStack.Theorem1Closed {0} use
+    EndsAsK_E, EndsTotalE, NoStackAbortBE, NoStackFaultBE
+from RattleStack.Toy {0} use K_toy, toy_w
+from RattleStack.ToyProgram {0} use leafProgram
+from std.List use List, []
+from std.Option use some
+from std.Path use refl, sym, ◌≡◌
+
+mod _ ⦃R : Resources⦄ (T : Table ℕ) where
+
+  abbrev pub leafCoreK :
+      (K : Claim {0, 0}) → (A : Assumptions)
+      → KZeroOK K
+      → K.total ≡ some A
+      → NoResidualAbort K leafProgram
+      → T1CoreR T Input Exec leafProgram toy_w port_leafBody K 64 toy_w A
+          PortNilArgs IsBuiltFrom_φ TableAgree Handshake_code Handshake_ok Side
+          NoResidualAbort SequentialSubset Requires EnvLedger FairNonKilled RunOf
+  leafCoreK K A hK htot hnr = record {
+      in_toy = leafInToyC;
+      resproof = resproof_ignore_K ⦃R = R⦄ T (leafResProofNil T);
+      has_res = has_res_HasRes_K ⦃R = R⦄ T hK;
+      sequential = leafSequential;
+      total = htot;
+      no_residual = hnr;
+    }
+
+  abbrev pub leafWitnessRK :
+      (K : Claim {0, 0}) → (A : Assumptions)
+      → L3WitnessR T Input Exec leafProgram toy_w port_leafBody K 64 toy_w A
+          PortNilArgs IsBuiltFrom_φ TableAgree Handshake_code Handshake_ok Side
+          NoResidualAbort SequentialSubset Requires EnvLedger FairNonKilled RunOf leafErun
+  leafWitnessRK K A = record {
+      inv = leafInvR;
+      hinv = leafRequiresR;
+      run = leafRun;
+      runs = leafRuns;
+      explains = λ o tr hends.
+        let sh = leafEndsShape o tr hends in (sym sh.0, sym sh.1);
+    }
+
+  abbrev pub theorem1_leaf_K_core :
+      (K : Claim {0, 0}) → (A : Assumptions)
+      → KZeroOK K
+      → K.total ≡ some A
+      → NoResidualAbort K leafProgram
+      → ConclL3R T PortNilArgs leafProgram toy_w port_leafBody K 64 toy_w A leafExec leafErun
+  theorem1_leaf_K_core K A hK htot hnr =
+    theorem1_at_witness_core_R T Input Exec leafProgram toy_w port_leafBody K 64 toy_w A
+      PortNilArgs IsBuiltFrom_φ TableAgree Handshake_code Handshake_ok Side NoResidualAbort
+      SequentialSubset Requires EnvLedger FairNonKilled RunOf
+      (leafCoreK K A hK htot hnr) leafExec leafErun (leafWitnessRK K A)
+      leafHandshakeOk leafEnvLedger
+
+  abbrev pub theorem1_leaf_unit_R_core :
+      ConclL3R T PortNilArgs leafProgram toy_w port_leafBody K_unit 64 toy_w usual_assumptions
+        leafExec leafErun
+  theorem1_leaf_unit_R_core =
+    theorem1_leaf_K_core K_unit usual_assumptions k_unit_KZeroOK refl lcLeafNoResidual
+
+  abbrev pub theorem1_leaf_toy_K_core :
+      ConclL3R T PortNilArgs leafProgram toy_w port_leafBody K_toy 64 toy_w usual_assumptions
+        leafExec leafErun
+  theorem1_leaf_toy_K_core =
+    theorem1_leaf_K_core K_toy usual_assumptions k_toy_KZeroOK leafTotal lcLeafNoResidual
+
+  abbrev pub leafNoResidualK :
+      (K : Claim {0, 0}) → NoResidualAbort K leafProgram
+  leafNoResidualK K inv hadm =
+    let r = lcLeafNoResidual inv hadm in
+    (r.0, r.1, r.2, λ _. r.3 refl)
+
+  abbrev pub theorem1_leaf_K_closed :
+      (K : Claim {0, 0}) → (A : Assumptions)
+      → KZeroOK K
+      → K.total ≡ some A
+      → ConclL3R T PortNilArgs leafProgram toy_w port_leafBody K 64 toy_w A leafExec leafErun
+  theorem1_leaf_K_closed K A hK htot =
+    theorem1_leaf_K_core K A hK htot (leafNoResidualK K)
+
+  -- ---- Table leaf: extended embedding of `twRun`.
+
+  abbrev twToStepBE :
+      {a b : StackState} → StepB leafProgramT port_zero_w 64 a b
+      → StepBE leafProgramT port_zero_w 64 a b
+  twToStepBE stutter = stutterE
+  twToStepBE (actual s) = actualE (StackStepE.old s)
+
+  abbrev twOldOf :
+      {a b : StackState} (sb : StepB leafProgramT port_zero_w 64 a b)
+      → OldStepBE (twToStepBE sb)
+  twOldOf stutter = tt
+  twOldOf (actual s) = tt
+
+  abbrev pub twRunBE : RunBE leafProgramT port_zero_w 64 inv0
+  twRunBE = record {
+      state = twRun.state;
+      step = λ t. twToStepBE (twRun.step t);
+    }
+
+  abbrev twIsMoveBE :
+      {a b : StackState} (sb : StepB leafProgramT port_zero_w 64 a b)
+      → IsMove sb → IsMoveE (twToStepBE sb)
+  twIsMoveBE stutter h = absurd h
+  twIsMoveBE (actual s) h = tt
+
+  abbrev twFairBE : FairBE twRunBE
+  twFairBE = record {
+      to_thread = λ now.
+        let o = twFair.to_thread now in
+        (o.0, o.1, λ s e hl. twIsMoveBE (twRun.step o.0) (o.2 s e hl));
+    }
+
+  abbrev pub twRunsBE : Runs_BE leafProgramT port_zero_w 64 inv0 twRunBE
+  twRunsBE = (twStarts, twFairBE)
+
+  abbrev twOldStepBE : (t : ℕ) → OldStepBE (twRunBE.step t)
+  twOldStepBE t = twOldOf (twRun.step t)
+
+  abbrev pub twEndsBE : EndsE twRunBE (aborted table_overflow) []
+  twEndsBE = (suc (suc (suc zero)), refl)
+
+  abbrev pub twEndClauses_K :
+      (K : Claim {0, 0}) → KZeroOK K
+      → NoStackFaultBE twRunBE × NoStackAbortBE twRunBE
+        × EndsAsK_E K twRunBE × EndsTotalE K twRunBE
+  twEndClauses_K K hK =
+    has_res_K_old_BE ⦃R = R⦄ T {p = leafProgramT} {w = port_zero_w} {code = port_leafBody}
+      {Admitted = PortNilArgs} {K = K} {B = 64}
+      leafInToyTables hK (resproof_ignore_K ⦃R = R⦄ T (leafResProof ⦃R = R⦄ T 64))
+      inv0 leafRequiresR twRunBE twOldStepBE twRunsBE
+
+  abbrev pub tw_table_ends_K :
+      (K : Claim {0, 0}) → KZeroOK K
+      → (o : Outcome) → (tr : List Event) → EndsE twRunBE o tr
+      → ¬ (o ≡ aborted stack_overflow) × ∥ MayEndAs K o tr ∥₁
+  tw_table_ends_K K hK = (twEndClauses_K K hK).2
+
+  abbrev pub tw_table_total_K :
+      (K : Claim {0, 0}) → KZeroOK K
+      → (it : Assumptions) → K.total ≡ some it
+      → (o : Outcome) × (tr : List Event) × EndsE twRunBE o tr
+        × ¬ (o ≡ aborted stack_overflow) × ∥ MayEndAs K o tr ∥₁
+  tw_table_total_K K hK = (twEndClauses_K K hK).3
+
+  abbrev pub tw_ends_table_K :
+      (K : Claim {0, 0}) → KZeroOK K
+      → ¬ (aborted table_overflow ≡ aborted stack_overflow)
+        × ∥ MayEndAs K (aborted table_overflow) [] ∥₁
+  tw_ends_table_K K hK = tw_table_ends_K K hK (aborted table_overflow) [] twEndsBE
+
+  abbrev pub tw_table_overflow_clause :
+      (K : Claim {0, 0})
+      → ¬ (aborted table_overflow ≡ aborted stack_overflow)
+        × ∥ MayEndAs K (aborted table_overflow) [] ∥₁
+  tw_table_overflow_clause K =
+    ending_clause_tableK T {K = K} {o = aborted table_overflow} {trace = []} refl
+
+  abbrev pub tw_table_overflow_unit :
+      ¬ (aborted table_overflow ≡ aborted stack_overflow)
+        × ∥ MayEndAs K_unit (aborted table_overflow) [] ∥₁
+  tw_table_overflow_unit = tw_table_overflow_clause K_unit
+
+  abbrev pub tw_table_overflow_toy :
+      ¬ (aborted table_overflow ≡ aborted stack_overflow)
+        × ∥ MayEndAs K_toy (aborted table_overflow) [] ∥₁
+  tw_table_overflow_toy = tw_table_overflow_clause K_toy
+
+  abbrev pub twRun_keep_K :
+      (K : Claim {0, 0}) → KZeroOK K
+      → NoStackFault twRun × NoStackAbort twRun
+        × ((o : Outcome) → (tr : List Event) → Ends twRun o tr
+            → ¬ (o ≡ aborted stack_overflow) × ∥ MayEndAs K o tr ∥₁)
+        × ((it : Assumptions) → K.total ≡ some it
+            → (o : Outcome) × (tr : List Event) × Ends twRun o tr
+              × ¬ (o ≡ aborted stack_overflow) × ∥ MayEndAs K o tr ∥₁)
+  twRun_keep_K K hK =
+    has_res_K ⦃R = R⦄ T {p = leafProgramT} {w = port_zero_w} {code = port_leafBody}
+      {Admitted = PortNilArgs} {B = 64}
+      leafInToyTables K hK (resproof_ignore_K ⦃R = R⦄ T (leafResProof ⦃R = R⦄ T 64))
+      inv0 leafRequiresR twRun twRuns
+
+  abbrev pub tw_table_total_unit :
+      (o : Outcome) × (tr : List Event) × EndsE twRunBE o tr
+        × ¬ (o ≡ aborted stack_overflow) × ∥ MayEndAs K_unit o tr ∥₁
+  tw_table_total_unit = tw_table_total_K K_unit k_unit_KZeroOK usual_assumptions refl
+
+  abbrev pub tw_table_total_toy :
+      (o : Outcome) × (tr : List Event) × EndsE twRunBE o tr
+        × ¬ (o ≡ aborted stack_overflow) × ∥ MayEndAs K_toy o tr ∥₁
+  tw_table_total_toy = tw_table_total_K K_toy k_toy_KZeroOK usual_assumptions refl
+

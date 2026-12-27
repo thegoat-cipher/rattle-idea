@@ -250,7 +250,7 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
   resproof_ignore_K r =
     record { entry_le = r.entry_le; row = r.row; entry_need = r.entry_need }
 
-  abbrev may_end_as_tableK :
+  abbrev pub may_end_as_tableK :
       (K : Claim {0, 0}) (trace : List Event)
       → ∥ MayEndAs K (aborted table_overflow) trace ∥₁
   may_end_as_tableK K trace = ∣ tt ∣₁
@@ -291,7 +291,7 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
         toyid hid hgen hadm hres next_lic) ctx credit tr0) h =
     absurd (no_none_some h)
 
-  abbrev ending_clause_tableK :
+  abbrev pub ending_clause_tableK :
       {K : Claim {0, 0}} {o : Outcome} {trace : List Event}
       → o ≡ aborted table_overflow
       → ¬ (o ≡ aborted stack_overflow) × ∥ MayEndAs K o trace ∥₁

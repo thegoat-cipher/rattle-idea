@@ -54,7 +54,7 @@ twPlacement = record {
   of_table = λ _ _. (zero, zero-lt-suc (address_space x86_64 - 2));
 }
 
-abbrev twStarts : Starts_B leafProgramT inv0 (live st0 worldEmpty)
+abbrev pub twStarts : Starts_B leafProgramT inv0 (live st0 worldEmpty)
 twStarts = (twPlacement, refl, refl, refl)
 
 abbrev twRootEnter : root (enter leafProgramT (call (callee_of zero) [] u8c))
@@ -142,13 +142,13 @@ twRunStep (suc zero) = actual twStep1
 twRunStep (suc (suc zero)) = actual twStep2
 twRunStep (suc (suc (suc n))) = stutter
 
-abbrev twRun : RunB leafProgramT port_zero_w 64 inv0
+abbrev pub twRun : RunB leafProgramT port_zero_w 64 inv0
 twRun = record {
   state = twState;
   step = twRunStep;
 }
 
-abbrev twFair : FairB twRun
+abbrev pub twFair : FairB twRun
 twFair = record {
   to_thread = λ now. elim now as
       (λ k. (later : ℕ) × (k ≤ later)
@@ -161,8 +161,8 @@ twFair = record {
   ];
 }
 
-abbrev twRuns : Runs_B leafProgramT port_zero_w 64 inv0 twRun
+abbrev pub twRuns : Runs_B leafProgramT port_zero_w 64 inv0 twRun
 twRuns = (twStarts, twFair)
 
-abbrev twEnds : Ends twRun (aborted table_overflow) []
+abbrev pub twEnds : Ends twRun (aborted table_overflow) []
 twEnds = (suc (suc (suc zero)), refl)
