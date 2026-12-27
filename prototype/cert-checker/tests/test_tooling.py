@@ -49,8 +49,9 @@ from certcheck.tooling import (
 FIX_DIR = os.path.join(HERE, "fixtures_elf")
 ELF_PATH = os.path.join(FIX_DIR, "rattle_shapes_pie.elf")
 PLAN_PATH = os.path.join(FIX_DIR, "rattle_shapes_pie.plan.json")
-FIXTURE_SHA256 = "76b8090cd7df3e821ed14ca4e013cd4a9ba7f8b944c5c0f5a7825729793e9471"
-EXPECTED_PHI = {0: 64, 1: 24, 2: 72, 3: 40, 4: 40, 5: 48, 6: 56, 7: 4104}
+FIXTURE_SHA256 = "e6f8599166b12948337ab6d5c7865e01d5397bb9c7a0b9d119edfefc77a78e18"
+EXPECTED_PHI = {0: 64, 1: 24, 2: 72, 3: 40, 4: 40, 5: 48, 6: 56, 7: 4104,
+                8: 40, 9: 40, 10: 32}
 PROBE_DROP_PC = rp.TEXT_VA + 0x408
 PROBE_TOUCH_PC = rp.TEXT_VA + 0x400
 JT_RAW_PC = rp.TEXT_VA + 0x20C
@@ -199,6 +200,48 @@ class TestRattlePieFixture(Base):
         self.assertEqual((pd[0].base, pd[0].disp, pd[0].width), ("rsp", -4096, 8))
         self.assertEqual(pd[1].imm, 4096)
 
+        # shld_shrd_forms: shld/shrd reg,reg and stack read+write form
+        sh = decoded[8]
+        self.assertEqual([i.cls for i in sh[:5]],
+                         ["Neutral", "Push", "MovRbpRsp", "SubRspImm", "StackOp"])
+        self.assertEqual([(i.is_read, i.is_write, i.base, i.disp, i.width)
+                          for i in sh if i.cls == "StackOp"],
+                         [(False, True, "rsp", 0x10, 8),
+                          (True, False, "rsp", 0x10, 8),
+                          (True, True, "rsp", 0x10, 8),
+                          (False, True, "rsp", 0x18, 8)])
+        self.assertEqual([i.dest_reg for i in sh if i.cls == "Neutral" and i.dest_reg],
+                         ["rax", "rdx", "rax", "r8"])
+
+        # movbe_crc32_forms: movbe load/store/reg, crc32 8/4/4/8-byte sources,
+        # bswap/popcnt/lzcnt/tzcnt dests, fences, clflush read
+        mc = decoded[9]
+        self.assertEqual([i.cls for i in mc[:5]],
+                         ["Neutral", "Push", "MovRbpRsp", "SubRspImm", "StackOp"])
+        self.assertEqual([(i.base, i.disp, i.width, i.is_read, i.is_write) for i in mc
+                          if i.cls == "StackOp"],
+                         [("rsp", 0x10, 8, False, True),
+                          ("rsp", 0x10, 8, True, False),
+                          ("rsp", 0x18, 8, False, True),
+                          ("rsp", 0x10, 8, True, False),
+                          ("rsp", 0x14, 4, True, False),
+                          ("rsp", 0x1c, 4, True, False),
+                          ("rsp", 0x10, 8, True, False),
+                          ("rsp", 0x10, 1, True, False)])
+        self.assertEqual([i.dest_reg for i in mc if i.cls == "StackOp" and i.dest_reg],
+                         ["rax", "rax", "rcx", "r9", "r10"])
+        self.assertEqual([i.dest_reg for i in mc if i.cls == "Neutral" and i.dest_reg],
+                         ["rdx", "rax", "r11", "r12", "r13"])
+        self.assertEqual(sum(1 for i in mc if i.cls == "Neutral" and i.dest_reg is None), 4)
+
+        # call_loop: stable-depth loop containing call leaf
+        cl = decoded[10]
+        self.assertEqual([i.cls for i in cl],
+                         ["Neutral", "Push", "MovRbpRsp", "SubRspImm", "Neutral",
+                          "CallRel", "Neutral", "Neutral", "Jcc", "AddRspImm",
+                          "Pop", "Ret"])
+        self.assertEqual(cl[5].pc, rp.FUNCS[10][2] + 0x0E)
+
     def test_fixture_claim_certificate_verified_and_manifest(self):
         elf = fixture_elf()
         specs = fixture_specs()
@@ -228,7 +271,7 @@ class TestRattlePieFixture(Base):
         csha = hashlib.sha256(res.cert_bytes).hexdigest()
         self.assertEqual(man["certificate"], {"sha256": csha, "size": len(res.cert_bytes)})
         self.assertEqual(man["analyzer"]["name"], "certcheck-analyzer")
-        self.assertEqual([f["mir_id"] for f in man["functions"]], list(range(8)))
+        self.assertEqual([f["mir_id"] for f in man["functions"]], list(range(11)))
         self.assertEqual({f["mir_id"]: f["frame_bound"] for f in man["functions"]},
                          EXPECTED_PHI)
         self.assertEqual(man["policy_report"]["claim"]["accepted"], True)
@@ -255,7 +298,7 @@ class TestRattlePieFixture(Base):
         self.assertAccept(check(elf, res.cert_bytes, probe_policy="explicit"))
         probes = [(w.drop_pc, w.touch_pcs, w.ks) for w in res.cert.functions[7].probes]
         self.assertEqual(probes, [(PROBE_DROP_PC, [PROBE_TOUCH_PC], [4096])])
-        self.assertTrue(all(f.probes == [] for f in res.cert.functions[:7] if f.mir_id != 7))
+        self.assertTrue(all(f.probes == [] for f in res.cert.functions if f.mir_id != 7))
         self.assertEqual(res.manifest["policy_report"]["explicit"]["accepted"], True)
         self.assertEqual(res.manifest["policy_report"]["claim"]["accepted"], False)
         self.assertEqual(res.manifest["policy_report"]["claim"]["code"], "probe_unexpected")
@@ -278,7 +321,7 @@ class TestRattlePieFixture(Base):
     def test_fixture_extra_functions_are_outside_certified_regions(self):
         elf = fixture_elf()
         extras = rp.extra_specs()
-        self.assertEqual([e[0] for e in extras], [8, 9, 10, 11])
+        self.assertEqual([e[0] for e in extras], [11, 12, 13, 14, 15, 16])
         certified = fixture_specs()
         cert, cb = analyze(elf, certified, 0)
         self.assertAccept(check(elf, cb))
@@ -286,7 +329,7 @@ class TestRattlePieFixture(Base):
             for f in cert.functions:
                 self.assertFalse(f.entry <= entry < f.entry + f.size,
                                  f"extra {mid} overlaps certified function {f.mir_id}")
-        self.assertEqual(sorted(f.mir_id for f in cert.functions), list(range(8)))
+        self.assertEqual(sorted(f.mir_id for f in cert.functions), list(range(11)))
 
     def test_remaining_rejection_points_on_fixture(self):
         elf = fixture_elf()
@@ -294,24 +337,34 @@ class TestRattlePieFixture(Base):
         extra = {mid: (entry, size) for mid, entry, size in rp.extra_specs()}
 
         # ud2: runtime-only instruction excluded from the user-code subset
-        e = self.assertAnalyzerFail(elf, [FuncSpec(8, extra[8][0], extra[8][1])], 8,
+        e = self.assertAnalyzerFail(elf, [FuncSpec(11, extra[11][0], extra[11][1])], 11,
                                     "unsupported_instr", "ud2")
         self.assertIn("runtime-only", e.detail.lower())
 
         # unmatched mov rsp,rax (no stack-pointer provenance)
-        self.assertAnalyzerFail(elf, [FuncSpec(9, extra[9][0], extra[9][1])], 9,
+        self.assertAnalyzerFail(elf, [FuncSpec(12, extra[12][0], extra[12][1])], 12,
                                 "unsupported_dynamic", "mov rsp,rax")
 
         # above-entry non-save store (rdi not callee-saved)
-        self.assertAnalyzerFail(elf, [FuncSpec(10, extra[10][0], extra[10][1])], 10,
+        self.assertAnalyzerFail(elf, [FuncSpec(13, extra[13][0], extra[13][1])], 13,
                                 "access_above_entry", "mov [rsp+8],rdi")
 
         # call at depth 32 (not 8 mod 16): align
         leaf_entry = rp.FUNCS[1][2]
         leaf_size = len(bodies[1])
         mis_specs = [FuncSpec(1, leaf_entry, leaf_size),
-                     FuncSpec(11, extra[11][0], extra[11][1])]
-        self.assertAnalyzerFail(elf, mis_specs, 11, "align", "misaligned call")
+                     FuncSpec(14, extra[14][0], extra[14][1])]
+        self.assertAnalyzerFail(elf, mis_specs, 14, "align", "misaligned call")
+
+        # indexed memory operand through a lea-derived stack pointer
+        e = self.assertAnalyzerFail(elf, [FuncSpec(15, extra[15][0], extra[15][1])], 15,
+                                    "indexed_stack_access", "indexed stack-derived access")
+        self.assertEqual(e.at, (15, extra[15][0] + 0x09))
+
+        # stack-derived pointer escaped to non-stack memory then reloaded
+        e = self.assertAnalyzerFail(elf, [FuncSpec(16, extra[16][0], extra[16][1])], 16,
+                                    "stack_ptr_escape", "stack pointer escape")
+        self.assertEqual(e.at, (16, extra[16][0] + 0x10))
 
         # DT_NEEDED rejected by the ELF subset
         need_elf = rp.build_rattle_pie(dynamic_extra=[(rp.DT_NEEDED, 1)])
@@ -354,10 +407,13 @@ class TestJobDocument(Base):
         self.assertEqual(job.policy, "claim")
         self.assertEqual(job.hints, {})
         self.assertIsNone(job.budget)
-        self.assertEqual(len(job.functions), 8)
-        self.assertEqual([s.mir_id for s in job.functions], list(range(8)))
+        self.assertEqual(len(job.functions), 11)
+        self.assertEqual([s.mir_id for s in job.functions], list(range(11)))
         self.assertEqual(job.names[0], "std_leave")
         self.assertEqual(job.names[7], "probe_drop")
+        self.assertEqual(job.names[8], "shld_shrd_forms")
+        self.assertEqual(job.names[9], "movbe_crc32_forms")
+        self.assertEqual(job.names[10], "call_loop")
         self.assertEqual(job.functions[3], FuncSpec(3, rp.TEXT_VA + 0x200,
             rp.build_plan_obj()["functions"][3]["size"]))
 

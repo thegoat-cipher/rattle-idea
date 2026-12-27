@@ -43,6 +43,10 @@ flag-only forms write no GPR.  0F A4/A5/AC/AD shld/shrd (dest r/m read+write,
 flags clobbered), 0F 38 F0/F1 movbe (pure move, no flags) and F2 0F 38 F0/F1
 crc32 (dest GPR written, source read, flags untouched) are decoded with the
 same stack/dest/store classes; enter (C8) and ret imm16 (C2) stay rejected.
+0F AE E8/F0/F8 lfence/mfence/sfence are GPR-free Neutral barriers (no memory
+operand); 0F AE /7 clflush m8 is a read-class memory operand (StackOp read
+for rsp/rbp bases, metadata-carrying Neutral otherwise) and cannot write a
+GPR or move the stack pointer; all other 0F AE forms stay unsupported_instr.
 """
 
 from __future__ import annotations
@@ -1563,6 +1567,28 @@ def _two_byte(c: _Cur, pc: int, rex: _Rex, pos: int, fin, instr,
             raise DecodeError("unsupported_instr", "prefix on bswap not in subset")
         reg = (op2 - 0xC8) | (8 if rex.B else 0)
         return fin(_gpr_write(pc, REGS[reg], form="alu_rsp_reg"))
+
+    # ---- fences (0F AE E8/F0/F8) and clflush (0F AE /7) -----------------
+    # Fences are pure memory-ordering barriers: no GPR writes, no memory
+    # operand.  clflush reads/flushes the addressed cache line (no GPR write);
+    # a stack-based operand is bounds-checked like a read, a non-stack operand
+    # carries the usual memory metadata so lea-provenance and indexed rules
+    # apply.  Only the exact fence encodings and clflush m8 (mod != 3, /7) are
+    # decoded; every other 0F AE form (fxsave/xsave/ldmxcsr/...) rejects.
+    if op2 == 0xAE:
+        if p66 or pF2 or pF3 or pF0:
+            raise DecodeError("unsupported_instr", "prefix on 0F AE fence/clflush not in subset")
+        m = _modrm(c, rex)
+        if m["mod"] == 3:
+            if rex.present or m["rm"] != 0 or m["reg"] not in (5, 6, 7):
+                raise DecodeError("unsupported_instr", "0F AE ModRM form not in subset")
+            return fin(instr("Neutral"))
+        if m["reg"] != 7 or rex.W:
+            raise DecodeError("unsupported_instr", "0F AE ModRM form not in subset")
+        if m["base"] in ("rsp", "rbp"):
+            return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=1,
+                             is_read=True))
+        return fin(_other_mem(pc, m, 1, is_read=True, is_write=False))
 
     # ---- prefetch (0F 18 /0-/3) -----------------------------------------
     if op2 == 0x18:

@@ -1653,6 +1653,14 @@ def _check_window(f: FuncCert, st: _FuncState, ctx: _Ctx) -> int:
     function (trap).  For `cmp rsp,r15` the fall-through edge resets s := 0; for
     test-first `cmp reg,r15; jcc; mov rsp,reg` the checked `mov rsp,reg` resets
     s := 0.  Any out_s > reserve rejects window_exceeded.
+
+    Call* is a transient dip, not a permanent lowering: the call pushes its
+    return slot at rsp-8 and the callee returns to the same rsp, and the callee
+    accounts for its own body from its own entry/window.  So the call site
+    checks and records the peak s + 8 (reserve and w_max), but propagates s
+    unchanged to the fall-through.  Loops containing a call at stable depth
+    therefore converge instead of accumulating +8 per lap; loops whose own
+    push/sub/lea depth grows each lap still grow and reject.
     """
     instrs = st.instrs
     n = len(instrs)
@@ -1692,6 +1700,7 @@ def _check_window(f: FuncCert, st: _FuncState, ctx: _Ctx) -> int:
         idx = idx_by_pc[pc]
         ins = instrs[idx]
         s = s_in[pc]
+        call_peak = None
         if pc in guard_reset_at:
             out_s = 0
         else:
@@ -1708,7 +1717,9 @@ def _check_window(f: FuncCert, st: _FuncState, ctx: _Ctx) -> int:
                 else:
                     delta = -(ins.imm or 0)
             elif ins.cls in ("CallRel", "CallInd"):
-                delta = 8
+                # transient return-slot push: peak only, no post-call lowering
+                call_peak = s + 8
+                delta = 0
             elif ins.cls == "Pop":
                 delta = -8
             elif ins.cls == "AddRspImm":
@@ -1739,11 +1750,14 @@ def _check_window(f: FuncCert, st: _FuncState, ctx: _Ctx) -> int:
             out_s = s + delta
             if out_s < 0:
                 out_s = 0
-        if out_s > RESERVE:
-            raise Reject("window_exceeded", f"since-check lowering {out_s} exceeds reserve {RESERVE}",
+        peak = out_s if call_peak is None else max(out_s, call_peak)
+        if peak > RESERVE:
+            raise Reject("window_exceeded", f"since-check lowering {peak} exceeds reserve {RESERVE}",
                          at=(f.mir_id, pc))
         if s > w_max:
             w_max = s
+        if call_peak is not None and call_peak > w_max:
+            w_max = call_peak
         if out_s > w_max:
             w_max = out_s
         steps += 1

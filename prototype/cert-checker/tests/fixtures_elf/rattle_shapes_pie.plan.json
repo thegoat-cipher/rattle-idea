@@ -51,6 +51,24 @@
       "name": "probe_drop",
       "entry": 5120,
       "size": 28
+    },
+    {
+      "mir_id": 8,
+      "name": "shld_shrd_forms",
+      "entry": 5376,
+      "size": 59
+    },
+    {
+      "mir_id": 9,
+      "name": "movbe_crc32_forms",
+      "entry": 5504,
+      "size": 105
+    },
+    {
+      "mir_id": 10,
+      "name": "call_loop",
+      "entry": 5632,
+      "size": 34
     }
   ],
   "hints": []

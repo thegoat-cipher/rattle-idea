@@ -3,9 +3,9 @@
 Shape (all vaddrs are link-time PIE vaddrs, offsets == vaddrs):
 
   PT_LOAD  R      off 0x0000  vaddr 0x0000  ELF header + phdrs + PT_NOTE bytes
-  PT_LOAD  R E    off 0x1000  vaddr 0x1000  text (8 certified functions + extras)
+  PT_LOAD  R E    off 0x1000  vaddr 0x1000  text (11 certified + 6 probe functions)
   PT_LOAD  R      off 0x2000  vaddr 0x2000  rodata (raw + RELA pointer slots, RELA table)
-  PT_LOAD  R W    off 0x3000  vaddr 0x3000  data (RELA-covered pointer) + PT_DYNAMIC
+  PT_LOAD  R W    off 0x3000  vaddr 0x3000  data (RELA-covered pointer, escape slot) + PT_DYNAMIC
   PT_DYNAMIC      off 0x3080  vaddr 0x3080  DT_RELA/DT_RELASZ/DT_RELAENT/DT_NULL
   PT_NOTE         off 0x0200  vaddr 0x0200
   PT_GNU_STACK    RW non-exec
@@ -29,12 +29,22 @@ Functions (see FUNCS):
                              pop rcx, lea-derived store, leave, ret
   mir 7 probe_drop           mov [rsp-4096],rdi; sub rsp,4096; cmp rsp,r15;
                              jb trap; add rsp,4096; ret (P3 witness required)
+  mir 8 shld_shrd_forms      Rattle-style prologue; shld/shrd reg,reg and
+                             shrd [rsp+0x10],rcx,3 (stack read+write)
+  mir 9 movbe_crc32_forms    prologue; movbe load/store/reg; crc32 8/4/4/8-byte
+                             source forms; bswap; popcnt; lzcnt; tzcnt;
+                             lfence/mfence/sfence; clflush [rsp+0x10]
+  mir 10 call_loop           prologue; stable-depth loop containing call leaf
+                             (P2 window: transient call dip, no per-lap growth)
 
 Extra non-certified functions placed in text for rejection probes:
-  mir 8  panic_ud2             ud2 (runtime-only instruction)
-  mir 9  unmatched_mov_rsp_reg mov rsp,rax; ret
-  mir 10 above_entry_non_save  mov [rsp+8],rdi; ret
-  mir 11 misaligned_call       sub rsp,0x20; call leaf; add rsp,0x20; ret
+  mir 11 panic_ud2               ud2 (runtime-only instruction)
+  mir 12 unmatched_mov_rsp_reg   mov rsp,rax; ret
+  mir 13 above_entry_non_save    mov [rsp+8],rdi; ret
+  mir 14 misaligned_call         sub rsp,0x20; call leaf; add rsp,0x20; ret
+  mir 15 indexed_stack_access_probe  lea rax,[rsp-0x10]; mov rcx,[rax+rdx*8]
+  mir 16 stack_ptr_escape_probe      lea rax,[rsp-0x10]; mov [rip+slot],rax;
+                                     mov rdx,[rip+slot]; mov [rdx],rdi
 """
 
 from __future__ import annotations
@@ -65,7 +75,7 @@ R_X86_64_RELATIVE = 8
 TEXT_VA = 0x1000
 RODATA_VA = 0x2000
 DATA_VA = 0x3000
-TEXT_SPAN = 0x600
+TEXT_SPAN = 0x800
 RODATA_SPAN = 0x200
 DATA_SPAN = 0x100
 
@@ -73,6 +83,7 @@ JRAW_SLOT = RODATA_VA + 0x00
 JRELA_SLOT = RODATA_VA + 0x10
 RELA_TABLE = RODATA_VA + 0x20
 DATA_PTR_SLOT = DATA_VA + 0x00
+ESCAPE_SLOT = DATA_VA + 0x10
 DYN_VA = DATA_VA + 0x80
 FILE_SIZE = 0x4000
 
@@ -88,14 +99,19 @@ FUNCS: Tuple[Tuple[int, str, int], ...] = (
     (5, "spilled_restore", TEXT_VA + 0x300),
     (6, "push_pop_mem", TEXT_VA + 0x380),
     (7, "probe_drop", TEXT_VA + 0x400),
+    (8, "shld_shrd_forms", TEXT_VA + 0x500),
+    (9, "movbe_crc32_forms", TEXT_VA + 0x580),
+    (10, "call_loop", TEXT_VA + 0x600),
 )
 
 # extra, non-certified probe functions: (mir_id, name, entry)
 EXTRA_FUNCS: Tuple[Tuple[int, str, int], ...] = (
-    (8, "panic_ud2", TEXT_VA + 0x480),
-    (9, "unmatched_mov_rsp_reg", TEXT_VA + 0x490),
-    (10, "above_entry_non_save", TEXT_VA + 0x4A0),
-    (11, "misaligned_call", TEXT_VA + 0x4C0),
+    (11, "panic_ud2", TEXT_VA + 0x480),
+    (12, "unmatched_mov_rsp_reg", TEXT_VA + 0x490),
+    (13, "above_entry_non_save", TEXT_VA + 0x4A0),
+    (14, "misaligned_call", TEXT_VA + 0x4C0),
+    (15, "indexed_stack_access_probe", TEXT_VA + 0x700),
+    (16, "stack_ptr_escape_probe", TEXT_VA + 0x720),
 )
 
 
@@ -246,8 +262,97 @@ def _probe_drop() -> bytes:
     return head + hx("72") + bytes([trap_rel]) + rest
 
 
+def _shld_shrd_forms() -> bytes:
+    a = Asm(TEXT_VA + 0x500)
+    a.emit("f30f1efa")              # endbr64
+    a.emit("55")                    # push rbp
+    a.emit("4889e5")                # mov rbp,rsp
+    a.emit("4883ec20")              # sub rsp,0x20
+    a.emit("48897c2410")            # mov [rsp+0x10],rdi
+    a.emit("488b442410")            # mov rax,[rsp+0x10]
+    a.emit("480fa4c804")            # shld rax,rcx,4
+    a.emit("480fa5f2")              # shld rdx,rsi,cl
+    a.emit("480facc808")            # shrd rax,rcx,8
+    a.emit("480fac4c241003")        # shrd qword [rsp+0x10],rcx,3
+    a.emit("4d0fa4c801")            # shld r8,r9,1
+    a.emit("4889442418")            # mov [rsp+0x18],rax
+    a.emit("4883c420")              # add rsp,0x20
+    a.emit("5d")                    # pop rbp
+    a.emit("c3")                    # ret
+    return a.bytes()
+
+
+def _movbe_crc32_forms() -> bytes:
+    a = Asm(TEXT_VA + 0x580)
+    a.emit("f30f1efa")              # endbr64
+    a.emit("55")                    # push rbp
+    a.emit("4889e5")                # mov rbp,rsp
+    a.emit("4883ec20")              # sub rsp,0x20
+    a.emit("48897c2410")            # mov [rsp+0x10],rdi
+    a.emit("480f38f0442410")        # movbe rax,[rsp+0x10]
+    a.emit("480f38f1442418")        # movbe [rsp+0x18],rax
+    a.emit("480f38f0d0")            # movbe rdx,rax
+    a.emit("f2480f38f1442410")      # crc32 rax,qword [rsp+0x10]
+    a.emit("f20f38f14c2414")        # crc32 ecx,dword [rsp+0x14]
+    a.emit("f2440f38f14c241c")      # crc32 r9d,dword [rsp+0x1c]
+    a.emit("f24c0f38f1542410")      # crc32 r10,qword [rsp+0x10]
+    a.emit("480fc8")                # bswap rax
+    a.emit("f34c0fb8d8")            # popcnt r11,rax
+    a.emit("f34d0fbde3")            # lzcnt r12,r11
+    a.emit("f34d0fbcec")            # tzcnt r13,r12
+    a.emit("0faee8")                # lfence
+    a.emit("0faef0")                # mfence
+    a.emit("0faef8")                # sfence
+    a.emit("0fae7c2410")            # clflush [rsp+0x10]
+    a.emit("4883c420")              # add rsp,0x20
+    a.emit("5d")                    # pop rbp
+    a.emit("c3")                    # ret
+    return a.bytes()
+
+
+def _call_loop() -> bytes:
+    a = Asm(TEXT_VA + 0x600)
+    a.emit("f30f1efa")              # endbr64
+    a.emit("55")                    # push rbp
+    a.emit("4889e5")                # mov rbp,rsp
+    a.emit("4883ec10")              # sub rsp,0x10
+    a.emit("31c9")                  # xor ecx,ecx
+    loop = a.pc()
+    a.rel32_addr("e8", TEXT_VA + 0x100)   # L: call leaf (depth 24 = 8 mod 16)
+    a.emit("48ffc1")                # inc rcx
+    a.emit("4883f904")              # cmp rcx,4
+    jl = a.pc()
+    a.raw(hx("7c") + bytes([(loop - (jl + 2)) & 0xff]))   # jl L
+    a.emit("4883c410")              # add rsp,0x10
+    a.emit("5d")                    # pop rbp
+    a.emit("c3")                    # ret
+    return a.bytes()
+
+
+def _indexed_probe() -> bytes:
+    a = Asm(TEXT_VA + 0x700)
+    a.emit("4883ec20")              # sub rsp,0x20
+    a.emit("488d4424f0")            # lea rax,[rsp-0x10]
+    a.emit("488b0cd0")              # mov rcx,[rax+rdx*8] (indexed stack-derived)
+    a.emit("4883c420")              # add rsp,0x20
+    a.emit("c3")                    # ret
+    return a.bytes()
+
+
+def _escape_probe() -> bytes:
+    a = Asm(TEXT_VA + 0x720)
+    a.emit("4883ec20")              # sub rsp,0x20
+    a.emit("488d4424f0")            # lea rax,[rsp-0x10]
+    a.rip("488905", ESCAPE_SLOT)    # mov [rip+ESCAPE_SLOT],rax (escape store)
+    a.rip("488b15", ESCAPE_SLOT)    # mov rdx,[rip+ESCAPE_SLOT]
+    a.emit("48893a")                # mov [rdx],rdi (reloaded stack-derived ptr)
+    a.emit("4883c420")              # add rsp,0x20
+    a.emit("c3")                    # ret
+    return a.bytes()
+
+
 def function_bodies() -> Dict[int, bytes]:
-    """All function bodies keyed by mir_id (certified 0-7, extras 8-11)."""
+    """All function bodies keyed by mir_id (certified 0-10, extras 11-16)."""
     jraw, t_raw = _jump_table(JRAW_SLOT)
     jrela, t_rela = _jump_table(JRELA_SLOT)
     # sanity: entries match FUNCS/EXTRA_FUNCS
@@ -263,10 +368,15 @@ def function_bodies() -> Dict[int, bytes]:
         5: _spilled_restore(),
         6: _push_pop_mem(),
         7: _probe_drop(),
-        8: hx("0f0b"),                      # ud2
-        9: hx("4889c4") + hx("c3"),         # mov rsp,rax; ret
-        10: hx("48897c2408") + hx("c3"),    # mov [rsp+8],rdi; ret
-        11: mis,                            # sub rsp,0x20; call leaf (depth 32, misaligned); add; ret
+        8: _shld_shrd_forms(),
+        9: _movbe_crc32_forms(),
+        10: _call_loop(),
+        11: hx("0f0b"),                     # ud2
+        12: hx("4889c4") + hx("c3"),        # mov rsp,rax; ret
+        13: hx("48897c2408") + hx("c3"),    # mov [rsp+8],rdi; ret
+        14: mis,                            # sub rsp,0x20; call leaf (depth 32, misaligned); add; ret
+        15: _indexed_probe(),               # indexed stack-derived access probe
+        16: _escape_probe(),                # stack pointer escape probe
     }
     return bodies
 
