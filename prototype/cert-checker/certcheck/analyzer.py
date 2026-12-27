@@ -36,8 +36,11 @@ analyzer*, not a production one:
 * lea-derived stack pointer restrictions (shared resolver): indexed memory
   operands whose SIB base/index register carries LeaStackAddr provenance fail
   with ``indexed_stack_access`` unless the SIB base holds provenance and the
-  index register is an exact in-block constant (full-width mov reg,imm
-  tracked intra-block and killed by any write, branch target, call or leave):
+  index register is an exact in-block constant (full-width mov reg,imm plus
+  sound propagation through 64/32-bit mov copies, xor/sub zero idioms,
+  add/sub/inc/dec imm, and shl/shr imm8/by-1, tracked intra-block; overflow or
+  out-of-width shift drops to unknown; killed by any other write, branch
+  target, call, jump, ret or leave):
   such constant-index accesses fold c*scale into the effective displacement
   and are checked like non-indexed provenance accesses (Neutral load/store,
   indexed push memory read, indexed pop memory write with post-pop rsp);

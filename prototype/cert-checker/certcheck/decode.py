@@ -53,6 +53,13 @@ REX.W C7 /0 imm32 sign-extended, and 32-bit B8+rd / C7 /0 imm32 zero-extended
 to 64 bits.  16-bit and 8-bit immediate moves, rsp/rbp destinations, and all
 other forms leave const_imm=None; the shared resolver tracks these constants
 only intra-block and folds constant-indexed stack-derived accesses.
+Additional additive const_op metadata (const_src/const_width/const_arg) marks
+exact constant-producing register operations for the resolver's propagation:
+64/32-bit reg-reg mov copies (89/8B), xor/sub same-register zero idioms
+(31/29 and REX.W), add/sub reg,imm8/imm32 (80/81/83 and accumulator 05/2D),
+inc/dec reg (FF /0 /1), and shl/shr reg,imm8 or by 1 (C1 /4 /5, D1 /4 /5,
+32/64-bit only).  16/8-bit forms, sar, rotate, shift-by-CL and all memory or
+other ALU forms leave const_op=None and only kill the constant.
 """
 
 from __future__ import annotations
@@ -102,6 +109,12 @@ class Instr:
                                        # mov reg64,imm64 / mov reg64,imm32 sign-extended
                                        # (C7 /0 REX.W) or mov r32,imm32 zero-extended
                                        # (B8+rd / C7 /0 without REX.W); None otherwise
+    const_op: Optional[str] = None     # constant-propagation op updating dest_reg:
+                                       # "mov" (reg copy), "zero" (xor/sub same reg),
+                                       # "add"/"sub"/"inc"/"dec", "shl"/"shr"
+    const_src: Optional[str] = None    # source GPR for const_op == "mov"
+    const_width: int = 0               # result width in bytes (4 or 8) for const_op
+    const_arg: int = 0                 # signed immediate / shift count for const_op
 
     @property
     def end(self) -> int:
@@ -460,11 +473,14 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
         # add/sub rax/ eax, imm32.  64-bit (REX.W) is an exact additive
         # self adjustment on rax; 32-bit zero-extends and only invalidates.
         imm = c.s32()
+        cop = "add" if op == 0x05 else "sub"
         if rex.W:
             return fin(instr("Neutral", dest_reg="rax",
-                             arith_op=("add" if op == 0x05 else "sub"),
-                             arith_imm=(imm if op == 0x05 else -imm)))
-        return fin(instr("Neutral", dest_reg="rax"))
+                             arith_op=cop,
+                             arith_imm=(imm if op == 0x05 else -imm),
+                             const_op=cop, const_width=8, const_arg=imm))
+        return fin(instr("Neutral", dest_reg="rax",
+                         const_op=cop, const_width=4, const_arg=imm))
 
     if 0x90 <= op <= 0x97:
         # xchg eax/rax, r32/r64 (90+rd); 90 without REX.B is nop, F3 90 pause
@@ -653,7 +669,8 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                         return fin(instr("LeaStackAddr", imm=0, base="rbp", dest_reg=dest))
                     raise DecodeError("unsupported_operand", "32-bit copy of ebp into another GPR")
                 return fin(instr("Neutral", dest_reg=dest,
-                                 src_reg=(src if w == 8 else None)))
+                                 src_reg=(src if w == 8 else None),
+                                 const_op="mov", const_src=src, const_width=w))
             else:
                 if dest == "rsp":
                     return fin(instr("NonConstRsp", form="mov_rsp_reg", reg=src))
@@ -670,7 +687,8 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                         return fin(instr("LeaStackAddr", imm=0, base="rbp", dest_reg=dest))
                     raise DecodeError("unsupported_operand", "32-bit copy of ebp into another GPR")
                 return fin(instr("Neutral", dest_reg=dest,
-                                 src_reg=(src if w == 8 else None)))
+                                 src_reg=(src if w == 8 else None),
+                                 const_op="mov", const_src=src, const_width=w))
         # memory form
         if mov_rm_dest:
             # store reg -> [mem]
@@ -873,10 +891,15 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                 return fin(instr("OtherRbpWrite"))
             if is_cmp:
                 return fin(instr("Neutral"))
+            cop = "add" if ext == 0 else "sub"
             if w == 8 and ext in (0, 5):
                 return fin(instr("Neutral", dest_reg=dest,
-                                 arith_op=("add" if ext == 0 else "sub"),
-                                 arith_imm=(imm if ext == 0 else -imm)))
+                                 arith_op=cop,
+                                 arith_imm=(imm if ext == 0 else -imm),
+                                 const_op=cop, const_width=8, const_arg=imm))
+            if ext in (0, 5):
+                return fin(instr("Neutral", dest_reg=dest,
+                                 const_op=cop, const_width=w, const_arg=imm))
             return fin(instr("Neutral", dest_reg=dest))
         # memory destination
         if m["base"] in ("rsp", "rbp"):
@@ -946,6 +969,10 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
             if src in ("rsp", "rbp"):
                 raise DecodeError("unsupported_operand",
                                   "stack pointer used in GPR ALU into another register")
+            if grp in (0x28, 0x30) and dest_i == src_i and w in (4, 8):
+                # sub/xor reg,reg zero idiom: result 0, 32-bit zero-extended
+                return fin(instr("Neutral", dest_reg=dest,
+                                 const_op="zero", const_width=w))
             return fin(instr("Neutral", dest_reg=dest))
         # memory operand
         stack = m["base"] in ("rsp", "rbp")
@@ -1093,11 +1120,14 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                     return fin(instr("NonConstRsp", form="alu_rsp_reg"))
                 if dest == "rbp":
                     return fin(instr("OtherRbpWrite"))
+                cop = "inc" if ext == 0 else "dec"
                 if w == 8:
                     return fin(instr("Neutral", dest_reg=dest,
-                                     arith_op=("inc" if ext == 0 else "dec"),
-                                     arith_imm=(1 if ext == 0 else -1)))
-                return fin(instr("Neutral", dest_reg=dest))
+                                     arith_op=cop,
+                                     arith_imm=(1 if ext == 0 else -1),
+                                     const_op=cop, const_width=8, const_arg=1))
+                return fin(instr("Neutral", dest_reg=dest,
+                                 const_op=cop, const_width=w, const_arg=1))
             if m["base"] in ("rsp", "rbp"):
                 return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=w,
                                  is_read=True, is_write=True))
@@ -1117,8 +1147,9 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
             if ext in (0, 1, 2, 3):
                 raise DecodeError("unsupported_instr", "rotate/shift by ext not in subset")
             raise DecodeError("decode", "shift extension out of range")
+        shift_imm = None
         if op in (0xC0, 0xC1):
-            c.u8()
+            shift_imm = c.u8()
         if m["mod"] == 3:
             dest_i = m["rm"]
             dest = REGS[dest_i]
@@ -1133,6 +1164,12 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                 return fin(instr("NonConstRsp", form="alu_rsp_reg"))
             if dest == "rbp":
                 return fin(instr("OtherRbpWrite"))
+            if op in (0xC1, 0xD1) and ext in (4, 5) and w in (4, 8):
+                # shl/shr reg, imm8 / 1: exact unsigned shift, width-aware
+                return fin(instr("Neutral", dest_reg=dest,
+                                 const_op=("shl" if ext == 4 else "shr"),
+                                 const_width=w,
+                                 const_arg=(shift_imm if op == 0xC1 else 1)))
             return fin(instr("Neutral", dest_reg=dest))
         if m["base"] in ("rsp", "rbp"):
             return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=w,

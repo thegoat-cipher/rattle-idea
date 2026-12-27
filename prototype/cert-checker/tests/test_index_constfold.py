@@ -246,11 +246,13 @@ class TestResolverConstFold(Base):
         self.assertNotIn("indexed", extra2)
 
     def test_resolver_write_and_partial_write_kill_const(self):
-        for killer in (hx("4889ca"),    # mov rdx, rcx
-                       hx("89ca"),      # mov edx, ecx (partial)
+        # round 6 propagates xor-zero/sub-zero, copies and add/sub/inc/dec
+        # (see test_index_constprop.py); non-propagated ALU writes still kill.
+        for killer in (hx("4889ca"),    # mov rdx, rcx (rcx unknown)
+                       hx("89ca"),      # mov edx, ecx (partial, rcx unknown)
                        hx("b203"),      # mov dl, 3 (partial)
-                       hx("31d2"),      # xor edx, edx
-                       hx("4883c201")):  # add rdx, 1
+                       hx("4883e201"),  # and rdx, 1
+                       hx("48f7da")):   # neg rdx
             body = LEA_RAX_RSP_M16 + mov_rdx_i32(3) + killer + LD_RCX + RET
             ins = decoded(body)
             acc_pc = MAIN + 12 + len(killer)
@@ -378,12 +380,14 @@ class TestConstKilledRejected(Base):
         self.assertReject(v, "indexed_stack_access")
 
     def test_partial_and_alu_writes_kill_const(self):
-        for killer in (hx("89ca"),        # mov edx, ecx (32-bit)
+        # round 6 propagation handles xor/sub-zero and add/sub/inc/dec
+        # (test_index_constprop.py); other ALU writes and partial writes kill.
+        for killer in (hx("89ca"),        # mov edx, ecx (32-bit, rcx unknown)
                        hx("66c7c20500"),  # mov dx, 5
                        hx("b205"),        # mov dl, 5
-                       hx("31d2"),        # xor edx, edx
-                       hx("4883c201"),    # add rdx, 1
-                       hx("4883ea01")):   # sub rdx, 1
+                       hx("4883e201"),    # and rdx, 1
+                       hx("4883ca01"),    # or rdx, 1
+                       hx("48f7da")):     # neg rdx
             body = (SUB20 + LEA_RAX_RSP_M16 + mov_rdx_i32(3) + killer
                     + LD_RCX + ADD20 + RET)
             self.assertAnalyzerFail(body, "indexed_stack_access", killer.hex())
@@ -626,7 +630,7 @@ class TestRound5ImmIndexAndNoBaseSib(Base):
         for killer in (hx("66c7c20500"),   # mov dx,5
                        hx("b205"),         # mov dl,5
                        hx("89ca"),         # mov edx,ecx (32-bit copy)
-                       hx("89d1") + hx("4889ca")):  # churn rcx/rdx
+                       hx("89d1") + hx("4883e201")):  # churn rcx/rdx, then and
             body = (SUB20 + LEA_RAX_RSP_M16 + mov_edx_i32(3) + killer
                     + LD_RCX + ADD20 + RET)
             self.assertAnalyzerFail(body, "indexed_stack_access", killer.hex())

@@ -274,6 +274,63 @@ def _s64(v: int) -> int:
     return v - (1 << 64) if v >= (1 << 63) else v
 
 
+def _const_result(ins: Instr, consts: Dict[str, int]) -> Optional[int]:
+    """Exact unsigned 64-bit value produced by a tracked const_op, or None.
+
+    Conservative: arithmetic overflowing/underflowing the operand width and
+    shifts moving bits out of the width are dropped (unknown), as are copies
+    from non-constant sources.  32-bit results are zero-extended.
+    """
+    op = ins.const_op
+    if op is None or ins.cls != "Neutral":
+        return None
+    if (ins.extra_writes or ins.is_read or ins.is_write
+            or ins.base_reg is not None):
+        return None
+    dest = ins.dest_reg
+    if dest in (None, "rsp", "rbp"):
+        return None
+    w = ins.const_width
+    if w not in (4, 8):
+        return None
+    mask = (1 << (8 * w)) - 1
+    if op == "mov":
+        if ins.const_src is None or ins.const_src in ("rsp", "rbp"):
+            return None
+        if ins.const_src not in consts:
+            return None
+        return consts[ins.const_src] & mask
+    if op == "zero":
+        return 0
+    if op in ("add", "sub", "inc", "dec"):
+        if dest not in consts:
+            return None
+        a = consts[dest]
+        if a > mask:
+            return None
+        if op in ("add", "inc"):
+            res = a + ins.const_arg
+        else:
+            res = a - ins.const_arg
+        if 0 <= res <= mask:
+            return res
+        return None
+    if op in ("shl", "shr"):
+        if dest not in consts:
+            return None
+        a = consts[dest]
+        if a > mask:
+            return None
+        count = ins.const_arg
+        if count < 0 or count >= 8 * w:
+            return None
+        if op == "shl":
+            res = a << count
+            return res if 0 <= res <= mask else None
+        return a >> count
+    return None
+
+
 def _resolve_lea_accesses(instrs: List[Instr],
                           incoming: Set[int],
                           extra: Optional[Dict[str, Set[int]]] = None) -> Dict[int, LeaAccess]:
@@ -290,14 +347,19 @@ def _resolve_lea_accesses(instrs: List[Instr],
     access pc (rbp-based).  Flags are not provenance state: jcc/guard keep
     fall-through provenance and only their incoming target clears it.
 
-    Intra-block constant tracking: a GPR known to hold an exact 64-bit
-    constant from a full-width mov reg,imm (decoder const_imm: imm64 or
-    sign-extended imm32 for 64-bit moves, zero-extended imm32 for 32-bit
-    moves) is tracked on the same straight-line segment.  The constant state
-    is cleared at incoming branch targets, calls/jumps/rets and leave; any
+    Intra-block constant tracking: a GPR known to hold an exact unsigned
+    64-bit constant from a full-width mov reg,imm (decoder const_imm: imm64
+    or sign-extended imm32 for 64-bit moves, zero-extended imm32 for 32-bit
+    moves) is tracked on the same straight-line segment, and propagated
+    through decoder const_op operations (64/32-bit reg-reg mov copies, xor/sub
+    same-register zero idioms, add/sub/inc/dec reg with imm8/imm32, and
+    shl/shr reg,imm8 / D1 by-1; 32-bit results zero-extend).  Arithmetic that
+    overflows/underflows the operand width and shifts that move bits out of
+    the width are conservatively dropped to unknown.  The constant state is
+    cleared at incoming branch targets, calls/jumps/rets and leave; any other
     write to the register (including partial-width writes, which write the
-    canonical GPR) kills it; constants are never tracked through memory,
-    copies or arithmetic.
+    canonical GPR) kills it; constants are never tracked through memory, lea,
+    or multi-register operations.
 
     An indexed memory operand (index_reg/scale/sib_base_reg metadata,
     base_reg=None) whose SIB base register holds active provenance and whose
@@ -440,6 +502,7 @@ def _resolve_lea_accesses(instrs: List[Instr],
                 else:
                     active.pop(dest, None)
             handled.add(dest)
+        new_const = _const_result(ins, consts)
         for r in _written_gprs(ins):
             consts.pop(r, None)
             if r == "rbp":
@@ -454,6 +517,8 @@ def _resolve_lea_accesses(instrs: List[Instr],
                 and ins.dest_reg not in ("rsp", "rbp") and not ins.extra_writes
                 and 0 <= ins.const_imm < (1 << 64)):
             consts[ins.dest_reg] = ins.const_imm
+        elif new_const is not None:
+            consts[ins.dest_reg] = new_const
     return lea_map
 
 
