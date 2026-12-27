@@ -1,10 +1,10 @@
 {
   "artifact_manifest_version": 1,
   "kind": "rq1-artifact-skeleton-manifest",
-  "stage": "M1-toy-partial-1876",
+  "stage": "M1-toy-partial-1885",
   "generated": true,
   "generated_by": "artifact/verify.py",
-  "note": "Skeleton verification manifest (non-AnTT). Manifest version 0 section11 fields are design-stage and NOT the generated P3.5 STACK-BOUNDED.json. All 1876/40 counts are static scan matching reported per-module AnTT counts; verify.py never runs antt. Evaluation rows are dry-run only and not paper results.",
+  "note": "Skeleton verification manifest (non-AnTT). Manifest version 0 section11 fields are design-stage and NOT the generated P3.5 STACK-BOUNDED.json. All 1885/40 counts are static scan matching reported per-module AnTT counts; verify.py never runs antt. Evaluation rows are dry-run only and not paper results.",
   "tools": {
     "python": {
       "version": "3.13.14",
@@ -44,16 +44,16 @@
     "toy_library": {
       "path": "m1/rattle/logic/stack/src",
       "modules": 40,
-      "declarations_static_total": 1876,
-      "declarations_expected": 1876
+      "declarations_static_total": 1885,
+      "declarations_expected": 1885
     }
   },
   "checks": [
     {
       "id": "library-static",
       "status": "pass",
-      "expected": "40 modules, 1876 declarations (static scan matches reported per-module counts)",
-      "actual": "40 modules, 1876 declarations",
+      "expected": "40 modules, 1885 declarations (static scan matches reported per-module counts)",
+      "actual": "40 modules, 1885 declarations",
       "detail": "Lib exports 39 modules; mismatches=none"
     },
     {
@@ -88,7 +88,7 @@
       "id": "manifest-generator",
       "status": "pass",
       "expected": "exit 0; modules_declared 39 (+Lib = 40); log_used False; residual_channels present",
-      "actual": "exit 0; modules_declared=39; log_used=False; source_scan_sum=1833 (heuristic; calibrated scan=1876)",
+      "actual": "exit 0; modules_declared=39; log_used=False; source_scan_sum=1842 (heuristic; calibrated scan=1885)",
       "detail": "stage label=M1-toy-L3 (stale 'M1-toy-L3' label from generator); stack_overflow=OPEN_PENDING_HAS_RES"
     },
     {
@@ -101,7 +101,7 @@
     {
       "id": "antt-check",
       "status": "info",
-      "expected": "manual only: 40 modules, 1876 declarations admitted, 0 rejected, 0 holes, peak 18431.3 MB at 18.0 GB cap (expected; NOT run here)",
+      "expected": "manual only: 40 modules, 1885 declarations admitted, 0 rejected, 0 holes, peak 18431.3 MB at 18.0 GB cap (expected; NOT run here)",
       "actual": "NOT RUN by verify.py (antt never invoked)",
       "detail": "manual wrapper: powershell -NoProfile -File D:\\rq1-work\\check-stack.ps1 -Tree D:\\rq1-work\\rattle-src\\rattle"
     },
@@ -162,7 +162,7 @@
       "Allow": 6,
       "Check": 111,
       "ConcreteT1": 87,
-      "H1Link": 33,
+      "H1Link": 34,
       "H1StepMatch": 9,
       "H1StepSound": 2,
       "HasRes": 90,
@@ -175,7 +175,7 @@
       "L2SimValidR": 1,
       "L2SimValidRLeaf": 1,
       "L3": 50,
-      "L3Closure": 49,
+      "L3Closure": 52,
       "LeafClose": 80,
       "LeafK": 25,
       "Lib": 0,
@@ -191,7 +191,7 @@
       "ResourcesInst": 25,
       "StackMachine": 72,
       "TableWitness": 18,
-      "Term": 70,
+      "Term": 75,
       "Theorem1": 16,
       "Theorem1Closed": 12,
       "Theorem1L3": 7,
@@ -204,7 +204,7 @@
       "Allow": 6,
       "Check": 111,
       "ConcreteT1": 87,
-      "H1Link": 33,
+      "H1Link": 34,
       "H1StepMatch": 9,
       "H1StepSound": 2,
       "HasRes": 90,
@@ -217,7 +217,7 @@
       "L2SimValidR": 1,
       "L2SimValidRLeaf": 1,
       "L3": 50,
-      "L3Closure": 49,
+      "L3Closure": 52,
       "LeafClose": 80,
       "LeafK": 25,
       "Lib": 0,
@@ -233,7 +233,7 @@
       "ResourcesInst": 25,
       "StackMachine": 72,
       "TableWitness": 18,
-      "Term": 70,
+      "Term": 75,
       "Theorem1": 16,
       "Theorem1Closed": 12,
       "Theorem1L3": 7,
@@ -242,8 +242,8 @@
       "Vacuity": 92,
       "Witness": 57
     },
-    "declarations_static_total": 1876,
-    "expected_declarations_total": 1876,
+    "declarations_static_total": 1885,
+    "expected_declarations_total": 1885,
     "mismatch": {},
     "extra_files": [],
     "static_ok": true,
@@ -1100,7 +1100,7 @@
     "log_used": false,
     "modules_declared": 39,
     "stage": "M1-toy-L3",
-    "gen_source_declarations_sum": 1833,
+    "gen_source_declarations_sum": 1842,
     "note": "generator regex undercounts Allow/Check/StackMachine; static scan above is calibrated",
     "residual_channels_present": true,
     "stack_overflow_status": "OPEN_PENDING_HAS_RES"
@@ -1816,6 +1816,11 @@
       "sha256": "98cfb98107d0ee0fc447655dfbf979eecd0bd3974d89ce6cc6204f308b5c6f17",
       "bytes": 4026
     },
+    "research/misc2-2026-12-27.md": {
+      "category": "reports",
+      "sha256": "3a68649acafe7bf39936b83afede914ef2fde1435d2e601b4cf093ea9d2e9f89",
+      "bytes": 13021
+    },
     "research/modelp-2026-12-25.md": {
       "category": "reports",
       "sha256": "320c360ae3bcb5d82a0c904bb4f85ee0e1217b8a50d5e2bb13740ae91c906bf3",
@@ -1978,8 +1983,8 @@
     },
     "m1/rattle/logic/stack/src/H1Link.antt": {
       "category": "toy_library",
-      "sha256": "c77a45a603e76ec672b6e95a8ee6ac2bbb3c3ebb91c08a611a03de481823bd61",
-      "bytes": 14208
+      "sha256": "26623a7ccecae049720d2ab0b2319836536b78891e5ebd7d69868b7e7bc1c6ef",
+      "bytes": 14488
     },
     "m1/rattle/logic/stack/src/H1StepMatch.antt": {
       "category": "toy_library",
@@ -2043,8 +2048,8 @@
     },
     "m1/rattle/logic/stack/src/L3Closure.antt": {
       "category": "toy_library",
-      "sha256": "104177e717184cc7fa5ea1de35936fba0ebebd6b0a2baead1a6a7e3c26689ca7",
-      "bytes": 18986
+      "sha256": "b241f62689642784718c09642a250e27ff27250d49888afa93d66dfdf3dcded4",
+      "bytes": 20386
     },
     "m1/rattle/logic/stack/src/LeafClose.antt": {
       "category": "toy_library",
@@ -2123,8 +2128,8 @@
     },
     "m1/rattle/logic/stack/src/Term.antt": {
       "category": "toy_library",
-      "sha256": "4e67fa4360a12744923d246b7c8fdb30c8b8892a5d86bd0906f9f41e93f3e665",
-      "bytes": 50769
+      "sha256": "340bc65272d7872b3f393d3c61f86496f0259ec8dd6beba0acd6735f694d40c6",
+      "bytes": 55100
     },
     "m1/rattle/logic/stack/src/Theorem1.antt": {
       "category": "toy_library",
@@ -2166,7 +2171,7 @@
     {
       "id": "library-static",
       "status": "pass",
-      "note": "40 modules, 1876 declarations (static scan matches reported per-module AnTT counts; NOT a typecheck)"
+      "note": "40 modules, 1885 declarations (static scan matches reported per-module AnTT counts; NOT a typecheck)"
     },
     {
       "id": "library-hygiene",
@@ -2201,7 +2206,7 @@
     {
       "id": "file-hashes",
       "status": "pass",
-      "note": "211 files hashed into manifest.json and checksums.sha256"
+      "note": "212 files hashed into manifest.json and checksums.sha256"
     }
   ],
   "assumed": [
@@ -2259,7 +2264,7 @@
     },
     {
       "id": "status docs",
-      "note": "status docs fully reconciled to the 40 modules / 1876 declarations state (LeafK 25) and cert-checker 313 at 6bd11dd on 07276ef (2026-12-27 tenth docs pass, research/docs-1876-2026-12-27.md; reports research/leafk-2026-12-27.md and research/checker-widen-forms-2026-12-27.md; earlier docs 268 at 0034605 docs-268, 248 at 7a793f8 docs-248, 218 at 25465b6 docs-218); library: LeafK 25 new module (leafCoreK/leafWitnessRK/theorem1_leaf_K_core/theorem1_leaf_unit_R_core/theorem1_leaf_toy_K_core/leafNoResidualK/theorem1_leaf_K_closed for arbitrary K under KZeroOK K and K.total == some A; private twToStepBE/twOldOf/twIsMoveBE/twFairBE/twOldStepBE, public twRunBE/twRunsBE/twEndsBE embedding TableWitness twRun into the extended machine, twEndClauses_K, tw_table_ends_K, tw_table_total_K, tw_ends_table_K, generic tw_table_overflow_clause, tw_table_overflow_unit/toy, twRun_keep_K, tw_table_total_unit/toy), visibility-only pub marks in ResK (2: may_end_as_tableK, ending_clause_tableK) and TableWitness (5: twStarts, twRun, twFair, twRuns, twEnds), Lib 39 pub mod exports + Lib = 40 modules; canonical wrapper check on rattle-src exit 0, 40 modules / 1876 declarations admitted, 0 rejected, 0 holes, peak process/job 18431.3 MB at the 18.0 GB cap; cert-checker 313 tests (268 + 45 new tests in tests/test_widen_and_forms.py: bounded threshold widening WIDEN_AFTER=64 ladder (64,256,1024,4096,16384,65536,1<<20,1<<24,1<<32,MAX_PHI), per-component snapping, phase-2 post-fixpoint still sound, stable-depth loops accepted and growing loops rejected; decoder forms shld/shrd (0F A4/A5/AC/AD), movbe (0F 38 F0/F1), crc32 (F2 0F 38 F0/F1 incl. 66 F2 0F 38 F1), indexed operand metadata index_reg/scale/sib_base_reg with base_reg/mem_kind shape preserved, shared-resolver reject codes indexed_stack_access and stack_ptr_escape in errors.py, enter/ret imm16 still unsupported_instr with exact reasons, Rattle end-to-end fixtures leave/lea, spilled restore + push/pop r/m, jump table + leave, matched mov rsp,reg restore; report research/checker-widen-forms-2026-12-27.md); tests/test_certcheck.py hash unchanged 1ea045d8b83c; earlier 2026-12-27 tooling round at 0034605 (268 tests: certcheck/tooling.py strict rq1-stack-cert-job/1 job parser, P2/P3 policy wiring, emit_certificate/emit_job analyzer driver, canonical rq1-stack-cert-manifest/1 sidecar + parse_manifest_bytes/verify_manifest_bytes, certcheck/emit_cli.py emit|verify|verify-manifest, 20 tests in tests/test_tooling.py, deterministic byte-built x86-64 ELF64 static PIE fixture tests/fixtures_elf/rattle_shapes_pie.elf sha256 76b8090c..., 12 remaining real-Rattle-ELF rejection points; report research/checker-tooling-elf-2026-12-27.md), and 248-test hardening (explicit Leave C9 semantics, RIP-relative/absolute non-branch memory metadata, push/pop r/m64 memory forms; report research/checker-leave-ripmem-2026-12-26.md); eval refresh 125 rows = 69 pass / 0 fail / 56 blocked, E7-SUITE expects Ran 313 tests, OK (exit 0) and n == 313, tests_sha256=1ea045d8b83c, results.json sha256 579a57b4a344384909f2fdd3bda833bd6e1c7f0246bdc31fb4a367f50734ac9e, manifest.json sha256 b247fb14af1b7887ab4b77d43c07fc5d7c104f9c7e2876b8e49a6543f3f61bb5, manifest.yaml sha256 713c2c18d58ebe5c52704a4475912b0339af43265be98ef02181b428a85551ce; artifact stage M1-toy-partial-1876 with 209 checksum files (208 before research/docs-1876-2026-12-27.md); prior rounds: checker 268 at 0034605, docs-268; 248 at 7a793f8, docs-248; 218 at 25465b6, docs-218; round 2 next commit: cert-checker 335 (313 + 22 new tests in tests/test_forms_round2.py: P2 window transient call dip, 0F AE E8/F0/F8 fences + 0F AE /7 clflush m8, ELF fixture expanded to 11 certified functions mir 0..10 + probes mir 11..16, text span 0x800; report research/checker-forms-round2-2026-12-27.md); eval refresh 335: E7-SUITE Ran 335 tests, OK (exit 0), n == 335, tests_sha256=1ea045d8b83c, results.json sha256 d0cf4677eff5a8c9c0e6edacbd59ff98ddf545ca53fb36cf37201ebefc8a7e74, manifest.json sha256 16b3cef06d95adc1b46094447025a94d0d7a1eb3e6455f7faa1c9dceddd51ba1, manifest.yaml sha256 53a99a24d4eb1681a63be3c8bb50622afdd71b8efd7f26e91ee99fa3d1e63e2c; docs reconcile to 335 follows."
+      "note": "status docs fully reconciled to the 40 modules / 1876 declarations state (LeafK 25) and cert-checker 313 at 6bd11dd on 07276ef (2026-12-27 tenth docs pass, research/docs-1876-2026-12-27.md; reports research/leafk-2026-12-27.md and research/checker-widen-forms-2026-12-27.md; earlier docs 268 at 0034605 docs-268, 248 at 7a793f8 docs-248, 218 at 25465b6 docs-218); library: LeafK 25 new module (leafCoreK/leafWitnessRK/theorem1_leaf_K_core/theorem1_leaf_unit_R_core/theorem1_leaf_toy_K_core/leafNoResidualK/theorem1_leaf_K_closed for arbitrary K under KZeroOK K and K.total == some A; private twToStepBE/twOldOf/twIsMoveBE/twFairBE/twOldStepBE, public twRunBE/twRunsBE/twEndsBE embedding TableWitness twRun into the extended machine, twEndClauses_K, tw_table_ends_K, tw_table_total_K, tw_ends_table_K, generic tw_table_overflow_clause, tw_table_overflow_unit/toy, twRun_keep_K, tw_table_total_unit/toy), visibility-only pub marks in ResK (2: may_end_as_tableK, ending_clause_tableK) and TableWitness (5: twStarts, twRun, twFair, twRuns, twEnds), Lib 39 pub mod exports + Lib = 40 modules; canonical wrapper check on rattle-src exit 0, 40 modules / 1876 declarations admitted, 0 rejected, 0 holes, peak process/job 18431.3 MB at the 18.0 GB cap; cert-checker 313 tests (268 + 45 new tests in tests/test_widen_and_forms.py: bounded threshold widening WIDEN_AFTER=64 ladder (64,256,1024,4096,16384,65536,1<<20,1<<24,1<<32,MAX_PHI), per-component snapping, phase-2 post-fixpoint still sound, stable-depth loops accepted and growing loops rejected; decoder forms shld/shrd (0F A4/A5/AC/AD), movbe (0F 38 F0/F1), crc32 (F2 0F 38 F0/F1 incl. 66 F2 0F 38 F1), indexed operand metadata index_reg/scale/sib_base_reg with base_reg/mem_kind shape preserved, shared-resolver reject codes indexed_stack_access and stack_ptr_escape in errors.py, enter/ret imm16 still unsupported_instr with exact reasons, Rattle end-to-end fixtures leave/lea, spilled restore + push/pop r/m, jump table + leave, matched mov rsp,reg restore; report research/checker-widen-forms-2026-12-27.md); tests/test_certcheck.py hash unchanged 1ea045d8b83c; earlier 2026-12-27 tooling round at 0034605 (268 tests: certcheck/tooling.py strict rq1-stack-cert-job/1 job parser, P2/P3 policy wiring, emit_certificate/emit_job analyzer driver, canonical rq1-stack-cert-manifest/1 sidecar + parse_manifest_bytes/verify_manifest_bytes, certcheck/emit_cli.py emit|verify|verify-manifest, 20 tests in tests/test_tooling.py, deterministic byte-built x86-64 ELF64 static PIE fixture tests/fixtures_elf/rattle_shapes_pie.elf sha256 76b8090c..., 12 remaining real-Rattle-ELF rejection points; report research/checker-tooling-elf-2026-12-27.md), and 248-test hardening (explicit Leave C9 semantics, RIP-relative/absolute non-branch memory metadata, push/pop r/m64 memory forms; report research/checker-leave-ripmem-2026-12-26.md); eval refresh 125 rows = 69 pass / 0 fail / 56 blocked, E7-SUITE expects Ran 313 tests, OK (exit 0) and n == 313, tests_sha256=1ea045d8b83c, results.json sha256 579a57b4a344384909f2fdd3bda833bd6e1c7f0246bdc31fb4a367f50734ac9e, manifest.json sha256 b247fb14af1b7887ab4b77d43c07fc5d7c104f9c7e2876b8e49a6543f3f61bb5, manifest.yaml sha256 713c2c18d58ebe5c52704a4475912b0339af43265be98ef02181b428a85551ce; artifact stage M1-toy-partial-1876 with 209 checksum files (208 before research/docs-1876-2026-12-27.md); prior rounds: checker 268 at 0034605, docs-268; 248 at 7a793f8, docs-248; 218 at 25465b6, docs-218; round 2 next commit: cert-checker 335 (313 + 22 new tests in tests/test_forms_round2.py: P2 window transient call dip, 0F AE E8/F0/F8 fences + 0F AE /7 clflush m8, ELF fixture expanded to 11 certified functions mir 0..10 + probes mir 11..16, text span 0x800; report research/checker-forms-round2-2026-12-27.md); eval refresh 335: E7-SUITE Ran 335 tests, OK (exit 0), n == 335, tests_sha256=1ea045d8b83c, results.json sha256 d0cf4677eff5a8c9c0e6edacbd59ff98ddf545ca53fb36cf37201ebefc8a7e74, manifest.json sha256 16b3cef06d95adc1b46094447025a94d0d7a1eb3e6455f7faa1c9dceddd51ba1, manifest.yaml sha256 53a99a24d4eb1681a63be3c8bb50622afdd71b8efd7f26e91ee99fa3d1e63e2c; docs reconcile to 335 follows; next library commit adds misc2 (+9 declarations: Term 70->75 with P2 root fuel p2_fuel/p2_rec_fd/rootfuel_P2/run_terminates_P2/ends_exists_P2 completing P0-P3 RootFuel, L3Closure 49->52 with general l3cMeetsClaim_gen + l3cMeetsClaim_no_residual/l3cMeetsClaim_ends, H1Link 33->34 with AllowSoundSt_used; library 40 modules / 1885 declarations; report research/misc2-2026-12-27.md); docs reconcile to 1885/40 + checker 335 follows in the next docs pass."
     }
   ],
   "residual_channels": [
@@ -2319,7 +2324,7 @@
     },
     {
       "id": "legacy-InToy-vacuity",
-      "note": "legacy InToy uninhabited (intoy_uninhabited); legacy-InToy theorems vacuous; T1Hyp/T1Hyp_toy empty."
+      "note": "legacy InToy uninhabited (intoy_uninhabited); legacy-InToy theorems vacuous; T1Hyp/T1Hyp_toy empty; Term adds P2 finite root fuel p2_fuel/p2_rec_fd/rootfuel_P2/run_terminates_P2/ends_exists_P2 (RootFuel now P0-P3 at thresholds 96/112/8256 universal/104), still vacuous over legacy InToy."
     },
     {
       "id": "legacy-replay-keepbe-theorem1",
@@ -2339,11 +2344,11 @@
     },
     {
       "id": "Allow-model-instance",
-      "note": "ResourcesInst constructs concrete modelR/modelT from build_model (a_table \u2115 zero) and grounds P0_model/leaf_keep_R_model/has_res_model plus P1_model/P2_model/P3_model, rowP0_model-rowP3_model and P2_universal_model over modelR/modelT (P2_model is the per-x form); ResK adds KZeroOK/generic has_res_K and the leaf arbitrary-K refutation; ResKModel (14) adds K_unit/k_unit_KZeroOK/leaf_keep_tables_R_model/has_res_K_model/HasResR_unit_model/leaf_keep_unit_model/leaf_keep_tables_unit_model/has_resR_toy_model/pu_keep_R_model/puHasRes_model and four modelT threshold negatives; ResKReplay (5) adds Keep_BE_R_old/has_res_old_BE_K/has_res_K_old_BE/replay_has_res_K_R/replay_has_res_fair_K_R; ResKLeaf (1) adds lcLeafReplay_unit for K_unit; H1Link proves AllowHolds/AllowPossible, the carrier moves, the credit link (AllowCredit/AllowSound/AllowSoundSt/model_live_sound/AllowSoundSt_zero/calls) and the CtxPossible split/rejoin invariant; H1StepMatch (9) proves the all-constructor StepMatchPossible wrapper and StepBMatchPossible (actual + stutter); H1StepSound (2) threads model-level AllowSoundSt through every live-to-live StepMatchPossible/StepBMatchPossible step; cell-level iff/semantic countermodel and the trusted Model API gap remain open (only pub build_model is exported; Both/Cells/Key/Index/holds/from_scale/table_at private), as does concrete-state AllowSound (specific carrier state g) threading through step_match_enter; generic Rule.Logic/Leads/Measure not built."
+      "note": "ResourcesInst constructs concrete modelR/modelT from build_model (a_table \u2115 zero) and grounds P0_model/leaf_keep_R_model/has_res_model plus P1_model/P2_model/P3_model, rowP0_model-rowP3_model and P2_universal_model over modelR/modelT (P2_model is the per-x form); ResK adds KZeroOK/generic has_res_K and the leaf arbitrary-K refutation; ResKModel (14) adds K_unit/k_unit_KZeroOK/leaf_keep_tables_R_model/has_res_K_model/HasResR_unit_model/leaf_keep_unit_model/leaf_keep_tables_unit_model/has_resR_toy_model/pu_keep_R_model/puHasRes_model and four modelT threshold negatives; ResKReplay (5) adds Keep_BE_R_old/has_res_old_BE_K/has_res_K_old_BE/replay_has_res_K_R/replay_has_res_fair_K_R; ResKLeaf (1) adds lcLeafReplay_unit for K_unit; H1Link proves AllowHolds/AllowPossible, the carrier moves, the credit link (AllowCredit/AllowSound/AllowSoundSt/model_live_sound/AllowSoundSt_zero/calls) and the CtxPossible split/rejoin invariant; H1StepMatch (9) proves the all-constructor StepMatchPossible wrapper and StepBMatchPossible (actual + stutter); H1StepSound (2) threads model-level AllowSoundSt through every live-to-live StepMatchPossible/StepBMatchPossible step; cell-level iff/semantic countermodel and the trusted Model API gap remain open (only pub build_model is exported; Both/Cells/Key/Index/holds/from_scale/table_at private), as does concrete-state AllowSound (specific carrier state g) threading through step_match_enter; H1Link adds AllowSoundSt_used (possibility-level transfer along equal used; AllowSoundSt_of_credit reverted at 18431.7-18431.9 MB allocation failure); generic Rule.Logic/Leads/Measure not built."
     },
     {
       "id": "run-hypotheses",
-      "note": "NotStackExhaustStep remains exact; executable/MIR correspondence (RunOf/Explanation -> MIRRun) open; leaf MIRRun/IsFair/Starts_B now concrete (LeafClose), general/universal forms open."
+      "note": "NotStackExhaustStep remains exact; executable/MIR correspondence (RunOf/Explanation -> MIRRun) open; leaf MIRRun/IsFair/Starts_B now concrete (LeafClose), general/universal forms open; L3Closure adds general l3cMeetsClaim_gen (Handshake_code + NoResidualAbort + leaf-shaped ends -> MeetsClaim_\u03c6) plus l3cMeetsClaim_no_residual and l3cMeetsClaim_ends projections."
     },
     {
       "id": "real-checker-analyzer-ELF",
@@ -2355,21 +2360,21 @@
     },
     {
       "id": "eval-blocked-rows",
-      "note": "56/125 dry-run rows blocked (E1',E2',E3',E5',E7'-real,E8',E9',E10',E11' H-1..H-10, E12'); captured toy log is 753/15 (not the 1876/40 library count); no row is blocked solely on an ELF (real-elf-2026-12-26)."
+      "note": "56/125 dry-run rows blocked (E1',E2',E3',E5',E7'-real,E8',E9',E10',E11' H-1..H-10, E12'); captured toy log is 753/15 (not the 1885/40 library count); no row is blocked solely on an ELF (real-elf-2026-12-26)."
     },
     {
-      "id": "antt-1876-check-manual",
-      "note": "AnTT check of the 40-module/1876-declaration tree is expected but NOT run by verify.py; run the 8GiB wrapper manually (18 GiB Job Object cap; never 32GiB)."
+      "id": "antt-1885-check-manual",
+      "note": "AnTT check of the 40-module/1885-declaration tree is expected but NOT run by verify.py; run the 8GiB wrapper manually (18 GiB Job Object cap; never 32GiB)."
     },
     {
       "id": "status-doc-drift",
-      "note": "gen_manifest stage label is stale 'M1-toy-L3' and its regex undercounts Allow/Check/StackMachine/ResourcesInst/H1Link/ResK/H1StepMatch/L2SimHalting/H1StepSound/ResKModel/ResKReplay/ResKLeaf/L2SimBridge/L2SimValidR/L2SimValidRLeaf/TableWitness/LeafK (heuristic scan vs calibrated 1876; P03Concrete counted exactly)."
+      "note": "gen_manifest stage label is stale 'M1-toy-L3' and its regex undercounts Allow/Check/StackMachine/ResourcesInst/H1Link/ResK/H1StepMatch/L2SimHalting/H1StepSound/ResKModel/ResKReplay/ResKLeaf/L2SimBridge/L2SimValidR/L2SimValidRLeaf/TableWitness/LeafK (heuristic scan vs calibrated 1885; P03Concrete counted exactly)."
     }
   ],
   "section11": {
     "manifest_version": 0,
     "kind": "section11-shaped design-stage fields (NOT the P3.5 generated STACK-BOUNDED.json)",
-    "stage": "M1-toy-partial-1876",
+    "stage": "M1-toy-partial-1885",
     "reconciled": "2026-12-27",
     "generated": false,
     "rattle_commit": "3237c14",
@@ -2561,7 +2566,7 @@
       },
       {
         "id": "status docs",
-        "note": "status docs fully reconciled to the 40 modules / 1876 declarations state (LeafK 25) and cert-checker 313 at 6bd11dd on 07276ef (2026-12-27 tenth docs pass, research/docs-1876-2026-12-27.md; reports research/leafk-2026-12-27.md and research/checker-widen-forms-2026-12-27.md; earlier docs 268 at 0034605 docs-268, 248 at 7a793f8 docs-248, 218 at 25465b6 docs-218); library: LeafK 25 new module (leafCoreK/leafWitnessRK/theorem1_leaf_K_core/theorem1_leaf_unit_R_core/theorem1_leaf_toy_K_core/leafNoResidualK/theorem1_leaf_K_closed for arbitrary K under KZeroOK K and K.total == some A; private twToStepBE/twOldOf/twIsMoveBE/twFairBE/twOldStepBE, public twRunBE/twRunsBE/twEndsBE embedding TableWitness twRun into the extended machine, twEndClauses_K, tw_table_ends_K, tw_table_total_K, tw_ends_table_K, generic tw_table_overflow_clause, tw_table_overflow_unit/toy, twRun_keep_K, tw_table_total_unit/toy), visibility-only pub marks in ResK (2: may_end_as_tableK, ending_clause_tableK) and TableWitness (5: twStarts, twRun, twFair, twRuns, twEnds), Lib 39 pub mod exports + Lib = 40 modules; canonical wrapper check on rattle-src exit 0, 40 modules / 1876 declarations admitted, 0 rejected, 0 holes, peak process/job 18431.3 MB at the 18.0 GB cap; cert-checker 313 tests (268 + 45 new tests in tests/test_widen_and_forms.py: bounded threshold widening WIDEN_AFTER=64 ladder (64,256,1024,4096,16384,65536,1<<20,1<<24,1<<32,MAX_PHI), per-component snapping, phase-2 post-fixpoint still sound, stable-depth loops accepted and growing loops rejected; decoder forms shld/shrd (0F A4/A5/AC/AD), movbe (0F 38 F0/F1), crc32 (F2 0F 38 F0/F1 incl. 66 F2 0F 38 F1), indexed operand metadata index_reg/scale/sib_base_reg with base_reg/mem_kind shape preserved, shared-resolver reject codes indexed_stack_access and stack_ptr_escape in errors.py, enter/ret imm16 still unsupported_instr with exact reasons, Rattle end-to-end fixtures leave/lea, spilled restore + push/pop r/m, jump table + leave, matched mov rsp,reg restore; report research/checker-widen-forms-2026-12-27.md); tests/test_certcheck.py hash unchanged 1ea045d8b83c; earlier 2026-12-27 tooling round at 0034605 (268 tests: certcheck/tooling.py strict rq1-stack-cert-job/1 job parser, P2/P3 policy wiring, emit_certificate/emit_job analyzer driver, canonical rq1-stack-cert-manifest/1 sidecar + parse_manifest_bytes/verify_manifest_bytes, certcheck/emit_cli.py emit|verify|verify-manifest, 20 tests in tests/test_tooling.py, deterministic byte-built x86-64 ELF64 static PIE fixture tests/fixtures_elf/rattle_shapes_pie.elf sha256 76b8090c..., 12 remaining real-Rattle-ELF rejection points; report research/checker-tooling-elf-2026-12-27.md), and 248-test hardening (explicit Leave C9 semantics, RIP-relative/absolute non-branch memory metadata, push/pop r/m64 memory forms; report research/checker-leave-ripmem-2026-12-26.md); eval refresh 125 rows = 69 pass / 0 fail / 56 blocked, E7-SUITE expects Ran 313 tests, OK (exit 0) and n == 313, tests_sha256=1ea045d8b83c, results.json sha256 579a57b4a344384909f2fdd3bda833bd6e1c7f0246bdc31fb4a367f50734ac9e, manifest.json sha256 b247fb14af1b7887ab4b77d43c07fc5d7c104f9c7e2876b8e49a6543f3f61bb5, manifest.yaml sha256 713c2c18d58ebe5c52704a4475912b0339af43265be98ef02181b428a85551ce; artifact stage M1-toy-partial-1876 with 209 checksum files (208 before research/docs-1876-2026-12-27.md); prior rounds: checker 268 at 0034605, docs-268; 248 at 7a793f8, docs-248; 218 at 25465b6, docs-218; round 2 next commit: cert-checker 335 (313 + 22 new tests in tests/test_forms_round2.py: P2 window transient call dip, 0F AE E8/F0/F8 fences + 0F AE /7 clflush m8, ELF fixture expanded to 11 certified functions mir 0..10 + probes mir 11..16, text span 0x800; report research/checker-forms-round2-2026-12-27.md); eval refresh 335: E7-SUITE Ran 335 tests, OK (exit 0), n == 335, tests_sha256=1ea045d8b83c, results.json sha256 d0cf4677eff5a8c9c0e6edacbd59ff98ddf545ca53fb36cf37201ebefc8a7e74, manifest.json sha256 16b3cef06d95adc1b46094447025a94d0d7a1eb3e6455f7faa1c9dceddd51ba1, manifest.yaml sha256 53a99a24d4eb1681a63be3c8bb50622afdd71b8efd7f26e91ee99fa3d1e63e2c; docs reconcile to 335 follows."
+        "note": "status docs fully reconciled to the 40 modules / 1876 declarations state (LeafK 25) and cert-checker 313 at 6bd11dd on 07276ef (2026-12-27 tenth docs pass, research/docs-1876-2026-12-27.md; reports research/leafk-2026-12-27.md and research/checker-widen-forms-2026-12-27.md; earlier docs 268 at 0034605 docs-268, 248 at 7a793f8 docs-248, 218 at 25465b6 docs-218); library: LeafK 25 new module (leafCoreK/leafWitnessRK/theorem1_leaf_K_core/theorem1_leaf_unit_R_core/theorem1_leaf_toy_K_core/leafNoResidualK/theorem1_leaf_K_closed for arbitrary K under KZeroOK K and K.total == some A; private twToStepBE/twOldOf/twIsMoveBE/twFairBE/twOldStepBE, public twRunBE/twRunsBE/twEndsBE embedding TableWitness twRun into the extended machine, twEndClauses_K, tw_table_ends_K, tw_table_total_K, tw_ends_table_K, generic tw_table_overflow_clause, tw_table_overflow_unit/toy, twRun_keep_K, tw_table_total_unit/toy), visibility-only pub marks in ResK (2: may_end_as_tableK, ending_clause_tableK) and TableWitness (5: twStarts, twRun, twFair, twRuns, twEnds), Lib 39 pub mod exports + Lib = 40 modules; canonical wrapper check on rattle-src exit 0, 40 modules / 1876 declarations admitted, 0 rejected, 0 holes, peak process/job 18431.3 MB at the 18.0 GB cap; cert-checker 313 tests (268 + 45 new tests in tests/test_widen_and_forms.py: bounded threshold widening WIDEN_AFTER=64 ladder (64,256,1024,4096,16384,65536,1<<20,1<<24,1<<32,MAX_PHI), per-component snapping, phase-2 post-fixpoint still sound, stable-depth loops accepted and growing loops rejected; decoder forms shld/shrd (0F A4/A5/AC/AD), movbe (0F 38 F0/F1), crc32 (F2 0F 38 F0/F1 incl. 66 F2 0F 38 F1), indexed operand metadata index_reg/scale/sib_base_reg with base_reg/mem_kind shape preserved, shared-resolver reject codes indexed_stack_access and stack_ptr_escape in errors.py, enter/ret imm16 still unsupported_instr with exact reasons, Rattle end-to-end fixtures leave/lea, spilled restore + push/pop r/m, jump table + leave, matched mov rsp,reg restore; report research/checker-widen-forms-2026-12-27.md); tests/test_certcheck.py hash unchanged 1ea045d8b83c; earlier 2026-12-27 tooling round at 0034605 (268 tests: certcheck/tooling.py strict rq1-stack-cert-job/1 job parser, P2/P3 policy wiring, emit_certificate/emit_job analyzer driver, canonical rq1-stack-cert-manifest/1 sidecar + parse_manifest_bytes/verify_manifest_bytes, certcheck/emit_cli.py emit|verify|verify-manifest, 20 tests in tests/test_tooling.py, deterministic byte-built x86-64 ELF64 static PIE fixture tests/fixtures_elf/rattle_shapes_pie.elf sha256 76b8090c..., 12 remaining real-Rattle-ELF rejection points; report research/checker-tooling-elf-2026-12-27.md), and 248-test hardening (explicit Leave C9 semantics, RIP-relative/absolute non-branch memory metadata, push/pop r/m64 memory forms; report research/checker-leave-ripmem-2026-12-26.md); eval refresh 125 rows = 69 pass / 0 fail / 56 blocked, E7-SUITE expects Ran 313 tests, OK (exit 0) and n == 313, tests_sha256=1ea045d8b83c, results.json sha256 579a57b4a344384909f2fdd3bda833bd6e1c7f0246bdc31fb4a367f50734ac9e, manifest.json sha256 b247fb14af1b7887ab4b77d43c07fc5d7c104f9c7e2876b8e49a6543f3f61bb5, manifest.yaml sha256 713c2c18d58ebe5c52704a4475912b0339af43265be98ef02181b428a85551ce; artifact stage M1-toy-partial-1876 with 209 checksum files (208 before research/docs-1876-2026-12-27.md); prior rounds: checker 268 at 0034605, docs-268; 248 at 7a793f8, docs-248; 218 at 25465b6, docs-218; round 2 next commit: cert-checker 335 (313 + 22 new tests in tests/test_forms_round2.py: P2 window transient call dip, 0F AE E8/F0/F8 fences + 0F AE /7 clflush m8, ELF fixture expanded to 11 certified functions mir 0..10 + probes mir 11..16, text span 0x800; report research/checker-forms-round2-2026-12-27.md); eval refresh 335: E7-SUITE Ran 335 tests, OK (exit 0), n == 335, tests_sha256=1ea045d8b83c, results.json sha256 d0cf4677eff5a8c9c0e6edacbd59ff98ddf545ca53fb36cf37201ebefc8a7e74, manifest.json sha256 16b3cef06d95adc1b46094447025a94d0d7a1eb3e6455f7faa1c9dceddd51ba1, manifest.yaml sha256 53a99a24d4eb1681a63be3c8bb50622afdd71b8efd7f26e91ee99fa3d1e63e2c; docs reconcile to 335 follows; next library commit adds misc2 (+9 declarations: Term 70->75 with P2 root fuel p2_fuel/p2_rec_fd/rootfuel_P2/run_terminates_P2/ends_exists_P2 completing P0-P3 RootFuel, L3Closure 49->52 with general l3cMeetsClaim_gen + l3cMeetsClaim_no_residual/l3cMeetsClaim_ends, H1Link 33->34 with AllowSoundSt_used; library 40 modules / 1885 declarations; report research/misc2-2026-12-27.md); docs reconcile to 1885/40 + checker 335 follows in the next docs pass."
       }
     ],
     "residual_channels": [

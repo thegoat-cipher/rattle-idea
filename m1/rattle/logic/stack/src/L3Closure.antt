@@ -233,6 +233,37 @@ l3cMeetsClaim = record {
   ends_well = λ o tr may. l3cMayEndAs may;
 }
 
+-- General constructor: any program whose main runs all end as `returned ret0v`
+-- with empty trace meets `K_toy` once the handshake and residual clauses hold.
+abbrev pub l3cMeetsClaim_gen :
+    (p : Program) (main : FunctionId) (B : ℕ) (exec : Exec)
+    → Handshake_code exec B
+    → NoResidualAbort K_toy p
+    → ((o : Outcome) (tr : List Event) → MayEnd p (main_call main) o tr
+        → (o ≡ returned ret0v) × (tr ≡ []))
+    → MeetsClaim_φ p main K_toy B exec
+l3cMeetsClaim_gen p main B exec hok hnr hshape = record {
+  handshake = hok;
+  no_residual = hnr;
+  always_ok = λ tr h. tt;
+  ends_well = λ o tr may.
+    let e = hshape o tr may in
+    let base : MayEndAs K_toy (returned ret0v) [] = (zero, omega, refl, refl) in
+    subst (λ x. MayEndAs K_toy x tr) (sym e.0)
+      (subst (λ t0. MayEndAs K_toy (returned ret0v) t0) (sym e.1) base);
+}
+
+abbrev pub l3cMeetsClaim_no_residual :
+    {p : Program} {main : FunctionId} {K : Claim {0, 0}} {B : ℕ} {exec : Exec}
+    → MeetsClaim_φ p main K B exec → NoResidualAbort K p
+l3cMeetsClaim_no_residual m = m.no_residual
+
+abbrev pub l3cMeetsClaim_ends :
+    {p : Program} {main : FunctionId} {K : Claim {0, 0}} {B : ℕ} {exec : Exec}
+    → MeetsClaim_φ p main K B exec
+    → (o : Outcome) (tr : List Event) → MayEnd p (main_call main) o tr → MayEndAs K o tr
+l3cMeetsClaim_ends m o tr may = m.ends_well o tr may
+
 mod _ ⦃R : Resources⦄ (T : Table ℕ) where
 
   -- ---- Refutations of the universal hypothesis records at the leaf.

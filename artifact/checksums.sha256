@@ -9,7 +9,7 @@ d25005169ac82553da0c9ff4a66b2d5f687ba79c4d4d84e2d5c5f5dc7c6f7827  m1/rattle/logi
 3520228b9de7f70f19b5a9799050235afc527f95670f0d63f8c4288df6bd9b8b  m1/rattle/logic/stack/src/Allow.antt
 e7016933f4c91030ceed70eff13b4711ce80e9630d01e66966c3cb18fa10f9c1  m1/rattle/logic/stack/src/Check.antt
 a66a97f49bb42689870e745799ec08fd79483863d4118005392e490729033a6e  m1/rattle/logic/stack/src/ConcreteT1.antt
-c77a45a603e76ec672b6e95a8ee6ac2bbb3c3ebb91c08a611a03de481823bd61  m1/rattle/logic/stack/src/H1Link.antt
+26623a7ccecae049720d2ab0b2319836536b78891e5ebd7d69868b7e7bc1c6ef  m1/rattle/logic/stack/src/H1Link.antt
 6503d857a76b57b615977087c3a315d7ea00b2a3c7da8b696543032cfa6af750  m1/rattle/logic/stack/src/H1StepMatch.antt
 bd28f46a6254e991d382a9083ff2ca7d76c41d5c9387ae800405f54f6aa9a4c6  m1/rattle/logic/stack/src/H1StepSound.antt
 0263315915df53b301ddf24b800263c6ae97b996f3db8ab8f2e044a68df2f21f  m1/rattle/logic/stack/src/HasRes.antt
@@ -22,7 +22,7 @@ a2134aa0a5c8865ff5e29eeb72f41d48b93c848aaa4bd7e4ef09b899bb18114d  m1/rattle/logi
 6c6f06e190ab530cb823f5e4d9bca55823cdefb4d722bb6755514fb71adbfbfa  m1/rattle/logic/stack/src/L2SimValidR.antt
 713e2bd5864bcc9cc2db0f7f3f6fa420d893525f69ff411c9c5ab5d21c955c7e  m1/rattle/logic/stack/src/L2SimValidRLeaf.antt
 dee4de0b4e1ef6ff7ac022648cd28f05d5be283eac720933ee5f27665bae321b  m1/rattle/logic/stack/src/L3.antt
-104177e717184cc7fa5ea1de35936fba0ebebd6b0a2baead1a6a7e3c26689ca7  m1/rattle/logic/stack/src/L3Closure.antt
+b241f62689642784718c09642a250e27ff27250d49888afa93d66dfdf3dcded4  m1/rattle/logic/stack/src/L3Closure.antt
 14e2601118669305647eff08c7f3ff66ff376c9fbd1ca18f2ebc7b7ab8197c8f  m1/rattle/logic/stack/src/LeafClose.antt
 c5020f5c09940a249dac88a0638f57bb3666e9a3d26239cf44cf3b711d58440e  m1/rattle/logic/stack/src/LeafK.antt
 ab5aec931c92b8bde9a0d0d43152c2fe4e1470dc0ea0228b3cc11f896feec13e  m1/rattle/logic/stack/src/Lib.antt
@@ -38,7 +38,7 @@ d9e8ccc615941d2b64704a304f45d76a3b091239c2810954a897b52bac08bbca  m1/rattle/logi
 a197d1970c89c792910454ae6e5cfb72962c8d6c58f39009230514607ec4a95d  m1/rattle/logic/stack/src/ResourcesInst.antt
 a2ad08de7ebf7e29773d731ef8c6b27b7a5baf3b728a7fda30edf1294417c26c  m1/rattle/logic/stack/src/StackMachine.antt
 87cc70c71a2115346ea4c96a5fc8377ec9e07269dae6f260a3aa1c09a17125cb  m1/rattle/logic/stack/src/TableWitness.antt
-4e67fa4360a12744923d246b7c8fdb30c8b8892a5d86bd0906f9f41e93f3e665  m1/rattle/logic/stack/src/Term.antt
+340bc65272d7872b3f393d3c61f86496f0259ec8dd6beba0acd6735f694d40c6  m1/rattle/logic/stack/src/Term.antt
 c291940d1fc348c58065e79e90314f6a7422d63c3dc2ca36ce63d4a79358d203  m1/rattle/logic/stack/src/Theorem1.antt
 6bd0ce5873c419e6ac236caa2fecbd25459d357e1dd5e021b3af2c363d070d9b  m1/rattle/logic/stack/src/Theorem1Closed.antt
 06b6ef7e56180ef86ced475c1c177764b7ff5fa145ea6e7702c5119792f6cd07  m1/rattle/logic/stack/src/Theorem1L3.antt
@@ -181,6 +181,7 @@ cd7bce8c4876a48ea11ed5845b6885c41213676d476c2fa678636a9aadf45228  research/keepb
 576a63ee2e1f71ea7c9219c89f7b9d924b0ee259fc575fa13482ac23c2ecaa16  research/leaf-close-2026-12-24.md
 fa054845cbabea9b1bfb0e8fea60d849c59e9743094d717112aa3fd22c17c4b1  research/leafk-2026-12-27.md
 98cfb98107d0ee0fc447655dfbf979eecd0bd3974d89ce6cc6204f308b5c6f17  research/merge-round3-2026-12-24.md
+3a68649acafe7bf39936b83afede914ef2fde1435d2e601b4cf093ea9d2e9f89  research/misc2-2026-12-27.md
 320c360ae3bcb5d82a0c904bb4f85ee0e1217b8a50d5e2bb13740ae91c906bf3  research/modelp-2026-12-25.md
 559acacf1893332756cb8bb5229ad738e2b7f5442b1b20502f89c2c68add6074  research/no-residual-abort-design-2026-12-23.md
 349b9d892309f550725a41112549a3f87479882716781549dc7bce69861d6639  research/p0-budget-prototype-2026-12-23.md
