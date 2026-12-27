@@ -6,15 +6,15 @@
 
 mod H1StepMatch {𝓁} where
 from Prim.Native.Nat use zero, ℕ, ◌+◌, ◌≤◌, ◌<◌, ◌-◌
-from RattleAssertions.Assertion {𝓁} use Resources, upd, ◌∗◌, ◌⊢◌
+from RattleAssertions.Assertion {𝓁} use Resources, ◌∗◌, ◌⊢◌
 from RattleAssertions.Ghost {𝓁} use Table
-from RattleDenotation.Operations use Call, Invocation, Op, Room, call, reserve
+from RattleDenotation.Operations use Room, call, reserve
 from RattleDenotation.Program use Program, enter
 from RattleLanguage.Syntax use FunctionId, table_overflow
 from RattleLanguage.Types use Concrete
 from RattleLanguage.Value use Callee, Value
-from RattleMachine.Machine use Outcome, aborted, ending, halted, is_asleep, runs_out
-from RattleMachine.Thread use Caller, Computation, Thread, at_node
+from RattleMachine.Machine use Outcome, aborted, ending, is_asleep, runs_out
+from RattleMachine.Thread use Caller, Computation, at_node
 from RattleMachine.World use World
 from RattleTrees.Node use Arity, Choice, choose, op, ret
 from RattleTrees.Tree use root
@@ -23,14 +23,14 @@ from RattleStack.H1Link {𝓁} use MatchPossible, CtxPossible_call, CtxPossible_
 from RattleStack.ResJudge {𝓁} use CodeTable
 from RattleStack.StackMachine use ActiveFrame, StackState, StackStep, StepB, StackThread, actual, chooses, reserves, calls, calls_fault, returns, halts, live, stutter, table_exhausts
 from RattleStack.Toy {𝓁} use
-    MatchState, ResMatch, ResCtx, LiveMatch, rc_cons, lm, rm_choose,
+    MatchState, rc_cons, lm, rm_choose,
     rm_reserve, rm_call, rm_ret, step_match_enter, stepB_match_enter
 from RattleSpecs.Proofs.SepAssertion {𝓁} use along, ◌⨾◌
 from std.Bool use false
 from std.List use List, ◌∷◌
-from std.Logic use Lift, inl, inr
+from std.Logic use inl, inr
 from std.Option use some
-from std.Path use ap, refl, subst, sym, ◌≡◌
+from std.Path use ◌≡◌
 
 mod _ ⦃R : Resources⦄ (T : Table ℕ) where
 

@@ -5,70 +5,61 @@
 -- hypotheses, records, and L3 predicates.
 
 mod Vacuity {𝓁} where
-from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌<◌, ◌-◌
-from Prim.Native.String use String
+from Prim.Native.Nat use suc, zero, ℕ, ◌≤◌, ◌<◌, ◌-◌
 from RattleAssertions.Assertion {𝓁} use Resources
 from RattleAssertions.Ghost {𝓁} use Table
 from RattleDenotation.Operations use
-    Builtin, Call, Invocation, Op, Room, abort, call, for_frame, reserve
-from RattleDenotation.Platform use Event
+    Builtin, Call, Invocation, Op, abort, call, for_frame, reserve
 from RattleDenotation.Program use Program, enter, tree_for
-from RattleDenotation.Denotation use denotation, prologue, reserving
-from RattleDenotation.Tables use builds_tables
 from RattleGuarantees.Guarantee use Assumptions, Claim
 from RattleIntegers.Integer use pos
 from RattleLanguage.Syntax use
-    AbortKind, Function, FunctionId, Ty, heap_overflow, stack_overflow, table_overflow, type_overflow, u8,
-    user_abort
-from RattleLanguage.Types use Concrete, scalar
+    FunctionId, stack_overflow, u8
+from RattleLanguage.Types use Concrete
 from RattleLanguage.Value use Callee, Value
 from RattleMachine.Machine use
-    MayEnd, Outcome, State, aborted, ending, halted, is_asleep, returned, runs_out, start
-from RattleMachine.Statics use Placement, initial_memory
-from RattleMachine.Thread use Caller, Computation, Thread, at_node, new_thread
+    aborted, halted, returned, runs_out
+from RattleMachine.Statics use Placement
+from RattleMachine.Thread use at_node
 from RattleMachine.World use World
 from RattleMachine.History use empty_history
-from RattleMemory.Memory use Memory
-from RattleMemory.Result use done
 from RattleTrees.Node use Node, op, ret, ◌⊕◌
 from RattleTrees.Tree use Tree, node, pure, root
 from RattleTrees.Proofs.Tree use root-node
 from RattleStack.Check use
-    Cert, In, Instr, ProbeWitness, Valid, add, call_direct, jmp, nop, ret, sub, touch
+    Cert, In, Instr, ProbeWitness, Valid, ret, touch
 from RattleStack.ResJudge {𝓁} use
     CodeTable, Res, ResProof, ResRow, d_reserve, d_ret
 from RattleStack.StackMachine use
-    Ends, FairB, IsMove, Keep_B, Live, NoStackAbort, NoStackFault, RequiresToy, RunB, Runs_B,
+    Ends, FairB, IsMove, Keep_B, Live, NoStackAbort, RequiresToy, RunB, Runs_B,
     StackState, StackStep, StackThread, Starts_B, StepB, ToyArgs, actual, calls_fault, halted,
     live, stack_fault, stack_new, stutter
 from RattleStack.Toy {𝓁} use
-    HasRes, HasResNoFaults, InToy, K_toy, LiveMatch, MatchState, ResCtx, ResMatch, ToyCode,
-    ToyId, callee_of, call_tree, codeP0, codeP1, codeP2, codeP3, frame, lm, rc_nil, resmatch_of_res,
-    ret0, ret0v, rm_ret, tc_frame, tc_ret, toy_w, u8c
+    HasRes, HasResNoFaults, InToy, K_toy, LiveMatch, MatchState, ResCtx, ResMatch,
+    callee_of, frame, lm, rc_nil,
+    ret0, ret0v, rm_ret, toy_w, u8c
 from RattleStack.ToyProgram {𝓁} use
-    leafCode, leafDecls, leafFunction, leafProgram, leafProgram_functions_zero, intoy_uninhabited
+    leafCode, leafDecls, leafProgram, intoy_uninhabited
 from RattleStack.InToyFix {𝓁} use
-    InToyR, leafInToy, leaf_enter_nil
-from RattleStack.L2Sim {𝓁} use L2Sim, PhiAgree, ValidNoCallFault
+    leaf_enter_nil
 from RattleStack.L2SimInhabit use
-    callRun, concreteFlatCallFits, l2simCall, l2simCallBundle, phiAgreeCall, st0, stutterRun,
-    validCall, validNoCallFaultCall, worldEmpty
+    stutterRun
 from RattleStack.Term {𝓁} use
-    FDeriv, FCtx, FuelState, LiveFuel, RootFuel, fc_nil, fd_reserve, fd_ret, lf_ret
+    FDeriv, FuelState, LiveFuel, RootFuel, fc_nil, fd_reserve, fd_ret, lf_ret
 from RattleStack.Theorem1 use
-    ExecRun, T1Conclusion, T1Hyp, T1Hyp_toy, Theorem1Statement
+    ExecRun, T1Conclusion, T1Hyp, T1Hyp_toy
 from RattleStack.L3 use
-    EnvLedger, Exec, FairNonKilled, Handshake_code, Handshake_ok, Input, IsBuiltFrom_φ, MeetsClaim_φ,
-    NoResidualAbort, PreambleInstr, Requires, ResidualLedger, RunOf, SequentialSubset, Side,
-    TableAgree, ManifestNoResidual, manifest_no_residual_ok, p_claim_stack, p_check_room,
-    p_exit_group, p_record_settings, p_run_main, rs_not_reachable, r15, threshold_A
+    EnvLedger, Exec, FairNonKilled, Handshake_code, Handshake_ok, Input, IsBuiltFrom_φ,
+    Requires, ResidualLedger, Side,
+    TableAgree, ManifestNoResidual, p_claim_stack, p_check_room,
+    p_exit_group, p_record_settings, p_run_main, rs_not_reachable
 from RattleStack.Replay use
-    FairBE, IsMoveE, Keep_BE, RunBE, Runs_BE, StackStepE, StepBE, actualE, old, stutterE
+    FairBE, IsMoveE, Keep_BE, RunBE, Runs_BE, StackStepE, StepBE, actualE, stutterE
 from native.Decide use dec_le
-from native.Nat use lt_of_not-le, zero-lt-suc
-from std.Bool use Bool, false, not, true, ◌&&◌
+from native.Nat use lt_of_not-le
+from std.Bool use false, true
 from std.List use List, [], ◌∷◌
-from std.Logic use Lift, inl, inr, ◌⊎◌
+from std.Logic use inl, inr
 from std.Option use Option, none, some
 from std.Path use ap, refl, subst, sym, ◌≡◌, ◌∙◌
 

@@ -4,11 +4,9 @@
 -- RQ1 M1: concrete toy program pieces and the `InToy` obstruction.
 
 mod ToyProgram {𝓁} where
-from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌<◌, ◌-◌
-from native.Nat use lt_of_not-le
-from native.Decide use dec_le
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌
 from RattleDenotation.Operations use
-    Builtin, Call, Invocation, Op, Room, abort, call, end_of_scope, for_frame, for_scope,
+    Builtin, Call, Invocation, Op, call, end_of_scope, for_frame, for_scope,
     for_tables, reserve
 from RattleDenotation.Program use Program, enter, tree_for
 from RattleDenotation.Denotation use
@@ -17,27 +15,26 @@ from RattleDenotation.Denotation use
 from RattleDenotation.Context use Context
 from RattleDenotation.Tables use builds_tables
 from RattleLanguage.Syntax use
-    AbortKind, Body, Function, FunctionId, Generics, Statement, Static, StaticId, Ty, constant,
+    Function, Ty, constant,
     return, seq, skip, type_overflow, u8
-from RattleLanguage.Limits use CompilationConfig
 from RattleLanguage.Options use bind, only_if
-from RattleLanguage.Target use Target, x86_64
+from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Concrete, Declarations, add_terms, instantiate, part_of, scalar
 from RattleLanguage.Value use Callee, Value
 from RattleStack.ResJudge {𝓁} use CodeTable
 from RattleStack.Toy {𝓁} use
-    InToy, ToyCode, ToyId, callee_of, codeP0, codeP1, codeP2, codeP3, frame, ret0, ret0v, u8c,
+    InToy, ToyCode, callee_of, frame, ret0, ret0v, u8c,
     tc_call, tc_choose0, tc_choose1, tc_frame, tc_ret
 from RattleTrees.Node use
     Node, Signature, choose, fault, graft, map_children, op, ret, ◌⊕◌, fin
 from RattleTrees.Proofs.Tree use node-root, root-generate, root-node
-from RattleTrees.Tree use Tree, generate, grow_bind, node, pure, root, ◌>>=◌
+from RattleTrees.Tree use Tree, generate, grow_bind, node, root, ◌>>=◌
 from native.Bool use eqb, ltb, ltb-eq-false_iff
-from native.List use get_elem?, length
-from std.Bool use Bool, cond, false, not, true, ◌&&◌
+from native.List use length
+from std.Bool use Bool, cond, false, true
 from std.List use List, [], map, ◌∷◌
 from std.Logic use inl, inr, ◌⊎◌
-from std.Option use Option, none, some
+from std.Option use none, some
 from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 
 -- ---- Concrete `Program` and `CodeTable` for the minimal leaf (`frame ret0`) program.

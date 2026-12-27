@@ -7,19 +7,17 @@
 
 mod ResKModel where
 
-from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌<◌, ◌-◌
-from RattleAssertions.Assertion {0} use Resources
-from RattleAssertions.Ghost {0} use Table
+from Prim.Native.Nat use ℕ
 from RattleDenotation.Program use Program
-from RattleGuarantees.Guarantee use Claim, MayEndAs, Assumptions, usual_assumptions
+from RattleGuarantees.Guarantee use Claim, usual_assumptions
 from RattleLanguage.Syntax use FunctionId
 from RattleLanguage.Value use Value
 from RattleStack.InToyFix {0} use InToyR, leafInToy, leafInToyTables, leafProgramT, leafResProof
-from RattleStack.P03Concrete use OneU8, puBody, puProgram, pu_zero_w, puInToy, pu_keep_R, puHasRes
+from RattleStack.P03Concrete use OneU8, puBody, puProgram, pu_zero_w, pu_keep_R, puHasRes
 from RattleStack.PortR {0} use
     HasResR, Keep_BR, PortNilArgs, leaf_keep_tables_R, port_zero_w, port_leafBody
 from RattleStack.ResK {0} use
-    KZeroOK, has_res_K, HasResR_K, has_res_HasRes_K, k_toy_KZeroOK, resproof_ignore_K
+    KZeroOK, has_res_K, has_res_HasRes_K, k_toy_KZeroOK, resproof_ignore_K
 from RattleStack.ResJudge {0} use CodeTable, ResProof
 from RattleStack.ResourcesInst {0} use modelR, modelT
 from RattleStack.StackMachine use ToyArgs
@@ -29,7 +27,7 @@ from RattleStack.ToyProgram {0} use leafProgram
 from std.Bool use false
 from std.List use List
 from std.Option use none, some
-from std.Path use refl, ◌≡◌
+from std.Path use ◌≡◌
 
 -- ---- A non-`K_toy` claim that accepts status zero with any trace.
 

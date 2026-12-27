@@ -13,8 +13,8 @@
 -- scheduled move's `Unit`.
 
 mod L2SimBridge {𝓁} where
-from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌
-from RattleDenotation.Operations use Call, Invocation, Op, call
+from Prim.Native.Nat use zero, ℕ, ◌+◌, ◌≤◌
+from RattleDenotation.Operations use call
 from RattleDenotation.Program use Program, enter
 from RattleLanguage.Syntax use FunctionId
 from RattleLanguage.Types use Concrete
@@ -23,7 +23,7 @@ from RattleMachine.Machine use Step, StepBy, is_asleep, running
 from RattleMachine.Thread use Caller, ThreadStep, at_node
 from RattleMachine.World use World
 from RattleStack.Check use
-    Cert, Instr, ToyCaller, ToyRun, ToyState, Valid, call_direct, call_indirect, toy_live
+    Cert, Instr, ToyCaller, ToyRun, Valid, call_direct, call_indirect, toy_live
 from RattleStack.L2Sim {𝓁} use PhiAgree
 from RattleStack.L2SimInhabit {𝓁} use flatCallFitsMir, phiCallBudget
 from RattleStack.Replay use CallFitsState, NotStackExhaustStep

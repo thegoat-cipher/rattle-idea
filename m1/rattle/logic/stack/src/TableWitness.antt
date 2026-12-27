@@ -8,42 +8,35 @@
 
 mod TableWitness where
 
-from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌<◌, ◌-◌
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌-◌
 from native.Nat use zero-lt-suc
-from RattleDenotation.Expressions use nonzero_addresses
 from RattleDenotation.Operations use
-    Builtin, Call, Invocation, Op, Room, call, for_frame, for_tables, reserve
+    call, for_frame, for_tables, reserve
 from RattleDenotation.Platform use Event
-from RattleDenotation.Program use Program, enter
-from RattleGuarantees.Guarantee use Claim, MayEndAs, Assumptions
-from RattleIntegers.Integer use pos
+from RattleDenotation.Program use enter
+from RattleGuarantees.Guarantee use Claim, MayEndAs
 from RattleLanguage.Syntax use
-    AbortKind, FunctionId, Ty, heap_overflow, stack_overflow, table_overflow, type_overflow, u8,
+    AbortKind, heap_overflow, stack_overflow, table_overflow, type_overflow,
     user_abort
-from RattleLanguage.Target use Target, address_space, x86_64
-from RattleLanguage.Types use Concrete, scalar
-from RattleLanguage.Value use Callee, Value, int
+from RattleLanguage.Target use address_space, x86_64
 from RattleMachine.Machine use
-    Outcome, aborted, ending, halted, is_asleep, returned, runs_out
+    Outcome, aborted
 from RattleMachine.Statics use Placement
-from RattleMachine.Thread use Caller, Computation, Thread, ThreadStep, at_node, new_thread
-from RattleMachine.World use World
-from RattleStack.InToyFix {0} use InToyR, leafInToyTables, leafProgramT, leaf_enter_tables
+from RattleMachine.Thread use at_node
+from RattleStack.InToyFix {0} use leafProgramT, leaf_enter_tables
 from RattleStack.L2SimInhabit {0} use inv0, st0, worldEmpty, awakeEmpty
 from RattleStack.PortR {0} use
-    PortNilArgs, tablesLayerR, port_zero_w, leafInvR
+    tablesLayerR, port_zero_w
 from RattleStack.StackMachine use
-    Ends, FairB, IsMove, Live, NoStackAbort, NoStackFault, RunB, Runs_B, StackState, StackStep,
-    StackThread, Starts_B, StepB, actual, calls, chooses, halts, halted, live, no_none_some,
-    reserves, returns, stack_fault, stack_new, stutter, table_exhausts, used_eq
-from RattleStack.Toy {0} use K_toy, callee_of, frame, ret0, ret0v, u8c
-from RattleTrees.Node use Node, op, ret
+    Ends, FairB, IsMove, Live, RunB, Runs_B, StackState, StackStep,
+    StackThread, Starts_B, StepB, actual, calls, live,
+    reserves, stutter, table_exhausts
+from RattleStack.Toy {0} use callee_of, ret0, u8c
+from RattleTrees.Node use op
 from RattleTrees.Proofs.Tree use root-node
-from RattleTrees.Tree use Tree, pure, node, root
-from std.Bool use Bool, false, true
+from RattleTrees.Tree use pure, root
 from std.List use List, [], ◌∷◌
-from std.Logic use inl, inr, ◌⊎◌
-from std.Option use Option, none, some
+from std.Logic use inl
 from std.Path use ap, refl, subst, sym, ◌≡◌, ◌∙◌
 
 abbrev twPlacement : Placement x86_64

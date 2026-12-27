@@ -9,26 +9,26 @@
 -- fields are named premises of a checked record.  All names are in `mod L3`.
 
 mod L3 where
-from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌<◌, ◌-◌
+from Prim.Native.Nat use zero, ℕ, ◌+◌, ◌≤◌, ◌<◌, ◌-◌
 from Prim.Native.String use String
 from RattleDenotation.Operations use Invocation
 from RattleDenotation.Platform use Event, calls_in
 from RattleDenotation.Program use Program
-from RattleGuarantees.Guarantee use Claim, Assumptions, MayEndAs, main_call
+from RattleGuarantees.Guarantee use Claim, MayEndAs, main_call
 from RattleLanguage.Syntax use
-    AbortKind, Arms, Body, Function, FunctionId, Intrinsic, Rvalue, Statement, VectorOp,
+    AbortKind, Arms, Body, Function, FunctionId, Rvalue, Statement, VectorOp,
     all_ones_if, arm, assign, block, cond, each_lane, heap_overflow, intrinsic, loop, otherwise,
     seq, skip, spawn, switch, table_overflow, type_overflow, user_abort, vector, with_storage,
     with_witness
 from RattleLanguage.Value use Value
 from RattleMachine.Machine use
-    MayEnd, MayHaveTrace, Outcome, aborted, faulted, returned, stopped
+    MayEnd, MayHaveTrace, Outcome, aborted
 from RattleStack.Check use Cert, In, Instr, Valid
 from RattleStack.Theorem1 use ExecRun
 from native.List use get_elem?
-from std.Bool use Bool, false, not, true, ◌&&◌, ◌||◌
-from std.List use List, [], ◌∷◌
-from std.Logic use ◌↔◌, ◌⊎◌
+from std.Bool use Bool, false, true, ◌&&◌
+from std.List use List, []
+from std.Logic use ◌↔◌
 from std.Option use none, some
 from std.Path use ◌≡◌
 

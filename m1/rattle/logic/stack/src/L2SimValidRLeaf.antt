@@ -10,28 +10,20 @@
 -- and the halting simulation `l2simHalting`.
 
 mod L2SimValidRLeaf where
-from Prim.Native.Nat use suc, zero, ℕ
+from Prim.Native.Nat use ℕ
 from RattleAssertions.Assertion {0} use Resources
 from RattleAssertions.Ghost {0} use Table
-from RattleDenotation.Operations use Invocation
-from RattleDenotation.Program use Program
-from RattleGuarantees.Guarantee use Claim
-from RattleLanguage.Syntax use FunctionId
-from RattleLanguage.Value use Value
-from RattleStack.Check use Cert, Instr, ToyFaulted, ToyRun, Valid
+from RattleStack.Check use ToyFaulted
 from RattleStack.ConcreteT1 use
     NilArgsC, leafBodyC, leafInToyC, leafResProofNil, leafRun, leafRuns
-from RattleStack.InToyFix {0} use InToyR
-from RattleStack.L2Sim {0} use L2Sim, PhiAgree
 from RattleStack.L2SimHalting {0} use l2simHalting
 from RattleStack.L2SimInhabit {0} use callCode, callRun, flatCert, inv0, phiAgreeCall, validCall
 from RattleStack.L2SimValidR {0} use valid_sound_to_no_stack_fault_R
-from RattleStack.PortR {0} use RequiresToyR, leafRequiresR
-from RattleStack.ResJudge {0} use CodeTable, ResProof
-from RattleStack.StackMachine use NoStackAbort, NoStackFault, RunB, Runs_B
+from RattleStack.PortR {0} use leafRequiresR
+from RattleStack.StackMachine use NoStackAbort, NoStackFault
 from RattleStack.Toy {0} use K_toy, toy_w
 from RattleStack.ToyProgram {0} use leafProgram
-from std.List use List, []
+from std.List use []
 
 mod _ ⦃R : Resources⦄ (T : Table ℕ) where
 

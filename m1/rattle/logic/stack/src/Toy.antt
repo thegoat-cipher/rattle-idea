@@ -20,7 +20,7 @@ from RattleLanguage.Syntax use
 from RattleLanguage.Types use Concrete, scalar
 from RattleLanguage.Value use Callee, Value
 from RattleMachine.Machine use
-    Outcome, State, aborted, ending, faulted, halted, is_asleep, returned, running, start, stopped
+    Outcome, State, aborted, ending, faulted, halted, returned, running, start, stopped
 from RattleMachine.Statics use initial_memory
 from RattleMachine.Thread use Caller, Computation, Thread, at_node, new_thread
 from RattleMachine.World use World
@@ -32,7 +32,7 @@ from RattleStack.Check use Cert, Instr, Valid
 from RattleStack.ResJudge {𝓁} use
     CodeTable, Res, ResProof, ResRow, d_call, d_choose, d_reserve, d_ret
 from RattleStack.StackMachine use
-    ActiveFrame, Keep_B, Live, NoStackAbort, NoStackFault, RequiresToy, RunB, Runs_B, StackState,
+    ActiveFrame, Keep_B, NoStackAbort, NoStackFault, RequiresToy, RunB, Runs_B, StackState,
     StackStep, StackThread, Starts_B, StepB, ToyArgs, actual, calls, calls_fault, chooses, halts,
     halted, live, no_none_some, reserves, returns, root_calls_guard, stack_fault, stutter,
     table_exhausts
@@ -40,7 +40,7 @@ from RattleTrees.Node use Arity, Choice, Node, choose, fault, fin, op, ret, ω, 
 from native.Nat use zero-lt-suc
 from RattleTrees.Proofs.Tree use root-node
 from RattleTrees.Tree use Tree, node, pure, root
-from std.Bool use Bool, false, true
+from std.Bool use false
 from std.List use List, [], ◌∷◌
 from std.Logic use Lift, inl, inr, ◌⊎◌
 from std.Option use Option, none, some

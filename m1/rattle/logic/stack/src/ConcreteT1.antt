@@ -5,43 +5,38 @@
 -- leaf program, using the repaired `InToyR` and the concrete L3 pieces.
 
 mod ConcreteT1 where
-from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌<◌, ◌-◌
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌-◌
 from native.Nat use zero-lt-suc
 from RattleAssertions.Assertion {0} use Resources
 from RattleAssertions.Ghost {0} use Table
-from RattleDenotation.Expressions use nonzero_addresses
-from RattleDenotation.Operations use Builtin, Call, Invocation, Op, Room, call, for_frame, reserve
+from RattleDenotation.Operations use Call, Invocation, Op, call, for_frame, reserve
 from RattleDenotation.Platform use Event
 from RattleDenotation.Program use Program, enter
-from RattleGuarantees.Guarantee use Claim, MayEndAs, Assumptions, main_call, usual_assumptions
-from RattleIntegers.Integer use pos
+from RattleGuarantees.Guarantee use MayEndAs, Assumptions, main_call, usual_assumptions
 from RattleLanguage.Syntax use
-    AbortKind, Function, FunctionId, Ty, heap_overflow, stack_overflow, table_overflow,
-    type_overflow, user_abort, u8
-from RattleLanguage.Target use Target, address_space, x86_64
-from RattleLanguage.Types use Concrete, scalar
-from RattleLanguage.Value use Callee, Value, int
+    FunctionId, stack_overflow
+from RattleLanguage.Target use address_space, x86_64
+from RattleLanguage.Value use Value
 from RattleMachine.History use empty_history
 from RattleMachine.Machine use
-    MayEnd, Outcome, State, Step, StepBy, Steps, Starts, aborted, ending, faulted, halted,
+    MayEnd, Outcome, State, Step, StepBy, Steps, Starts, aborted, faulted, halted,
     is_asleep, returned, running, start, stopped
 from RattleMachine.Statics use Placement, initial_memory
-from RattleMachine.Thread use Caller, Computation, Thread, ThreadStep, at_node, new_thread
+from RattleMachine.Thread use Thread, ThreadStep, at_node, new_thread
 from RattleMachine.World use World
 from RattleMemory.Memory use Memory
 from RattleMemory.Result use Result, done, impossible, undefined
-from RattleStack.Check use Cert, In, Instr, Valid, call_direct, jmp
-from RattleStack.InToyFix {0} use InToyR, leafInToy, leafInToyTables, leafResProof, leaf_enter_nil
+from RattleStack.Check use Cert, In, Instr, call_direct, jmp
+from RattleStack.InToyFix {0} use InToyR, leafInToy, leafResProof, leaf_enter_nil
 from RattleStack.L2SimInhabit {0} use validCall, inv0, worldEmpty, st0
-from RattleStack.L2Sim use PhiAgree
-from RattleStack.ResJudge {0} use CodeTable, Res, ResProof, ResRow, d_ret
+from RattleStack.ResJudge {0} use CodeTable, ResProof, ResRow, d_ret
 from RattleStack.StackMachine use
-    Ends, FairB, IsMove, Keep_B, Live, NoStackAbort, NoStackFault, RequiresToy, RunB, Runs_B,
+    Ends, FairB, IsMove, Live, NoStackAbort, NoStackFault, RequiresToy, RunB, Runs_B,
     StackState, StackStep, StackThread, Starts_B, StepB, ToyArgs, actual, calls, halts, live,
     no_none_some, reserves, returns, stack_fault, stutter
-from RattleStack.Toy {0} use K_toy, ToyId, callee_of, ret0, ret0v, toy_w, u8c
+from RattleStack.Toy {0} use K_toy, callee_of, ret0, ret0v, toy_w, u8c
 from RattleStack.ToyProgram {0} use
-    leafDecls, leafFunction, leafProgram, leafProgram_functions_zero, intoy_uninhabited
+    leafFunction, leafProgram, leafProgram_functions_zero, intoy_uninhabited
 from RattleStack.L3 use
     EnvLedger, Exec, FairNonKilled, Handshake_code, Handshake_ok, Input, IsBuiltFrom_φ,
     NoResidualAbort, PreambleInstr, Requires, RunOf, SequentialSubset, Side, TableAgree,
@@ -50,11 +45,11 @@ from RattleStack.L3 use
 from RattleStack.Theorem1 {0} use ExecRun, Explains, L3Witness
 from RattleStack.Theorem1L3 use ConclL3, HypToyL3, L3ModelL3, theorem1_l3_toy
 from native.List use set
-from RattleTrees.Node use Node, op, ret, ◌⊕◌
+from RattleTrees.Node use op, ret, ◌⊕◌
 from RattleTrees.Proofs.Tree use root-node
-from RattleTrees.Tree use Tree, node, pure, root
+from RattleTrees.Tree use pure, root
 from native.Bool use ltb
-from std.Bool use Bool, cond, false, not, true, ◌&&◌
+from std.Bool use Bool, cond, false, true
 from std.List use List, [], ◌∷◌
 from std.Logic use inl, inr, ◌⊎◌
 from std.Option use Option, none, some

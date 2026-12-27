@@ -6,33 +6,31 @@
 
 mod Theorem1Closed {𝓁} where
 
-from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌<◌, ◌-◌
-from Prim.Native.String use String
+from Prim.Native.Nat use ℕ
 from RattleAssertions.Assertion {𝓁} use Resources
 from RattleAssertions.Ghost {𝓁} use Table
-from RattleDenotation.Operations use Invocation, call, for_frame
+from RattleDenotation.Operations use Invocation
 from RattleDenotation.Platform use Event
 from RattleDenotation.Program use Program
 from RattleGuarantees.Guarantee use Claim, Assumptions, MayEndAs
 from RattleLanguage.Syntax use
-    AbortKind, FunctionId, heap_overflow, stack_overflow, table_overflow, type_overflow, user_abort
+    FunctionId, stack_overflow
 from RattleMachine.Machine use Outcome, aborted, halted
 from RattleMachine.World use World
 from RattleStack.Replay use
-    CallFitsRun, EndsE, FairBE, FairMIR, IsMoveE, Keep_BE, MIRRun, NoSpawnStep,
-    NotStackExhaustStep, OldStepBE, OldStepE, RunBE, Runs_BE, StepBE, StackStepE, actualE,
+    CallFitsRun, EndsE, FairMIR, IsMoveE, Keep_BE, MIRRun, NoSpawnStep,
+    NotStackExhaustStep, OldStepBE, RunBE, Runs_BE, StepBE, actualE,
     calls_platform, cleans_up, exhausts_any, misuses_platform, old, performs, replay_run,
     stutterE, violates, wakes_up
 from RattleStack.ResJudge {𝓁} use CodeTable, ResProof
 from RattleStack.StackMachine use
-    Ends, FairB, IsMove, Keep_B, NoStackAbort, NoStackFault, RequiresToy, RunB, Runs_B,
+    FairB, IsMove, Keep_B, RequiresToy, RunB, Runs_B,
     StackState, StackThread, Starts_B, StepB, ToyArgs, actual, halted, live, stack_fault, stutter
-from RattleStack.Theorem1 use theorem1_restricted
-from RattleStack.Toy {𝓁} use HasRes, InToy, K_toy, toy_w
+from RattleStack.Toy {𝓁} use HasRes, InToy, K_toy
 from RattleStack.HasRes {𝓁} use has_res_HasRes
 from std.List use List
-from std.Option use Option, some
-from std.Path use ◌≡◌, sym, subst, ◌∙◌
+from std.Option use some
+from std.Path use ◌≡◌
 
 -- ---- Replay / Keep_BE composition.
 

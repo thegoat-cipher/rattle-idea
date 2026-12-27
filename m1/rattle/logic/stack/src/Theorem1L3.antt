@@ -6,26 +6,22 @@
 
 mod Theorem1L3 where
 
-from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌<◌, ◌-◌
+from Prim.Native.Nat use zero, ℕ, ◌≤◌
 from RattleAssertions.Assertion {0} use Resources
 from RattleAssertions.Ghost {0} use Table
-from RattleDenotation.Operations use Invocation, call
 from RattleDenotation.Program use Program
-from RattleGuarantees.Guarantee use Claim, Assumptions, MayEndAs
-from RattleLanguage.Syntax use FunctionId, stack_overflow
-from RattleMachine.Machine use Outcome, aborted
-from RattleStack.ResJudge {0} use CodeTable, ResProof
-from RattleStack.StackMachine use
-    Keep_B, RequiresToy, RunB, Runs_B, ToyArgs
-from RattleStack.Toy {0} use HasRes, InToy, K_toy, toy_w
+from RattleGuarantees.Guarantee use Claim, Assumptions
+from RattleLanguage.Syntax use FunctionId
+from RattleStack.ResJudge {0} use CodeTable
+from RattleStack.Toy {0} use K_toy
 from RattleStack.L3 use
     EnvLedger, Exec, FairNonKilled, Handshake_code, Handshake_ok, Input, IsBuiltFrom_φ,
     NoResidualAbort, Requires, RunOf, SequentialSubset, Side, TableAgree
 from RattleStack.Theorem1 use
-    Explains, ExecRun, L2Model, L3Model, L3Witness, T1Conclusion, T1Guarantee, T1Hyp,
-    T1Hyp_close, T1Hyp_toy, Theorem1Statement, theorem1_restricted, theorem1_restricted_closed
-from std.Option use none, some
-from std.Path use ◌≡◌, sym, subst, ◌∙◌
+    ExecRun, L3Model, T1Conclusion, T1Hyp,
+    T1Hyp_toy, theorem1_restricted, theorem1_restricted_closed
+from std.Option use some
+from std.Path use ◌≡◌, sym, subst
 
 -- L2Model at the L3 definitions: `TableAgree` plus `main_defined` from
 -- `SequentialSubset` transfers `w zero ≤ B` to `φ zero ≤ B`.

@@ -12,43 +12,41 @@
 -- empty.
 
 mod ResK {𝓁} where
-from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌<◌, ◌-◌
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌-◌
 from RattleAssertions.Assertion {𝓁} use Resources
 from RattleAssertions.Ghost {𝓁} use Table
-from RattleDenotation.Operations use Builtin, Call, Invocation, Op, Room, call, for_frame, reserve
+from RattleDenotation.Operations use Call, Invocation, Op, call, for_frame, reserve
 from RattleDenotation.Platform use Event, calls_in
 from RattleDenotation.Program use Program, enter
 from RattleGuarantees.Guarantee use Claim, MayEndAs, Assumptions, usual_assumptions
 from RattleLanguage.Syntax use
-    AbortKind, FunctionId, Ty, heap_overflow, stack_overflow, table_overflow, type_overflow, u8,
+    AbortKind, FunctionId, heap_overflow, stack_overflow, table_overflow, type_overflow,
     user_abort
-from RattleLanguage.Types use Concrete, scalar
-from RattleLanguage.Value use Callee, Value
+from RattleLanguage.Value use Value
 from RattleMachine.Machine use
-    Outcome, State, aborted, ending, faulted, halted, returned, running, start, stopped
-from RattleMachine.Thread use Caller, Computation, Thread, at_node, new_thread
-from RattleMachine.World use World
+    Outcome, aborted, ending, faulted, returned, stopped
+from RattleMachine.Thread use Caller, at_node
 from RattleStack.ConcreteT1 use leafStarts
-from RattleStack.InToyFix {𝓁} use InToyR, CodeAdm, leafInToy, leafResProof, leaf_enter_nil
-from RattleStack.L2SimInhabit {𝓁} use inv0, st0, worldEmpty
+from RattleStack.InToyFix {𝓁} use InToyR, leafInToy, leafResProof, leaf_enter_nil
+from RattleStack.L2SimInhabit {𝓁} use st0, worldEmpty
 from RattleStack.PortR {𝓁} use
     PortNilArgs, port_zero_w, port_leafBody, leafInvR, leafRequiresR, Keep_BR, HasResR,
-    RequiresToyR, ResMatchR, rmr_ret, rmr_reserve, rmr_choose, rmr_call, LiveMatchR, lmr,
+    RequiresToyR, rmr_ret, rmr_reserve, rmr_choose, rmr_call, LiveMatchR, lmr,
     ToyStateR, run_toy, keep_no_faults, starts_toy, ends_exists_toy2
-from RattleStack.ResJudge {𝓁} use CodeTable, Res, ResProof, ResRow
+from RattleStack.ResJudge {𝓁} use CodeTable, ResProof
 from RattleStack.StackMachine use
-    ActiveFrame, Ends, FairB, IsMove, Keep_B, Live, NoStackAbort, NoStackFault, RunB, Runs_B,
+    Ends, FairB, IsMove, Live, NoStackAbort, NoStackFault, RunB, Runs_B,
     StackState, StackStep, StackThread, Starts_B, StepB, actual, calls, calls_fault, chooses,
-    halts, halted, live, no_none_some, reserves, returns, stack_fault, stutter, table_exhausts
-from RattleStack.Toy {𝓁} use K_toy, ToyId, callee_of, ret0, ret0v, u8c
+    halts, live, no_none_some, reserves, returns, stack_fault, stutter, table_exhausts
+from RattleStack.Toy {𝓁} use K_toy, callee_of, ret0, ret0v, u8c
 from RattleStack.ToyProgram {𝓁} use leafProgram
-from RattleTrees.Node use Node, op, ret, ◌⊕◌
+from RattleTrees.Node use op, ret, ◌⊕◌
 from RattleTrees.Proofs.Tree use root-node
-from RattleTrees.Tree use Tree, node, pure, root
-from std.Bool use Bool, false, true
+from RattleTrees.Tree use pure, root
+from std.Bool use false
 from std.HLevel use ⊥_prop
 from std.List use List, [], ◌∷◌
-from std.Logic use inl, inr, ◌⊎◌, ∥∥₁_elim
+from std.Logic use inl, ∥∥₁_elim
 from std.Option use Option, none, some
 from std.Path use ap, refl, subst, sym, ◌≡◌, ◌∙◌
 

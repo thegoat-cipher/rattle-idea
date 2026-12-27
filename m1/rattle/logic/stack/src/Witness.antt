@@ -11,11 +11,10 @@
 --        `halted (aborted stack_overflow)`, defeats `NoStackAbort`, and admits no `Res`.
 
 mod Witness {𝓁} where
-from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌<◌, ◌-◌
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌<◌
 from RattleAssertions.Assertion {𝓁} use Resources
 from RattleAssertions.Ghost {𝓁} use Table
 from RattleDenotation.Operations use Builtin, Call, Invocation, Op, abort, call, for_frame, reserve
-from RattleDenotation.Platform use Event
 from RattleDenotation.Program use Program, enter
 from RattleGuarantees.Guarantee use Claim
 from RattleIntegers.Integer use pos
@@ -24,8 +23,8 @@ from RattleLanguage.Types use Concrete, scalar
 from RattleLanguage.Value use Callee, Value, int
 from RattleMachine.History use empty_history
 from RattleMachine.Machine use
-    Outcome, State, aborted, ending, faulted, halted, is_asleep, running, start
-from RattleMachine.Statics use Placement, initial_memory
+    State, aborted, faulted, halted, is_asleep, running, start
+from RattleMachine.Statics use initial_memory
 from RattleMachine.Thread use Caller, Computation, Thread, at_node, new_thread
 from RattleMachine.World use World
 from RattleMemory.Memory use Memory
@@ -33,17 +32,17 @@ from RattleMemory.Result use Result, done, impossible, undefined
 from RattleStack.ResJudge {𝓁} use
     CodeTable, Res, ResProof, ResRow, d_call, d_choose, d_reserve, d_ret
 from RattleStack.StackMachine use
-    ActiveFrame, FairB, IsMove, Keep_B, Live, NoStackAbort, NoStackFault, RequiresToy, RunB, Runs_B,
+    FairB, IsMove, Keep_B, Live, NoStackAbort, NoStackFault, RequiresToy, RunB, Runs_B,
     StackState, StackStep, StackThread, Starts_B, StepB, ToyArgs, actual, calls, calls_fault, halts,
-    live, no_none_some, reserves, stack_fault, step_kind, stutter
+    live, no_none_some, stack_fault, stutter
 from RattleStack.Toy {𝓁} use
-    InToy, K_toy, ToyCode, ToyId, frame, node_tag, res_root, res_root_eq, ret0, tc_frame, tc_ret, toy_w
-from RattleTrees.Node use Node, choose, fin, op, ret, ◌⊕◌
+    ToyCode, ToyId, frame, node_tag, res_root, res_root_eq, ret0, tc_frame, tc_ret, toy_w
+from RattleTrees.Node use Node, op, ◌⊕◌
 from RattleTrees.Proofs.Tree use root-node
 from RattleTrees.Tree use Tree, node, pure, root
 from std.Bool use Bool, false, true
 from std.List use List, [], ◌∷◌
-from std.Logic use inl, inr
+from std.Logic use inl
 from std.Option use Option, none, some
 from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 

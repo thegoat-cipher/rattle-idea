@@ -21,23 +21,22 @@
 --   ending witness (via `Keep_B` from the `HasRes` hypothesis + `Explains`).
 
 mod Theorem1 {𝓁} where
-from Prim.Native.Nat use suc, zero, ℕ, ◌≤◌, ◌<◌, ◌+◌, ◌-◌
+from Prim.Native.Nat use zero, ℕ, ◌<◌
 from RattleAssertions.Assertion {𝓁} use Resources
 from RattleAssertions.Ghost {𝓁} use Table
-from RattleDenotation.Operations use Call, Invocation, call
+from RattleDenotation.Operations use Invocation
 from RattleDenotation.Platform use Event
 from RattleDenotation.Program use Program
 from RattleGuarantees.Guarantee use Claim, Assumptions, MayEndAs
 from RattleLanguage.Syntax use FunctionId, stack_overflow
-from RattleLanguage.Value use Value
 from RattleMachine.Machine use Outcome, aborted
-from RattleStack.ResJudge {𝓁} use CodeTable, ResProof, ResRow
+from RattleStack.ResJudge {𝓁} use CodeTable, ResProof
 from RattleStack.StackMachine use
     Ends, Keep_B, NoStackAbort, NoStackFault, RequiresToy, RunB, Runs_B, ToyArgs
 from RattleStack.HasRes {𝓁} use has_res_HasRes
 from RattleStack.Toy {𝓁} use InToy, HasRes, HasResNoFaults, has_res_no_faults, K_toy
 from std.List use List
-from std.Option use Option, none, some
+from std.Option use some
 from std.Path use ◌≡◌, sym, subst, ◌∙◌
 
 -- The carrier of one executable-side run: input, outcome, trace.  Fairness and

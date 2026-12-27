@@ -7,22 +7,19 @@
 -- only in the conclusion of the call rule; there is no restore entailment.
 
 mod ResJudge {𝓁} where
-from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌<◌, ◌-◌
-from RattleAssertions.Assertion {𝓁} use Assertion, Resources, upd, ◌∗◌, ◌⊢◌
+from Prim.Native.Nat use ℕ, ◌≤◌, ◌-◌
+from RattleAssertions.Assertion {𝓁} use Resources, upd, ◌∗◌, ◌⊢◌
 from RattleAssertions.Ghost {𝓁} use Table
-from RattleDenotation.Operations use Call, Invocation, Op, Room, call, reserve
-from RattleDenotation.Program use Program
+from RattleDenotation.Operations use Call, Op, Room, call, reserve
 from RattleGuarantees.Guarantee use Claim
 from RattleLanguage.Syntax use FunctionId
 from RattleLanguage.Types use Concrete
 from RattleLanguage.Value use Callee, Value
 from RattleStack.Allow {𝓁} use Allow, Top
-from RattleTrees.Node use Arity, Choice, choose, op, ret, ◌⊕◌
+from RattleTrees.Node use Arity, Choice, choose, op, ◌⊕◌
 from RattleTrees.Tree use Tree, node, pure
-from std.Bool use Bool, false, true
-from std.List use List, []
+from std.List use List
 from std.Logic use inl, inr
-from std.Path use ◌≡◌
 
 -- A function's code table: the body tree for each function and argument list.
 abbrev pub CodeTable : Type 0

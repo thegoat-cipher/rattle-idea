@@ -6,9 +6,9 @@
 -- inhabitant with a non-empty admitted-argument family (`OneU8`).
 
 mod P03Concrete where
-from Prim.Native.Nat use suc, zero, ℕ, ◌<◌, ◌≤◌
+from Prim.Native.Nat use suc, zero, ℕ, ◌≤◌
 from RattleDenotation.Denotation use
-    denotation, prologue, context_of, goes_on, check_result, run_statement, finish_with, or_fault,
+    denotation, context_of, goes_on, check_result, run_statement, finish_with, or_fault,
     aborting, run_body, and_then, Flow, returned_value, returning, normally, run_function,
     reserving
 from RattleDenotation.Tables use late_method, builds_tables
@@ -19,13 +19,13 @@ from RattleDenotation.Context use Context, concrete, has_type, have_types
 from RattleDenotation.Expressions use read, read_callee, callee_too_deep, update
 from RattleLanguage.Options use bind, traverse, is_some, only_if
 from RattleLanguage.Syntax use
-    Body, Function, FunctionId, Generics, Local, Statement, Ty, call, constant, function, local_types,
+    Body, Function, FunctionId, Local, Statement, Ty, call, constant, function, local_types,
     return, seq, skip, u8, type_overflow
-from RattleLanguage.Types use Concrete, Declarations
+from RattleLanguage.Types use Concrete
 from RattleLanguage.Value use Value, Callee, bool
 from RattleAssertions.Assertion {0} use Resources
 from RattleAssertions.Ghost {0} use Table
-from RattleStack.ToyProgram {0} use leafDecls, leafFunction, leafProgram
+from RattleStack.ToyProgram {0} use leafDecls, leafFunction
 from RattleStack.Toy {0} use
     callee_of, call_tree, frame, ret0, ret0v, u8c, ToyId, K_toy
 from RattleStack.InToyFix {0} use
@@ -38,7 +38,7 @@ from RattleTrees.Node use Node, op, ret, fin, fault, choose, ◌⊕◌
 from RattleTrees.Tree use Tree, node, pure, trigger, root, ◌>>=◌
 from RattleTrees.Proofs.Tree use pure-bind, trigger-bind, node-bind, fault-bind, root-node
 from native.List use get_elem?
-from std.Bool use true, false, cond, ◌&&◌
+from std.Bool use true, false, cond
 from std.List use List, [], ◌∷◌
 from std.Logic use inr, inl, ◌⊎◌
 from std.Option use Option, none, some

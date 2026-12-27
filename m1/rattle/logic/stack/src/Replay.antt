@@ -23,7 +23,7 @@ from RattleLanguage.Types use Concrete
 from RattleLanguage.Value use BlockId, Callee, Value
 from RattleMachine.History use empty_history
 from RattleMachine.Machine use
-    Outcome, State, Step, StepBy, aborted, awaken, ending, faulted, halted, is_asleep, returned,
+    Outcome, State, Step, StepBy, aborted, awaken, ending, faulted, halted, is_asleep,
     runs_out, running, start, stopped
 from RattleMachine.Statics use initial_memory
 from RattleMachine.Thread use Caller, Computation, Thread, ThreadStep, at_node, new_thread
@@ -32,16 +32,16 @@ from RattleMemory.Memory use Memory, ThreadId
 from RattleMemory.Result use Result, done, impossible, undefined
 from RattleMemory.ThreadLocals use cleanup
 from RattleStack.StackMachine use
-    ActiveFrame, Ends, FairB, Keep_B, Live, NoStackAbort, NoStackFault, RequiresToy, RunB,
-    Runs_B, StackState, StackStep, StackThread, Starts_B, StepB, erase, frame_sum, halted, live,
-    stack_fault, stack_new, used_eq
+    ActiveFrame, Live, RequiresToy,
+    StackState, StackStep, StackThread, Starts_B, erase, frame_sum, halted, live,
+    stack_fault, stack_new
 from RattleStack.Toy {0} use callee_of, ret0, toy_w, u8c
-from RattleTrees.Node use Arity, Choice, Node, choose, fault, op, ret, ◌⊕◌
+from RattleTrees.Node use choose, op, ret, ◌⊕◌
 from RattleTrees.Proofs.Tree use root-node
 from RattleTrees.Tree use Tree, node, pure, root
-from std.Bool use Bool, cond, false, not, true
-from std.List use List, [], ◌++◌, ◌∷◌
-from std.Logic use Lift, inl, inr
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr
 from std.Option use Option, none, some
 from std.Path use ap, refl, subst, sym, ◌≡◌, ◌∙◌
 from native.List use get_elem?, length, set

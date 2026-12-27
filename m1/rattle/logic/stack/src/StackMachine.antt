@@ -5,8 +5,7 @@
 -- RattleMachine; nothing under logic/semantics or logic/triples is edited.
 
 from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌<◌, ◌-◌
-from Prim.Native.String use String
-from RattleDenotation.Operations use Call, Invocation, Op, Room, call, reserve, for_frame, for_scope, for_tables
+from RattleDenotation.Operations use Call, Invocation, Op, Room, call, reserve
 from RattleDenotation.Platform use Event
 from RattleDenotation.Program use Program, enter
 from RattleGuarantees.Guarantee use Claim, MayEndAs
@@ -15,17 +14,16 @@ from RattleLanguage.Syntax use FunctionId, Ty, stack_overflow, table_overflow, u
 from RattleLanguage.Types use Concrete, scalar
 from RattleLanguage.Value use Value, Callee, int
 from RattleMachine.Machine use
-    Outcome, State, Step, StepBy, aborted, ending, halted, is_asleep, returned, runs_out, running,
-    start, trace_of
+    Outcome, State, Step, StepBy, aborted, ending, halted, is_asleep, runs_out, running,
+    start
 from RattleMachine.Statics use Placement, initial_memory
 from RattleMachine.Thread use Caller, Computation, Thread, ThreadStep, at_node, new_thread
 from RattleMachine.World use World
-from RattleMemory.Memory use ThreadId
 from RattleTrees.Node use Arity, Choice, Node, choose, fault, op, ret, ◌⊕◌
-from RattleTrees.Tree use Tree, pure, root
-from std.Bool use Bool, cond, false, not, true, ◌&&◌, ◌||◌
+from RattleTrees.Tree use Tree, root
+from std.Bool use false
 from std.List use List, [], ◌∷◌
-from std.Logic use Lift, inl, inr, ◌⊎◌
+from std.Logic use inl, inr, ◌⊎◌
 from std.Option use Option, none, some
 from std.Path use ap, refl, subst, sym, ◌≡◌
 

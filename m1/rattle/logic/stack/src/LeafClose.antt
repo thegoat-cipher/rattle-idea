@@ -8,69 +8,62 @@
 
 mod LeafClose where
 
-from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌<◌, ◌-◌
-from Prim.Native.String use String
+from Prim.Native.Nat use suc, zero, ℕ, ◌≤◌
 from RattleAssertions.Assertion {0} use Resources
 from RattleAssertions.Ghost {0} use Table
 from RattleDenotation.Operations use
-    Builtin, BuiltinAnswer, Call, Invocation, Op, Request, RequestAnswer, Room, abort, call,
-    end_of_scope, for_frame, for_scope, for_tables, on_memory, on_world, plain, reserve, spawn,
+    Builtin, Call, Invocation, Op, Room, abort,
+    for_frame, on_world, reserve, spawn,
     system_call
 from RattleDenotation.Platform use Event
 from RattleDenotation.Program use Program, enter
-from RattleGuarantees.Guarantee use Claim, MayEndAs, Assumptions, usual_assumptions, main_call,
+from RattleGuarantees.Guarantee use Assumptions, usual_assumptions, main_call,
     may_block
-from RattleIntegers.Integer use ℤ
 from RattleLanguage.Options use all, any, bind
 from RattleLanguage.Syntax use
-    AbortKind, FunctionId, Ty, heap_overflow, stack_overflow, table_overflow, type_overflow, u8,
+    AbortKind, heap_overflow, stack_overflow, table_overflow, type_overflow,
     user_abort
-from RattleLanguage.Types use Concrete, scalar
 from RattleLanguage.Value use Value
 from RattleMachine.Fairness use
-    IsFair, MayHang, Run, access_count, in_calls, is_runnable, missed_writes, mover
-from RattleMachine.History use Message, empty_history
+    IsFair, MayHang, Run, access_count, is_runnable, missed_writes
+from RattleMachine.History use Message
 from RattleMachine.Machine use
     MayEnd, Outcome, State, Step, StepBy, Steps, Starts, aborted, ending, faulted, halted,
     is_asleep, returned, running, start, stopped, runs_out
 from RattleMachine.Statics use Placement, initial_memory
 from RattleMachine.Thread use Caller, Computation, Thread, ThreadStep, at_node, new_thread
 from RattleMachine.World use Sleeper, World
-from RattleMemory.Memory use Memory, ThreadId
-from RattleMemory.Result use Result, done, impossible, undefined
+from RattleMemory.Memory use ThreadId
+from RattleMemory.Result use done
 from RattleMemory.ThreadLocals use cleanup
 from RattleStack.ConcreteT1 use
-    leafExec, leafErun, leafFairNonKilled, leafHandshakeOk, leafInToyC, leafInput, leafRequires,
-    leafResProofNil, leafRunOf, leafRuns, leafSequential, leafSide, leafStarts, leafTableAgree,
-    leafTotal, leafWitness
+    leafExec, leafErun, leafInToyC,
+    leafResProofNil, leafStarts
 from RattleStack.InToyFix {0} use leaf_enter_nil
 from RattleStack.L2SimInhabit {0} use inv0, st0, worldEmpty
 from RattleStack.L3 use
-    AbortEnds, Admits, EnvLedger, Exec, FairNonKilled, Handshake_code, Handshake_ok, Input,
-    IsBuiltFrom_φ, NoResidualAbort, PreambleInstr, Requires, RunOf, SequentialSubset, Side,
-    TableAgree, p_claim_stack
-from RattleStack.PortR {0} use PortNilArgs, leafInvR, leafRequiresR, port_leafBody
+    AbortEnds, Admits, Exec, Handshake_code,
+    IsBuiltFrom_φ, NoResidualAbort
+from RattleStack.PortR {0} use PortNilArgs, leafRequiresR, port_leafBody
 from RattleStack.PortR2 use
     ConclL3R, replay_has_res_fair_R, runOfR, theorem1_leaf_toy_R_core
 from RattleStack.Replay use
     FairMIR, IsPauseStep, MIRRun, NotStackExhaustStep, RunBE, Runs_BE, state_live
-from RattleStack.ResJudge {0} use CodeTable, ResProof
-from RattleStack.StackMachine use Starts_B, live, no_none_some, node_shape, thread_shape
-from RattleStack.Theorem1 {0} use ExecRun
+from RattleStack.StackMachine use Starts_B, live, no_none_some, thread_shape
 from RattleStack.Theorem1Closed {0} use
     EndsAsK_E, EndsTotalE, NoStackAbortBE, NoStackFaultBE
 from RattleStack.Toy {0} use
-    K_toy, callee_of, frame, ret0, ret0v, toy_w, u8c
+    K_toy, ret0, ret0v, toy_w
 from RattleStack.ToyProgram {0} use
-    leafDecls, leafFunction, leafProgram, leafProgram_functions_zero
-from RattleTrees.Node use Choice, Node, choose, fault, op, ret, ◌⊕◌
+    leafProgram
+from RattleTrees.Node use Node, op, ret, ◌⊕◌
 from RattleTrees.Proofs.Tree use root-node
 from RattleTrees.Tree use Tree, pure, root
 from native.Bool use eqb, leb
 from native.List use get_elem?, length, set
-from std.Bool use Bool, cond, false, not, true, ◌&&◌
+from std.Bool use Bool, false, true
 from std.List use List, [], ◌∷◌
-from std.Logic use Lift, inl, inr, ◌⊎◌
+from std.Logic use inl, inr, ◌⊎◌
 from std.Option use Option, none, some
 from std.Path use ap, refl, subst, sym, ◌≡◌, ◌∙◌
 

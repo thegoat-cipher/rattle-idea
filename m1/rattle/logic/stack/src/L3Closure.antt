@@ -10,56 +10,49 @@
 
 mod L3Closure where
 
-from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌<◌, ◌-◌
+from Prim.Native.Nat use zero, ℕ
 from RattleAssertions.Assertion {0} use Resources
 from RattleAssertions.Ghost {0} use Table
-from RattleDenotation.Operations use Call, Invocation, Op, call, for_frame, reserve
+from RattleDenotation.Operations use for_frame, reserve
 from RattleDenotation.Platform use Event
 from RattleDenotation.Program use Program, enter
-from RattleGuarantees.Guarantee use Claim, MayEndAs, Assumptions, main_call, usual_assumptions
-from RattleLanguage.Syntax use AbortKind, FunctionId, Ty, stack_overflow, u8
-from RattleLanguage.Types use Concrete, scalar
-from RattleLanguage.Value use Value
+from RattleGuarantees.Guarantee use Claim, MayEndAs, main_call, usual_assumptions
+from RattleLanguage.Syntax use FunctionId, stack_overflow
 from RattleMachine.Machine use
     MayEnd, Outcome, State, Step, StepBy, Steps, Starts, aborted, halted, is_asleep, returned,
     running, runs_out, start
 from RattleMachine.Statics use Placement, initial_memory
-from RattleMachine.Thread use Caller, Computation, Thread, ThreadStep, at_node, new_thread
-from RattleMachine.World use World
-from RattleMachine.History use empty_history
-from RattleMemory.Memory use Memory
-from RattleMemory.Result use Result, done, impossible, undefined
+from RattleMachine.Thread use Thread, ThreadStep, at_node, new_thread
 from RattleStack.ConcreteT1 use
     leafBuilt, leafEndsShape, leafEnvLedger, leafErun, leafExec, leafFairNonKilled,
     leafHandshakeCode, leafHandshakeOk, leafInput, leafInToyC, leafRequires, leafRequiresToy,
     leafResProofNil, leafRun, leafRunOf, leafRuns, leafSequential, leafSide, leafStarts,
     leafTableAgree, leafTotal, leafWitness
 from RattleStack.InToyFix {0} use InToyR, leaf_enter_nil
-from RattleStack.L2SimInhabit {0} use inv0, st0, worldEmpty
+from RattleStack.L2SimInhabit {0} use inv0, worldEmpty
 from RattleStack.L3 use
     EnvLedger, Exec, FairNonKilled, Handshake_code, Handshake_ok, Input, IsBuiltFrom_φ,
     MeetsClaim_φ, NoResidualAbort, Requires, RunOf, SequentialSubset, Side, TableAgree
 from RattleStack.LeafClose use
     LcReach, lcLeafNoResidual, lcNotUniversalBuilt, lcNotUniversalHandshake, lcS0, lcStartEq,
-    lcStepReach, lcStepsReach, lr0, lr4, lr5
+    lcStepsReach, lr0, lr4, lr5
 from RattleStack.PortR {0} use Keep_BR, PortNilArgs, leafInvR, leafRequiresR, port_leafBody
 from RattleStack.PortR2 use
-    ConclL3R, HypL3R, HypToyL3R, L3ModelL3R, L3WitnessR, T1CoreR, T1HypR, T1HypR_toy,
-    leafHypR_toy_from, leafT1CoreR_from, leafWitnessR, leaf_keep_toyw_R,
-    theorem1_leaf_toy_R_core, theorem1_leaf_toy_R_from_L3, theorem1_l3_toy_R
-from RattleStack.ResJudge {0} use CodeTable, ResProof
-from RattleStack.StackMachine use RunB, Runs_B, Starts_B, live, no_none_some
-from RattleStack.Theorem1 {0} use ExecRun, Explains, L3Model, L3Witness
-from RattleStack.Theorem1L3 use ConclL3, HypToyL3, L3ModelL3, theorem1_l3_toy
-from RattleStack.Toy {0} use K_toy, callee_of, ret0, ret0v, toy_w, u8c
-from RattleStack.ToyProgram {0} use leafFunction, leafProgram, leafProgram_functions_zero
-from RattleTrees.Node use Node, op, ret, ◌⊕◌
+    ConclL3R, HypL3R, HypToyL3R, L3ModelL3R, L3WitnessR, T1CoreR,
+    leafT1CoreR_from, leaf_keep_toyw_R,
+    theorem1_leaf_toy_R_core, theorem1_l3_toy_R
+from RattleStack.ResJudge {0} use ResProof
+from RattleStack.StackMachine use no_none_some
+from RattleStack.Theorem1 {0} use ExecRun, L3Witness
+from RattleStack.Toy {0} use K_toy, ret0, ret0v, toy_w
+from RattleStack.ToyProgram {0} use leafProgram
+from RattleTrees.Node use op
 from RattleTrees.Proofs.Tree use root-node
-from RattleTrees.Tree use Tree, pure, root
-from native.List use get_elem?, set
-from std.Bool use Bool, cond, false, not, true, ◌&&◌
+from RattleTrees.Tree use pure, root
+from native.List use set
+from std.Bool use false
 from std.List use List, [], ◌∷◌
-from std.Logic use Lift, inl, inr, ◌⊎◌
+from std.Logic use inl, inr, ◌⊎◌
 from std.Option use Option, none, some
 from std.Path use ap, refl, subst, sym, ◌≡◌, ◌∙◌
 

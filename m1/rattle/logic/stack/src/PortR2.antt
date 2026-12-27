@@ -14,92 +14,91 @@
 
 mod PortR2 where
 
-from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌<◌, ◌-◌
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌<◌
 from Prim.Native.String use String
 from RattleAssertions.Assertion {0} use Resources
 from RattleAssertions.Ghost {0} use Table
 from RattleDenotation.Operations use
-    Builtin, BuiltinAnswer, Call, Invocation, Op, Request, RequestAnswer, Room, abort, await_reply,
-    call, end_of_scope, find_thread_local, for_frame, for_scope, for_tables, on_memory, on_world,
+    Builtin, BuiltinAnswer, Call, Invocation, Op, Request, RequestAnswer, Room, abort,
+    call, end_of_scope, for_frame, for_scope, for_tables, on_memory, on_world,
     plain, reserve, spawn, system_call
-from RattleDenotation.Platform use Event, OpenCall
+from RattleDenotation.Platform use Event
 from RattleDenotation.Program use Program, enter
 from RattleDenotation.Tables use builds_tables
 from RattleGuarantees.Guarantee use Claim, MayEndAs, Assumptions, usual_assumptions, may_block
-from RattleIntegers.Integer use ℤ, pos
-from RattleLanguage.MemoryOp use MemoryOp, allocate_stack
+from RattleIntegers.Integer use ℤ
+from RattleLanguage.MemoryOp use MemoryOp
 from RattleLanguage.Options use any, bind
 from RattleLanguage.Syntax use
-    AbortKind, Function, FunctionId, Ty, heap_overflow, stack_overflow, table_overflow, type_overflow,
-    u8, user_abort
-from RattleLanguage.Types use Concrete, scalar
-from RattleLanguage.Value use BlockId, Callee, Value, int
+    AbortKind, Function, FunctionId, heap_overflow, stack_overflow, table_overflow, type_overflow,
+    user_abort
+from RattleLanguage.Types use Concrete
+from RattleLanguage.Value use Callee, Value
 from RattleMachine.Fairness use
-    HasTurn, IsFair, MayHang, Run, in_calls, is_runnable, mover
+    IsFair, MayHang, Run, in_calls, is_runnable, mover
 from RattleMachine.History use empty_history
 from RattleMachine.Machine use
-    Outcome, State, Step, StepBy, aborted, awaken, ending, faulted, halted, has_ended, has_returned,
-    is_asleep, is_blocked, returned, runs_out, running, start, stopped
+    Outcome, State, Step, StepBy, aborted, faulted, halted, has_ended, has_returned,
+    is_asleep, is_blocked, runs_out, running, start
 from RattleMachine.Statics use Placement, initial_memory
 from RattleMachine.Thread use Caller, Computation, Thread, ThreadStep, at_node, new_thread
-from RattleMachine.World use RequestChoice, Sleeper, World, perform, start_call
-from RattleMemory.Memory use Block, BlockKind, Memory, ThreadId, thread_local
+from RattleMachine.World use Sleeper, World
+from RattleMemory.Memory use Memory, ThreadId
 from RattleMemory.Result use Result, done, impossible, undefined
 from RattleMemory.ThreadLocals use cleanup
 from RattleStack.InToyFix {0} use
-    InToyR, ToyCodeA, ToyCodeW, enter_agreement, leafInToy, leafInToyTables, leafProgramT,
-    leafResProof, ta_call, ta_choose0, ta_choose1, ta_frame, ta_ret, ta_tables
+    InToyR, ToyCodeA, enter_agreement,
+    ta_call, ta_choose0, ta_choose1, ta_frame, ta_ret, ta_tables
 from RattleStack.PortR {0} use
-    HasResR, Keep_BR, LiveMatchR, MatchStateR, PortNilArgs, ResCtxR, ResMatchR, RequiresToyR,
-    call_args, call_callee, call_result, chooseN, has_res, has_res_HasRes_R, has_res_R,
-    init_match, invocation_argumentsR, leafInvR, leafRequiresR, lmr, node_op, opN, port_leafBody,
-    port_zero_w, rcr_cons, rcr_nil, retN, rmr_call, rmr_choose, rmr_reserve, rmr_ret, stepB_match,
-    sum_builtin, sum_invocation, sum_tag, toyA_root, toyA_root_call, toyA_root_choose,
+    HasResR, Keep_BR, MatchStateR, PortNilArgs, ResCtxR, ResMatchR, RequiresToyR,
+    call_callee, chooseN, has_res, has_res_HasRes_R,
+    init_match, leafInvR, leafRequiresR, lmr, node_op, port_leafBody,
+    retN, rmr_call, rmr_choose, rmr_reserve, rmr_ret, stepB_match,
+    sum_invocation, toyA_root, toyA_root_call, toyA_root_choose,
     toyA_root_eq, toyA_root_reserve, toyA_root_ret, wrapR, wrap_codeA
 from RattleStack.ConcreteT1 use
-    NilArgsC, leafBodyC, leafEnvLedger, leafErun, leafExec, leafFairNonKilled, leafHandshakeOk,
-    leafHypR_from, leafInToyC, leafInput, leafRequires, leafRequiresToy, leafResProofNil,
-    leafRun, leafRunOf, leafRuns, leafSequential, leafSide, leafStarts, leafTableAgree,
+    leafEnvLedger, leafErun, leafExec, leafFairNonKilled, leafHandshakeOk,
+    leafInToyC, leafInput, leafRequires, leafResProofNil,
+    leafRun, leafRunOf, leafSequential, leafSide, leafStarts, leafTableAgree,
     leafTotal, leafWitness
 from RattleStack.L2SimInhabit {0} use st0, worldEmpty
 from RattleStack.L3 use
     EnvLedger, Exec, FairNonKilled, Handshake_code, Handshake_ok, Input, IsBuiltFrom_φ,
     NoResidualAbort, Requires, RunOf, SequentialSubset, Side, TableAgree
 from RattleStack.Replay use
-    CallFits, CallFitsRun, CallFitsState, EndsE, FairBE, FairMIR, FramesMirror, FramesMirrorState,
-    IsMoveE, IsPauseStep, Keep_BE, MIRRun, NoSpawnStep, NotStackExhaustStep, OldBy, OldMIRStep,
-    OldStepBE, OldStepE, ReplayResult, RunBE, Runs_BE, StackStepE, StepBE, actualE,
-    calls_platform, cleans_up, exhausts_any, misuses_platform, old, performs, replay_step,
-    replay_step_old, starts_frames_mirror, state_live, stutterE, violates, wakes_up
+    CallFitsState, FairBE, FairMIR, FramesMirrorState,
+    IsMoveE, IsPauseStep, MIRRun, NoSpawnStep, NotStackExhaustStep, OldMIRStep,
+    OldStepBE, ReplayResult, RunBE, Runs_BE, StackStepE, StepBE, actualE,
+    replay_step,
+    replay_step_old, starts_frames_mirror, state_live, stutterE
 from RattleStack.ResJudge {0} use
-    CodeTable, Res, ResProof, ResRow, d_call, d_choose, d_reserve, d_ret
+    CodeTable, Res, ResProof, ResRow, d_ret
 from RattleStack.StackMachine use
-    ActiveFrame, Ends, FairB, IsMove, Keep_B, Live, NoStackAbort, NoStackFault, RequiresToy, RunB,
-    Runs_B, StackState, StackStep, StackThread, Starts_B, StepB, ToyArgs, actual, calls,
-    calls_fault, chooses, erase, frame_sum, halted, live, no_none_some, node_shape, reserves,
-    returns, stack_fault, stack_new, stutter, table_exhausts, thread_node, used_eq
+    ActiveFrame, Ends, Live, NoStackAbort, NoStackFault, RunB,
+    Runs_B, StackState, StackStep, StackThread, Starts_B, StepB,
+    erase, halted, live, no_none_some, node_shape,
+    stack_fault, thread_node
 from RattleStack.Theorem1Closed {0} use
-    EndsAsK_E, EndsTotalE, NoStackAbortBE, NoStackFaultBE, old_is_move, old_runB, old_runs_B,
+    EndsAsK_E, EndsTotalE, NoStackAbortBE, NoStackFaultBE, old_runB, old_runs_B,
     old_to_stepB
 from RattleStack.Toy {0} use
-    K_toy, ToyCode, ToyId, call_tree, callee_of, frame, loop_step, ret0, ret0v, start_thread_eq,
+    K_toy, ToyId, callee_of, ret0, ret0v, start_thread_eq,
     toy_w, u8c
 from RattleStack.ToyProgram {0} use leafProgram
 from RattleStack.Theorem1 {0} use ExecRun
 from RattleStack.Theorem1L3 use l2model_l3
 from RattleStack.Witness {0} use
     faultRun, faultRun_runs, faultThread, mainInv, root_fault_of_starts
-from RattleTrees.Node use Arity, Choice, Node, choose, fault, fin, op, ret, ω, ◌⊕◌
+from RattleTrees.Node use Arity, Choice, Node, choose, op, ret, ◌⊕◌
 from RattleTrees.Proofs.Tree use root-node
 from RattleTrees.Tree use Tree, node, pure, root
 from std.Bool use Bool, cond, false, not, true, ◌&&◌, ◌||◌
-from std.List use List, [], ◌++◌, ◌∷◌
-from std.Logic use Lift, inl, inr, ◌⊎◌
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌
 from std.Option use Option, none, some
 from std.Path use ap, refl, subst, sym, ◌≡◌, ◌∙◌
 from native.Bool use eqb
-from native.List use get_elem?, length, set
-from native.Nat use suc_inj
+from native.List use get_elem?, set
 
 -- ---- Helpers shared by the toy invariant.
 

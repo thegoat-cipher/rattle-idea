@@ -21,42 +21,39 @@ from RattleDenotation.Operations use
 from RattleDenotation.Platform use Event
 from RattleDenotation.Program use Program, enter
 from RattleDenotation.Tables use builds_tables
-from RattleGuarantees.Guarantee use Claim, MayEndAs, Assumptions, usual_assumptions
-from RattleIntegers.Integer use pos
+from RattleGuarantees.Guarantee use Claim, MayEndAs, Assumptions
 from RattleLanguage.Syntax use
-    AbortKind, Function, FunctionId, Ty, heap_overflow, stack_overflow, table_overflow,
-    type_overflow, u8, user_abort
-from RattleLanguage.Types use Concrete, scalar
-from RattleLanguage.Value use Callee, Value, int
+    AbortKind, Function, FunctionId, heap_overflow, stack_overflow, table_overflow,
+    type_overflow, user_abort
+from RattleLanguage.Types use Concrete
+from RattleLanguage.Value use Callee, Value
 from RattleMachine.Machine use
-    Outcome, State, aborted, ending, faulted, halted, returned, running, start, stopped, runs_out
-from RattleMachine.Statics use Placement, initial_memory
+    Outcome, aborted, ending, faulted, halted, returned, stopped
+from RattleMachine.Statics use initial_memory
 from RattleMachine.Thread use Caller, Computation, Thread, at_node, new_thread
 from RattleMachine.World use World
-from RattleMemory.Memory use Memory
-from RattleMemory.Result use Result, done, impossible, undefined
 from RattleStack.Allow {𝓁} use Allow, Top, allow_split
 from RattleStack.ResJudge {𝓁} use
     CodeTable, Res, ResProof, ResRow, d_call, d_choose, d_reserve, d_ret
 from RattleStack.StackMachine use
-    ActiveFrame, Ends, FairB, IsMove, Keep_B, Live, NoStackAbort, NoStackFault, RunB,
-    Runs_B, StackState, StackStep, StackThread, Starts_B, StepB, ToyArgs, actual, calls,
+    ActiveFrame, Ends, FairB, IsMove, Live, NoStackAbort, NoStackFault, RunB,
+    Runs_B, StackState, StackStep, StackThread, Starts_B, StepB, actual, calls,
     calls_fault, chooses, halts, halted, live, no_none_some, reserves, returns,
-    root_calls_guard, stack_fault, stutter, table_exhausts, step_kind, step_head, head_frame
+    stack_fault, stutter, table_exhausts
 from RattleStack.Toy {𝓁} use
-    K_toy, ToyId, ToyCode, call_tree, callee_of, frame, start_thread_eq, ret0, ret0v, u8c
+    K_toy, ToyId, callee_of, frame, start_thread_eq, ret0, ret0v, u8c
 from RattleStack.InToyFix {𝓁} use
-    CodeAdm, InToyR, ToyCodeA, ToyCodeW, enter_agreement, enter_code_toy, leafInToy,
-    leafInToyTables, leafProgramT, leafResProof, leaf_wrap_false_code, ta_call, ta_choose0,
+    CodeAdm, InToyR, ToyCodeA, enter_agreement, leafInToy,
+    leafInToyTables, leafProgramT, leafResProof, ta_call, ta_choose0,
     ta_choose1, ta_frame, ta_ret, ta_tables, wrap_res
 from RattleStack.ToyProgram {𝓁} use leafProgram
 from RattleTrees.Node use Arity, Choice, Node, choose, fault, fin, op, ret, ω, ◌⊕◌
 from RattleTrees.Proofs.Tree use root-node
 from RattleTrees.Tree use Tree, node, pure, root
-from std.Bool use Bool, cond, false, not, true, ◌&&◌, ◌||◌
+from std.Bool use Bool, false, true
 from std.List use List, [], ◌∷◌
 from std.Logic use Lift, inl, inr, ◌⊎◌
-from std.Option use Option, none, some, some_inj
+from std.Option use Option, none, some
 from std.Path use ap, refl, subst, sym, ◌≡◌, ◌∙◌, PathP, coe-coe, to_path_p
 
 -- ---- Local copies of wrapper/grammar pieces that are private in InToyFix.

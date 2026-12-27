@@ -16,35 +16,33 @@
 mod InToyFix {𝓁} where
 from Prim.Native.Nat use suc, zero, ℕ, ◌≤◌
 from Prim.Native.String use String
-from RattleAssertions.Assertion {𝓁} use Resources, upd, ◌∗◌, ◌⊢◌
+from RattleAssertions.Assertion {𝓁} use Resources
 from RattleAssertions.Ghost {𝓁} use Table
-from RattleDenotation.Context use Context, has_type, type_layout
+from RattleDenotation.Context use Context, has_type
 from RattleDenotation.Denotation use
-    Flow, aborting, and_then, check_result, context_of, denotation, goes_on, or_fault, prologue,
-    reserving, returned_value, run_body, run_function, run_statement, returning
+    Flow, aborting, and_then, check_result, context_of, denotation, goes_on, or_fault,
+    returned_value, run_body, run_function, returning
 from RattleDenotation.Expressions use read
-from RattleDenotation.Operations use Call, Invocation, Op, Room, call, for_frame, for_tables,
+from RattleDenotation.Operations use Call, Op, call, for_frame, for_tables,
     reserve
 from RattleDenotation.Program use Program, enter, tree_for
 from RattleDenotation.Tables use builds_tables
-from RattleIntegers.Integer use pos
-from RattleLanguage.Layout use layout_of
 from RattleLanguage.Syntax use
-    Body, Function, FunctionId, Local, Ty, const_term, constant, local_types, return, seq, skip,
+    Function, FunctionId, Local, Ty, const_term, constant, local_types, return, seq, skip,
     type_overflow, u8
-from RattleLanguage.Types use Concrete, a_const, scalar, same_type
+from RattleLanguage.Types use a_const, same_type
 from RattleLanguage.Value use Value
 from RattleStack.ResJudge {𝓁} use CodeTable, Res, ResProof, ResRow, d_ret, d_reserve
 from RattleStack.Toy {𝓁} use
     K_toy, ToyCode, ToyId, callee_of, call_tree, frame, loop_step, ret0, ret0v, tc_call,
     tc_choose0, tc_choose1, tc_frame, tc_ret, u8c
 from RattleStack.ToyProgram {𝓁} use leafCode, leafDecls, leafFunction, leafProgram
-from RattleTrees.Node use Choice, choose, fault, fin, op, ret, ◌⊕◌
+from RattleTrees.Node use Choice, choose, fault, fin, op, ◌⊕◌
 from RattleTrees.Proofs.Tree use pure-bind
 from RattleTrees.Tree use Tree, node, pure, ◌>>=◌
 from native.Bool use ltb, ltb-eq-false_iff
 from native.List use get_elem?
-from std.Bool use Bool, cond, false, true, ◌&&◌, ◌||◌
+from std.Bool use Bool, cond, false, true
 from std.List use List, [], ◌∷◌
 from std.Logic use inl, inr, ◌⊎◌
 from std.Option use Option, none, some

@@ -5,15 +5,15 @@
 -- the `PhiAgree` call-budget bridge.
 
 mod L2SimInhabit {𝓁} where
-from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌<◌, ◌-◌
-from RattleDenotation.Operations use Call, Invocation, Op, call
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌-◌
+from RattleDenotation.Operations use Invocation, call
 from RattleDenotation.Program use Program, enter
 from RattleTrees.Tree use pure, root
 from RattleDenotation.Platform use Event
 from RattleLanguage.Syntax use FunctionId
 from RattleLanguage.Types use Concrete
 from RattleLanguage.Value use Callee, Value
-from RattleMachine.Machine use Outcome, State, Step, StepBy, aborted, is_asleep, running
+from RattleMachine.Machine use Outcome, Step, StepBy, is_asleep, running
 from RattleMachine.Thread use Caller, ThreadStep, at_node
 from RattleMachine.History use empty_history
 from RattleMachine.World use World
@@ -21,15 +21,14 @@ from RattleStack.Replay use CallFitsState, NotStackExhaustStep
 from RattleTrees.Node use op
 from std.Logic use inr
 from RattleStack.Check use
-    Cert, In, Instr, ProbeWitness, ToyCaller, ToyMove, ToyRun, ToyState, ToyStep, Valid, add,
+    Cert, In, Instr, ProbeWitness, ToyCaller, ToyMove, ToyRun, ToyState, Valid, add,
     call_direct, call_indirect, jcc, jmp, nop, pop, push, ret, sub, t_call_direct_ok, t_jmp,
-    touch, toy_live, toy_fault, toy_move, toy_stop
+    touch, toy_live, toy_fault, toy_move
 from RattleStack.L2Sim {𝓁} use
     L2Sim, PhiAgree, ValidNoCallFault, l2sim_no_call_fault_to_no_stack_fault,
     valid_no_call_fault_elim
-from RattleStack.ResJudge {𝓁} use CodeTable
 from RattleStack.StackMachine use
-    Live, NoStackFault, RunB, StackState, StackThread, StepB, halted, live, stack_fault, stack_new,
+    NoStackFault, RunB, StackState, StackThread, halted, live, stack_fault, stack_new,
     stutter
 from RattleStack.Toy {𝓁} use callee_of, toy_w, u8c
 from RattleStack.ToyProgram {𝓁} use leafProgram

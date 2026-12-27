@@ -101,7 +101,7 @@
     {
       "id": "antt-check",
       "status": "info",
-      "expected": "manual only: 41 modules, 1887 declarations admitted, 0 rejected, 0 holes, peak 18431.3 MB at 18.0 GB cap (expected; NOT run here)",
+      "expected": "manual only: 41 modules, 1887 declarations admitted, 0 rejected, 0 holes, zero warnings, peak 18431.8 MB at 18.0 GB cap (expected; NOT run here)",
       "actual": "NOT RUN by verify.py (antt never invoked)",
       "detail": "manual wrapper: powershell -NoProfile -File D:\\rq1-work\\check-stack.ps1 -Tree D:\\rq1-work\\rattle-src\\rattle"
     },
@@ -1969,6 +1969,11 @@
       "sha256": "00e1565130f7f530d4cd8f65b0072b1f9c8f36b5ede41bca42a5e0877a0dd542",
       "bytes": 20590
     },
+    "research/trim-imports-2026-12-27.md": {
+      "category": "reports",
+      "sha256": "741650840ee80eabe1597f80300008fad2272054a5c802ad653a77beb9e7e865",
+      "bytes": 82468
+    },
     "research/vacuity-audit-2026-12-24.md": {
       "category": "reports",
       "sha256": "6ebcc0a439571fb840646ec5f327a946968ec7156d45d94025dd342db6b16296",
@@ -2006,8 +2011,8 @@
     },
     "m1/rattle/logic/stack/src/ConcreteT1.antt": {
       "category": "toy_library",
-      "sha256": "a66a97f49bb42689870e745799ec08fd79483863d4118005392e490729033a6e",
-      "bytes": 30029
+      "sha256": "c87ca8400d52f07f6e0dd9f5f2eda10370f10434ab384befe43c6a3034013188",
+      "bytes": 29594
     },
     "m1/rattle/logic/stack/src/H1Link.antt": {
       "category": "toy_library",
@@ -2016,8 +2021,8 @@
     },
     "m1/rattle/logic/stack/src/H1StepMatch.antt": {
       "category": "toy_library",
-      "sha256": "6503d857a76b57b615977087c3a315d7ea00b2a3c7da8b696543032cfa6af750",
-      "bytes": 13376
+      "sha256": "757b8413dc8debf90bf7ec0041449af601a2d507e87aaf2f2b42b7644235430a",
+      "bytes": 13276
     },
     "m1/rattle/logic/stack/src/H1StepSound.antt": {
       "category": "toy_library",
@@ -2026,18 +2031,18 @@
     },
     "m1/rattle/logic/stack/src/HasRes.antt": {
       "category": "toy_library",
-      "sha256": "0263315915df53b301ddf24b800263c6ae97b996f3db8ab8f2e044a68df2f21f",
-      "bytes": 54818
+      "sha256": "4aebd92c07d8c80a9a3ebad4eca20015ed4206b6e5bd1c8d3bb335a20b1f15c3",
+      "bytes": 54219
     },
     "m1/rattle/logic/stack/src/InToyFix.antt": {
       "category": "toy_library",
-      "sha256": "5f263e301accbaf7b8182c1e42ff1d7733f1acc391e0fdd26505b2e6563b87eb",
-      "bytes": 26588
+      "sha256": "b276ca649c98af9200a5f5b01d202ce78a28c6358ddda67460463da5d5572c2d",
+      "bytes": 26368
     },
     "m1/rattle/logic/stack/src/KeepBE.antt": {
       "category": "toy_library",
-      "sha256": "bebfabdc324e290816bb8fee5e72b3406d319bc6b04aeff91e65d81309cc683e",
-      "bytes": 74807
+      "sha256": "9f6735b8d5b6571f6db387fb7b2e2f9efc160c8cf52adf2faf76f5a3c2a7da06",
+      "bytes": 73834
     },
     "m1/rattle/logic/stack/src/L2Sim.antt": {
       "category": "toy_library",
@@ -2046,8 +2051,8 @@
     },
     "m1/rattle/logic/stack/src/L2SimBridge.antt": {
       "category": "toy_library",
-      "sha256": "9c2bfbb28644104a9df6d4bedaad04ac50f13d75cec30475fde0e509f98239e3",
-      "bytes": 7239
+      "sha256": "d5ac56967f6e96ce7b098fb38d249115d7f8808b15fa4804b403d34faf5a9494",
+      "bytes": 7202
     },
     "m1/rattle/logic/stack/src/L2SimBudget.antt": {
       "category": "toy_library",
@@ -2061,33 +2066,33 @@
     },
     "m1/rattle/logic/stack/src/L2SimInhabit.antt": {
       "category": "toy_library",
-      "sha256": "a2134aa0a5c8865ff5e29eeb72f41d48b93c848aaa4bd7e4ef09b899bb18114d",
-      "bytes": 13575
+      "sha256": "5c0874a0159fa928bde6d3312c2d9e1013cc1d0982c8d1efb462a9c0c1d15100",
+      "bytes": 13461
     },
     "m1/rattle/logic/stack/src/L2SimValidR.antt": {
       "category": "toy_library",
-      "sha256": "6c6f06e190ab530cb823f5e4d9bca55823cdefb4d722bb6755514fb71adbfbfa",
-      "bytes": 2414
+      "sha256": "b4837842c729937dc5991066f29ed28900c5b6748fc6615844f88d67f6b2c41d",
+      "bytes": 2403
     },
     "m1/rattle/logic/stack/src/L2SimValidRLeaf.antt": {
       "category": "toy_library",
-      "sha256": "713e2bd5864bcc9cc2db0f7f3f6fa420d893525f69ff411c9c5ab5d21c955c7e",
-      "bytes": 2153
+      "sha256": "3a505b1e8e5a88a3ffdac8f88a2ce0a320b325170109f85b8c45a26e532ba68e",
+      "bytes": 1728
     },
     "m1/rattle/logic/stack/src/L3.antt": {
       "category": "toy_library",
-      "sha256": "dee4de0b4e1ef6ff7ac022648cd28f05d5be283eac720933ee5f27665bae321b",
-      "bytes": 15437
+      "sha256": "a55a6a58d3597c31c46af5e982fb0b3303bcd721897bc803c6d03cf9ff9aff05",
+      "bytes": 15343
     },
     "m1/rattle/logic/stack/src/L3Closure.antt": {
       "category": "toy_library",
-      "sha256": "b241f62689642784718c09642a250e27ff27250d49888afa93d66dfdf3dcded4",
-      "bytes": 20386
+      "sha256": "f460be6e46a9c6419d66769ff4a587c09bf3216c093b006d256c5be6df32efa6",
+      "bytes": 19624
     },
     "m1/rattle/logic/stack/src/LeafClose.antt": {
       "category": "toy_library",
-      "sha256": "14e2601118669305647eff08c7f3ff66ff376c9fbd1ca18f2ebc7b7ab8197c8f",
-      "bytes": 39915
+      "sha256": "b60e4237d2e34e826596a57bc4c2e7395ba573baac50705234b5d4d282cd940e",
+      "bytes": 39032
     },
     "m1/rattle/logic/stack/src/LeafK.antt": {
       "category": "toy_library",
@@ -2101,33 +2106,33 @@
     },
     "m1/rattle/logic/stack/src/P03Concrete.antt": {
       "category": "toy_library",
-      "sha256": "68db77a451ac94f06e0ef5b6608a48c38c5af678bed08b547ea9ed5f838d1844",
-      "bytes": 34119
+      "sha256": "fb19709d09f5611e87309c505aa4e93386d4741384297d1be7a4b57eb8977306",
+      "bytes": 34053
     },
     "m1/rattle/logic/stack/src/PortR.antt": {
       "category": "toy_library",
-      "sha256": "89c48623fc9df73a888157a66c3009ae5b20fe814e428453cedef82af577a839",
-      "bytes": 111607
+      "sha256": "2fe937c31805a648e7d21584bcc46167210b86d6df2d85663305949dae68b39a",
+      "bytes": 111208
     },
     "m1/rattle/logic/stack/src/PortR2.antt": {
       "category": "toy_library",
-      "sha256": "482a379cc41db1563a8487e767eed4c6d8f4eeecd66de154a559a10d7170901e",
-      "bytes": 110068
+      "sha256": "823536aec82f70e3b515a1100ba945f55592ac75264969554e04f085c8120821",
+      "bytes": 109127
     },
     "m1/rattle/logic/stack/src/Replay.antt": {
       "category": "toy_library",
-      "sha256": "ef4f357befcc0a22f134254d45e2a4c2bc6d0b6cbf8db5267c1572db4ef4d8e5",
-      "bytes": 79658
+      "sha256": "ce7405aa696ef4ca1efe7d5d1db5f51816c193d23882760be05bd2fb79fdebaa",
+      "bytes": 79520
     },
     "m1/rattle/logic/stack/src/ResJudge.antt": {
       "category": "toy_library",
-      "sha256": "7ca14f63e08eb3f21a4d37f8e04a91c907a5cc5cb537f66cf3c5abdb69ed11c3",
-      "bytes": 3845
+      "sha256": "834f384781cb0c2fcd405d715ab7d99c0117bb6cd4bad0ccb814a8c481011f48",
+      "bytes": 3678
     },
     "m1/rattle/logic/stack/src/ResK.antt": {
       "category": "toy_library",
-      "sha256": "5f6221896e9ca0b61ca4570d14addcb27f0d03008eb043820a91fd16d69aef22",
-      "bytes": 21958
+      "sha256": "3ed260ae48a54976490489f3f544d801cb70c6edfbf3506b7656b593bf141951",
+      "bytes": 21651
     },
     "m1/rattle/logic/stack/src/ResKLeaf.antt": {
       "category": "toy_library",
@@ -2136,8 +2141,8 @@
     },
     "m1/rattle/logic/stack/src/ResKModel.antt": {
       "category": "toy_library",
-      "sha256": "d9e8ccc615941d2b64704a304f45d76a3b091239c2810954a897b52bac08bbca",
-      "bytes": 5527
+      "sha256": "1198137e55caa475ff1d640bf075786cac30fd6947c308773b1fa57c009a117a",
+      "bytes": 5337
     },
     "m1/rattle/logic/stack/src/ResKReplay.antt": {
       "category": "toy_library",
@@ -2151,53 +2156,53 @@
     },
     "m1/rattle/logic/stack/src/StackMachine.antt": {
       "category": "toy_library",
-      "sha256": "a2ad08de7ebf7e29773d731ef8c6b27b7a5baf3b728a7fda30edf1294417c26c",
-      "bytes": 32805
+      "sha256": "9fd7cea1f09d638921d090d37fbd4b438d05017a21801dabc725648a40d19948",
+      "bytes": 32623
     },
     "m1/rattle/logic/stack/src/TableWitness.antt": {
       "category": "toy_library",
-      "sha256": "87cc70c71a2115346ea4c96a5fc8377ec9e07269dae6f260a3aa1c09a17125cb",
-      "bytes": 7349
+      "sha256": "a031cf12105cf4dc2671b6df8ca31b9abee98d5ea9d980d02f69d36cff7ce46c",
+      "bytes": 6639
     },
     "m1/rattle/logic/stack/src/Term.antt": {
       "category": "toy_library",
-      "sha256": "340bc65272d7872b3f393d3c61f86496f0259ec8dd6beba0acd6735f694d40c6",
-      "bytes": 55100
+      "sha256": "98ee7ecd024f6bfd683b6edcee8a7246bacfae03f99b91841f08b5580d430016",
+      "bytes": 54618
     },
     "m1/rattle/logic/stack/src/Theorem1.antt": {
       "category": "toy_library",
-      "sha256": "c291940d1fc348c58065e79e90314f6a7422d63c3dc2ca36ce63d4a79358d203",
-      "bytes": 11740
+      "sha256": "ab6d1ae39855636978af17806c82b27cddea5ad84cf44659ddbed41f3603e585",
+      "bytes": 11636
     },
     "m1/rattle/logic/stack/src/Theorem1Closed.antt": {
       "category": "toy_library",
-      "sha256": "6bd0ce5873c419e6ac236caa2fecbd25459d357e1dd5e021b3af2c363d070d9b",
-      "bytes": 9246
+      "sha256": "41b4adcf91b50fd10de77d044533eec2b986e541dc562c944b5c8434a349f2b7",
+      "bytes": 8924
     },
     "m1/rattle/logic/stack/src/Theorem1L3.antt": {
       "category": "toy_library",
-      "sha256": "06b6ef7e56180ef86ced475c1c177764b7ff5fa145ea6e7702c5119792f6cd07",
-      "bytes": 6377
+      "sha256": "444ee363dc3da76dbefdd9938f0fe1a5ad8428d13223829cb58c47db381bb059",
+      "bytes": 6012
     },
     "m1/rattle/logic/stack/src/Toy.antt": {
       "category": "toy_library",
-      "sha256": "93d2eaf475fd0f5507d646c73b2d72413d63c259f4ded97e97fe0241e2d293ba",
-      "bytes": 61008
+      "sha256": "e578e518d8eb41648cd7c4a2fec6881191230793c12d05f2fa196c21c995d804",
+      "bytes": 60979
     },
     "m1/rattle/logic/stack/src/ToyProgram.antt": {
       "category": "toy_library",
-      "sha256": "6676a3745c3db18f325f92f59d399eb01f600e8cde0a906a4d3ad14f1cc4a9c9",
-      "bytes": 19856
+      "sha256": "fc88e5e2af1d0ed19cc2ca3a9a740fc619cd90fcbff2f6457db797bdb53b8d55",
+      "bytes": 19558
     },
     "m1/rattle/logic/stack/src/Vacuity.antt": {
       "category": "toy_library",
-      "sha256": "a2eff91dfcc6ea890e7aa0c9312e14b8592b70fab1bdf8cc6dc8179d26e8828b",
-      "bytes": 24913
+      "sha256": "e783a115866f289b0e1976fc2648b6b606f9362c548ee5a9ddecc0c4103f4a3a",
+      "bytes": 23841
     },
     "m1/rattle/logic/stack/src/Witness.antt": {
       "category": "toy_library",
-      "sha256": "42aa68d9663077fc6c426902f8bf9e6ab4fb401ed9f11456e15463645c669708",
-      "bytes": 29332
+      "sha256": "68c17acf35072beb12ded38f2d343752a31dfa1ffead1541066d2c5aa09631a2",
+      "bytes": 29183
     }
   },
   "checked": [
@@ -2239,7 +2244,7 @@
     {
       "id": "file-hashes",
       "status": "pass",
-      "note": "218 files hashed into manifest.json and checksums.sha256"
+      "note": "219 files hashed into manifest.json and checksums.sha256"
     }
   ],
   "assumed": [
@@ -2297,7 +2302,7 @@
     },
     {
       "id": "status docs",
-      "note": "status docs fully reconciled to the 41 modules / 1887 declarations state and cert-checker 348 at ca72f75 on 518c805 on f529373 on 7dedf3f on 522bc86 on 6bd11dd on 07276ef on 1737bfa on 0034605 (2026-12-27 thirteenth docs pass, research/docs-1887-2026-12-27.md; reports research/l2sim3-2026-12-27.md, research/checker-hardening-round3-2026-12-27.md, research/docs-1887-2026-12-27.md, research/misc2-2026-12-27.md, research/checker-forms-round2-2026-12-27.md, research/docs-1885-2026-12-27.md, research/docs-1876-2026-12-27.md, research/leafk-2026-12-27.md and research/checker-widen-forms-2026-12-27.md; earlier docs 335 at 518c805 docs-1885, 313 at 522bc86 docs-1876, 268 at 1737bfa docs-268, 248 at 66ca182 docs-248, 218 at 25465b6 docs-218); library: 41 modules / 1887 declarations (L2SimBudget 2 new: callFitsState_brMirCallsStep, runB_step_match; L2SimBridge 5 with brMirCallsStep visibility-only pub; Lib.antt adds pub mod L2SimBudget between pub mod L2SimBridge and pub mod L2SimHalting, 40 pub mod exports + Lib = 41 modules; Term 75, L3Closure 52, H1Link 34; all other per-module counts unchanged from 40/1885); L2SimBudget at ca72f75 adds 2 declarations in the new module logic/stack/src/L2SimBudget.antt: callFitsState_brMirCallsStep ({p : Program} {w : FunctionId -> Nat} {B : Nat} -> (st : StackThread) (world : World) (callee : Callee) (args : List Value) (result : Concrete) -> (next : Caller) (callers : List Caller) (awake : is_asleep world zero == false) -> st.used + w callee.id <= B -> CallFitsState w B (live st world) (brMirCallsStep p world callee args result next callers awake) x NotStackExhaustStep (brMirCallsStep p world callee args result next callers awake); proof (le, tt)) and runB_step_match (inside mod _ {R : Resources} (T : Table Nat) where, section args {R} (T): single-step RunB correspondence MatchPossible T w code B (r.state t) ms -> MatchPossible T w code B (r.state (suc t)) (stepB_match_enter T {p = p} henter (r.step t) ms)); blocked/reverted routes at the 18 GiB cap: cdStepLeLive (memory allocation of 1408 bytes failed, peak 18432.0 MB), cdStepLe/cdMoveLe and the 8-declaration helper subset (memory allocation of 45056 bytes failed, 18431.7 MB), flatCallBudget_callRun (memory allocation of 22528 bytes failed, 18431.6 MB), flatCallBudget_of_succ with Check pub marks (memory allocation of 22528 bytes failed, 18431.7 MB); general FlatCallBudget/FlatCallBudgetIndirect derivation, CallFitsRun at RunB level and StackMachine.project_step pub mark remain open; l2sim3 work-tree snapshot 41/1878 reconciled to merged 41/1887; misc2 at f529373 adds 9 declarations in three existing modules: misc2 at f529373 adds 9 declarations in three existing modules: Term 70->75 (private p2_fuel, p2_rec_fd, rootfuel_P2 at the universal threshold 8256 via P2_universal, run_terminates_P2, ends_exists_P2, completing the P0-P3 RootFuel family; Term.antt adds the star operator to the Prim.Native.Nat use line and P2_universal to the RattleStack.Toy use line), L3Closure 49->52 (abbrev pub l3cMeetsClaim_gen general MeetsClaim_phi constructor: Handshake_code exec B -> NoResidualAbort K_toy p -> ((o)(tr) -> MayEnd p (main_call main) o tr -> (o == returned ret0v) x (tr == [])) -> MeetsClaim_phi p main K_toy B exec; abbrev pub l3cMeetsClaim_no_residual; abbrev pub l3cMeetsClaim_ends), H1Link 33->34 (abbrev pub AllowSoundSt_used : {B : Nat} -> {st st' : StackThread} -> st.used == st'.used -> AllowSoundSt B st -> AllowSoundSt B st'); two-declaration H1Link batch AllowSoundSt_used + AllowSoundSt_of_credit reverted after memory allocation of 41664 bytes failed at 18431.9 MB, single AllowSoundSt_of_credit reverted after memory allocation of 22528 bytes failed at 18431.7 MB (exact blocked type in research/misc2-2026-12-27.md); LeafK 25 (closed leaf theorem for arbitrary K under KZeroOK K and K.total == some A), TableWitness 18, ResK 43 with visibility-only pub marks; canonical wrapper check on rattle-src exit 0, 41 modules / 1887 declarations admitted, 0 rejected, 0 holes, peak process/job 18431.3 MB at the 18.0 GB cap (misc2 work-tree log 18431.5 MB); cert-checker 348 tests at aa661f6 (335 + 13 new tests in tests/test_hardening_round3.py: fixed-seed deterministic differential on 160 structured + 100 unstructured programs + 20 single-bit mutants, analyzer/cert/check determinism, claim/explicit policy_report agreement, accepted certs re-verify, independent conservative frame bound and frame_bound = req - 1 rejected, 8 targeted out-of-frame cases, 30 random large negative-disp samples, above-entry store and red-zone-with-call rejects; CODES audit 52/52 frozen codes with literal raise sites, 0 dead/reserved (decode/unsupported_operand DecodeError-only, runtime-asserted; analyzer-only classes elf/interval/probe/root/unsupported_dynamic/unsupported_indirect pinned); CLI/manifest byte determinism across two emits for both policies and single-byte raw tamper detection for cert/manifest/ELF; certcheck/ untouched, no bugs found; earlier at 7dedf3f, 313 + 22 new tests in tests/test_forms_round2.py: P2 window pass treats CallRel/CallInd as a transient return-slot dip (peak s+8 checked against reserve and included in W_max, s propagated unchanged; stable-depth loops with call accept, straight-line consecutive calls no longer accumulate, growing loops reject); decoder adds exact bare 0F AE E8/F0/F8 lfence/mfence/sfence (GPR-free Neutral, no prefixes/REX) and 0F AE /7 clflush m8 (read-class; provenance/indexed/red-zone/rbp rules apply; other 0F AE forms reject); ELF fixture expanded to 11 certified functions mir 0..10 (8 shld_shrd_forms phi 40, 9 movbe_crc32_forms phi 40 incl. bswap/popcnt/lzcnt/tzcnt/fences/clflush, 10 call_loop phi 32) + probes mir 11..16 (15 indexed_stack_access_probe, 16 stack_ptr_escape_probe, text span 0x800), elf sha256 e6f8599166b12948337ab6d5c7865e01d5397bb9c7a0b9d119edfefc77a78e18 (16384 B), plan 6ec9d87ad884f294b5a96b51b2b72b56ce444cac34943eebb5b2d92d1f6334d1; report research/checker-forms-round2-2026-12-27.md); earlier 2026-12-27 widening/forms round at 6bd11dd (313 tests, 45 new in tests/test_widen_and_forms.py), earlier 2026-12-27 tooling round at 0034605 (268 tests, certcheck/tooling.py, certcheck/emit_cli.py, 20 tests in tests/test_tooling.py, tests/fixtures_elf/), and 248-test hardening at 7a793f8 (explicit Leave C9 semantics, RIP-relative/absolute non-branch memory metadata, push/pop r/m64 memory forms); tests/test_certcheck.py hash unchanged 1ea045d8b83c; eval refresh 125 rows = 69 pass / 0 fail / 56 blocked, E7-SUITE expects Ran 335 tests, OK (exit 0) and n == 335, tests_sha256=1ea045d8b83c, results.json sha256 d0cf4677eff5a8c9c0e6edacbd59ff98ddf545ca53fb36cf37201ebefc8a7e74, manifest.json sha256 16b3cef06d95adc1b46094447025a94d0d7a1eb3e6455f7faa1c9dceddd51ba1, manifest.yaml sha256 53a99a24d4eb1681a63be3c8bb50622afdd71b8efd7f26e91ee99fa3d1e63e2c; artifact stage M1-toy-partial-1887 with 218 checksum files (217 before research/docs-1887-2026-12-27.md); prior rounds: 1885/335 at f529373 (docs-1885 at 518c805), 1876/313 at 6bd11dd (docs-1876 at 522bc86), 1851/268 at 0034605 (docs-268 at 1737bfa), 1851/248 at 7a793f8 (docs-248), 1851/218 at 25465b6 (docs-218); eval refresh 348: E7-SUITE expects Ran 348 tests, OK (exit 0), n == 348, tests_sha256=1ea045d8b83c, results.json sha256 d64c875bac9e7c2411216b51b581f784a5fe8f5b7a908c13e080edcd8f8a8708, manifest.json sha256 620117f5e096c24bfd1ad0dbec418ac7db02d712045dce9d1d3f12ec7eca20ae, manifest.yaml sha256 bb4c3c83086b0224f24f6221174e885504aa94adf4f27397a8eb28a982583049; docs reconciled to 41/1887 + checker 348 at aa661f6 (research/docs-1887-2026-12-27.md)."
+      "note": "status docs fully reconciled to the 41 modules / 1887 declarations state and cert-checker 348 at ca72f75 on 518c805 on f529373 on 7dedf3f on 522bc86 on 6bd11dd on 07276ef on 1737bfa on 0034605 (2026-12-27 thirteenth docs pass, research/docs-1887-2026-12-27.md; reports research/l2sim3-2026-12-27.md, research/checker-hardening-round3-2026-12-27.md, research/docs-1887-2026-12-27.md, research/misc2-2026-12-27.md, research/checker-forms-round2-2026-12-27.md, research/docs-1885-2026-12-27.md, research/docs-1876-2026-12-27.md, research/leafk-2026-12-27.md and research/checker-widen-forms-2026-12-27.md; earlier docs 335 at 518c805 docs-1885, 313 at 522bc86 docs-1876, 268 at 1737bfa docs-268, 248 at 66ca182 docs-248, 218 at 25465b6 docs-218); library: 41 modules / 1887 declarations (L2SimBudget 2 new: callFitsState_brMirCallsStep, runB_step_match; L2SimBridge 5 with brMirCallsStep visibility-only pub; Lib.antt adds pub mod L2SimBudget between pub mod L2SimBridge and pub mod L2SimHalting, 40 pub mod exports + Lib = 41 modules; Term 75, L3Closure 52, H1Link 34; all other per-module counts unchanged from 40/1885); L2SimBudget at ca72f75 adds 2 declarations in the new module logic/stack/src/L2SimBudget.antt: callFitsState_brMirCallsStep ({p : Program} {w : FunctionId -> Nat} {B : Nat} -> (st : StackThread) (world : World) (callee : Callee) (args : List Value) (result : Concrete) -> (next : Caller) (callers : List Caller) (awake : is_asleep world zero == false) -> st.used + w callee.id <= B -> CallFitsState w B (live st world) (brMirCallsStep p world callee args result next callers awake) x NotStackExhaustStep (brMirCallsStep p world callee args result next callers awake); proof (le, tt)) and runB_step_match (inside mod _ {R : Resources} (T : Table Nat) where, section args {R} (T): single-step RunB correspondence MatchPossible T w code B (r.state t) ms -> MatchPossible T w code B (r.state (suc t)) (stepB_match_enter T {p = p} henter (r.step t) ms)); blocked/reverted routes at the 18 GiB cap: cdStepLeLive (memory allocation of 1408 bytes failed, peak 18432.0 MB), cdStepLe/cdMoveLe and the 8-declaration helper subset (memory allocation of 45056 bytes failed, 18431.7 MB), flatCallBudget_callRun (memory allocation of 22528 bytes failed, 18431.6 MB), flatCallBudget_of_succ with Check pub marks (memory allocation of 22528 bytes failed, 18431.7 MB); general FlatCallBudget/FlatCallBudgetIndirect derivation, CallFitsRun at RunB level and StackMachine.project_step pub mark remain open; l2sim3 work-tree snapshot 41/1878 reconciled to merged 41/1887; misc2 at f529373 adds 9 declarations in three existing modules: misc2 at f529373 adds 9 declarations in three existing modules: Term 70->75 (private p2_fuel, p2_rec_fd, rootfuel_P2 at the universal threshold 8256 via P2_universal, run_terminates_P2, ends_exists_P2, completing the P0-P3 RootFuel family; Term.antt adds the star operator to the Prim.Native.Nat use line and P2_universal to the RattleStack.Toy use line), L3Closure 49->52 (abbrev pub l3cMeetsClaim_gen general MeetsClaim_phi constructor: Handshake_code exec B -> NoResidualAbort K_toy p -> ((o)(tr) -> MayEnd p (main_call main) o tr -> (o == returned ret0v) x (tr == [])) -> MeetsClaim_phi p main K_toy B exec; abbrev pub l3cMeetsClaim_no_residual; abbrev pub l3cMeetsClaim_ends), H1Link 33->34 (abbrev pub AllowSoundSt_used : {B : Nat} -> {st st' : StackThread} -> st.used == st'.used -> AllowSoundSt B st -> AllowSoundSt B st'); two-declaration H1Link batch AllowSoundSt_used + AllowSoundSt_of_credit reverted after memory allocation of 41664 bytes failed at 18431.9 MB, single AllowSoundSt_of_credit reverted after memory allocation of 22528 bytes failed at 18431.7 MB (exact blocked type in research/misc2-2026-12-27.md); LeafK 25 (closed leaf theorem for arbitrary K under KZeroOK K and K.total == some A), TableWitness 18, ResK 43 with visibility-only pub marks; canonical wrapper check on rattle-src exit 0, 41 modules / 1887 declarations admitted, 0 rejected, 0 holes, peak process/job 18431.3 MB at the 18.0 GB cap (misc2 work-tree log 18431.5 MB); cert-checker 348 tests at aa661f6 (335 + 13 new tests in tests/test_hardening_round3.py: fixed-seed deterministic differential on 160 structured + 100 unstructured programs + 20 single-bit mutants, analyzer/cert/check determinism, claim/explicit policy_report agreement, accepted certs re-verify, independent conservative frame bound and frame_bound = req - 1 rejected, 8 targeted out-of-frame cases, 30 random large negative-disp samples, above-entry store and red-zone-with-call rejects; CODES audit 52/52 frozen codes with literal raise sites, 0 dead/reserved (decode/unsupported_operand DecodeError-only, runtime-asserted; analyzer-only classes elf/interval/probe/root/unsupported_dynamic/unsupported_indirect pinned); CLI/manifest byte determinism across two emits for both policies and single-byte raw tamper detection for cert/manifest/ELF; certcheck/ untouched, no bugs found; earlier at 7dedf3f, 313 + 22 new tests in tests/test_forms_round2.py: P2 window pass treats CallRel/CallInd as a transient return-slot dip (peak s+8 checked against reserve and included in W_max, s propagated unchanged; stable-depth loops with call accept, straight-line consecutive calls no longer accumulate, growing loops reject); decoder adds exact bare 0F AE E8/F0/F8 lfence/mfence/sfence (GPR-free Neutral, no prefixes/REX) and 0F AE /7 clflush m8 (read-class; provenance/indexed/red-zone/rbp rules apply; other 0F AE forms reject); ELF fixture expanded to 11 certified functions mir 0..10 (8 shld_shrd_forms phi 40, 9 movbe_crc32_forms phi 40 incl. bswap/popcnt/lzcnt/tzcnt/fences/clflush, 10 call_loop phi 32) + probes mir 11..16 (15 indexed_stack_access_probe, 16 stack_ptr_escape_probe, text span 0x800), elf sha256 e6f8599166b12948337ab6d5c7865e01d5397bb9c7a0b9d119edfefc77a78e18 (16384 B), plan 6ec9d87ad884f294b5a96b51b2b72b56ce444cac34943eebb5b2d92d1f6334d1; report research/checker-forms-round2-2026-12-27.md); earlier 2026-12-27 widening/forms round at 6bd11dd (313 tests, 45 new in tests/test_widen_and_forms.py), earlier 2026-12-27 tooling round at 0034605 (268 tests, certcheck/tooling.py, certcheck/emit_cli.py, 20 tests in tests/test_tooling.py, tests/fixtures_elf/), and 248-test hardening at 7a793f8 (explicit Leave C9 semantics, RIP-relative/absolute non-branch memory metadata, push/pop r/m64 memory forms); tests/test_certcheck.py hash unchanged 1ea045d8b83c; eval refresh 125 rows = 69 pass / 0 fail / 56 blocked, E7-SUITE expects Ran 335 tests, OK (exit 0) and n == 335, tests_sha256=1ea045d8b83c, results.json sha256 d0cf4677eff5a8c9c0e6edacbd59ff98ddf545ca53fb36cf37201ebefc8a7e74, manifest.json sha256 16b3cef06d95adc1b46094447025a94d0d7a1eb3e6455f7faa1c9dceddd51ba1, manifest.yaml sha256 53a99a24d4eb1681a63be3c8bb50622afdd71b8efd7f26e91ee99fa3d1e63e2c; artifact stage M1-toy-partial-1887 with 218 checksum files (217 before research/docs-1887-2026-12-27.md); prior rounds: 1885/335 at f529373 (docs-1885 at 518c805), 1876/313 at 6bd11dd (docs-1876 at 522bc86), 1851/268 at 0034605 (docs-268 at 1737bfa), 1851/248 at 7a793f8 (docs-248), 1851/218 at 25465b6 (docs-218); eval refresh 348: E7-SUITE expects Ran 348 tests, OK (exit 0), n == 348, tests_sha256=1ea045d8b83c, results.json sha256 d64c875bac9e7c2411216b51b581f784a5fe8f5b7a908c13e080edcd8f8a8708, manifest.json sha256 620117f5e096c24bfd1ad0dbec418ac7db02d712045dce9d1d3f12ec7eca20ae, manifest.yaml sha256 bb4c3c83086b0224f24f6221174e885504aa94adf4f27397a8eb28a982583049; docs reconciled to 41/1887 + checker 348 at aa661f6 (research/docs-1887-2026-12-27.md); trim-imports commit trims 890 wrapper-reported unused import names across 29 logic/stack files (use lines only, 0 declaration changes, 41 modules / 1887 decls unchanged, canonical wrapper check exit 0 with 0 warnings, peak 18431.8 MB; no memory headroom recovered so the L2Sim call-budget route stays blocked; report research/trim-imports-2026-12-27.md); docs touch-up and checker advances follow."
     }
   ],
   "residual_channels": [
@@ -2599,7 +2604,7 @@
       },
       {
         "id": "status docs",
-        "note": "status docs fully reconciled to the 41 modules / 1887 declarations state and cert-checker 348 at ca72f75 on 518c805 on f529373 on 7dedf3f on 522bc86 on 6bd11dd on 07276ef on 1737bfa on 0034605 (2026-12-27 thirteenth docs pass, research/docs-1887-2026-12-27.md; reports research/l2sim3-2026-12-27.md, research/checker-hardening-round3-2026-12-27.md, research/docs-1887-2026-12-27.md, research/misc2-2026-12-27.md, research/checker-forms-round2-2026-12-27.md, research/docs-1885-2026-12-27.md, research/docs-1876-2026-12-27.md, research/leafk-2026-12-27.md and research/checker-widen-forms-2026-12-27.md; earlier docs 335 at 518c805 docs-1885, 313 at 522bc86 docs-1876, 268 at 1737bfa docs-268, 248 at 66ca182 docs-248, 218 at 25465b6 docs-218); library: 41 modules / 1887 declarations (L2SimBudget 2 new: callFitsState_brMirCallsStep, runB_step_match; L2SimBridge 5 with brMirCallsStep visibility-only pub; Lib.antt adds pub mod L2SimBudget between pub mod L2SimBridge and pub mod L2SimHalting, 40 pub mod exports + Lib = 41 modules; Term 75, L3Closure 52, H1Link 34; all other per-module counts unchanged from 40/1885); L2SimBudget at ca72f75 adds 2 declarations in the new module logic/stack/src/L2SimBudget.antt: callFitsState_brMirCallsStep ({p : Program} {w : FunctionId -> Nat} {B : Nat} -> (st : StackThread) (world : World) (callee : Callee) (args : List Value) (result : Concrete) -> (next : Caller) (callers : List Caller) (awake : is_asleep world zero == false) -> st.used + w callee.id <= B -> CallFitsState w B (live st world) (brMirCallsStep p world callee args result next callers awake) x NotStackExhaustStep (brMirCallsStep p world callee args result next callers awake); proof (le, tt)) and runB_step_match (inside mod _ {R : Resources} (T : Table Nat) where, section args {R} (T): single-step RunB correspondence MatchPossible T w code B (r.state t) ms -> MatchPossible T w code B (r.state (suc t)) (stepB_match_enter T {p = p} henter (r.step t) ms)); blocked/reverted routes at the 18 GiB cap: cdStepLeLive (memory allocation of 1408 bytes failed, peak 18432.0 MB), cdStepLe/cdMoveLe and the 8-declaration helper subset (memory allocation of 45056 bytes failed, 18431.7 MB), flatCallBudget_callRun (memory allocation of 22528 bytes failed, 18431.6 MB), flatCallBudget_of_succ with Check pub marks (memory allocation of 22528 bytes failed, 18431.7 MB); general FlatCallBudget/FlatCallBudgetIndirect derivation, CallFitsRun at RunB level and StackMachine.project_step pub mark remain open; l2sim3 work-tree snapshot 41/1878 reconciled to merged 41/1887; misc2 at f529373 adds 9 declarations in three existing modules: misc2 at f529373 adds 9 declarations in three existing modules: Term 70->75 (private p2_fuel, p2_rec_fd, rootfuel_P2 at the universal threshold 8256 via P2_universal, run_terminates_P2, ends_exists_P2, completing the P0-P3 RootFuel family; Term.antt adds the star operator to the Prim.Native.Nat use line and P2_universal to the RattleStack.Toy use line), L3Closure 49->52 (abbrev pub l3cMeetsClaim_gen general MeetsClaim_phi constructor: Handshake_code exec B -> NoResidualAbort K_toy p -> ((o)(tr) -> MayEnd p (main_call main) o tr -> (o == returned ret0v) x (tr == [])) -> MeetsClaim_phi p main K_toy B exec; abbrev pub l3cMeetsClaim_no_residual; abbrev pub l3cMeetsClaim_ends), H1Link 33->34 (abbrev pub AllowSoundSt_used : {B : Nat} -> {st st' : StackThread} -> st.used == st'.used -> AllowSoundSt B st -> AllowSoundSt B st'); two-declaration H1Link batch AllowSoundSt_used + AllowSoundSt_of_credit reverted after memory allocation of 41664 bytes failed at 18431.9 MB, single AllowSoundSt_of_credit reverted after memory allocation of 22528 bytes failed at 18431.7 MB (exact blocked type in research/misc2-2026-12-27.md); LeafK 25 (closed leaf theorem for arbitrary K under KZeroOK K and K.total == some A), TableWitness 18, ResK 43 with visibility-only pub marks; canonical wrapper check on rattle-src exit 0, 41 modules / 1887 declarations admitted, 0 rejected, 0 holes, peak process/job 18431.3 MB at the 18.0 GB cap (misc2 work-tree log 18431.5 MB); cert-checker 348 tests at aa661f6 (335 + 13 new tests in tests/test_hardening_round3.py: fixed-seed deterministic differential on 160 structured + 100 unstructured programs + 20 single-bit mutants, analyzer/cert/check determinism, claim/explicit policy_report agreement, accepted certs re-verify, independent conservative frame bound and frame_bound = req - 1 rejected, 8 targeted out-of-frame cases, 30 random large negative-disp samples, above-entry store and red-zone-with-call rejects; CODES audit 52/52 frozen codes with literal raise sites, 0 dead/reserved (decode/unsupported_operand DecodeError-only, runtime-asserted; analyzer-only classes elf/interval/probe/root/unsupported_dynamic/unsupported_indirect pinned); CLI/manifest byte determinism across two emits for both policies and single-byte raw tamper detection for cert/manifest/ELF; certcheck/ untouched, no bugs found; earlier at 7dedf3f, 313 + 22 new tests in tests/test_forms_round2.py: P2 window pass treats CallRel/CallInd as a transient return-slot dip (peak s+8 checked against reserve and included in W_max, s propagated unchanged; stable-depth loops with call accept, straight-line consecutive calls no longer accumulate, growing loops reject); decoder adds exact bare 0F AE E8/F0/F8 lfence/mfence/sfence (GPR-free Neutral, no prefixes/REX) and 0F AE /7 clflush m8 (read-class; provenance/indexed/red-zone/rbp rules apply; other 0F AE forms reject); ELF fixture expanded to 11 certified functions mir 0..10 (8 shld_shrd_forms phi 40, 9 movbe_crc32_forms phi 40 incl. bswap/popcnt/lzcnt/tzcnt/fences/clflush, 10 call_loop phi 32) + probes mir 11..16 (15 indexed_stack_access_probe, 16 stack_ptr_escape_probe, text span 0x800), elf sha256 e6f8599166b12948337ab6d5c7865e01d5397bb9c7a0b9d119edfefc77a78e18 (16384 B), plan 6ec9d87ad884f294b5a96b51b2b72b56ce444cac34943eebb5b2d92d1f6334d1; report research/checker-forms-round2-2026-12-27.md); earlier 2026-12-27 widening/forms round at 6bd11dd (313 tests, 45 new in tests/test_widen_and_forms.py), earlier 2026-12-27 tooling round at 0034605 (268 tests, certcheck/tooling.py, certcheck/emit_cli.py, 20 tests in tests/test_tooling.py, tests/fixtures_elf/), and 248-test hardening at 7a793f8 (explicit Leave C9 semantics, RIP-relative/absolute non-branch memory metadata, push/pop r/m64 memory forms); tests/test_certcheck.py hash unchanged 1ea045d8b83c; eval refresh 125 rows = 69 pass / 0 fail / 56 blocked, E7-SUITE expects Ran 335 tests, OK (exit 0) and n == 335, tests_sha256=1ea045d8b83c, results.json sha256 d0cf4677eff5a8c9c0e6edacbd59ff98ddf545ca53fb36cf37201ebefc8a7e74, manifest.json sha256 16b3cef06d95adc1b46094447025a94d0d7a1eb3e6455f7faa1c9dceddd51ba1, manifest.yaml sha256 53a99a24d4eb1681a63be3c8bb50622afdd71b8efd7f26e91ee99fa3d1e63e2c; artifact stage M1-toy-partial-1887 with 218 checksum files (217 before research/docs-1887-2026-12-27.md); prior rounds: 1885/335 at f529373 (docs-1885 at 518c805), 1876/313 at 6bd11dd (docs-1876 at 522bc86), 1851/268 at 0034605 (docs-268 at 1737bfa), 1851/248 at 7a793f8 (docs-248), 1851/218 at 25465b6 (docs-218); eval refresh 348: E7-SUITE expects Ran 348 tests, OK (exit 0), n == 348, tests_sha256=1ea045d8b83c, results.json sha256 d64c875bac9e7c2411216b51b581f784a5fe8f5b7a908c13e080edcd8f8a8708, manifest.json sha256 620117f5e096c24bfd1ad0dbec418ac7db02d712045dce9d1d3f12ec7eca20ae, manifest.yaml sha256 bb4c3c83086b0224f24f6221174e885504aa94adf4f27397a8eb28a982583049; docs reconciled to 41/1887 + checker 348 at aa661f6 (research/docs-1887-2026-12-27.md)."
+        "note": "status docs fully reconciled to the 41 modules / 1887 declarations state and cert-checker 348 at ca72f75 on 518c805 on f529373 on 7dedf3f on 522bc86 on 6bd11dd on 07276ef on 1737bfa on 0034605 (2026-12-27 thirteenth docs pass, research/docs-1887-2026-12-27.md; reports research/l2sim3-2026-12-27.md, research/checker-hardening-round3-2026-12-27.md, research/docs-1887-2026-12-27.md, research/misc2-2026-12-27.md, research/checker-forms-round2-2026-12-27.md, research/docs-1885-2026-12-27.md, research/docs-1876-2026-12-27.md, research/leafk-2026-12-27.md and research/checker-widen-forms-2026-12-27.md; earlier docs 335 at 518c805 docs-1885, 313 at 522bc86 docs-1876, 268 at 1737bfa docs-268, 248 at 66ca182 docs-248, 218 at 25465b6 docs-218); library: 41 modules / 1887 declarations (L2SimBudget 2 new: callFitsState_brMirCallsStep, runB_step_match; L2SimBridge 5 with brMirCallsStep visibility-only pub; Lib.antt adds pub mod L2SimBudget between pub mod L2SimBridge and pub mod L2SimHalting, 40 pub mod exports + Lib = 41 modules; Term 75, L3Closure 52, H1Link 34; all other per-module counts unchanged from 40/1885); L2SimBudget at ca72f75 adds 2 declarations in the new module logic/stack/src/L2SimBudget.antt: callFitsState_brMirCallsStep ({p : Program} {w : FunctionId -> Nat} {B : Nat} -> (st : StackThread) (world : World) (callee : Callee) (args : List Value) (result : Concrete) -> (next : Caller) (callers : List Caller) (awake : is_asleep world zero == false) -> st.used + w callee.id <= B -> CallFitsState w B (live st world) (brMirCallsStep p world callee args result next callers awake) x NotStackExhaustStep (brMirCallsStep p world callee args result next callers awake); proof (le, tt)) and runB_step_match (inside mod _ {R : Resources} (T : Table Nat) where, section args {R} (T): single-step RunB correspondence MatchPossible T w code B (r.state t) ms -> MatchPossible T w code B (r.state (suc t)) (stepB_match_enter T {p = p} henter (r.step t) ms)); blocked/reverted routes at the 18 GiB cap: cdStepLeLive (memory allocation of 1408 bytes failed, peak 18432.0 MB), cdStepLe/cdMoveLe and the 8-declaration helper subset (memory allocation of 45056 bytes failed, 18431.7 MB), flatCallBudget_callRun (memory allocation of 22528 bytes failed, 18431.6 MB), flatCallBudget_of_succ with Check pub marks (memory allocation of 22528 bytes failed, 18431.7 MB); general FlatCallBudget/FlatCallBudgetIndirect derivation, CallFitsRun at RunB level and StackMachine.project_step pub mark remain open; l2sim3 work-tree snapshot 41/1878 reconciled to merged 41/1887; misc2 at f529373 adds 9 declarations in three existing modules: misc2 at f529373 adds 9 declarations in three existing modules: Term 70->75 (private p2_fuel, p2_rec_fd, rootfuel_P2 at the universal threshold 8256 via P2_universal, run_terminates_P2, ends_exists_P2, completing the P0-P3 RootFuel family; Term.antt adds the star operator to the Prim.Native.Nat use line and P2_universal to the RattleStack.Toy use line), L3Closure 49->52 (abbrev pub l3cMeetsClaim_gen general MeetsClaim_phi constructor: Handshake_code exec B -> NoResidualAbort K_toy p -> ((o)(tr) -> MayEnd p (main_call main) o tr -> (o == returned ret0v) x (tr == [])) -> MeetsClaim_phi p main K_toy B exec; abbrev pub l3cMeetsClaim_no_residual; abbrev pub l3cMeetsClaim_ends), H1Link 33->34 (abbrev pub AllowSoundSt_used : {B : Nat} -> {st st' : StackThread} -> st.used == st'.used -> AllowSoundSt B st -> AllowSoundSt B st'); two-declaration H1Link batch AllowSoundSt_used + AllowSoundSt_of_credit reverted after memory allocation of 41664 bytes failed at 18431.9 MB, single AllowSoundSt_of_credit reverted after memory allocation of 22528 bytes failed at 18431.7 MB (exact blocked type in research/misc2-2026-12-27.md); LeafK 25 (closed leaf theorem for arbitrary K under KZeroOK K and K.total == some A), TableWitness 18, ResK 43 with visibility-only pub marks; canonical wrapper check on rattle-src exit 0, 41 modules / 1887 declarations admitted, 0 rejected, 0 holes, peak process/job 18431.3 MB at the 18.0 GB cap (misc2 work-tree log 18431.5 MB); cert-checker 348 tests at aa661f6 (335 + 13 new tests in tests/test_hardening_round3.py: fixed-seed deterministic differential on 160 structured + 100 unstructured programs + 20 single-bit mutants, analyzer/cert/check determinism, claim/explicit policy_report agreement, accepted certs re-verify, independent conservative frame bound and frame_bound = req - 1 rejected, 8 targeted out-of-frame cases, 30 random large negative-disp samples, above-entry store and red-zone-with-call rejects; CODES audit 52/52 frozen codes with literal raise sites, 0 dead/reserved (decode/unsupported_operand DecodeError-only, runtime-asserted; analyzer-only classes elf/interval/probe/root/unsupported_dynamic/unsupported_indirect pinned); CLI/manifest byte determinism across two emits for both policies and single-byte raw tamper detection for cert/manifest/ELF; certcheck/ untouched, no bugs found; earlier at 7dedf3f, 313 + 22 new tests in tests/test_forms_round2.py: P2 window pass treats CallRel/CallInd as a transient return-slot dip (peak s+8 checked against reserve and included in W_max, s propagated unchanged; stable-depth loops with call accept, straight-line consecutive calls no longer accumulate, growing loops reject); decoder adds exact bare 0F AE E8/F0/F8 lfence/mfence/sfence (GPR-free Neutral, no prefixes/REX) and 0F AE /7 clflush m8 (read-class; provenance/indexed/red-zone/rbp rules apply; other 0F AE forms reject); ELF fixture expanded to 11 certified functions mir 0..10 (8 shld_shrd_forms phi 40, 9 movbe_crc32_forms phi 40 incl. bswap/popcnt/lzcnt/tzcnt/fences/clflush, 10 call_loop phi 32) + probes mir 11..16 (15 indexed_stack_access_probe, 16 stack_ptr_escape_probe, text span 0x800), elf sha256 e6f8599166b12948337ab6d5c7865e01d5397bb9c7a0b9d119edfefc77a78e18 (16384 B), plan 6ec9d87ad884f294b5a96b51b2b72b56ce444cac34943eebb5b2d92d1f6334d1; report research/checker-forms-round2-2026-12-27.md); earlier 2026-12-27 widening/forms round at 6bd11dd (313 tests, 45 new in tests/test_widen_and_forms.py), earlier 2026-12-27 tooling round at 0034605 (268 tests, certcheck/tooling.py, certcheck/emit_cli.py, 20 tests in tests/test_tooling.py, tests/fixtures_elf/), and 248-test hardening at 7a793f8 (explicit Leave C9 semantics, RIP-relative/absolute non-branch memory metadata, push/pop r/m64 memory forms); tests/test_certcheck.py hash unchanged 1ea045d8b83c; eval refresh 125 rows = 69 pass / 0 fail / 56 blocked, E7-SUITE expects Ran 335 tests, OK (exit 0) and n == 335, tests_sha256=1ea045d8b83c, results.json sha256 d0cf4677eff5a8c9c0e6edacbd59ff98ddf545ca53fb36cf37201ebefc8a7e74, manifest.json sha256 16b3cef06d95adc1b46094447025a94d0d7a1eb3e6455f7faa1c9dceddd51ba1, manifest.yaml sha256 53a99a24d4eb1681a63be3c8bb50622afdd71b8efd7f26e91ee99fa3d1e63e2c; artifact stage M1-toy-partial-1887 with 218 checksum files (217 before research/docs-1887-2026-12-27.md); prior rounds: 1885/335 at f529373 (docs-1885 at 518c805), 1876/313 at 6bd11dd (docs-1876 at 522bc86), 1851/268 at 0034605 (docs-268 at 1737bfa), 1851/248 at 7a793f8 (docs-248), 1851/218 at 25465b6 (docs-218); eval refresh 348: E7-SUITE expects Ran 348 tests, OK (exit 0), n == 348, tests_sha256=1ea045d8b83c, results.json sha256 d64c875bac9e7c2411216b51b581f784a5fe8f5b7a908c13e080edcd8f8a8708, manifest.json sha256 620117f5e096c24bfd1ad0dbec418ac7db02d712045dce9d1d3f12ec7eca20ae, manifest.yaml sha256 bb4c3c83086b0224f24f6221174e885504aa94adf4f27397a8eb28a982583049; docs reconciled to 41/1887 + checker 348 at aa661f6 (research/docs-1887-2026-12-27.md); trim-imports commit trims 890 wrapper-reported unused import names across 29 logic/stack files (use lines only, 0 declaration changes, 41 modules / 1887 decls unchanged, canonical wrapper check exit 0 with 0 warnings, peak 18431.8 MB; no memory headroom recovered so the L2Sim call-budget route stays blocked; report research/trim-imports-2026-12-27.md); docs touch-up and checker advances follow."
       }
     ],
     "residual_channels": [

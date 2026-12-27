@@ -7,37 +7,34 @@ mod Term {𝓁} where
 from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌*◌, ◌≤◌, ◌<◌, ◌-◌
 from RattleAssertions.Assertion {𝓁} use Resources, upd, ◌⊢◌
 from RattleAssertions.Ghost {𝓁} use Table
-from RattleDenotation.Operations use Call, Invocation, Op, Room, call, for_frame, reserve, for_tables
-from RattleDenotation.Platform use Event, calls_in
+from RattleDenotation.Operations use Call, Invocation, Op, Room, call, for_frame, reserve
+from RattleDenotation.Platform use Event
 from RattleDenotation.Program use Program, enter
 from RattleGuarantees.Guarantee use Claim, MayEndAs
 from RattleIntegers.Integer use pos
-from RattleLanguage.Syntax use AbortKind, FunctionId, Ty, heap_overflow, stack_overflow, table_overflow, type_overflow, u8, user_abort
-from RattleLanguage.Types use Concrete, scalar
-from RattleLanguage.Value use Callee, Value, int
+from RattleLanguage.Syntax use AbortKind, FunctionId, heap_overflow, stack_overflow, table_overflow, type_overflow, u8, user_abort
+from RattleLanguage.Types use Concrete
+from RattleLanguage.Value use Callee, Value
 from RattleMachine.Machine use
-    Outcome, State, aborted, ending, faulted, halted, returned, running, start, stopped
+    Outcome, aborted, ending, faulted, halted, returned, stopped
 from RattleMachine.Statics use initial_memory
-from RattleMachine.Thread use Caller, Computation, Thread, at_node, new_thread
+from RattleMachine.Thread use Caller, Thread, at_node, new_thread
 from RattleMachine.World use World
-from RattleMemory.Memory use Memory
-from RattleMemory.Result use Result, done, impossible, undefined
 from RattleStack.Allow {𝓁} use Allow, allow_spend
 from RattleStack.ResJudge {𝓁} use
-    CodeTable, Res, ResProof, ResRow, d_call, d_choose, d_reserve, d_ret
+    CodeTable, ResProof
 from RattleStack.StackMachine use
-    ActiveFrame, Ends, FairB, IsMove, Keep_B, Live, NoStackAbort, NoStackFault, RequiresToy,
+    ActiveFrame, Ends, FairB, IsMove, Live, NoStackFault, RequiresToy,
     RunB, Runs_B, StackState, StackStep, StackThread, Starts_B, StepB, ToyArgs, actual,
     calls, calls_fault, chooses, halts, halted, live, no_none_some, reserves, returns,
-    root_calls_guard, stack_fault, stutter, table_exhausts, root_step_calls, root_step_head, step_kind, step_head, head_frame
-from RattleStack.Toy use ToyId,
-    ResMatch, rm_ret, rm_reserve, rm_choose, rm_call, ResCtx, rc_nil, rc_cons,
-    LiveMatch, lm, MatchState, init_match, root_lm, starts_match, stepB_match_enter,
-    run_match_enter, resmatch_of_res, start_thread_eq, InToy, toy_w, K_toy, codeP0, codeP1, codeP2, codeP3, P0, P1, P2, P3, P2_universal, ret0v, u8c, ret0, call_tree, frame, callee_of, loop1, loop2, loop3, p3_at, p3_next
-from RattleTrees.Node use Arity, Choice, Node, choose, fault, fin, op, ret, ω, ◌⊕◌
+    stack_fault, stutter, table_exhausts, root_step_calls, root_step_head, step_kind, step_head, head_frame
+from RattleStack.Toy use
+    rm_ret, rm_reserve, rm_choose, rm_call,
+    LiveMatch, lm,
+    start_thread_eq, InToy, toy_w, K_toy, codeP0, codeP1, codeP2, codeP3, P0, P1, P3, P2_universal, ret0v, u8c, ret0, call_tree, callee_of, loop1, loop2, loop3, p3_at, p3_next
+from RattleTrees.Node use Arity, Choice, choose, fin, op, ret, ◌⊕◌
 from RattleTrees.Proofs.Tree use root-node
 from RattleTrees.Tree use Tree, node, pure, root
-from std.Bool use Bool, cond, false, not, true
 from std.List use List, [], ◌∷◌
 from std.Logic use Lift, inl, inr, ◌⊎◌
 from std.Option use Option, none, some

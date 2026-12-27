@@ -7,72 +7,70 @@
 
 mod KeepBE {𝓁} where
 
-from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌, ◌<◌, ◌-◌
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌
 from Prim.Native.String use String
 from RattleAssertions.Assertion {𝓁} use Resources
 from RattleAssertions.Ghost {𝓁} use Table
 from RattleDenotation.Operations use
-    Builtin, BuiltinAnswer, Call, Invocation, Op, Request, RequestAnswer, Room, abort, await_reply,
-    call, end_of_scope, find_thread_local, for_frame, for_scope, for_tables, on_memory, on_world,
+    Builtin, BuiltinAnswer, Call, Invocation, Op, Request, RequestAnswer, Room, abort,
+    call, end_of_scope, for_frame, for_scope, for_tables, on_memory, on_world,
     plain, reserve, spawn, system_call
-from RattleDenotation.Platform use Event, OpenCall
 from RattleDenotation.Program use Program, enter
-from RattleGuarantees.Guarantee use Claim, MayEndAs, Assumptions, may_block
+from RattleGuarantees.Guarantee use Assumptions, may_block
 from RattleIntegers.Integer use ℤ
-from RattleLanguage.MemoryOp use MemoryOp, allocate_stack
+from RattleLanguage.MemoryOp use MemoryOp
 from RattleLanguage.Options use any, bind
 from RattleLanguage.Syntax use
-    AbortKind, Function, FunctionId, Ty, heap_overflow, stack_overflow, table_overflow, type_overflow,
-    u8, user_abort
-from RattleLanguage.Types use Concrete, scalar
-from RattleLanguage.Value use BlockId, Callee, Value, int
+    AbortKind, FunctionId, heap_overflow, stack_overflow, table_overflow, type_overflow,
+    user_abort
+from RattleLanguage.Types use Concrete
+from RattleLanguage.Value use Callee, Value
 from RattleMachine.Fairness use
-    HasTurn, IsFair, MayHang, Run, in_calls, is_runnable, mover
+    IsFair, MayHang, Run, in_calls, is_runnable, mover
 from RattleMachine.History use empty_history
 from RattleMachine.Machine use
-    Outcome, State, Step, StepBy, aborted, awaken, ending, faulted, halted, has_ended, has_returned,
-    is_asleep, is_blocked, returned, runs_out, running, start, stopped
+    State, Step, StepBy, aborted, faulted, halted, has_ended, has_returned,
+    is_asleep, is_blocked, runs_out, running, start
 from RattleMachine.Statics use Placement, initial_memory
 from RattleMachine.Thread use Caller, Computation, Thread, ThreadStep, at_node, new_thread
-from RattleMachine.World use RequestChoice, Sleeper, World, perform, start_call
-from RattleMemory.Memory use Block, BlockKind, Memory, ThreadId, thread_local
+from RattleMachine.World use Sleeper, World
+from RattleMemory.Memory use Memory, ThreadId
 from RattleMemory.Result use Result, done, impossible, undefined
 from RattleMemory.ThreadLocals use cleanup
 from RattleStack.HasRes {𝓁} use
-    choose_eq, has_res_HasRes, toycode_root, toycode_root_call_eq, toycode_root_eq, toycode_root_choose,
+    toycode_root, toycode_root_call_eq, toycode_root_eq, toycode_root_choose,
     toycode_root_reserve, toycode_root_ret
 from RattleStack.Replay use
-    CallFits, CallFitsRun, CallFitsState, EndsE, FairBE, FairMIR, FramesMirror, FramesMirrorState,
-    IsMoveE, IsPauseStep, Keep_BE, MIRRun, NoSpawnStep, NotStackExhaustStep, OldBy, OldMIRStep,
-    OldStepBE, OldStepE, ReplayResult, RunBE, Runs_BE, StackStepE, StepBE, actualE, calls_platform,
-    cleans_up, exhausts_any, misuses_platform, old, performs, replay_run, replay_step,
-    replay_step_old, starts_frames_mirror, state_live, stutterE, violates, wakes_up
-from RattleStack.ResJudge {𝓁} use CodeTable, Res, ResProof, ResRow, d_call, d_choose, d_reserve, d_ret
+    CallFitsState, FairBE, FairMIR, FramesMirrorState,
+    IsMoveE, IsPauseStep, Keep_BE, MIRRun, NoSpawnStep, NotStackExhaustStep, OldMIRStep,
+    OldStepBE, ReplayResult, RunBE, Runs_BE, StackStepE, StepBE, actualE,
+    replay_step,
+    replay_step_old, starts_frames_mirror, state_live, stutterE
+from RattleStack.ResJudge {𝓁} use CodeTable, Res, ResProof
 from RattleStack.StackMachine use
-    ActiveFrame, Ends, FairB, IsMove, Keep_B, Live, NoStackAbort, NoStackFault, RequiresToy, RunB,
-    Runs_B, StackState, StackStep, StackThread, Starts_B, StepB, ToyArgs, actual, calls, calls_fault,
-    chooses, erase, frame_sum, halted, live, no_none_some, node_shape, reserves, returns,
-    stack_fault, stack_new, stutter, table_exhausts, thread_node, used_eq
+    ActiveFrame, Live, RequiresToy,
+    StackState, StackStep, StackThread, Starts_B, StepB, ToyArgs,
+    erase, halted, live, no_none_some, node_shape,
+    stack_fault, thread_node
 from RattleStack.Theorem1Closed use
-    EndsAsK_E, EndsTotalE, NoStackAbortBE, NoStackFaultBE, has_res_old_keep_BE, old_keep_BE,
-    old_runs_B, old_to_stepB
+    EndsAsK_E, EndsTotalE, NoStackAbortBE, NoStackFaultBE, has_res_old_keep_BE,
+    old_to_stepB
 from RattleStack.Toy {𝓁} use
-    HasRes, InToy, K_toy, LiveMatch, MatchState, ResCtx, ResMatch, ToyCode, ToyId, call_tree,
-    callee_of, codeP0, codeP1, codeP2, codeP3, frame, init_match, lm, loop_step, no_stack_abort,
-    no_stack_fault, rc_cons, rc_nil, resmatch_of_res, ret0, ret0v, rm_call, rm_choose, rm_reserve,
-    rm_ret, root_lm, start_thread_eq, stepB_match_enter, step_match_enter, tc_call, tc_choose0,
-    tc_choose1, tc_frame, tc_ret, toy_w, u8c
+    InToy, K_toy, MatchState, ResCtx, ResMatch, ToyCode, ToyId,
+    callee_of, init_match, lm,
+    ret0, ret0v, rm_call, rm_choose, rm_reserve,
+    rm_ret, start_thread_eq, stepB_match_enter, tc_call, tc_choose0,
+    tc_choose1, tc_frame, tc_ret, u8c
 from RattleTrees.Node use Arity, Choice, Node, choose, fault, fin, op, ret, ω, ◌⊕◌
 from RattleTrees.Proofs.Tree use root-node
 from RattleTrees.Tree use Tree, node, pure, root
 from std.Bool use Bool, cond, false, not, true, ◌&&◌, ◌||◌
-from std.List use List, [], ◌++◌, ◌∷◌
-from std.Logic use Lift, inl, inr, ◌⊎◌
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌
 from std.Option use Option, none, some
 from std.Path use ap, refl, subst, sym, ◌≡◌, ◌∙◌
 from native.Bool use eqb
-from native.List use get_elem?, length, set
-from native.Nat use suc_inj
+from native.List use get_elem?, set
 
 -- ---- Toy-shaped threads and the toy state invariant.
 
