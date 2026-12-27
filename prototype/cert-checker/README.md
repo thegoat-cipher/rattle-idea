@@ -1,6 +1,7 @@
 # certcheck — rq1-stack-cert/1 prototype checker (Python 3, stdlib only)
 
-Working dir: `D:\rq1-work\work-checker10` (2026-12-27 widening/forms round; earlier
+Working dir: `D:\rq1-work\work-checker12` (2026-12-27 round 2: P2 window call dip + `0F AE`
+fences/clflush + expanded fixture; earlier `work-checker10` widening/forms round,
 `work-checker9`). Design source:
 `research/certificate-checker-design-2026-12-23.md` (+ corrected budget arithmetic from
 `research/esig-probing-memo-2026-12-23.md` §3–4 and `research/runtime-handshake-impl-2026-12-23.md`).
@@ -82,19 +83,34 @@ Working dir: `D:\rq1-work\work-checker10` (2026-12-27 widening/forms round; earl
   `crc32` (`F2 0F 38 F0/F1` incl. `66 F2 0F 38 F1`), frozen `enter`/`ret imm16` rejections,
   and Rattle end-to-end fixtures (leave prologue/lea, spilled restore + push/pop r/m, jump
   table + leave, matched `mov rsp,reg` restore).
-  313 cases total (268 existing + 45 new; `tests/test_certcheck.py`
+- `tests/test_forms_round2.py` — 22 cases (2026-12-27 round 2): P2 window loop-with-call
+  (`TestWindowLoopWithCall` 10: stable loop with call accepts, stable sub/add and mixed
+  push/pop loops with call accept, Rattle leave-frame loop with call accepts, indirect call
+  accepts, consecutive calls do not accumulate window, call peak `s+8` counts toward
+  `E_sig + W_max` margin (4096 accept / 4097 reject), growing push/sub loops with call reject,
+  manual stable call-loop cert passes window), `0F AE` fences and clflush
+  (`TestFencesAndClflush` 9: lfence/mfence/sfence decode as GPR-free Neutral, provenance
+  preserved, other encodings reject, clflush metadata, stack read bound accounted, red-zone
+  with call rejected, lea provenance + indexed rejected, rbp Top rejected / gap accepted,
+  extended base register accepted), `lzcnt`/`tzcnt` (`TestLzcntTzcnt` 3).
+  335 cases total (313 existing + 22 new; `tests/test_certcheck.py`
   unchanged, sha256 `1EA045D8B83CD208F405EE6C63D8CB1E26F129481FCCB3108FD19E7BEB486035`).
 - `tests/fixtures_elf/` — deterministic byte-built x86-64 ELF64 static PIE fixture:
-  `rattle_pie.py` (builder), `build_fixtures.py` (regeneration script),
+  `rattle_pie.py` (builder, text span 0x800), `build_fixtures.py` (regeneration script),
   `rattle_shapes_pie.elf` (16384 B, sha256
-  `76b8090cd7df3e821ed14ca4e013cd4a9ba7f8b944c5c0f5a7825729793e9471`; 8 certified
-  functions covering Rattle prologue/`lea` stack accesses/`leave`/matched restore/
-  spilled slot/push-pop r/m64/raw+RELA jump tables/P3 probe drop, plus 4 uncertified
-  probe functions), `rattle_shapes_pie.plan.json` (strict `rq1-stack-cert-job/1` job),
-  `README.md` (layout, expected results, 12 remaining real-Rattle-ELF rejection points).
+  `e6f8599166b12948337ab6d5c7865e01d5397bb9c7a0b9d119edfefc77a78e18`; 11 certified
+  functions mir 0..10: 0..7 Rattle prologue/`lea` stack accesses/`leave`/matched restore/
+  spilled slot/push-pop r/m64/raw+RELA jump tables/P3 probe drop, 8 `shld_shrd_forms` phi 40,
+  9 `movbe_crc32_forms` phi 40 incl. bswap/popcnt/lzcnt/tzcnt/fences/clflush, 10 `call_loop`
+  phi 32; plus 6 uncertified probe functions mir 11..16 incl. 15 `indexed_stack_access_probe`
+  and 16 `stack_ptr_escape_probe`),
+  `rattle_shapes_pie.plan.json` (1256 B, sha256
+  `6ec9d87ad884f294b5a96b51b2b72b56ce444cac34943eebb5b2d92d1f6334d1`; strict
+  `rq1-stack-cert-job/1` job, 11 functions, policy `claim`), `README.md` (layout, expected
+  results, 12 remaining real-Rattle-ELF rejection points).
 - `tests/last_run.txt` — exact verbose output of the last test run.
 
-Run: `python -m unittest discover -s tests` from `D:\rq1-work\work-checker10\prototype\cert-checker`.
+Run: `python -m unittest discover -s tests` from `D:\rq1-work\work-checker12\prototype\cert-checker`.
 
 ## Supported instruction subset (decoder)
 
@@ -142,6 +158,8 @@ reject `unsupported_instr`.
 | `0F 40–4F` | cmovcc r, r/m | Neutral / StackOp / OtherRbpWrite / NonConstRsp / unsupported_operand |
 | `0F 90–9F` | setcc r/m8 | Neutral / StackOp (write) / OtherRbpWrite / NonConstRsp (partial_rsp) |
 | `0F C8–CF` | bswap r32/r64 | Neutral / OtherRbpWrite / NonConstRsp |
+| `0F AE E8` / `0F AE F0` / `0F AE F8` | lfence / mfence / sfence (exact bare encodings only: no legacy or REX prefix) | Neutral (no GPR write, no memory operand, no stack access); any other mod=3 `0F AE` byte or prefixed fence rejects `unsupported_instr` |
+| `0F AE /7` (mod != 3, ModRM.reg = 7, REX.R = 0, REX.W rejected; REX.B/X allowed) | clflush m8 | read-class: `StackOp(base=rsp\|rbp, disp, width=1, is_read=True)` for stack bases, otherwise `_other_mem(..., width=1, is_read=True, is_write=False)` with base/`mem_rip`/`abs`/index metadata; provenance/`indexed_stack_access`/`stack_ptr_escape`/`fp_unknown`/`red_zone_call` rules apply; never writes a GPR or rsp; all other `0F AE` forms reject `unsupported_instr` |
 | `0F 18 /0–/3` | prefetch | Neutral |
 | `0F A3/AB/BB` | bt/bts/btc r/m,r | Neutral / StackOp (read or read+write) / OtherRbpWrite / NonConstRsp / partial_rsp |
 | `0F B0/B1`, `0F C0/C1` (+`F0` LOCK) | cmpxchg / xadd r/m,r | Neutral / StackOp (read+write) / OtherRbpWrite / NonConstRsp / partial_rsp |
@@ -183,7 +201,15 @@ operand whose base or index GPR has active `LeaStackAddr` provenance is rejected
 `indexed_stack_access` by the shared resolver, while non-provenance indexed operands stay
 non-stack `Neutral` (stack base + index still rejects `unsupported_operand` at decode).
 `shld`/`shrd` writing the provenance register invalidate provenance; `movbe`/`crc32` follow
-the same rule (no invented adjustment metadata).
+the same rule (no invented adjustment metadata). Fences are GPR-free `Neutral` (no stack
+access); `clflush` is read-class and never writes a GPR or the stack pointer: its stack-form
+`StackOp` read is bound-accounted in `phi`, `red_zone_call` applies to negative displacement
+in a function with a call, and `clflush` through a lea-provenance register is resolved like any
+provenance read (indexed/provenance/`fp_unknown` rules apply). `66 0F AE /7` clflushopt and
+`66 0F AE /6` clwb, fxsave/fxrstor/ldmxcsr/stmxcsr/xsave/xrstor/xsaveopt and all other `0F AE`
+forms reject `unsupported_instr`; `clflush` is approximated as a 1-byte read (no cache-line
+crossing modeled), and `clflush`/fences are decoded only in the exact byte patterns above
+(redundant REX prefixes on fences reject).
 
 `NonConstRsp` = a write to rsp that is not a static immediate add/sub/lea/push/pop: `mov rsp,reg`,
 `mov rsp,[mem]`, `pop rsp`, `lea rsp,[other+disp]`, `mov rsp,imm` (literal DynEntry candidate),
@@ -316,7 +342,12 @@ far call/jmp/ret, string ops (`A4–AF`), `xlat`, `syscall`, `int`, `int3`, `ud2
 `loop*`, `jrcxz`, push/pop segment, `mov` to/from segment regs, `FF /3,/5,/7`
 handled as decode, x87/MMX, unknown SSE/AVX/VEX forms, rotations
 (`D0–D3 /0–/3`), LOCK on unsupported opcodes, and `66`/`F2`/`F3` on forms outside the table
-(including `F3` + REX + `90`, which is not treated as pause). `in`/`out` (`E4–E7`), `rdtsc`
+(including `F3` + REX + `90`, which is not treated as pause). For `0F AE`: only `0F AE E8/F0/F8`
+(lfence/mfence/sfence, exact bare encodings, no prefixes/REX) and `0F AE /7` clflush m8
+(`mod != 3`, `reg = 7`, `REX.R = 0`, `REX.W` rejected, `REX.B/X` allowed) are decoded; any other
+`0F AE` form (fxsave/fxrstor/ldmxcsr/stmxcsr/xsave/xrstor/xsaveopt `/0..6`, other mod=3 bytes)
+and prefixed fences reject; `66 0F AE /7` clflushopt and `66 0F AE /6` clwb reject via the `66`
+gate. `in`/`out` (`E4–E7`), `rdtsc`
 (`0F 31`), `cpuid` (`0F A2`) and other privileged/runtime forms remain rejected.
 `ud2` (`0F 0B`) and `syscall` (`0F 05`) are explicitly runtime-only user-instruction exclusions:
 they remain `unsupported_instr` and are never Neutral; certifying runtime/panic code needs a
@@ -345,7 +376,20 @@ branch out (trap). For `cmp rsp,r15` the fall-through resets `s := 0`; for test-
 `cmp reg,r15; jcc outside; mov rsp,reg` the checked `mov rsp,reg` resets `s := 0`. Any other `Jcc`
 target outside the function rejects `decode_mid` (including `cmp reg,r15; jcc outside` without the
 following `mov rsp,reg`). P2 window checks run under both `claim` and `explicit` policies; the
-window pass follows resolved intra-function `jmp [rip+slot]` jump-table edges.
+window pass follows resolved intra-function `jmp [rip+slot]` jump-table edges. P2 window
+handling of calls: `CallRel`/`CallInd` is a **transient return-slot dip** — at a call pc with
+incoming since-check lowering `s`, `call_peak = s + 8`, `delta = 0` and `out_s = s` is
+propagated to the fall-through (the callee returns to the same `rsp`; the callee's own body is
+accounted from its own entry/window in its own function certificate); `peak = max(out_s,
+call_peak)` is checked against `RESERVE` (`window_exceeded` at `(mir_id, pc)` if `peak > 4112`),
+and `w_max` records `max(s, call_peak, out_s)`, so the return-slot push still counts toward
+`E_sig + W_max <= 4112`. Loops containing a call at stable depth now accept (e.g. `push rbp; L:
+call leaf; inc rcx; cmp rcx,10; jl L; pop rbp` verifies with `w_max` 16); straight-line
+consecutive calls no longer accumulate `+8` each into `w_max` (two calls at depth 8: `w_max`
+16, not 24); any loop that lowers `rsp` itself (push / sub / lea) still grows `s` each lap,
+widens to `MAX_PHI` and rejects as before. The window obligation remains per-function: callee
+frames are covered by their own window + `frame_bound`/table-agree obligations, and the callee's
+frame is not composed into the caller's `w_max`. Indirect calls still need resolvable targets.
 
 ## Checker notes / prototype interpretations
 
@@ -373,9 +417,13 @@ window pass follows resolved intra-function `jmp [rip+slot]` jump-table edges.
   tables when `targets` contains the containing function id.
 - P2 move-first window applies under both `claim` and `explicit` policies (the explicit policy adds
   P3 page-probe witnesses on top of P1+P2). `s` is the net lowering hull since the last guard reset
-  (clamped at 0; push/sub/lea-lowering/call add, pop/add/lea-raising subtract, dynamic site adds
+  (clamped at 0; push/sub/lea-lowering add, pop/add/lea-raising subtract, dynamic site adds
   `max_delta`, matched frame restore adds `-disp`, leave adds `-(gap) - 8` or the conservative
-  `(rbp_hi - 8) - lo` when only the rbp interval is known; join = max). For a non-rsp test-first guard
+  `(rbp_hi - 8) - lo` when only the rbp interval is known; join = max). `CallRel`/`CallInd` is
+  a transient return-slot dip: at a call pc with incoming `s`, `call_peak = s + 8`, `delta = 0`
+  and `out_s = s` propagates to the fall-through; `peak = max(out_s, call_peak)` is checked
+  against `RESERVE` (`window_exceeded` above 4112) and `w_max` records `max(s, call_peak,
+  out_s)`. Stable-depth loops with calls accept; growing push/sub/lea loops still reject. For a non-rsp test-first guard
   (`cmp reg,r15; jcc outside`) the reset is placed at the legacy immediate `mov rsp,reg` or at a
   matched `mov rsp,reg` whose matched origin (`LeaStackAddr` copy/adjust chain) precedes the guard. `E_sig + W_max > reserve` rejects `window_exceeded`.
   Under `explicit`, every large static lowering requires a `ProbeWitness` at the lowering pc:
@@ -423,3 +471,11 @@ window pass follows resolved intra-function `jmp [rip+slot]` jump-table edges.
   and `stack_ptr_escape`). `missing_pc_invariant` is only a defensive
   branch (unreachable while pcs alignment is checked first); `window_exceeded` is reused for
   `E_sig + W_max > reserve`.
+- Round-2 limits (unchanged behavior otherwise): the P2 window is per-function — the callee's
+  frame is not composed into the caller's `w_max` (covered by `frame_bound`/call-stack budget/
+  table agreement); indirect calls still need resolvable targets; `clflush` is modeled as a
+  1-byte read (real cache-line granularity/neighbour crossing not represented); `clflushopt`/
+  `clwb` and other cache-management forms stay `unsupported_instr`; fences decode only as bare
+  exact encodings (redundant REX prefixes reject); the fixture is synthetic only (mir 15/16
+  cover one indexed shape and one escape-store shape), and escape/provenance rules remain
+  straight-line-segment scoped.

@@ -10,7 +10,7 @@
 [INFO] antt command (manual only): powershell -NoProfile -File D:\rq1-work\check-stack.ps1 -Tree D:\rq1-work\rattle-src\rattle
 [INFO] antt raw command: Set-Location D:\rq1-work\rattle-src\rattle; D:\rq1-work\target\debug\antt.exe check --arena-nodes 33554432 --memory-limit 8GiB --no-cache -j 1 logic\stack\src
 [INFO] memory cap: 18 GiB Job Object via check-stack.ps1 (default -CapGb 18); antt --memory-limit 8GiB; never 32GiB
-[INFO] manifest: C:\Users\Avi\Documents\Default Project\artifact\manifest.json (148088 bytes)
-[INFO] checksums: C:\Users\Avi\Documents\Default Project\artifact\checksums.sha256 (212 files)
+[INFO] manifest: C:\Users\Avi\Documents\Default Project\artifact\manifest.json (149119 bytes)
+[INFO] checksums: C:\Users\Avi\Documents\Default Project\artifact\checksums.sha256 (213 files)
 [INFO] eval results sha256=d0cf4677eff5a8c9c0e6edacbd59ff98ddf545ca53fb36cf37201ebefc8a7e74 manifest sha256=16b3cef06d95adc1b46094447025a94d0d7a1eb3e6455f7faa1c9dceddd51ba1 matches_repo_sample=True
 RESULT: PASS
