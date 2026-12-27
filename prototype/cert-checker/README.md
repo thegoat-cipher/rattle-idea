@@ -13,6 +13,14 @@ Working dir: `D:\rq1-work\work-checker9`. Design source:
 - `certcheck/checker.py` — `V(E, C)` (`check(elf_bytes, cert_bytes, probe_policy="claim"|"explicit")`).
 - `certcheck/analyzer.py` — untrusted reference analyzer for small ELF fixtures (`analyze(...)`).
 - `certcheck/__main__.py` — `python -m certcheck <elf> <cert> [--policy claim|explicit]`.
+- `certcheck/tooling.py` — additive tooling layer over the frozen reference model:
+  strict `rq1-stack-cert-job/1` job parser (`Job`, `parse_job_bytes`), P2/P3 policy
+  wiring (`POLICIES`, `POLICY_PROFILES`, `validate_policy`, `policy_report`),
+  `emit_certificate`/`emit_job` analyzer driver, canonical
+  `rq1-stack-cert-manifest/1` sidecar (`serialize_manifest`, `parse_manifest_bytes`,
+  `verify_manifest_bytes`); does not alter certificate format or checker semantics.
+- `certcheck/emit_cli.py` — `python -m certcheck.emit_cli emit|verify|verify-manifest`
+  (separate entry point; `__main__.py` untouched).
 - `tests/elfbuild.py`, `tests/fixtures.py`, `tests/test_certcheck.py` — synthetic ELF builder,
   fixtures, 79 baseline unittest cases (A1–A32 + positives + extra codes).
 - `tests/realfixtures.py`, `tests/test_hardening.py` — synthesized realistic multi-PT_LOAD ELF
@@ -58,7 +66,22 @@ Working dir: `D:\rq1-work\work-checker9`. Design source:
   bounds unaffected, provenance invalidation/preservation, branch forms
   unchanged), and push/pop r/m64 forms (register and memory operands, stack
   destination bounds/red-zone/fp_unknown, pop rsp, spilled-restore matcher
-  conservatism for memory pop). 248 cases total.
+  conservatism for memory pop).
+- `tests/test_tooling.py` — 20 cases (2026-12-27): strict job document parse/roundtrip
+  and rejections, policy profiles/report, emit driver statuses (`verified`/`rejected`/
+  `analyzer_failed`), cross-policy direction, strict manifest parse/verify/tamper
+  detection, `emit_cli` subprocess exit codes, and the deterministic ELF fixture
+  (decode coverage, claim/explicit certificates, extra-function regions, remaining
+  rejection probes). 268 cases total (248 existing + 20 new; `tests/test_certcheck.py`
+  unchanged, sha256 `1EA045D8B83CD208F405EE6C63D8CB1E26F129481FCCB3108FD19E7BEB486035`).
+- `tests/fixtures_elf/` — deterministic byte-built x86-64 ELF64 static PIE fixture:
+  `rattle_pie.py` (builder), `build_fixtures.py` (regeneration script),
+  `rattle_shapes_pie.elf` (16384 B, sha256
+  `76b8090cd7df3e821ed14ca4e013cd4a9ba7f8b944c5c0f5a7825729793e9471`; 8 certified
+  functions covering Rattle prologue/`lea` stack accesses/`leave`/matched restore/
+  spilled slot/push-pop r/m64/raw+RELA jump tables/P3 probe drop, plus 4 uncertified
+  probe functions), `rattle_shapes_pie.plan.json` (strict `rq1-stack-cert-job/1` job),
+  `README.md` (layout, expected results, 12 remaining real-Rattle-ELF rejection points).
 - `tests/last_run.txt` — exact verbose output of the last test run.
 
 Run: `python -m unittest discover -s tests` from `D:\rq1-work\work-checker9\prototype\cert-checker`.

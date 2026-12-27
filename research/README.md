@@ -4,7 +4,7 @@ Six independent audits/research passes over the working set, run against the rep
 the Rattle checkout at `3237c14`. Each report is self-contained; none of the root notes were
 modified by the agents. This index records what landed, what it changes, and what to do next.
 
-Current status (2026-12-26, eighth batch): the toy library is green at **1851 declarations in 39 modules** (0 rejected, 0 holes; `TableWitness` 18 stays; library commit `d29e743`; cert-checker **248 tests** at `7a793f8` on `25465b6` on `d5b4e30`); explicit `Leave` (`C9`) semantics, RIP-relative/absolute non-branch memory metadata and push/pop r/m64 memory forms; refresh eval outputs (`E7-SUITE` 248; `E7-SUITE` inputs hash `tests_sha256=1ea045d8b83c`; results sha256 `f9a5cc9c...`, manifest sha256 `39b1f977...`); the E11' tabletop documentary report stays documentary-only (`E11-TABLETOP` blocked); see the last section, **2026-12-26 eighth batch (cert-checker 248, leave C9 semantics, RIP-relative/absolute memory, push/pop r/m64)**, for the latest reports and artifact state.
+Current status (2026-12-27, ninth batch): the toy library is green at **1851 declarations in 39 modules** (0 rejected, 0 holes; `TableWitness` 18 stays; library commit `d29e743`; cert-checker **268 tests** at `0034605` on `66ca182`); 2026-12-27 tooling round — `certcheck/tooling.py` (strict `rq1-stack-cert-job/1` job parser, P2/P3 policy wiring, `emit_certificate`/`emit_job` analyzer driver, canonical `rq1-stack-cert-manifest/1` sidecar with `parse_manifest_bytes`/`verify_manifest_bytes`), `certcheck/emit_cli.py` (`emit|verify|verify-manifest`), 20 new tests in `tests/test_tooling.py`, deterministic byte-built x86-64 ELF64 static PIE fixture `tests/fixtures_elf/` (`rattle_shapes_pie.elf`, sha256 `76b8090c...`, 16384 B, 12 remaining real-Rattle-ELF rejection points); earlier 2026-12-26 hardening: explicit `Leave` (`C9`) semantics, RIP-relative/absolute non-branch memory metadata and push/pop r/m64 memory forms; refresh eval outputs (`E7-SUITE` 268; `E7-SUITE` inputs hash `tests_sha256=1ea045d8b83c`; results sha256 `d60c1fe3...`, manifest sha256 `529ee270...`); the E11' tabletop documentary report stays documentary-only (`E11-TABLETOP` blocked); see the last section, **2026-12-27 batch (cert-checker 268, tooling + ELF fixtures)**, for the latest reports and artifact state.
 
 | Report | Scope | Headline |
 |---|---|---|
@@ -1252,6 +1252,72 @@ on `d5b4e30`; library unchanged at 39 modules / 1851 declarations, cert-checker 
   `prototype/cert-checker/` 248/248 tests (reference model only, synthesized fixtures);
   `prototype/manifest/` sample only.
 - **Still open:** unchanged from the seventh batch (arbitrary-`K` `HasRes`/`Keep_BR` without a
+  K-side `ensures` assumption; arbitrary-program `L3ModelL3R`/`HypToyL3R`; old
+  `codeP0`–`codeP3` concrete `InToyR` inhabitants; legacy `Replay`/`KeepBE`/`Theorem1*` on
+  legacy `InToy`; `L2SimBridge` guards and compiled flat/tree simulation;
+  `NotStackExhaustStep`; executable/MIR correspondence; `valid_sound` -> `Keep_B`; H1
+  cell-level iff/countermodel and concrete-state `AllowSound` threading; general
+  `MeetsClaim_φ`/`L3Model`; runtime copies unbuilt, **do not merge yet**; no real ELF,
+  proved analyzer, real x86 checker, handshake preamble or executable evaluation; E11'
+  tabletop rows stay blocked; M1 is not green).
+
+---
+
+## 2026-12-27 batch (cert-checker 268, tooling + ELF fixtures)
+
+New reports and artifact state for the 2026-12-27 ninth pass (commit `0034605` on `66ca182`
+on `7a793f8`; library unchanged at 39 modules / 1851 declarations, cert-checker 268 tests):
+
+| File | Scope |
+|---|---|
+| [`checker-tooling-elf-2026-12-27.md`](checker-tooling-elf-2026-12-27.md) | cert-checker 248 -> 268 tests (all new files; `tests/test_certcheck.py` unchanged, sha256 `1ea045d8b83c`): `certcheck/tooling.py` (strict `rq1-stack-cert-job/1` job parser, P2/P3 policy wiring `claim`/`explicit`, `emit_certificate`/`emit_job` analyzer driver, canonical `rq1-stack-cert-manifest/1` sidecar with `serialize_manifest`/`parse_manifest_bytes`/`verify_manifest_bytes`), `certcheck/emit_cli.py` (`python -m certcheck.emit_cli emit|verify|verify-manifest`), 20 new tests in `tests/test_tooling.py`, and deterministic byte-built x86-64 ELF64 static PIE fixture `tests/fixtures_elf/` (`rattle_pie.py`, `build_fixtures.py`, `rattle_shapes_pie.elf` 16384 B sha256 `76b8090cd7df3e821ed14ca4e013cd4a9ba7f8b944c5c0f5a7825729793e9471`, `rattle_shapes_pie.plan.json`, `README.md`): 8 certified functions covering Rattle prologue/`lea` stack accesses/`leave`/matched restore/spilled slot/push-pop r/m64/raw+RELA jump tables/P3 probe drop, plus 4 uncertified probe functions; fixture results: frame bounds `{0:64, 1:24, 2:72, 3:40, 4:40, 5:48, 6:56, 7:4104}`, `w_max = 4096`, `claim` accepts / `explicit` rejects `probe_missing` at `(7, 0x1408)` and conversely `probe_unexpected`; 12 remaining real-Rattle-ELF rejection points (ELF container static PIE only, relocations RELATIVE only, address/segment caps, runtime-only/unsupported opcodes incl. outlined panic paths, stack-pointer escapes, unmatched `NonConstRsp`, large lowerings/P2 window, control flow/call depth/targets, indirect CFG/jump tables, rbp/frame provenance, store policy, function-region metadata); remaining limits: prototype/reference scope only, synthetic fixture only, job document structure only (no semantic validation), manifests unsigned/not in certificate schema, 2x checker work per emission |
+| [`docs-268-2026-12-27.md`](docs-268-2026-12-27.md) | Status-doc reconciliation to 39/1851 and checker 268 (2026-12-27 ninth pass): verified state, tooling/ELF-fixture summary, old->new claims (268 vs 248; eval hashes `d60c1fe3`/`529ee270` vs `f9a5cc9c`/`39b1f977`; checksums 204 vs 193), files changed, unresolved items unchanged, verification; artifact refresh (`M1-toy-partial-1851`, 39/1851, TableWitness 18, 268 cert tests, 204 checksum entries, `RESULT: PASS`) |
+
+2026-12-27 ninth-batch status (1851 / 39 modules, cert-checker 268):
+
+- **Library unchanged:** 1851 declarations in 39 modules, 0 rejected, 0 holes, 229 dependency
+  modules; canonical check exit 0, peak process/job 18431.2 MB at the 18.0 GB Job Object cap;
+  all 39 `.antt` files byte-identical, LF-only, no BOM, zero CR; `TableWitness` 18 stays;
+  `Lib.antt` 795 bytes / 43 lines / 38 exports.
+- **History:** 39/1851 (`d29e743`) -> cert-checker 168, eval refresh, artifact 1851/39 checker
+  168 (`71713cc`) -> docs reconcile to 39/1851 and checker 168 (`a908441`; `docs-1851`) ->
+  cert-checker 195, eval refresh (`E7-SUITE` 195), E11-tabletop documentary report, artifact
+  1851/39 checker 195 (`7826f32`) -> docs reconcile to checker 195 + tabletop report
+  (`ed3fd28`; `docs-195`) -> cert-checker 218, eval refresh (`E7-SUITE` 218), artifact
+  1851/39 checker 218 (`d5b4e30`) -> docs reconcile to checker 218 (`25465b6`; `docs-218`) ->
+  cert-checker 248, eval refresh (`E7-SUITE` 248), artifact 1851/39 checker 248 (`7a793f8`) ->
+  docs reconcile to checker 248 (`66ca182`; `docs-248`) -> cert-checker 268, eval refresh
+  (`E7-SUITE` 268), artifact 1851/39 checker 268 (`0034605`) -> docs reconcile to checker 268
+  (this pass; `docs-268`).
+- **Cert-checker:** 268/268 tests (`prototype/cert-checker`); all new files (`certcheck/tooling.py`,
+  `certcheck/emit_cli.py`, `tests/test_tooling.py`, `tests/fixtures_elf/`); no existing
+  `certcheck/` analyzer/decoder/checker file changed; `tests/test_certcheck.py` unchanged,
+  sha256 `1ea045d8b83c`; strict `rq1-stack-cert-job/1` job parser (exact keys/types, `mir_id`
+  u32, size positive u64, unique functions, optional hints/policy/budget), P2/P3 policy wiring
+  (`claim` = P1+P2, `explicit` = P1+P2+P3; `policy_report` runs both), analyzer driver
+  (`verified` only if checker accepts under the requested policy; `rejected` still returns
+  certificate bytes for diagnosis; `analyzer_failed` records class/detail/at), canonical
+  `rq1-stack-cert-manifest/1` sidecar (image+certificate sha256/size binding, per-function
+  summary, both policy verdicts, recomputed in `verify_manifest_bytes`), CLI `emit|verify|
+  verify-manifest` with exit 0/1/2, deterministic byte-built static PIE fixture with 8
+  certified + 4 uncertified probe functions; remaining gaps: no real Rattle ELF, 12 documented
+  real-Rattle-ELF rejection points, prototype/reference scope only, no proved x86 checker, no
+  semantic validation of job documents, unsigned manifests.
+- **Eval refresh:** 125 rows = 69 pass / 0 fail / 56 blocked; `run_eval.py` `E7-SUITE`
+  expected `"Ran 268 tests, OK (exit 0)"` and `n == 268`; `E7-SUITE` inputs hash
+  `tests_sha256=1ea045d8b83c` (`tests/test_certcheck.py` unchanged; new tests are in
+  `tests/test_tooling.py`); results sha256
+  `d60c1fe370518a2a7bb36cea41c84f5db07ececb36de8801abb1b228823c0134`, manifest sha256
+  `529ee2708d33badde9abcafd9fe9df745514d7478af7821354adaab8bfb39ff1`.
+- **Artifact/prototype status:** `artifact/` refreshed to 1851/39 (`M1-toy-partial-1851`,
+  1851 declarations / 39 modules including `TableWitness` 18; 268 cert tests, 204 checksum
+  entries after this report (203 before), `RESULT: PASS`, never invokes `antt`; static scan
+  only; `Lib.antt` exports 38 modules; generator `modules_declared: 38` + `Lib` = 39).
+  `prototype/eval/` remains a dry-run harness (125 rows: 69 pass, 0 fail, 56 blocked; refreshed
+  hashes `d60c1fe3...` / `529ee270...`; not paper results); `prototype/budget/` 27/27 tests;
+  `prototype/cert-checker/` 268/268 tests (reference model only, synthesized + deterministic
+  byte-built fixtures); `prototype/manifest/` sample only.
+- **Still open:** unchanged from the eighth batch (arbitrary-`K` `HasRes`/`Keep_BR` without a
   K-side `ensures` assumption; arbitrary-program `L3ModelL3R`/`HypToyL3R`; old
   `codeP0`–`codeP3` concrete `InToyR` inhabitants; legacy `Replay`/`KeepBE`/`Theorem1*` on
   legacy `InToy`; `L2SimBridge` guards and compiled flat/tree simulation;

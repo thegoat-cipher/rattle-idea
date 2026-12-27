@@ -1285,8 +1285,8 @@
     },
     "prototype/cert-checker/README.md": {
       "category": "prototypes",
-      "sha256": "5f8802f6dd78704c0b9c17962c1f004a6cd85b52a6ef9799f542945f1e1a49e8",
-      "bytes": 31080
+      "sha256": "08aa71c55c6071e1825a4b2bf1f360dd05c542fe221b3632ab37df9e72f228ee",
+      "bytes": 32903
     },
     "prototype/cert-checker/certcheck/__init__.py": {
       "category": "prototypes",
@@ -1460,13 +1460,13 @@
     },
     "README.md": {
       "category": "reports",
-      "sha256": "f2cd32cc00a9e3a76d3b859ca5ba34484744b8904160f31aead2af4449bfb961",
-      "bytes": 163361
+      "sha256": "53c9f281525878b8f7a15c5934209f65bd6cc153c3d814eba41abc2e7830661c",
+      "bytes": 169810
     },
     "STACK-BOUNDED.md": {
       "category": "reports",
-      "sha256": "36c66fafbac0c2a26f963fe00d57c8a298bad31ba26383383654c16275a5cf6e",
-      "bytes": 261646
+      "sha256": "7d407876e341f00230f074adbeae6dcb1ecf30fa869400baa85233bed43a88f5",
+      "bytes": 265644
     },
     "design-decisions.md": {
       "category": "reports",
@@ -1475,8 +1475,8 @@
     },
     "evaluation-plan.md": {
       "category": "reports",
-      "sha256": "96cdd4e149e6f361505d15543061108c7a041351fe26e1038d9e1e569e995420",
-      "bytes": 164733
+      "sha256": "36f219077c1c30745cb50a871ccd5fccc995f883afcbffa8f80363a0fb75de4b",
+      "bytes": 167013
     },
     "first-actions.md": {
       "category": "reports",
@@ -1490,8 +1490,8 @@
     },
     "m1-status.md": {
       "category": "reports",
-      "sha256": "e4f19765dc9e222d3ecc5b59bbe1d68d1522d6760a0745d5db4767c599ed0aee",
-      "bytes": 256277
+      "sha256": "0abae7bc82ee1a58d86354e2a5a892e3591ea6cbc286682907e4fd7fdf2232ab",
+      "bytes": 261710
     },
     "p0-budget-interface.md": {
       "category": "reports",
@@ -1500,8 +1500,8 @@
     },
     "paper-outline.md": {
       "category": "reports",
-      "sha256": "ba7242282dab37ec7460913039cebb716e3e95e3abba1ce167b1417d6b416074",
-      "bytes": 129871
+      "sha256": "a8088f0d59db0d831d51c59da5190a458853227a5a5214f3fb532940ee1dd24c",
+      "bytes": 132899
     },
     "proof-obligations.md": {
       "category": "reports",
@@ -1510,8 +1510,8 @@
     },
     "research/README.md": {
       "category": "reports",
-      "sha256": "e908032749f42a855ca3cf9f3f7c62c30dad69b99450a660d7c8445fb71b05c9",
-      "bytes": 148021
+      "sha256": "59d00c9920bc9a58eb777e354ef733fa07e1ee67e61e7ce58a5a94105d85091e",
+      "bytes": 155516
     },
     "research/allow-h1-design-2026-12-23.md": {
       "category": "reports",
@@ -1667,6 +1667,11 @@
       "category": "reports",
       "sha256": "7b890d8b34360e4131410fa1161ae98313569a408425e484ae501f52bded51aa",
       "bytes": 16073
+    },
+    "research/docs-268-2026-12-27.md": {
+      "category": "reports",
+      "sha256": "56d2c610f38548ac68a87976fa572ee7e30e94456c12c78cb7fc8215d1b2fe00",
+      "bytes": 19192
     },
     "research/docs-729-2026-12-24.md": {
       "category": "reports",
@@ -2143,7 +2148,7 @@
     {
       "id": "cert-checker-prototype-tests",
       "status": "pass",
-      "note": "268/268 unittest OK (reference model, synthesized fixtures)"
+      "note": "268/268 unittest OK (reference model, synthesized fixtures + deterministic byte-built ELF fixture; tooling/emit_cli round 2026-12-27)"
     },
     {
       "id": "manifest-generator",
@@ -2158,7 +2163,7 @@
     {
       "id": "file-hashes",
       "status": "pass",
-      "note": "203 files hashed into manifest.json and checksums.sha256"
+      "note": "204 files hashed into manifest.json and checksums.sha256"
     }
   ],
   "assumed": [
@@ -2216,7 +2221,7 @@
     },
     {
       "id": "status docs",
-      "note": "status docs reconciled to the 1851/39 state and checker 248 at 7a793f8 (docs-248; earlier checker 218 at 25465b6, docs-218); cert-checker 248 tests (explicit Leave C9 semantics, RIP-relative/absolute non-branch memory metadata, push/pop r/m64 memory forms; report research/checker-leave-ripmem-2026-12-26.md; report research/docs-248-2026-12-26.md), eval refresh (results sha f9a5cc9c.../manifest sha 39b1f977..., E7-SUITE 248, tests/test_certcheck.py hash 1ea045d8...)."
+      "note": "status docs reconciled to the 1851/39 state and checker 268 at 0034605 (docs-268; earlier checker 248 at 7a793f8, docs-248; earlier checker 218 at 25465b6, docs-218); cert-checker 268 tests (248 + 20 new tests in tests/test_tooling.py; already-added 2026-12-27 tooling round: certcheck/tooling.py strict rq1-stack-cert-job/1 job parser, P2/P3 policy wiring, emit_certificate/emit_job analyzer driver, canonical rq1-stack-cert-manifest/1 sidecar + parse_manifest_bytes/verify_manifest_bytes, certcheck/emit_cli.py emit|verify|verify-manifest, deterministic byte-built x86-64 ELF64 static PIE fixture tests/fixtures_elf/rattle_shapes_pie.elf sha256 76b8090c..., 12 remaining real-Rattle-ELF rejection points; report research/checker-tooling-elf-2026-12-27.md; report research/docs-268-2026-12-27.md; earlier 248-test hardening: explicit Leave C9 semantics, RIP-relative/absolute non-branch memory metadata, push/pop r/m64 memory forms; report research/checker-leave-ripmem-2026-12-26.md), eval refresh (results sha d60c1fe3.../manifest sha 529ee270..., E7-SUITE 268, tests/test_certcheck.py hash 1ea045d8b83c unchanged; new tests in tests/test_tooling.py)."
     }
   ],
   "residual_channels": [
@@ -2327,7 +2332,7 @@
     "manifest_version": 0,
     "kind": "section11-shaped design-stage fields (NOT the P3.5 generated STACK-BOUNDED.json)",
     "stage": "M1-toy-partial-1851",
-    "reconciled": "2026-12-26",
+    "reconciled": "2026-12-27",
     "generated": false,
     "rattle_commit": "3237c14",
     "antt_library": "m1/rattle/logic/stack (byte-identical to rattle-src/rattle/logic/stack/src)",
@@ -2518,7 +2523,7 @@
       },
       {
         "id": "status docs",
-        "note": "status docs reconciled to the 1851/39 state and checker 248 at 7a793f8 (docs-248; earlier checker 218 at 25465b6, docs-218); cert-checker 248 tests (explicit Leave C9 semantics, RIP-relative/absolute non-branch memory metadata, push/pop r/m64 memory forms; report research/checker-leave-ripmem-2026-12-26.md; report research/docs-248-2026-12-26.md), eval refresh (results sha f9a5cc9c.../manifest sha 39b1f977..., E7-SUITE 248, tests/test_certcheck.py hash 1ea045d8...)."
+        "note": "status docs reconciled to the 1851/39 state and checker 268 at 0034605 (docs-268; earlier checker 248 at 7a793f8, docs-248; earlier checker 218 at 25465b6, docs-218); cert-checker 268 tests (248 + 20 new tests in tests/test_tooling.py; already-added 2026-12-27 tooling round: certcheck/tooling.py strict rq1-stack-cert-job/1 job parser, P2/P3 policy wiring, emit_certificate/emit_job analyzer driver, canonical rq1-stack-cert-manifest/1 sidecar + parse_manifest_bytes/verify_manifest_bytes, certcheck/emit_cli.py emit|verify|verify-manifest, deterministic byte-built x86-64 ELF64 static PIE fixture tests/fixtures_elf/rattle_shapes_pie.elf sha256 76b8090c..., 12 remaining real-Rattle-ELF rejection points; report research/checker-tooling-elf-2026-12-27.md; report research/docs-268-2026-12-27.md; earlier 248-test hardening: explicit Leave C9 semantics, RIP-relative/absolute non-branch memory metadata, push/pop r/m64 memory forms; report research/checker-leave-ripmem-2026-12-26.md), eval refresh (results sha d60c1fe3.../manifest sha 529ee270..., E7-SUITE 268, tests/test_certcheck.py hash 1ea045d8b83c unchanged; new tests in tests/test_tooling.py)."
       }
     ],
     "residual_channels": [
