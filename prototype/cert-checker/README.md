@@ -1,8 +1,9 @@
 # certcheck — rq1-stack-cert/1 prototype checker (Python 3, stdlib only)
 
-Working dir: `D:\rq1-work\work-checker12` (2026-12-27 round 2: P2 window call dip + `0F AE`
-fences/clflush + expanded fixture; earlier `work-checker10` widening/forms round,
-`work-checker9`). Design source:
+Working dir: `D:\rq1-work\work-checker13` (2026-12-27 round 3: hardening / differential /
+coverage, +13 tests in `tests/test_hardening_round3.py`, `certcheck/` untouched; earlier
+`work-checker12` round 2: P2 window call dip + `0F AE` fences/clflush + expanded fixture;
+`work-checker10` widening/forms round, `work-checker9`). Design source:
 `research/certificate-checker-design-2026-12-23.md` (+ corrected budget arithmetic from
 `research/esig-probing-memo-2026-12-23.md` §3–4 and `research/runtime-handshake-impl-2026-12-23.md`).
 
@@ -95,6 +96,27 @@ fences/clflush + expanded fixture; earlier `work-checker10` widening/forms round
   extended base register accepted), `lzcnt`/`tzcnt` (`TestLzcntTzcnt` 3).
   335 cases total (313 existing + 22 new; `tests/test_certcheck.py`
   unchanged, sha256 `1EA045D8B83CD208F405EE6C63D8CB1E26F129481FCCB3108FD19E7BEB486035`).
+- `tests/test_hardening_round3.py` — 13 cases (2026-12-27 round 3): `TestRandomizedDifferential`
+  4 (fixed-seed straight-line differential: structured 160 seed `0x51C0FFEE`, unstructured 100
+  seed `0xBADF00D5`, 20 single-bit mutants seed `0x4D07A7E5`; no uncaught exceptions;
+  analyzer/cert/check determinism; `policy_report` agrees with `check`; accepted certs
+  re-verify; independent conservative `required_bound <= frame_bound`; tampered `frame_bound =
+  req - 1` rejected with `frame_bound`/`interval_domain`; explicit probe policy witness on a
+  probe-drop program), `TestOutOfFrameBounds` 4 (8 hand-built out-of-frame negative-disp
+  programs with exact `req` and `req - 1` reject; above-entry stores reject
+  `access_above_entry`; red-zone-with-call rejects `red_zone_call`; 30 seeded random large
+  negative-disp store+load samples with exact `frame_bound == |disp| + 8`),
+  `TestRejectCodeAudit` 3 (`CODES` 52 unique lowercase; AST audit: 52/52 frozen codes have
+  literal raise sites, 0 dead/reserved, `RESERVED_CODES` empty; `decode`/`unsupported_operand`
+  DecodeError-only and runtime-asserted to reach analyzer failure/checker verdicts; pinned
+  analyzer-only classes `elf`, `interval`, `probe`, `root`, `unsupported_dynamic`,
+  `unsupported_indirect`), `TestCliRoundTripHardening` 2 (both policies: two CLI emits produce
+  byte-identical cert and manifest bytes, manifest strict-parsed with function ids 0..10 and
+  sha bindings, verify/verify-manifest pass; single-byte raw tamper of cert, manifest, ELF
+  detected via `verify`/`verify-manifest`). 348 cases total (335 existing + 13 new;
+  `tests/test_certcheck.py` unchanged, sha256
+  `1EA045D8B83CD208F405EE6C63D8CB1E26F129481FCCB3108FD19E7BEB486035`; `certcheck/` untouched,
+  no soundness bug found).
 - `tests/fixtures_elf/` — deterministic byte-built x86-64 ELF64 static PIE fixture:
   `rattle_pie.py` (builder, text span 0x800), `build_fixtures.py` (regeneration script),
   `rattle_shapes_pie.elf` (16384 B, sha256
@@ -110,7 +132,8 @@ fences/clflush + expanded fixture; earlier `work-checker10` widening/forms round
   results, 12 remaining real-Rattle-ELF rejection points).
 - `tests/last_run.txt` — exact verbose output of the last test run.
 
-Run: `python -m unittest discover -s tests` from `D:\rq1-work\work-checker12\prototype\cert-checker`.
+Run: `python -m unittest discover -s tests` from `D:\rq1-work\work-checker13\prototype\cert-checker`
+(348 tests, OK, ~6.75 s including subprocess CLI round trips).
 
 ## Supported instruction subset (decoder)
 
@@ -470,7 +493,26 @@ frame is not composed into the caller's `w_max`. Indirect calls still need resol
 - All 52 rejection codes appear in the code (the 50 §2.10 codes plus `indexed_stack_access`
   and `stack_ptr_escape`). `missing_pc_invariant` is only a defensive
   branch (unreachable while pcs alignment is checked first); `window_exceeded` is reused for
-  `E_sig + W_max > reserve`.
+  `E_sig + W_max > reserve`. Round-3 CODES audit: 52/52 frozen codes have literal raise sites
+  (0 dead, 0 reserved); `decode` and `unsupported_operand` are raised only as `DecodeError` in
+  `decode.py` and propagate into analyzer failure/checker verdicts; non-frozen analyzer-only
+  failure classes (`elf`, `interval`, `probe`, `root`, `unsupported_dynamic`,
+  `unsupported_indirect`) are pinned by the audit test.
+- Round-3 limits (unchanged behavior otherwise): randomized differential testing is bounded
+  (fixed seeds, straight-line programs, <= 10 body instructions, two `mir_id`s: main + leaf
+  `ret`), covers only the frozen decoder subset, and does not explore branches, loops, jump
+  tables, indirect calls, matched `mov rsp,reg` restore shapes beyond the generator's
+  `mov rsp,rbp` variant, lea-derived memory accesses, `indexed_stack_access`/
+  `stack_ptr_escape`, or `DynEntry` dynamic forms; `required_bound` is a simple independent
+  walker that returns `None` (skips the bound assertion) on branches, non-stack base registers,
+  indexed operands, `NonConstRsp`/unmatched restores, rbp Top gaps, and rbp-relative accesses
+  after `pop rbp`, and only asserts `phi >= req` plus the downward tamper check; the CODES
+  audit is static (AST literal raise sites), not a runtime proof that every one of the 52
+  codes is reachable from `check()` on some input (two DecodeError-only codes get a runtime
+  reachability assertion, the rest are exercised by the existing suite); CLI round-trip tests
+  spawn subprocesses (~0.14 s each); the fixture remains synthetic (11 certified functions + 6
+  probes); no real Rattle ELF is exercised in this round; `tests/last_run.txt` and this README
+  were not updated by the round-3 work-tree pass (README deltas applied in the docs pass).
 - Round-2 limits (unchanged behavior otherwise): the P2 window is per-function — the callee's
   frame is not composed into the caller's `w_max` (covered by `frame_bound`/call-stack budget/
   table agreement); indirect calls still need resolvable targets; `clflush` is modeled as a
