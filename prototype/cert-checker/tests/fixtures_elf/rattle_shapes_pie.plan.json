@@ -1,0 +1,57 @@
+{
+  "format": "rq1-stack-cert-job/1",
+  "elf": "rattle_shapes_pie.elf",
+  "root_id": 0,
+  "policy": "claim",
+  "functions": [
+    {
+      "mir_id": 0,
+      "name": "std_leave",
+      "entry": 4096,
+      "size": 47
+    },
+    {
+      "mir_id": 1,
+      "name": "leaf",
+      "entry": 4352,
+      "size": 19
+    },
+    {
+      "mir_id": 2,
+      "name": "frame_lea_above_save",
+      "entry": 4416,
+      "size": 48
+    },
+    {
+      "mir_id": 3,
+      "name": "jump_table_raw",
+      "entry": 4608,
+      "size": 25
+    },
+    {
+      "mir_id": 4,
+      "name": "jump_table_rela",
+      "entry": 4736,
+      "size": 25
+    },
+    {
+      "mir_id": 5,
+      "name": "spilled_restore",
+      "entry": 4864,
+      "size": 33
+    },
+    {
+      "mir_id": 6,
+      "name": "push_pop_mem",
+      "entry": 4992,
+      "size": 34
+    },
+    {
+      "mir_id": 7,
+      "name": "probe_drop",
+      "entry": 5120,
+      "size": 28
+    }
+  ],
+  "hints": []
+}

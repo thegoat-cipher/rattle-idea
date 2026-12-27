@@ -1,0 +1,134 @@
+# tests/fixtures_elf — synthetic Rattle-shaped static-PIE fixtures (E7 / B4 prep)
+
+Synthetic only: no real Rattle build artifact is checked in. The binary is
+byte-built deterministically by `rattle_pie.py` (x86-64 ELF64, ET_DYN, no
+PT_INTERP) and regenerated with:
+
+```
+python tests/fixtures_elf/build_fixtures.py
+```
+
+## Files
+
+- `rattle_pie.py` — ELF/fixture builder (`build_rattle_pie()`, `build_plan_obj()`,
+  `FUNCS`, `EXTRA_FUNCS`, `jump_table_targets()`).
+- `build_fixtures.py` — deterministic regeneration script.
+- `rattle_shapes_pie.elf` — 16384-byte ELF64 PIE fixture,
+  sha256 `76b8090cd7df3e821ed14ca4e013cd4a9ba7f8b944c5c0f5a7825729793e9471`.
+- `rattle_shapes_pie.plan.json` — strict `rq1-stack-cert-job/1` job document
+  for the eight certified functions (consumed by `python -m certcheck.emit_cli`).
+
+## ELF shape
+
+All vaddrs are link-time PIE vaddrs (offset == vaddr):
+
+| phdr | flags | off/vaddr | contents |
+|---|---|---|---|
+| PT_LOAD | R | 0x0000 | ELF header, 7 phdrs, PT_NOTE bytes |
+| PT_LOAD | R E | 0x1000 | text: 8 certified + 4 probe functions |
+| PT_LOAD | R | 0x2000 | rodata: raw slot 0x2000, RELA slot 0x2010, RELA table 0x2020 (2 x 24B) |
+| PT_LOAD | R W | 0x3000 | data: RELA-covered pointer 0x3000, PT_DYNAMIC at 0x3080 |
+| PT_DYNAMIC | R W | 0x3080 | DT_RELA=0x2020, DT_RELASZ=48, DT_RELAENT=24, DT_NULL |
+| PT_NOTE | R | 0x0200 | 32 zero bytes |
+| PT_GNU_STACK | R W | 0 | non-exec stack |
+
+RELA entries (`R_X86_64_RELATIVE`): `0x2010 -> jump_table_rela target`,
+`0x3000 -> 0x2000` (cross-segment data pointer).
+
+## Certified functions (`FUNCS`, mir 0..7)
+
+| mir | entry | form exercised |
+|---|---|---|
+| 0 `std_leave` | 0x1000 | `push rbp; mov rbp,rsp; sub rsp,0x30` prologue; `lea rax,[rsp+0x20]`/`lea rdx,[rbp-0x18]`/`lea rcx,[rsp+8]` lea-derived stack accesses; `call leaf`; `leave`; `ret` |
+| 1 `leaf` | 0x1100 | standard prologue; `mov [rsp+8],rdi`; `leave`; `ret` |
+| 2 `frame_lea_above_save` | 0x1140 | `lea rax,[rsp-0x48]`; `cmp rax,r15; jb` trap; above-entry `mov [rsp+8],rbp` save; `lea rbp,[rsp-8]`; `mov rsp,rax` matched restore; `lea rcx,[rbp-0x10]` store; `lea rsp,[rbp+8]`; `mov rbp,[rbp]`; `ret` |
+| 3 `jump_table_raw` | 0x1200 | prologue; `jmp [rip+0x2000]` raw slot -> intra-function target 0x1213; dead `ret`; `add rsp,0x20; pop rbp; ret` |
+| 4 `jump_table_rela` | 0x1280 | same with RELA-covered slot 0x2010 -> target 0x1293 |
+| 5 `spilled_restore` | 0x1300 | prologue; `mov rax,rsp`; `sub rsp,0x28`; `mov [rbp-8],rax` spill; `mov rax,[rbp-8]` reload; `mov rsp,rax` spilled restore (disp 40); `pop rbp`; `ret` |
+| 6 `push_pop_mem` | 0x1380 | prologue; `push [rsp+0x10]`; `pop [rsp+0x10]`; `push [rbp-0x10]`; `pop rcx`; lea-derived store; `leave`; `ret` |
+| 7 `probe_drop` | 0x1400 | `mov [rsp-4096],rdi`; `sub rsp,4096`; `cmp rsp,r15; jb` trap; `add rsp,4096`; `ret` (P3 witness required under `explicit`) |
+
+Expected analyzer/checker results (claim policy):
+
+- frame bounds: `{0:64, 1:24, 2:72, 3:40, 4:40, 5:48, 6:56, 7:4104}`
+- `w_max = 4096`; all `dynamic` lists empty; all `probes` lists empty under
+  `claim`; `explicit` synthesizes one probe for mir 7
+  (`drop_pc=0x1408, touch_pcs=[0x1400], ks=[4096]`).
+- jump-table `targets`: mir 3 pc `0x120c -> [3]`, mir 4 pc `0x128c -> [4]`.
+- `claim`-emitted certificate: accepted under `claim`, rejected under
+  `explicit` (`probe_missing`); `explicit`-emitted certificate: accepted under
+  `explicit`, rejected under `claim` (`probe_unexpected`).
+
+## Extra probe functions (`EXTRA_FUNCS`, mir 8..11, not in the plan)
+
+| mir | entry | probe |
+|---|---|---|
+| 8 `panic_ud2` | 0x1480 | `ud2` -> analyzer `unsupported_instr` (runtime-only) |
+| 9 `unmatched_mov_rsp_reg` | 0x1490 | `mov rsp,rax; ret` -> `unsupported_dynamic` |
+| 10 `above_entry_non_save` | 0x14a0 | `mov [rsp+8],rdi; ret` -> `access_above_entry` |
+| 11 `misaligned_call` | 0x14c0 | `sub rsp,0x20; call leaf; add rsp,0x20; ret` at depth 32 -> `align` (with leaf mir 1 also listed) |
+
+## Remaining rejection points for a real Rattle ELF
+
+These are current prototype boundaries (not bugs in the fixture); all are
+conservative rejections, never silent acceptance:
+
+1. ELF container: only `ET_DYN` x86-64 LSB with `e_phentsize == 56`, no
+   `PT_INTERP` (static PIE only), no writable+exec `PT_LOAD`, no `DT_TEXTREL`,
+   no `DT_NEEDED` (`dynamic_needed`), no `DT_INIT`/`DT_FINI`/non-empty
+   init/fini arrays (`init_code`), no `DT_REL`. Real dynamically linked or
+   non-PIE Rattle binaries reject at `parse_elf`.
+2. Relocations: only `R_X86_64_RELATIVE` is accepted. `R_X86_64_IRELATIVE`
+   rejects `ifunc`; any other type (GLOB_DAT/JUMP_SLOT/64/PC-relative...) is
+   `elf_bounds`.
+3. Address/segment caps: vaddrs must stay within `MAX_ADDR = 2^40`; function
+   bytes must lie in one PF_X PT_LOAD with `p_offset ≡ p_vaddr (mod 4096)`.
+4. Runtime-only / unsupported opcodes: `ud2`, `syscall`, `int`, `int3`, `hlt`,
+   `rdtsc`, `cpuid`, `in/out`, string ops, x87/MMX, `enter`, `ret imm16`, far
+   forms, `pushfq/popfq`, `loop`/`jrcxz`, segment moves, EVEX/unknown SSE/AVX
+   forms and LOCK on non-supported opcodes reject `unsupported_instr`/`decode`.
+   Outlined panic/runtime paths inside certified functions need separate
+   treatment or exclusion from function sizes.
+5. Stack-pointer escapes: stack-indexed operands `[rsp/rbp + index*scale]`,
+   32-bit `mov GPR,esp/ebp`, 16-bit stack-pointer moves, `rsp/rbp` into XMM,
+   cmov/imul/mulx/ALU with `rsp/rbp` reject `unsupported_operand`.
+6. Unmatched `NonConstRsp`: any `mov rsp,reg` / `lea rsp,[other+disp]` /
+   `pop rsp` / `xchg rsp` / `and rsp,imm`-style realignment that is not a
+   matched frame restore (lea/copy provenance chain, 64-bit self adjustments,
+   reg-reg copies, or spilled slot within the 64-instruction lookback and no
+   incoming intra-function branch) rejects `unsupported_rsp` (checker) /
+   `unsupported_dynamic` (analyzer).
+7. Large static lowering: under `explicit` policy every `SubRspImm >= 4096`,
+   `LeaRsp <= -4096`, matched restore with delta `>= 4096`, or large positive
+   `leave` drop needs a `ProbeWitness` built from *consecutive* preceding
+   rsp-based stack stores within 4096-byte gaps (`probe_missing`,
+   `probe_order`, `probe_gap`); real stack-probe loops or non-consecutive
+   stores fail. Under both policies `E_sig + W_max <= 4112` and the P2 window
+   hull since the last recognized `cmp rsp/reg,r15; jcc out` guard must stay
+   `<= 4112` (`window_exceeded`).
+8. Control flow / calls: every `call rel32` target must be a listed function
+   entry (`target_unknown`); calls, indirect calls and `ret` must occur at
+   exact depth `≡ 8 mod 16` (calls) / `0` (ret, tail jumps) (`rsp_not_exact`,
+   `align`, `ret_offset`, `tail_call`). Branches that join different stack
+   depths widen intervals; loops widen to `MAX_PHI` and fail exactness.
+9. Indirect control flow: `call/jmp [rip+slot]` needs a PF_W-clear readable
+   slot resolving at link time to a consumed entry (RELATIVE addend or raw
+   qword); register-indirect calls need linear `mov reg,[rip+slot]` provenance
+   or explicit hints (`unsupported_indirect`). A jump table in writable
+   `.data.rel.ro` / `.data`, relative-offset tables, computed tables
+   (`[base+index*8]`), or pointers into mid-instruction / out-of-range
+   (`target_closure`) reject; in-function jump-table targets must be decoded
+   instruction starts.
+10. rbp/frame provenance: rbp-based accesses, `lea rsp,[rbp+disp]`, `leave`,
+    memory `push/pop` with rbp operands and rbp-based restores need a known
+    rbp interval or in-block rbp-rsp gap within 64 instructions; rbp writes,
+    loads into rbp, calls and incoming branch targets reset the gap
+    (`fp_unknown`).
+11. Store policy: writes overlapping the return-address slot `[0,8)` or
+    above-entry non-frame-save stores reject `access_above_entry`; above-entry
+    stores are only single 8-byte pure stores of `rbp/rbx/r12-r15` below depth
+    0. Memory `pop` aborts spilled-slot/frame-restore matching.
+12. Function regions: sizes must match linear instruction decoding; padding /
+    embedded data / `int3` after `ret` inside the certified size reject;
+    analyzer requires explicit `FuncSpec`(mir_id, entry, size) metadata from
+    the job document (it does not discover function boundaries).
