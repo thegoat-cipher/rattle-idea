@@ -1,8 +1,12 @@
 # certcheck — rq1-stack-cert/1 prototype checker (Python 3, stdlib only)
 
-Working dir: `D:\rq1-work\work-checker14` (2026-12-27 round 4: constant-index folding, +36
-tests in `tests/test_index_constfold.py`, `certcheck/decode.py`/`checker.py`/`analyzer.py`
-modified; earlier `work-checker13` round 3: hardening / differential / coverage, +13 tests in
+Working dir: `D:\rq1-work\work-checker15` (2026-12-27 round 5: 32-bit imm const index,
+negative C7, no-base SIB note, fixture mir 11 + probe 18, +8 tests: 7 in
+`tests/test_index_constfold.py` `TestRound5ImmIndexAndNoBaseSib`, 1 in `tests/test_tooling.py`;
+`certcheck/checker.py` docstring-only, `decode.py`/`analyzer.py` unchanged; earlier
+`work-checker14` round 4: constant-index folding, +36 tests in `tests/test_index_constfold.py`,
+`certcheck/decode.py`/`checker.py`/`analyzer.py` modified; earlier `work-checker13` round 3:
+hardening / differential / coverage, +13 tests in
 `tests/test_hardening_round3.py`, `certcheck/` untouched; `work-checker12` round 2: P2 window
 call dip + `0F AE` fences/clflush + expanded fixture; `work-checker10` widening/forms round,
 `work-checker9`). Design source:
@@ -72,12 +76,18 @@ call dip + `0F AE` fences/clflush + expanded fixture; `work-checker10` widening/
   unchanged), and push/pop r/m64 forms (register and memory operands, stack
   destination bounds/red-zone/fp_unknown, pop rsp, spilled-restore matcher
   conservatism for memory pop).
-- `tests/test_tooling.py` — 20 cases (2026-12-27): strict job document parse/roundtrip
+- `tests/test_tooling.py` — 21 cases (2026-12-27): strict job document parse/roundtrip
   and rejections, policy profiles/report, emit driver statuses (`verified`/`rejected`/
   `analyzer_failed`), cross-policy direction, strict manifest parse/verify/tamper
   detection, `emit_cli` subprocess exit codes, and the deterministic ELF fixture
   (decode coverage, claim/explicit certificates, extra-function regions, remaining
-  rejection probes).
+  rejection probes). Round 5 updates the fixture expectations to 12 certified functions
+  mir 0..11 (plan/function count 12, `names[11] == "const_index_fold"`, `EXPECTED_PHI[11] = 80`),
+  extras `[12,13,14,15,16,17,18]` (probe ids shifted +1; new extra 18
+  `killed_const_index_probe` rejects `indexed_stack_access` at 0x1750), and adds
+  `test_fixture_const_index_fold_function` (claim certificate verified, mir 11
+  `frame_bound == 80`, pcs claims `[(0,0),(8,8),(8,8),(56,56),(56,56),(56,56),(56,56),(0,0)]`,
+  accepted under `claim`).
 - `tests/test_widen_and_forms.py` — 45 cases (2026-12-27): bounded threshold widening
   (`WIDEN_AFTER = 64`, ladder `(64, 256, 1024, 4096, 16384, 65536, 1<<20, 1<<24, 1<<32,
   MAX_PHI)`, per-component snapping; stable-depth loops accepted, growing loops rejected),
@@ -113,13 +123,30 @@ call dip + `0F AE` fences/clflush + expanded fixture; `work-checker10` widening/
   DecodeError-only and runtime-asserted to reach analyzer failure/checker verdicts; pinned
   analyzer-only classes `elf`, `interval`, `probe`, `root`, `unsupported_dynamic`,
   `unsupported_indirect`), `TestCliRoundTripHardening` 2 (both policies: two CLI emits produce
-  byte-identical cert and manifest bytes, manifest strict-parsed with function ids 0..10 and
+  byte-identical cert and manifest bytes, manifest strict-parsed with function ids 0..11 and
   sha bindings, verify/verify-manifest pass; single-byte raw tamper of cert, manifest, ELF
   detected via `verify`/`verify-manifest`). 348 cases total (335 existing + 13 new;
   `tests/test_certcheck.py` unchanged, sha256
   `1EA045D8B83CD208F405EE6C63D8CB1E26F129481FCCB3108FD19E7BEB486035`; `certcheck/` untouched,
   no soundness bug found).
-- `tests/test_index_constfold.py` — 36 cases (2026-12-27 round 4 constant-index folding):
+- `tests/test_index_constfold.py` — 43 cases (2026-12-27 round 4 constant-index folding,
+  extended in round 5): round 5 adds `TestRound5ImmIndexAndNoBaseSib` 7
+  (`test_fold_32bit_b8_and_c7_imm_index`: 32-bit `B8+rd` `ba 02000000` and 32-bit `C7 /0`
+  `c7 c2 02000000` `mov edx,2` both `const_imm == 2`, fold with `lea rax,[rsp-0x10]` + `rdx*8`
+  to disp 0, frame bound 40, claimed depth 32; `test_fold_32bit_imm_zero_extends_high_bit`:
+  32-bit `0xFFFFFFFF`/`0x80000000` zero-extend for both B8/C7 and a store through the folded
+  address rejects `access_above_entry`; `test_fold_c7_64bit_sign_extended_negative_index`:
+  REX.W `C7 /0 rdx,-1` `const_imm == 0xFFFFFFFFFFFFFFFF`, folded disp -24, access depth 56,
+  frame bound 64, manual cert `frame_bound` 63 rejects, B8 imm64 -1 agrees;
+  `test_partial_width_writes_kill_new_const`: `mov dx,5`, `mov dl,5`, `mov edx,ecx`,
+  `mov ecx,edx; mov rdx,rcx` kill the constant and index rejects `indexed_stack_access`;
+  `test_no_base_sib_constant_index_stays_non_stack`: `mov rdx,2; mov rcx,[rdx*8+0x2000]`
+  decodes `base_reg=None`, `sib_base_reg=None`, `index_reg="rdx"`, scale 8, disp 0x2000;
+  resolver returns no lea map and no `indexed` entry; analyzer accepts `frame_bound == 8`, store
+  likewise; `test_no_base_sib_provenance_index_still_rejected`: `lea rdx,[rsp-0x10];
+  mov rcx,[rdx*8+0x2000]` rejects `indexed_stack_access`; `test_no_base_sib_constant_index_escape_still_tracked`:
+  storing a stack pointer via `mov [rdx*8+0x2000],rax` arms escape tracking and a following
+  no-base SIB read rejects `stack_ptr_escape`). Round 4 content (36 cases):
   `TestConstDecode` 4 (decoder `const_imm` metadata for full-width `B8`/`C7` reg-immediate
   moves; partial/stack/non-immediate forms leave it `None`; `_written_gprs` covers const
   destinations), `TestResolverConstFold` 5 (`_s64`; resolver folds constant indexed rsp access;
@@ -133,26 +160,30 @@ call dip + `0F AE` fences/clflush + expanded fixture; `work-checker10` widening/
   indexed write, pop post-pop red-zone boundary, pop above-entry rejected, provenance index
   and both-provenance rejected), `TestFoldEndToEnd` 4 (Rattle framed constant-index end-to-end,
   two-function call + constant index, manual cert claim containment, folded indexed slot
-  reload does not match spilled restore and stays `unsupported_dynamic`). 384 cases total (348
-  existing + 36 new; no frozen expectation changed; `tests/test_certcheck.py` unchanged,
+  reload does not match spilled restore and stays `unsupported_dynamic`). 392 cases total (384
+  existing + 8 new; `tests/test_certcheck.py` unchanged,
   sha256 `1EA045D8B83CD208F405EE6C63D8CB1E26F129481FCCB3108FD19E7BEB486035`).
 - `tests/fixtures_elf/` — deterministic byte-built x86-64 ELF64 static PIE fixture:
   `rattle_pie.py` (builder, text span 0x800), `build_fixtures.py` (regeneration script),
   `rattle_shapes_pie.elf` (16384 B, sha256
-  `e6f8599166b12948337ab6d5c7865e01d5397bb9c7a0b9d119edfefc77a78e18`; 11 certified
-  functions mir 0..10: 0..7 Rattle prologue/`lea` stack accesses/`leave`/matched restore/
+  `48819adfc4f1f268581d98e8407b5b5571491f8ca457bb02380e82442ef11f0c`; 12 certified
+  functions mir 0..11: 0..7 Rattle prologue/`lea` stack accesses/`leave`/matched restore/
   spilled slot/push-pop r/m64/raw+RELA jump tables/P3 probe drop, 8 `shld_shrd_forms` phi 40,
   9 `movbe_crc32_forms` phi 40 incl. bswap/popcnt/lzcnt/tzcnt/fences/clflush, 10 `call_loop`
-  phi 32; plus 6 uncertified probe functions mir 11..16 incl. 15 `indexed_stack_access_probe`
-  and 16 `stack_ptr_escape_probe`),
-  `rattle_shapes_pie.plan.json` (1256 B, sha256
-  `6ec9d87ad884f294b5a96b51b2b72b56ce444cac34943eebb5b2d92d1f6334d1`; strict
-  `rq1-stack-cert-job/1` job, 11 functions, policy `claim`), `README.md` (layout, expected
+  phi 32, 11 `const_index_fold` @0x1640 phi 80 (`mov edx,2` + folded `mov rcx,[rax+rdx*8]`
+  at disp `-0x10`, access depth 72, read bound 80); plus 7 uncertified probe functions
+  mir 12..18 (12 `panic_ud2` 0x1480, 13 `unmatched_mov_rsp_reg` 0x1490, 14
+  `above_entry_non_save` 0x14a0, 15 `misaligned_call` 0x14c0, 16
+  `indexed_stack_access_probe` 0x1700, 17 `stack_ptr_escape_probe` 0x1720, 18
+  `killed_const_index_probe` 0x1740 -> `indexed_stack_access` at 0x1750)),
+  `rattle_shapes_pie.plan.json` (1361 B, sha256
+  `bc978e60a4c5d200c402e09e1eaedabc23ccbbabfd5a4a776ffd2a5ee3818ea0`; strict
+  `rq1-stack-cert-job/1` job, 12 functions, policy `claim`), `README.md` (layout, expected
   results, 12 remaining real-Rattle-ELF rejection points).
 - `tests/last_run.txt` — exact verbose output of the last test run.
 
-Run: `python -m unittest discover -s tests` from `D:\rq1-work\work-checker14\prototype\cert-checker`
-(384 tests, OK, ~10.2 s including subprocess CLI round trips).
+Run: `python -m unittest discover -s tests` from `D:\rq1-work\work-checker15\prototype\cert-checker`
+(392 tests, OK, ~10.2 s including subprocess CLI round trips).
 
 ## Supported instruction subset (decoder)
 
@@ -553,9 +584,26 @@ frame is not composed into the caller's `w_max`. Indirect calls still need resol
   audit is static (AST literal raise sites), not a runtime proof that every one of the 52
   codes is reachable from `check()` on some input (two DecodeError-only codes get a runtime
   reachability assertion, the rest are exercised by the existing suite); CLI round-trip tests
-  spawn subprocesses (~0.14 s each); the fixture remains synthetic (11 certified functions + 6
-  probes); no real Rattle ELF is exercised in this round; `tests/last_run.txt` and this README
-  were not updated by the round-3 work-tree pass (README deltas applied in the docs pass).
+  spawn subprocesses (~0.14 s each); the fixture remains synthetic (12 certified functions + 7
+  probes as of round 5); no real Rattle ELF is exercised in this round; `tests/last_run.txt`
+  and this README were not updated by the round-3 work-tree pass (README deltas applied in the
+  docs pass).
+- Round-5 notes and limits (unchanged behavior otherwise): `certcheck/decode.py` at `01c2527`
+  already tracked 32-bit `B8+rd` / `C7 /0` zero-extended and REX.W `C7 /0` sign-extended
+  constants; round 5 pins them with tests (32-bit `mov edx,2` folding, high-bit zero-extension
+  store rejecting `access_above_entry`, REX.W `C7 -1` disp -24/depth 56/bound 64 with
+  `frame_bound` 63 rejected, partial-width writes `mov dx,5`/`mov dl,5` and copies still
+  killing and rejecting `indexed_stack_access`). No-base SIB `[index*scale+disp]` is never
+  folded stack-relative: with a constant/no-provenance index it stays an ordinary non-stack
+  access (escape-store/read tracking preserved; storing a stack pointer through a
+  constant-index no-base SIB still arms `stack_ptr_escape`); a provenance index still rejects
+  `indexed_stack_access`; the resolver docstring in `certcheck/checker.py` documents this
+  (docstring-only edit; no transfer/folding semantic change). Fixture `TEXT_SPAN` stays 0x800
+  (12 certified functions mir 0..11 + 7 probes mir 12..18; more functions will eventually
+  require growing the text segment). Constants remain full-width immediate `mov` only in
+  straight-line blocks; any write (full or partial, arithmetic, copies) kills; no copy/ALU/
+  `xor-zero` propagation; folded spilled-slot restore matching remains unsupported
+  (`unsupported_dynamic`); `_s64` far offsets >= 2^63 behave like directly encoded far offsets.
 - Round-4 limits (unchanged behavior otherwise): constants are tracked only from full-width
   immediate `mov` (`B8+rd`/`C7 /0`) and only within a straight-line segment; any write (full or
   partial, including arithmetic and copies) kills the register, and every branch target / call

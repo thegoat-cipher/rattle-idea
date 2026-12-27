@@ -46,8 +46,27 @@ constructor `l3cMeetsClaim_gen` + `l3cMeetsClaim_no_residual`/`l3cMeetsClaim_end
 and `P03Concrete` (83);
 remaining H1 gaps are the cell-level `iff`/countermodel, the trusted `Model` API gap and
 concrete-state `AllowSound` (specific carrier state `g`) threading). The cert-checker
-prototype is at **384/384 tests** (`01c2527` on `2f972ab` on `a1679d9` on `aa661f6` on
-`ca72f75`: 2026-12-27 round 4 constant-index folding — 36 new tests in
+prototype is at **392/392 tests** (`4b4db4f` on `01c2527` on `2f972ab` on `a1679d9` on
+`aa661f6` on `ca72f75`: 2026-12-27 round 5 — 8 new tests (7 in
+`tests/test_index_constfold.py` `TestRound5ImmIndexAndNoBaseSib`, 1 in
+`tests/test_tooling.py` `test_fixture_const_index_fold_function`): 32-bit `B8+rd` / `C7 /0`
+zero-extended and REX.W `C7 /0` sign-extended `Instr.const_imm` were already tracked in
+`certcheck/decode.py`, new tests pin 32-bit `mov edx,2` folds, high-bit zero-extension store
+rejects `access_above_entry`, REX.W `C7 -1` disp -24/depth 56/bound 64 (`frame_bound` 63
+rejects), partial-width/copy writes still killing and rejecting `indexed_stack_access`;
+no-base SIB `[index*scale+disp]` constant/no-provenance index stays ordinary non-stack with
+escape-store/read tracking preserved (provenance index still rejects `indexed_stack_access`;
+storing a stack pointer through a constant-index no-base SIB still arms `stack_ptr_escape`),
+`certcheck/checker.py` docstring-only; deterministic ELF fixture expanded to 12 certified
+functions mir 0..11 (new 11 `const_index_fold` @0x1640 phi 80) + probes mir 12..18 (new 18
+`killed_const_index_probe` @0x1740 rejecting `indexed_stack_access` at 0x1750), TEXT_SPAN
+stays 0x800, elf sha256 `48819adf...`, plan `bc978e60...`, `tests/test_hardening_round3.py`
+manifest ids `range(11)` -> `range(12)`; `tests/test_certcheck.py` unchanged sha256
+`1EA045D8B83CD208F405EE6C63D8CB1E26F129481FCCB3108FD19E7BEB486035`; limits: constants only
+from full-width immediate movs in straight-line blocks, any write kills, no copy/ALU/xor-zero
+propagation, no-base SIB never folded stack-relative, folded spilled-slot restores
+`unsupported_dynamic`, far offsets >= 2^63 like directly encoded far offsets; earlier
+`01c2527` on `2f972ab`: 2026-12-27 round 4 constant-index folding — 36 new tests in
 `tests/test_index_constfold.py`: `certcheck/decode.py` adds `Instr.const_imm` for full-width
 `B8`/`C7` reg-immediate moves; `certcheck/checker.py` adds `_s64` and intra-block `consts`
 state in `_resolve_lea_accesses` (kill on any write to the GPR/partial write, clear at
@@ -79,11 +98,12 @@ call accept, straight-line consecutive calls no longer accumulate, growing loops
 decoder adds exact bare `0F AE E8/F0/F8` lfence/mfence/sfence (GPR-free `Neutral`, no
 prefixes/REX) and `0F AE /7` clflush m8 (read-class: `StackOp` rsp/rbp read or metadata
 `Neutral`; provenance/indexed/red-zone/rbp rules apply; other `0F AE` forms reject), ELF
-fixture expanded to 11 certified functions mir 0..10 (8 `shld_shrd_forms` phi 40, 9
+fixture expanded to 12 certified functions mir 0..11 (8 `shld_shrd_forms` phi 40, 9
 `movbe_crc32_forms` phi 40 incl. bswap/popcnt/lzcnt/tzcnt/fences/clflush, 10 `call_loop` phi
-32) + probes mir 11..16 (15 `indexed_stack_access_probe`, 16 `stack_ptr_escape_probe`, text
-span 0x800), elf sha256 `e6f8599166b12948337ab6d5c7865e01d5397bb9c7a0b9d119edfefc77a78e18`
-(16384 B), plan `6ec9d87ad884f294b5a96b51b2b72b56ce444cac34943eebb5b2d92d1f6334d1`; 22 new
+32, 11 `const_index_fold` phi 80) + probes mir 12..18 (15 `indexed_stack_access_probe`, 16
+`stack_ptr_escape_probe`, 18 `killed_const_index_probe`, text span 0x800), elf sha256
+`48819adfc4f1f268581d98e8407b5b5571491f8ca457bb02380e82442ef11f0c` (16384 B), plan
+`bc978e60a4c5d200c402e09e1eaedabc23ccbbabfd5a4a776ffd2a5ee3818ea0`; 22 new
 tests in `tests/test_forms_round2.py`; `tests/test_certcheck.py` unchanged, sha256
 `1EA045D8B83CD208F405EE6C63D8CB1E26F129481FCCB3108FD19E7BEB486035`; the 2026-12-27
 widening/forms round at `6bd11dd` — bounded threshold widening in the analyzer (`WIDEN_AFTER = 64`, ladder
@@ -102,23 +122,24 @@ policy wiring, `emit_certificate`/`emit_job` analyzer driver, canonical
 `rq1-stack-cert-manifest/1` sidecar with `parse_manifest_bytes`/`verify_manifest_bytes`;
 `certcheck/emit_cli.py` (`python -m certcheck.emit_cli emit|verify|verify-manifest`); 20 new
 tests in `tests/test_tooling.py`; deterministic byte-built x86-64 ELF64 static PIE fixture
-`tests/fixtures_elf/rattle_shapes_pie.elf`, sha256 `e6f85991...` (plan `6ec9d87a...`), 16384 B,
-11 certified functions mir 0..10 + probes mir 11..16, text span 0x800, with builder
+`tests/fixtures_elf/rattle_shapes_pie.elf`, sha256 `48819adf...` (plan `bc978e60...`), 16384 B,
+12 certified functions mir 0..11 + probes mir 12..18, text span 0x800, with builder
 `rattle_pie.py`/`build_fixtures.py`/`rattle_shapes_pie.plan.json`/`README.md` — and the
 2026-12-26 hardening rules — explicit `Leave` C9, RIP-relative/absolute non-branch memory
 metadata, push/pop r/m64 memory forms — remain; `enter` (`C8`) and `ret imm16` plus
 privileged/runtime forms still rejected; 12 remaining real-Rattle-ELF rejection points
-documented in `tests/fixtures_elf/README.md`; eval `E7-SUITE` expects `Ran 384 tests, OK
-(exit 0)`, `n == 384`; `E7-SUITE` inputs hash
+documented in `tests/fixtures_elf/README.md`; eval `E7-SUITE` expects `Ran 392 tests, OK
+(exit 0)`, `n == 392`; `E7-SUITE` inputs hash
 `tests_sha256=1ea045d8b83c`; results sha256
-`27f1b9430674c8319618b09e227ffe91c6565c98295c02e324d72f55e611b752`, manifest sha256
-`bcba6f556504c7ed7c6b17da8c5ee2620f1b99745a9aabfbbefe1bd7dbc0f997`; eval manifest.yaml
-sha256 `8ef1c03470f9790d56bf74a47f01408610c71fed310ea53b5bbb6fe1cdcf7332`;
+`df41e8282e94fb013e81a6b0fcb6a9b45e19c7a48818913c91852e3f80af4b17`, manifest sha256
+`17361a333f74a34f709a2d631262f6af14fd572cf96dc85bfc5e81dcd33766f5`; eval manifest.yaml
+sha256 `3736da83e047ebeacb18a36d4ae7880969e404fbeb94ec7cafa5a6cedc7159d9`;
 `research/leafk-2026-12-27.md`, `research/checker-widen-forms-2026-12-27.md`,
 `research/checker-forms-round2-2026-12-27.md`, `research/misc2-2026-12-27.md`,
 `research/l2sim3-2026-12-27.md`, `research/checker-hardening-round3-2026-12-27.md`,
 `research/trim-imports-2026-12-27.md`, `research/checker-index-constfold-2026-12-27.md`,
 `research/docs-1887-2026-12-27.md`, `research/docs-384-2026-12-27.md`,
+`research/checker-const-index-2026-12-27.md`, `research/docs-392-2026-12-27.md`,
 `research/docs-1885-2026-12-27.md`, `research/checker-tooling-elf-2026-12-27.md`).
 The E11' tabletop statement map is documentary-only (`research/e11-tabletop-2026-12-26.md`):
 not execution evidence, not a pass row, and `E11-TABLETOP` stays blocked. This
@@ -150,7 +171,7 @@ The files it hashes and tests live in the working repository, not copied here:
   changes, 0 warnings); peak process/job
   18431.8 MB at the 18.0 GB cap manual wrapper check (zero warnings; no headroom recovered);
 - `prototype/budget/` — P0 canonical budget prototype (27 tests);
-- `prototype/cert-checker/` — `rq1-stack-cert/1` Python reference checker (384 tests; includes the 2026-12-27 tooling layer `certcheck/tooling.py`/`certcheck/emit_cli.py`, deterministic ELF fixture `tests/fixtures_elf/` (11 certified functions mir 0..10 + probes mir 11..16), the bounded-widening/decoder-forms round `tests/test_widen_and_forms.py`, the round-2 `tests/test_forms_round2.py`, the round-3 `tests/test_hardening_round3.py`, and the round-4 `tests/test_index_constfold.py`);
+- `prototype/cert-checker/` — `rq1-stack-cert/1` Python reference checker (392 tests; includes the 2026-12-27 tooling layer `certcheck/tooling.py`/`certcheck/emit_cli.py`, deterministic ELF fixture `tests/fixtures_elf/` (12 certified functions mir 0..11 + probes mir 12..18, elf sha256 `48819adf...`, plan `bc978e60...`, TEXT_SPAN 0x800), the bounded-widening/decoder-forms round `tests/test_widen_and_forms.py`, the round-2 `tests/test_forms_round2.py`, the round-3 `tests/test_hardening_round3.py`, the round-4 `tests/test_index_constfold.py` (36 cases) and the round-5 additions in `tests/test_index_constfold.py` (7 cases) and `tests/test_tooling.py` (1 case));
 - `prototype/eval/` — dry-run E1'–E12' harness (125 rows: 69 pass, 0 fail, 56 blocked);
 - `prototype/manifest/gen_manifest.py` — toy manifest generator prototype;
 - key root/report docs (`README.md`, `STACK-BOUNDED.md`, `evaluation-plan.md`, `m1-status.md`,
@@ -178,7 +199,7 @@ recorded output is in `verify-output.txt`. It runs, in order:
   match the reported AnTT counts, LF-only/no BOM/no CR, zero
   `axiom|postulate|opaque|sorry|admit`, `m1` tree byte-identical to `rattle-src`;
 - `python -m unittest discover -s tests` in `prototype\budget` → `Ran 27 tests ... OK`;
-- `python -m unittest discover -s tests` in `prototype\cert-checker` → `Ran 384 tests ... OK`;
+- `python -m unittest discover -s tests` in `prototype\cert-checker` → `Ran 392 tests ... OK`;
 - `gen_manifest.py --tree m1\rattle --log <nonexistent> --out <tmp>` → exit 0,
   `modules_declared: 40`, `log_used: False`, `residual_channels` present;
 - eval harness in a temporary staging tree (`eval/` copied from `prototype/eval/eval/`,
@@ -218,7 +239,7 @@ D:\rq1-work\target\debug\antt.exe check --arena-nodes 33554432 --memory-limit 8G
 Set-Location "C:\Users\Avi\Documents\Default Project\prototype\budget"
 python -m unittest discover -s tests
 
-# Certificate-checker prototype: 384/384 (synthesized + deterministic byte-built ELF fixtures; reference model)
+# Certificate-checker prototype: 392/392 (synthesized + deterministic byte-built ELF fixtures; reference model)
 Set-Location "C:\Users\Avi\Documents\Default Project\prototype\cert-checker"
 python -m unittest discover -s tests
 
@@ -262,12 +283,12 @@ sha256sum -c D:\rq1-work\work-artifact\artifact\checksums.sha256
 | Toy library declarations (static scan) | 1887 | PASS |
 | Toy AnTT check (manual) | 41 modules, 1887 admitted, 0 rejected, 0 holes | not run by verifier (wrapper check recorded in `m1-status.md`) |
 | Budget prototype | 27/27 tests OK | PASS |
-| Cert-checker prototype | 384/384 tests OK | PASS |
+| Cert-checker prototype | 392/392 tests OK | PASS |
 | Manifest generator | exit 0; `modules_declared: 40` (+ Lib = 41); `log_used: False` | PASS |
 | Eval harness | 125 rows: 69 pass, 0 fail, 56 blocked | PASS |
 | Eval manifest `--verify` | `manifest OK: 125 rows (69 pass, 0 fail, 56 blocked); residual_channels=8; stack_overflow=OPEN_PENDING_HAS_RES` | PASS |
-| Eval determinism | staged `results.json` sha256 `27f1b943…`, `manifest.json` sha256 `bcba6f55…` and `manifest.yaml` sha256 `8ef1c034…` match repo samples | PASS |
-| Checksum entries | 222 files in `checksums.sha256` | PASS |
+| Eval determinism | staged `results.json` sha256 `df41e828…`, `manifest.json` sha256 `17361a33…` and `manifest.yaml` sha256 `3736da83…` match repo samples | PASS |
+| Checksum entries | 224 files in `checksums.sha256` | PASS |
 
 Per-module expected declarations (all 41 modules):
 `Allow 6, Check 111, ConcreteT1 87, H1Link 34, H1StepMatch 9, H1StepSound 2, HasRes 90, InToyFix 62, KeepBE 89,
@@ -548,8 +569,21 @@ Witness 57` (sum 1887).
   records the failed attempt (no prebuilt artifact; debug `antt.exe` exceeds 12 GiB cap;
   x86-model extracted and mounts ported to Python in `work-elf`; zero blocked eval rows are
   blocked solely on an ELF; P3.5 blocked). `prototype/cert-checker` is a Python reference
-  model (384 tests, synthesized fixtures after the 2026-12-26 hardening plus the 2026-12-27
-  round 4 constant-index folding: 36 tests in `tests/test_index_constfold.py` — `Instr.const_imm`
+  model (392 tests, synthesized fixtures after the 2026-12-26 hardening plus the 2026-12-27
+  round 5: 8 new tests — 7 in `tests/test_index_constfold.py` `TestRound5ImmIndexAndNoBaseSib`,
+  1 in `tests/test_tooling.py`: 32-bit `B8`/`C7` zero-extended and REX.W `C7` sign-extended
+  const-index folds pinned, high-bit zero-extension store rejects `access_above_entry`, REX.W
+  `C7 -1` disp -24/depth 56/bound 64, partial/copy writes still kill and reject
+  `indexed_stack_access`, no-base SIB constant/no-provenance index stays ordinary non-stack
+  with escape-store/read tracking preserved while provenance index still rejects
+  `indexed_stack_access`, checker.py docstring-only; fixture 12 certified functions mir 0..11
+  (new 11 `const_index_fold` @0x1640 phi 80) + probes mir 12..18 (new 18
+  `killed_const_index_probe` @0x1740 rejecting `indexed_stack_access` at 0x1750), TEXT_SPAN
+  stays 0x800, elf sha256 `48819adf...`, plan `bc978e60...`,
+  `tests/test_hardening_round3.py` manifest ids `range(11)` -> `range(12)`; limits:
+  constants only from full-width immediate movs in straight-line blocks, any write kills, no
+  copy/ALU/xor-zero propagation, no-base SIB never folded stack-relative, far offsets >= 2^63
+  like directly encoded far offsets) and round 4 constant-index folding: 36 tests in `tests/test_index_constfold.py` — `Instr.const_imm`
   for full-width `B8`/`C7` reg-immediate moves, intra-block `consts` state in
   `_resolve_lea_accesses` (kill on any write/partial write, clear at branch targets/calls/
   jumps/rets/leave), `_s64`-reduced folding of constant `c*scale` into exact stack
@@ -567,7 +601,7 @@ Witness 57` (sum 1887).
   dead/reserved; CLI/manifest byte determinism across two emits for both policies and
   single-byte raw tamper detection for cert/manifest/ELF; `certcheck/` untouched, no bugs found;
   round 2: P2 window transient call dip, `0F AE E8/F0/F8` fences + `0F AE /7` clflush,
-  11-function ELF fixture + probes mir 11..16, 22 tests in `tests/test_forms_round2.py`; the
+  12-function ELF fixture + probes mir 12..18, 22 tests in `tests/test_forms_round2.py`; the
   2026-12-27 widening/forms round: bounded threshold widening in the analyzer (`WIDEN_AFTER = 64`,
   ladder `(64, 256, 1024, 4096, 16384, 65536, 1<<20, 1<<24, 1<<32, MAX_PHI)`, per-component
   snapping, phase-2 post-fixpoint still sound; stable-depth loops accepted, growing loops
@@ -582,11 +616,12 @@ Witness 57` (sum 1887).
   `emit_certificate`/`emit_job` driver, canonical `rq1-stack-cert-manifest/1` sidecar and
   `verify_manifest_bytes`, `python -m certcheck.emit_cli emit|verify|verify-manifest`, and a
   deterministic byte-built x86-64 ELF64 static PIE fixture `tests/fixtures_elf/rattle_shapes_pie.elf`
-  (16384 B, sha256 `e6f85991...`; 11 certified functions mir 0..10 covering Rattle prologue/lea
+  (16384 B, sha256 `48819adf...`; 12 certified functions mir 0..11 covering Rattle prologue/lea
   accesses/leave/matched restore/spilled slot/push-pop r/m64/raw+RELA jump tables/P3 probe
-  drop/shld-shrd/movbe-crc32-bswap-popcnt-lzcnt-tzcnt-fences-clflush/call loop, plus 6
-  uncertified probe functions mir 11..16 incl. 15 `indexed_stack_access_probe` / 16
-  `stack_ptr_escape_probe`; text span 0x800; 12 remaining real-Rattle-ELF rejection points in
+  drop/shld-shrd/movbe-crc32-bswap-popcnt-lzcnt-tzcnt-fences-clflush/call loop/const-index
+  fold, plus 7 uncertified probe functions mir 12..18 incl. 15 `indexed_stack_access_probe` /
+  16 `stack_ptr_escape_probe` / 18 `killed_const_index_probe`; text span 0x800; 12 remaining
+  real-Rattle-ELF rejection points in
   `tests/fixtures_elf/README.md`); Rattle frame shape
   with `LeaStackAddr` and non-VEX `movaps`/`movapd`, above-entry callee-saved frame-save rule
   protecting return slot `[0,8)`, matched `mov rsp,reg` restores without `DynEntry`, analyzer
@@ -629,9 +664,10 @@ Witness 57` (sum 1887).
 - **Documentation notes.** Status docs (`README.md`, `STACK-BOUNDED.md`, `evaluation-plan.md`,
   `m1-status.md`, `m1/README.md`, `paper-outline.md`, `research/README.md`) are reconciled to
   the 1887 declarations / 41 modules state (zero warnings, peak 18431.8 MB) and cert-checker
-  384 in the 2026-12-27 fourteenth pass (`research/docs-384-2026-12-27.md`,
-  `research/trim-imports-2026-12-27.md`, `research/checker-index-constfold-2026-12-27.md`;
-  earlier passes `research/docs-1887-2026-12-27.md`, `research/docs-1885-2026-12-27.md`, `research/docs-1876-2026-12-27.md`,
+  392 in the 2026-12-27 fifteenth pass (`research/docs-392-2026-12-27.md`,
+  `research/checker-const-index-2026-12-27.md`, `research/checker-index-constfold-2026-12-27.md`,
+  `research/trim-imports-2026-12-27.md`; earlier passes `research/docs-384-2026-12-27.md`,
+  `research/docs-1887-2026-12-27.md`, `research/docs-1885-2026-12-27.md`, `research/docs-1876-2026-12-27.md`,
   `research/docs-268-2026-12-27.md`,
   `research/docs-248-2026-12-26.md`,
   `research/docs-218-2026-12-26.md`,
@@ -648,7 +684,7 @@ Witness 57` (sum 1887).
   `checker-forms-round2-2026-12-27.md`, `misc2-2026-12-27.md`, `docs-1885-2026-12-27.md`,
   `l2sim3-2026-12-27.md`, `checker-hardening-round3-2026-12-27.md`, `docs-1887-2026-12-27.md`,
   `trim-imports-2026-12-27.md`, `checker-index-constfold-2026-12-27.md`,
-  `docs-384-2026-12-27.md`,
+  `docs-384-2026-12-27.md`, `checker-const-index-2026-12-27.md`, `docs-392-2026-12-27.md`,
   `checker-pointerarith-2026-12-26.md`, `e11-tabletop-2026-12-26.md`,
   `checker-restoreprov-2026-12-26.md`, `reskmodel-2026-12-26.md`,
   `reskreplay-2026-12-26.md`, `reskleaf-2026-12-26.md`,
