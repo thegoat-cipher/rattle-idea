@@ -35,9 +35,15 @@ analyzer*, not a production one:
   known, rbp-based accesses/restores resolve through the gap like the checker;
 * lea-derived stack pointer restrictions (shared resolver): indexed memory
   operands whose SIB base/index register carries LeaStackAddr provenance fail
-  with ``indexed_stack_access``; a non-stack Neutral memory read after a
-  stack-derived pointer was stored to non-stack memory in the same
-  straight-line segment fails with ``stack_ptr_escape``;
+  with ``indexed_stack_access`` unless the SIB base holds provenance and the
+  index register is an exact in-block constant (full-width mov reg,imm
+  tracked intra-block and killed by any write, branch target, call or leave):
+  such constant-index accesses fold c*scale into the effective displacement
+  and are checked like non-indexed provenance accesses (Neutral load/store,
+  indexed push memory read, indexed pop memory write with post-pop rsp);
+  a non-stack Neutral memory read after a stack-derived pointer was stored to
+  non-stack memory in the same straight-line segment fails with
+  ``stack_ptr_escape``;
 * indirect targets: RIP-relative read-only pointer slots are read at link time;
   register-indirect sites use a linear last-write heuristic over
   ``mov reg, [rip+disp]`` loads plus optional explicit hints;
@@ -543,7 +549,33 @@ def _analyze_function(elf: ElfImage, fs: FuncSpec, fmap: Dict[int, FuncSpec],
             continue
 
         if ins.cls == "Push":
-            if ins.is_read and ins.base in ("rsp", "rbp"):
+            la = lea_accesses.get(pc)
+            if la is not None:
+                # constant-index folded [base+index*scale] memory source
+                red_zone = False
+                if la.base == "rbp":
+                    if rbp is None:
+                        gap = rbp_gaps[idx]
+                        if gap is None:
+                            raise AnalyzerFailure("fp_unknown",
+                                                  "lea-derived rbp-based stack access while rbp Top", at)
+                        eff = gap + la.disp
+                        loD, hiD = lo - eff, hi - eff
+                        red_zone = eff < 0
+                    else:
+                        loD, hiD = rbp[0] - la.disp, rbp[1] - la.disp
+                else:
+                    loD, hiD = lo - la.disp, hi - la.disp
+                    red_zone = la.disp < 0
+                if not _store_access_ok(la.is_write, la.is_read, la.width, loD, hiD,
+                                        la.store_reg):
+                    raise AnalyzerFailure("access_above_entry",
+                                          "lea-derived stack store above entry_rsp", at)
+                req_bound.append(max(0, hiD + la.width))
+                if red_zone and has_call:
+                    raise AnalyzerFailure("red_zone_call",
+                                          "push memory read negative displacement with call", at)
+            elif ins.is_read and ins.base in ("rsp", "rbp"):
                 red_zone = False
                 if ins.base == "rbp":
                     if rbp is None:
@@ -567,7 +599,36 @@ def _analyze_function(elf: ElfImage, fs: FuncSpec, fmap: Dict[int, FuncSpec],
         if ins.cls == "Pop":
             if lo < 8:
                 raise AnalyzerFailure("rsp_underflow", "pop at depth < 8", at)
-            if ins.base in ("rsp", "rbp"):
+            la = lea_accesses.get(pc)
+            if la is not None:
+                # constant-index folded [base+index*scale] memory destination:
+                # pop computes the destination EA after rsp += 8.
+                red_zone = False
+                if la.base == "rsp":
+                    disp = la.disp - 8
+                    loD = (lo - 8) - disp
+                    hiD = (hi - 8) - disp
+                    red_zone = disp < 0
+                else:
+                    if rbp is None:
+                        gap = rbp_gaps[idx]
+                        if gap is None:
+                            raise AnalyzerFailure("fp_unknown",
+                                                  "lea-derived rbp-based stack access while rbp Top", at)
+                        eff = (gap - 8) + la.disp
+                        loD, hiD = (lo - 8) - eff, (hi - 8) - eff
+                        red_zone = eff < 0
+                    else:
+                        loD, hiD = rbp[0] - la.disp, rbp[1] - la.disp
+                if not _store_access_ok(la.is_write, la.is_read, la.width, loD, hiD,
+                                        la.store_reg):
+                    raise AnalyzerFailure("access_above_entry",
+                                          "lea-derived stack store above entry_rsp", at)
+                req_bound.append(max(0, hiD + la.width))
+                if red_zone and has_call:
+                    raise AnalyzerFailure("red_zone_call",
+                                          "pop memory store negative displacement with call", at)
+            elif ins.base in ("rsp", "rbp"):
                 red_zone = False
                 if ins.base == "rsp":
                     loD = (lo - 8) - ins.disp

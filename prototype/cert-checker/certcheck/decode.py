@@ -47,6 +47,12 @@ same stack/dest/store classes; enter (C8) and ret imm16 (C2) stay rejected.
 operand); 0F AE /7 clflush m8 is a read-class memory operand (StackOp read
 for rsp/rbp bases, metadata-carrying Neutral otherwise) and cannot write a
 GPR or move the stack pointer; all other 0F AE forms stay unsupported_instr.
+Pure register immediate moves (B8+rd and C7 /0, mod=3) record the exact
+64-bit value in const_imm when the write is full-width: REX.W B8+rd imm64 or
+REX.W C7 /0 imm32 sign-extended, and 32-bit B8+rd / C7 /0 imm32 zero-extended
+to 64 bits.  16-bit and 8-bit immediate moves, rsp/rbp destinations, and all
+other forms leave const_imm=None; the shared resolver tracks these constants
+only intra-block and folds constant-indexed stack-derived accesses.
 """
 
 from __future__ import annotations
@@ -92,6 +98,10 @@ class Instr:
     scale: Optional[int] = None        # SIB scale factor (1/2/4/8) when indexed
     sib_base_reg: Optional[str] = None # base GPR of an indexed memory operand
                                        # (base_reg stays None for indexed forms)
+    const_imm: Optional[int] = None    # exact 64-bit constant written to dest_reg by
+                                       # mov reg64,imm64 / mov reg64,imm32 sign-extended
+                                       # (C7 /0 REX.W) or mov r32,imm32 zero-extended
+                                       # (B8+rd / C7 /0 without REX.W); None otherwise
 
     @property
     def end(self) -> int:
@@ -718,7 +728,12 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                 return fin(instr("NonConstRsp", form="mov_rsp_imm", imm=imm))
             if dest == "rbp":
                 return fin(instr("OtherRbpWrite"))
-            return fin(instr("Neutral", dest_reg=dest))
+            if w == 8:
+                # REX.W C7 /0: imm32 sign-extended to 64 bits
+                return fin(instr("Neutral", dest_reg=dest,
+                                 const_imm=imm & 0xFFFFFFFFFFFFFFFF))
+            # 32-bit C7 /0: imm32 zero-extended to 64 bits (w == 2 returned above)
+            return fin(instr("Neutral", dest_reg=dest, const_imm=imm))
         if m["base"] in ("rsp", "rbp"):
             return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=w, is_write=True))
         return fin(_other_mem(pc, m, w, is_read=False, is_write=True))
@@ -742,7 +757,8 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
             return fin(instr("NonConstRsp", form="mov_rsp_imm", imm=imm))
         if reg == 5:
             return fin(instr("OtherRbpWrite"))
-        return fin(instr("Neutral", dest_reg=REGS[reg]))
+        # REX.W B8+rd: imm64; without REX.W: imm32 zero-extended to 64 bits
+        return fin(instr("Neutral", dest_reg=REGS[reg], const_imm=imm))
 
     # ---- lea -------------------------------------------------------------
 

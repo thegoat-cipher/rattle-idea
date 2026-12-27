@@ -261,6 +261,19 @@ def _rbp_gap_map(instrs: List[Instr], entry: int, size: int,
     return gaps
 
 
+def _s64(v: int) -> int:
+    """Signed 64-bit two's-complement representative of an address offset.
+
+    x86-64 effective-address arithmetic is modulo 2^64; reducing a folded
+    displacement to its signed 64-bit representative keeps the depth
+    arithmetic exact relative to the base (large magnitudes still fall outside
+    frame_bound or above entry and are rejected / treated as reads above entry
+    exactly like the same offset encoded directly).
+    """
+    v &= (1 << 64) - 1
+    return v - (1 << 64) if v >= (1 << 63) else v
+
+
 def _resolve_lea_accesses(instrs: List[Instr],
                           incoming: Set[int],
                           extra: Optional[Dict[str, Set[int]]] = None) -> Dict[int, LeaAccess]:
@@ -277,11 +290,30 @@ def _resolve_lea_accesses(instrs: List[Instr],
     access pc (rbp-based).  Flags are not provenance state: jcc/guard keep
     fall-through provenance and only their incoming target clears it.
 
+    Intra-block constant tracking: a GPR known to hold an exact 64-bit
+    constant from a full-width mov reg,imm (decoder const_imm: imm64 or
+    sign-extended imm32 for 64-bit moves, zero-extended imm32 for 32-bit
+    moves) is tracked on the same straight-line segment.  The constant state
+    is cleared at incoming branch targets, calls/jumps/rets and leave; any
+    write to the register (including partial-width writes, which write the
+    canonical GPR) kills it; constants are never tracked through memory,
+    copies or arithmetic.
+
+    An indexed memory operand (index_reg/scale/sib_base_reg metadata,
+    base_reg=None) whose SIB base register holds active provenance and whose
+    index register holds a tracked constant c folds c*scale into the effective
+    displacement (exact 64-bit signed offset) and resolves to a LeaAccess like
+    a non-indexed provenance access (Neutral, Push read, or Pop write); the
+    checker and analyzer apply all frame-bound / above-entry / red-zone rules.
+    A non-constant index, a provenance index register, or a constant base with
+    no provenance keeps the conservative extra["indexed"] rejection below.
+
     When `extra` is supplied, two conservative rejection sets are collected:
       * extra["indexed"]: pcs of indexed memory operands ([base+index*scale]
         or [index*scale+disp], decoded with index_reg/sib_base_reg metadata)
         where the sib base or index GPR holds active LeaStackAddr provenance
-        (the offset is dynamic, so the access cannot be bounded);
+        and the access was not resolved by constant-index folding (the offset
+        is dynamic, so the access cannot be bounded);
       * extra["escaped_reads"]: pcs of non-stack Neutral memory reads after a
         stack-derived pointer (active provenance present) was stored to
         non-stack memory in the same straight-line segment (the escaped
@@ -289,6 +321,7 @@ def _resolve_lea_accesses(instrs: List[Instr],
     """
     lea_map: Dict[int, LeaAccess] = {}
     active: Dict[str, Tuple[str, int, int]] = {}   # reg -> (kind, disp0, rsp_delta)
+    consts: Dict[str, int] = {}                    # reg -> exact unsigned 64-bit value
     escaped = False
 
     def drop_kind(kind: str) -> None:
@@ -298,6 +331,7 @@ def _resolve_lea_accesses(instrs: List[Instr],
     for ins in instrs:
         if ins.pc in incoming:
             active.clear()
+            consts.clear()
             escaped = False
         cls = ins.cls
         resolved = False
@@ -313,28 +347,47 @@ def _resolve_lea_accesses(instrs: List[Instr],
                                             ins.width, ins.is_write, ins.is_read,
                                             ins.dest_reg, ins.store_reg)
             resolved = True
+        elif (cls in ("Neutral", "Push", "Pop")
+              and ins.index_reg is not None and ins.sib_base_reg is not None
+              and ins.base_reg is None and ins.width > 0
+              and (ins.is_read or ins.is_write)
+              and ins.scale in (1, 2, 4, 8)
+              and ins.sib_base_reg != ins.index_reg
+              and ins.sib_base_reg in active
+              and ins.index_reg in consts and ins.index_reg not in active):
+            c = consts[ins.index_reg]
+            if 0 <= c < (1 << 64):
+                kind, disp0, delta = active[ins.sib_base_reg]
+                off = (disp0 + (delta if kind == "rsp" else 0)
+                       + ins.disp + c * ins.scale)
+                lea_map[ins.pc] = LeaAccess(kind, _s64(off), ins.width,
+                                            ins.is_write, ins.is_read,
+                                            ins.dest_reg, ins.store_reg)
+                resolved = True
         if extra is not None:
             ptr_regs = [r for r in (ins.sib_base_reg, ins.index_reg) if r]
-            if ptr_regs and any(r in active for r in ptr_regs):
+            if ptr_regs and not resolved and any(r in active for r in ptr_regs):
                 extra.setdefault("indexed", set()).add(ins.pc)
             if cls == "Neutral" and ins.width > 0 and not resolved:
                 if ins.is_read and escaped:
                     extra.setdefault("escaped_reads", set()).add(ins.pc)
                 if ins.is_write and active:
                     escaped = True
-            elif (cls == "Push" and ins.is_read
+            elif (cls == "Push" and ins.is_read and not resolved
                   and ins.mem_kind in ("mem_rip", "abs", "mem_other") and escaped):
                 extra.setdefault("escaped_reads", set()).add(ins.pc)
-            elif (cls == "Pop" and ins.is_write
+            elif (cls == "Pop" and ins.is_write and not resolved
                   and ins.mem_kind in ("mem_rip", "abs", "mem_other") and active):
                 escaped = True
         if cls in ("Ret", "JmpRel", "JmpInd", "CallRel", "CallInd"):
             active.clear()
+            consts.clear()
             escaped = False
             continue
         if cls == "Leave":
             # leave rewrites rsp from rbp and pops rbp: both bases lose provenance
             active.clear()
+            consts.clear()
             escaped = False
             continue
         if cls == "Push":
@@ -383,6 +436,7 @@ def _resolve_lea_accesses(instrs: List[Instr],
                     active.pop(dest, None)
             handled.add(dest)
         for r in _written_gprs(ins):
+            consts.pop(r, None)
             if r == "rbp":
                 drop_kind("rbp")
             elif r != "rsp":
@@ -391,6 +445,10 @@ def _resolve_lea_accesses(instrs: List[Instr],
                 active.pop(r, None)
         if cls == "LeaStackAddr" and ins.dest_reg and ins.dest_reg not in ("rsp", "rbp"):
             active[ins.dest_reg] = (ins.base, ins.imm or 0, 0)
+        if (cls == "Neutral" and ins.const_imm is not None and ins.dest_reg
+                and ins.dest_reg not in ("rsp", "rbp") and not ins.extra_writes
+                and 0 <= ins.const_imm < (1 << 64)):
+            consts[ins.dest_reg] = ins.const_imm
     return lea_map
 
 
@@ -1139,7 +1197,13 @@ def _check_function(f: FuncCert, cert: StackCert, ctx: _Ctx) -> _FuncState:
         if cls == "Push":
             if hi + 8 > f.frame_bound or hi + 16 > f.frame_bound:
                 raise Reject("frame_bound", "push return/value slot exceeds frame_bound", at=at)
-            if ins.is_read and ins.base in ("rsp", "rbp"):
+            la = st.lea_accesses.get(pc)
+            if la is not None:
+                # constant-index folded [base+index*scale] memory source
+                _check_access(f, p, rbp, la.base, la.disp, la.width, la.is_write,
+                              la.is_read, False, has_call, at, store_reg=la.store_reg,
+                              rbp_gap=rbp_gaps[idx])
+            elif ins.is_read and ins.base in ("rsp", "rbp"):
                 _check_access(f, p, rbp, ins.base, ins.disp, ins.width or 8,
                               False, True, False, has_call, at,
                               rbp_gap=rbp_gaps[idx])
@@ -1186,6 +1250,22 @@ def _check_function(f: FuncCert, cert: StackCert, ctx: _Ctx) -> _FuncState:
                 if red_zone and has_call:
                     raise Reject("red_zone_call",
                                  "pop memory store rsp-relative negative displacement in a function with a call", at=at)
+            la = st.lea_accesses.get(pc)
+            if la is not None:
+                # constant-index folded [base+index*scale] memory destination:
+                # pop computes the destination EA after rsp += 8, so check
+                # against the post-pop depth (-8) and the post-pop displacement.
+                if la.base == "rsp":
+                    _check_access(f, p, rbp, "rsp", la.disp - 8, la.width,
+                                  la.is_write, la.is_read, False, has_call, at,
+                                  store_reg=la.store_reg, depth_shift=-8)
+                else:
+                    gap = rbp_gaps[idx]
+                    _check_access(f, p, rbp, "rbp", la.disp, la.width,
+                                  la.is_write, la.is_read, False, has_call, at,
+                                  store_reg=la.store_reg,
+                                  rbp_gap=(gap - 8 if gap is not None else None),
+                                  depth_shift=-8)
             if not _child_instrs_next_exists(idx, len(instrs)):
                 raise Reject("decode_overrun", "pop falls off end of region", at=at)
             edges.append(starts[idx + 1])
@@ -1533,25 +1613,29 @@ def _check_pc_alignment(f: FuncCert, starts: List[int]) -> None:
 def _check_access(f: FuncCert, p: PcEntry, rbp: Optional[Tuple[int, int]], base: Optional[str],
                   disp: int, width: int, is_write: bool, is_read: bool, writes_rbp: bool,
                   has_call: bool, at: At, store_reg: Optional[str] = None,
-                  rbp_gap: Optional[int] = None) -> None:
+                  rbp_gap: Optional[int] = None, depth_shift: int = 0) -> None:
     """Section 2.4 access bounds for an [rsp+disp]/[rbp+disp] operand.
 
     When rbp is Top but an in-block rbp-rsp gap is known at this pc, an
     rbp-based access is resolved to its rsp-relative effective displacement
-    gap + disp and checked like an rsp-based access.
+    gap + disp and checked like an rsp-based access.  depth_shift shifts the
+    claimed rsp depth interval for accesses whose effective address is
+    evaluated against a post-instruction rsp (folded pop [base+index*scale],
+    where pop increments rsp before the destination EA and the passed
+    displacement is relative to that post-pop rsp).
     """
     red_zone = False
     if base == "rsp":
-        loD = p.lo - disp
-        hiD = p.hi - disp
+        loD = (p.lo + depth_shift) - disp
+        hiD = (p.hi + depth_shift) - disp
         red_zone = disp < 0
     elif base == "rbp":
         if rbp is None:
             if rbp_gap is None:
                 raise Reject("fp_unknown", "[rbp+disp] access while rbp is Top", at=at)
             eff = rbp_gap + disp
-            loD = p.lo - eff
-            hiD = p.hi - eff
+            loD = (p.lo + depth_shift) - eff
+            hiD = (p.hi + depth_shift) - eff
             red_zone = eff < 0
         else:
             loD = rbp[0] - disp
