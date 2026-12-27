@@ -7,9 +7,16 @@ analyzer*, not a production one:
 * forward worklist dataflow over the rsp interval domain plus an optional rbp
   depth interval (None = Top) with Bot for unreached PCs; a completion pass
   seeds unreached PCs with ([0,0], rbp Top) and enlarges claims to a
-  post-fixpoint; widening after 64 updates per PC (to MAX_PHI, or rbp to
-  [0,MAX_PHI]) is deliberately crude: a loop that needs widening almost always
-  fails at a call/ret exactness check and no certificate is emitted;
+  post-fixpoint; after 64 state changes per PC the changing component is
+  widened along a finite threshold ladder (WIDEN_AFTER / _WIDEN_THRESHOLDS,
+  ending at MAX_PHI) instead of jumping straight to MAX_PHI, and rbp is
+  widened component-wise ([next lower threshold, next higher threshold]).
+  Widening is only an acceleration: the completion pass still requires the
+  claimed map to be a post-fixpoint, so every emitted certificate is sound;
+  a loop whose body keeps rsp depth bounded converges to an exact claim and
+  is accepted, while a loop that actually changes depth each iteration
+  escalates to MAX_PHI and is rejected at the call/ret exactness or interval
+  checks;
 * rbp intervals are tracked through mov rbp,rsp; lea rbp,[rsp+disp]; loads
   into rbp and other rbp writes reset rbp to Top exactly as the checker does;
 * leave (C9) transfers rsp := rbp; pop rbp (new depth = rbp_depth - 8, rbp
@@ -26,6 +33,11 @@ analyzer*, not a production one:
   64-bit add/sub/lea/inc/dec self adjustments and 64-bit reg-reg mov copies
   on provenance registers; when rbp is Top but an in-block rbp-rsp gap is
   known, rbp-based accesses/restores resolve through the gap like the checker;
+* lea-derived stack pointer restrictions (shared resolver): indexed memory
+  operands whose SIB base/index register carries LeaStackAddr provenance fail
+  with ``indexed_stack_access``; a non-stack Neutral memory read after a
+  stack-derived pointer was stored to non-stack memory in the same
+  straight-line segment fails with ``stack_ptr_escape``;
 * indirect targets: RIP-relative read-only pointer slots are read at link time;
   register-indirect sites use a linear last-write heuristic over
   ``mov reg, [rip+disp]`` loads plus optional explicit hints;
@@ -96,6 +108,46 @@ def _join_rbp(a, b):
 
 def _join_state(a, b):
     return (min(a[0], b[0]), max(a[1], b[1]), _join_rbp(a[2], b[2]))
+
+
+# ---- bounded threshold widening --------------------------------------------
+# After WIDEN_AFTER state changes at a successor pc, a growing component is
+# snapped to the next ladder threshold (upward for hi, downward for lo)
+# rather than straight to MAX_PHI.  The ladder is finite and strictly
+# increasing, ends at MAX_PHI, and every snapped value is a sound
+# over-approximation; the completion pass still verifies the post-fixpoint.
+WIDEN_AFTER = 64
+_WIDEN_THRESHOLDS = (64, 256, 1024, 4096, 16384, 65536,
+                     1 << 20, 1 << 24, 1 << 32, MAX_PHI)
+
+
+def _widen_up(v: int) -> int:
+    for t in _WIDEN_THRESHOLDS:
+        if t >= v:
+            return t
+    return MAX_PHI
+
+
+def _widen_down(v: int) -> int:
+    out = 0
+    for t in _WIDEN_THRESHOLDS:
+        if t <= v:
+            out = t
+        else:
+            break
+    return out
+
+
+def _widen_state(cur, new):
+    """Threshold-widen a joined state that has changed too many times."""
+    nlo, nhi, nr = new
+    if nhi > cur[1]:
+        nhi = _widen_up(nhi)
+    if nr is not None and cur[2] is not None and nr != cur[2]:
+        rlo = _widen_down(min(nr[0], cur[2][0]))
+        rhi = _widen_up(max(nr[1], cur[2][1]))
+        nr = (rlo, rhi)
+    return (nlo, nhi, nr)
 
 
 def _transfer_out(ins: Instr, state, restore=None, rbp_fallback=None, rbp_gap=None):
@@ -308,7 +360,10 @@ def _analyze_function(elf: ElfImage, fs: FuncSpec, fmap: Dict[int, FuncSpec],
     # matched mov rsp,reg frame restores (shared checker matcher)
     incoming = _incoming_targets(instrs, fs.entry, fs.size, elf)
     rbp_gaps = _rbp_gap_map(instrs, fs.entry, fs.size, incoming)
-    lea_accesses = _resolve_lea_accesses(instrs, incoming)
+    lea_extra: Dict[str, set] = {}
+    lea_accesses = _resolve_lea_accesses(instrs, incoming, lea_extra)
+    indexed_stack = lea_extra.get("indexed", set())
+    escaped_reads = lea_extra.get("escaped_reads", set())
     restores: Dict[int, Tuple[str, int, int]] = {}
     for idx, ins in enumerate(instrs):
         if ins.cls == "NonConstRsp" and ins.form == "mov_rsp_reg":
@@ -346,14 +401,11 @@ def _analyze_function(elf: ElfImage, fs: FuncSpec, fmap: Dict[int, FuncSpec],
                 new = out
             else:
                 new = _join_state(cur, out)
-                updates[s] = updates.get(s, 0) + 1
-                if updates[s] > 64:
-                    nlo, nhi, nr = new
-                    if nhi > cur[1]:
-                        nhi = MAX_PHI  # crude widening
-                    if nr is not None and cur[2] is not None and nr != cur[2]:
-                        nr = (0, MAX_PHI)
-                    new = (nlo, nhi, nr)
+                if new != cur:
+                    updates[s] = updates.get(s, 0) + 1
+                    if updates[s] > WIDEN_AFTER:
+                        new = _widen_state(cur, new)
+                        updates[s] = 0
             if new != cur:
                 state[s] = new
                 if s not in inq:
@@ -390,6 +442,13 @@ def _analyze_function(elf: ElfImage, fs: FuncSpec, fmap: Dict[int, FuncSpec],
         pc = ins.pc
         lo, hi, rbp = claimed[pc]
         at = (mid, pc)
+
+        if pc in indexed_stack:
+            raise AnalyzerFailure("indexed_stack_access",
+                                  "indexed memory operand through lea-derived stack address", at)
+        if pc in escaped_reads:
+            raise AnalyzerFailure("stack_ptr_escape",
+                                  "memory read after stack-derived pointer stored to non-stack memory", at)
 
         if ins.cls == "Neutral":
             la = lea_accesses.get(pc)

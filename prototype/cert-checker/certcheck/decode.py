@@ -25,18 +25,24 @@ over-length).  ``decode_overrun`` means the instruction would extend past the
 end of the caller-supplied buffer (the certified function region).
 ``unsupported_operand``: memory operand with a stack base (rsp/rbp) plus an
 index register, or an instruction that copies rsp/rbp into another GPR/XMM via
-mov/lea/alu/cmov/imul (a derived stack pointer the interval domain cannot
-track; 64-bit mov GPR,rsp and mov GPR,rbp are the accepted LeaStackAddr copy
-origins).  Non-stack GPR memory accesses carry base_reg/disp/width/read/write
-metadata; RIP-relative and absolute non-branch memory accesses carry
-mem_kind="mem_rip"/"abs" (base_reg=None) with the same read/write/dest/store
-metadata.  GPR-writing instructions carry dest_reg/extra_writes (plus
-src_reg for 64-bit reg-reg mov copies and arith_op/arith_imm for exact 64-bit
-register self adjustments) for lea-derived stack-access provenance.  Neutral
-integer codegen forms record their GPR writes: 98 (cbw/cwde/cdqe) and 9F
-(lahf) write rax, 99 (cwd/cdq/cqo) writes rdx, and 90+rd xchg writes both rax
-and the selected register (or classifies rsp/rbp destinations as
-NonConstRsp/OtherRbpWrite); 9B wait and flag-only forms write no GPR.
+mov/lea/alu/cmov/imul/shld/shrd/movbe/crc32 (a derived stack pointer the
+interval domain cannot track; 64-bit mov GPR,rsp and mov GPR,rbp are the
+accepted LeaStackAddr copy origins).  Non-stack GPR memory accesses carry
+base_reg/disp/width/read/write metadata; RIP-relative and absolute non-branch
+memory accesses carry mem_kind="mem_rip"/"abs" (base_reg=None) with the same
+read/write/dest/store metadata.  Indexed memory operands keep base_reg=None
+and mem_kind=None (frozen shape) and carry index_reg/scale/sib_base_reg so
+the shared provenance resolver can reject stack-derived indexed accesses.
+GPR-writing instructions carry dest_reg/extra_writes (plus src_reg for 64-bit
+reg-reg mov copies and arith_op/arith_imm for exact 64-bit register self
+adjustments) for lea-derived stack-access provenance.  Neutral integer codegen
+forms record their GPR writes: 98 (cbw/cwde/cdqe) and 9F (lahf) write rax, 99
+(cwd/cdq/cqo) writes rdx, 90+rd xchg writes both rax and the selected register
+(or classifies rsp/rbp destinations as NonConstRsp/OtherRbpWrite); 9B wait and
+flag-only forms write no GPR.  0F A4/A5/AC/AD shld/shrd (dest r/m read+write,
+flags clobbered), 0F 38 F0/F1 movbe (pure move, no flags) and F2 0F 38 F0/F1
+crc32 (dest GPR written, source read, flags untouched) are decoded with the
+same stack/dest/store classes; enter (C8) and ret imm16 (C2) stay rejected.
 """
 
 from __future__ import annotations
@@ -78,6 +84,10 @@ class Instr:
     src_reg: Optional[str] = None      # pure 64-bit reg-reg mov source (provenance copy)
     arith_op: Optional[str] = None     # exact 64-bit self adjust: add/sub/inc/dec/lea
     arith_imm: int = 0                 # signed adjustment applied to dest_reg
+    index_reg: Optional[str] = None    # SIB index GPR of an indexed memory operand
+    scale: Optional[int] = None        # SIB scale factor (1/2/4/8) when indexed
+    sib_base_reg: Optional[str] = None # base GPR of an indexed memory operand
+                                       # (base_reg stays None for indexed forms)
 
     @property
     def end(self) -> int:
@@ -177,8 +187,10 @@ def _modrm(c: _Cur, rex: _Rex) -> dict:
         info["base"] = base_name if base_name in ("rsp", "rbp") else "other"
         info["disp"] = disp
         info["index"] = has_index
-        info["scale"] = scale
+        info["scale"] = (1 << scale) if has_index else None
+        info["index_reg"] = (REGS[index] if has_index else None)
         info["base_reg"] = (REGS[base] if (base_name == "other" and not has_index) else None)
+        info["sib_base_reg"] = (REGS[base] if base_name == "other" else None)
         info["mem_kind"] = ("abs" if (base_name is None and not has_index) else None)
     elif rm_low == 5 and mod == 0:
         disp = c.s32()
@@ -222,6 +234,14 @@ def _byte_canon(idx: int, rex: _Rex) -> str:
     return REGS[idx] if idx < 4 else REGS[idx - 4]
 
 
+def _index_kw(m: dict) -> dict:
+    """Indexed-operand metadata (empty for non-indexed memory operands)."""
+    if m.get("index_reg") is None:
+        return {}
+    return {"index_reg": m["index_reg"], "scale": m.get("scale"),
+            "sib_base_reg": m.get("sib_base_reg")}
+
+
 def _other_mem(pc: int, m: dict, width: int, *, is_read: bool, is_write: bool,
                dest_reg: Optional[str] = None, store_reg: Optional[str] = None,
                extra_writes: Tuple[str, ...] = ()) -> Instr:
@@ -229,6 +249,9 @@ def _other_mem(pc: int, m: dict, width: int, *, is_read: bool, is_write: bool,
 
     Carries the access metadata so checker/analyzer can resolve it to a stack
     access when the base register has an active LeaStackAddr provenance.
+    Indexed operands keep base_reg=None (frozen decode shape) and carry
+    index_reg/scale/sib_base_reg so provenance use of either GPR can be
+    rejected conservatively.
     """
     breg = m.get("base_reg")
     if breg is not None:
@@ -245,6 +268,11 @@ def _other_mem(pc: int, m: dict, width: int, *, is_read: bool, is_write: bool,
         return _mk(pc, "Neutral", mem_kind="abs", disp=m["disp"], width=width,
                    is_read=is_read, is_write=is_write, dest_reg=dest_reg,
                    store_reg=store_reg, extra_writes=tuple(extra_writes))
+    idx_kw = _index_kw(m)
+    if idx_kw:
+        return _mk(pc, "Neutral", base_reg=None, disp=m["disp"], width=width,
+                   is_read=is_read, is_write=is_write, dest_reg=dest_reg,
+                   store_reg=store_reg, extra_writes=tuple(extra_writes), **idx_kw)
     return _mk(pc, "Neutral", dest_reg=dest_reg, extra_writes=tuple(extra_writes))
 
 
@@ -302,6 +330,10 @@ def _mem_load_to(pc: int, m: dict, width: int, dest: str, form: str = "mov_rsp_m
     if m.get("base_reg") is not None:
         return _mk(pc, "Neutral", base_reg=m["base_reg"], disp=m["disp"], width=width,
                    is_read=True, is_write=False, dest_reg=dest, **kw)
+    idx_kw = _index_kw(m)
+    if idx_kw:
+        return _mk(pc, "Neutral", dest_reg=dest, base_reg=None, disp=m["disp"],
+                   width=width, is_read=True, is_write=False, **kw, **idx_kw)
     return _mk(pc, "Neutral", dest_reg=dest, **kw)
 
 
@@ -385,7 +417,10 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
     if pF0 and (pF2 or pF3):
         raise DecodeError("unsupported_instr", "LOCK with F2/F3 prefix")
     if p66 and (pF2 or pF3):
-        raise DecodeError("unsupported_instr", "66 with F2/F3 prefix")
+        # 66 F2 0F 38 F1 (crc32 r32, r/m16) is handled in _two_byte; every
+        # other 66 with F2/F3 stays outside the subset.
+        if not (op == 0x0F and pF2 and not pF3):
+            raise DecodeError("unsupported_instr", "66 with F2/F3 prefix")
     if pF2 and pF3:
         raise DecodeError("unsupported_instr", "F2 with F3 prefix")
 
@@ -465,7 +500,7 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
             return fin(instr("Pop", mem_kind="abs", disp=m["disp"], width=8,
                              is_write=True))
         return fin(instr("Pop", mem_kind="mem_other", base_reg=m.get("base_reg"),
-                         disp=m["disp"], width=8, is_write=True))
+                         disp=m["disp"], width=8, is_write=True, **_index_kw(m)))
 
     if op == 0xE8:
         rel = c.s32()
@@ -1011,7 +1046,7 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                                          width=8, is_read=True))
                     return fin(instr("Push", mem_kind="mem_other",
                                      base_reg=m.get("base_reg"), disp=m["disp"],
-                                     width=8, is_read=True))
+                                     width=8, is_read=True, **_index_kw(m)))
                 return fin(instr("Push"))
             if ext in (2, 4):
                 cls = "CallInd" if ext == 2 else "JmpInd"
@@ -1409,7 +1444,10 @@ def _two_byte(c: _Cur, pc: int, rex: _Rex, pos: int, fin, instr,
     if pF0 and (pF2 or pF3):
         raise DecodeError("unsupported_instr", "LOCK with F2/F3 prefix")
     if p66 and (pF2 or pF3):
-        raise DecodeError("unsupported_instr", "66 with F2/F3 prefix")
+        # 66 F2 0F 38 F1 is crc32 r32, r/m16 (16-bit source); every other
+        # 66 with F2/F3 stays outside the subset.
+        if not (op2 == 0x38 and pF2 and not pF3):
+            raise DecodeError("unsupported_instr", "66 with F2/F3 prefix")
     if pF2 and pF3:
         raise DecodeError("unsupported_instr", "F2 with F3 prefix")
 
@@ -1557,6 +1595,34 @@ def _two_byte(c: _Cur, pc: int, rex: _Rex, pos: int, fin, instr,
             return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=w,
                              is_read=True, is_write=writes))
         return fin(_other_mem(pc, m, w, is_read=True, is_write=writes))
+
+    # ---- shld/shrd (0F A4/A5/AC/AD) --------------------------------------
+    # Double-precision shifts: dest r/m is read+written, source reg is read
+    # only, flags are clobbered.  No exact stack-pointer effect (dest rsp/rbp
+    # becomes NonConstRsp/OtherRbpWrite); stack-pointer source registers are
+    # rejected (value mixed into another GPR).
+    if op2 in (0xA4, 0xA5, 0xAC, 0xAD):
+        if pF0 or pF2 or pF3:
+            raise DecodeError("unsupported_instr", "prefix on shld/shrd not in subset")
+        w = 2 if (p66 and not rex.W) else size
+        m = _modrm(c, rex)
+        if op2 in (0xA4, 0xAC):
+            c.u8()
+        if REGS[m["reg"]] in ("rsp", "rbp"):
+            raise DecodeError("unsupported_operand", "stack pointer used in shld/shrd source")
+        if m["mod"] == 3:
+            dest = REGS[m["rm"]]
+            if w == 2:
+                if dest == "rsp":
+                    return fin(instr("NonConstRsp", form="partial_rsp"))
+                if dest == "rbp":
+                    return fin(instr("OtherRbpWrite"))
+                return fin(instr("Neutral", dest_reg=dest))
+            return fin(_gpr_write(pc, dest, form="alu_rsp_reg"))
+        if m["base"] in ("rsp", "rbp"):
+            return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=w,
+                             is_read=True, is_write=True))
+        return fin(_other_mem(pc, m, w, is_read=True, is_write=True))
 
     # ---- cmpxchg (0F B0/B1) and xadd (0F C0/C1), optional LOCK --------
     if op2 in (0xB0, 0xB1, 0xC0, 0xC1):
@@ -1782,9 +1848,44 @@ def _two_byte(c: _Cur, pc: int, rex: _Rex, pos: int, fin, instr,
             return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=width, is_read=True))
         return fin(_other_mem(pc, m, width, is_read=True, is_write=False))
 
-    # 0F 38 non-VEX forms are not in the subset (VEX forms handled separately).
+    # ---- 0F 38 non-VEX: movbe (F0/F1) and crc32 (F2 F0/F1) --------------
+    # movbe is a pure byte-swapping move (no flags): same GPR/memory shape as
+    # mov.  crc32 writes its destination GPR (invalidate provenance / rsp/rbp
+    # write classes) and reads its source; flags are unaffected.
     if op2 == 0x38:
-        raise DecodeError("unsupported_instr", "0F 38 non-VEX form not in subset")
+        if pF3 or pF0:
+            raise DecodeError("unsupported_instr", "0F 38 non-VEX form not in subset")
+        if pF2:
+            op3 = c.u8()
+            if op3 not in (0xF0, 0xF1):
+                raise DecodeError("unsupported_instr", f"0F 38 {op3:#x} not in subset")
+            if p66 and op3 == 0xF0:
+                raise DecodeError("unsupported_instr", "66 with F2 prefix")
+            sw = 1 if op3 == 0xF0 else (2 if (p66 and not rex.W) else (8 if rex.W else 4))
+            m = _modrm(c, rex)
+            dest = REGS[m["reg"]]
+            if m["mod"] == 3:
+                if REGS[m["rm"]] in ("rsp", "rbp"):
+                    raise DecodeError("unsupported_operand",
+                                      "stack pointer used as crc32 source")
+                return fin(_gpr_write(pc, dest, form="alu_rsp_reg"))
+            return fin(_mem_load_to(pc, m, sw, dest))
+        op3 = c.u8()
+        if op3 not in (0xF0, 0xF1):
+            raise DecodeError("unsupported_instr", f"0F 38 {op3:#x} not in subset")
+        w = 2 if (p66 and not rex.W) else size
+        m = _modrm(c, rex)
+        if op3 == 0xF0:                       # movbe reg, r/m (load)
+            dest = REGS[m["reg"]]
+            if m["mod"] == 3:
+                if REGS[m["rm"]] in ("rsp", "rbp"):
+                    raise DecodeError("unsupported_operand",
+                                      "stack pointer used in movbe GPR source")
+                return fin(_gpr_write(pc, dest, form="alu_rsp_reg"))
+            return fin(_mem_load_to(pc, m, w, dest))
+        if m["mod"] == 3:                     # movbe reg, reg (store form)
+            return fin(_gpr_write(pc, REGS[m["rm"]], form="alu_rsp_reg"))
+        return fin(_mem_store_from(pc, m, w, REGS[m["reg"]]))
 
     # non-VEX movaps/movapd (0F 28/29, optional 66)
     if op2 in (0x28, 0x29):

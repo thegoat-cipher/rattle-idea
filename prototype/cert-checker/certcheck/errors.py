@@ -19,6 +19,8 @@ CODES = (
     "tail_call", "unsupported_operand", "probe_missing", "probe_unexpected",
     "probe_order", "probe_gap", "probe_predecessor", "window_exceeded",
     "dynamic_uncovered", "dynamic_witness", "tls_charge",
+    # conservative stack-derived pointer restrictions (shared lea resolver)
+    "indexed_stack_access", "stack_ptr_escape",
 )
 
 At = Optional[Tuple[int, int]]  # (mir_id, pc)

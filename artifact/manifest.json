@@ -26,7 +26,7 @@
     "certcheck_prototype": {
       "path": "prototype/cert-checker",
       "version": "0.1.0",
-      "tests_expected": 268
+      "tests_expected": 313
     },
     "eval_harness": {
       "path": "prototype/eval/eval",
@@ -80,8 +80,8 @@
     {
       "id": "cert-checker-prototype-tests",
       "status": "pass",
-      "expected": "268/268 OK",
-      "actual": "268/268 tests, exit 0",
+      "expected": "313/313 OK",
+      "actual": "313/313 tests, exit 0",
       "detail": "python -m unittest discover -s tests (cwd prototype/cert-checker)"
     },
     {
@@ -690,7 +690,7 @@
         "id": "E7-SUITE",
         "experiment": "E7'/E11'",
         "status": "pass",
-        "actual": "Ran 268 tests, OK (exit 0)"
+        "actual": "Ran 313 tests, OK (exit 0)"
       },
       {
         "id": "E7-A1",
@@ -1089,8 +1089,8 @@
         "actual": "2 generations byte-identical; manifest parses; residual_channels 8/8; stack_overflow=OPEN_PENDING_HAS_RES"
       }
     ],
-    "results_sha256": "d60c1fe370518a2a7bb36cea41c84f5db07ececb36de8801abb1b228823c0134",
-    "manifest_sha256": "529ee2708d33badde9abcafd9fe9df745514d7478af7821354adaab8bfb39ff1",
+    "results_sha256": "579a57b4a344384909f2fdd3bda833bd6e1c7f0246bdc31fb4a367f50734ac9e",
+    "manifest_sha256": "b247fb14af1b7887ab4b77d43c07fc5d7c104f9c7e2876b8e49a6543f3f61bb5",
     "matches_repo_sample_results": true,
     "verify_line": "manifest OK: 125 rows (69 pass, 0 fail, 56 blocked); residual_channels=8; stack_overflow=OPEN_PENDING_HAS_RES"
   },
@@ -1208,27 +1208,27 @@
     },
     "prototype/eval/eval/run_eval.py": {
       "category": "eval_harness",
-      "sha256": "63968666854a9e49613b123f935d8a7fb9b098c96f469ac604736c3b5b768ee5",
+      "sha256": "5aea10e672411ba2582daea24325b5f25df3d1b2e76278554a09b36420b2c038",
       "bytes": 47235
     },
     "prototype/eval/out/manifest.json": {
       "category": "eval_sample_outputs",
-      "sha256": "529ee2708d33badde9abcafd9fe9df745514d7478af7821354adaab8bfb39ff1",
+      "sha256": "b247fb14af1b7887ab4b77d43c07fc5d7c104f9c7e2876b8e49a6543f3f61bb5",
       "bytes": 122353
     },
     "prototype/eval/out/manifest.yaml": {
       "category": "eval_sample_outputs",
-      "sha256": "3b53a87ec73743328c2c18af0dcf2bb37b325ff414fba23e6dd7fade71edd3a4",
+      "sha256": "713c2c18d58ebe5c52704a4475912b0339af43265be98ef02181b428a85551ce",
       "bytes": 113075
     },
     "prototype/eval/out/results.json": {
       "category": "eval_sample_outputs",
-      "sha256": "d60c1fe370518a2a7bb36cea41c84f5db07ececb36de8801abb1b228823c0134",
+      "sha256": "579a57b4a344384909f2fdd3bda833bd6e1c7f0246bdc31fb4a367f50734ac9e",
       "bytes": 107349
     },
     "prototype/eval/out/run_eval.log": {
       "category": "eval_sample_outputs",
-      "sha256": "a108dfec75242210555f7ca452ef250c99be5ac8a431a0eb8b89545accef8cb5",
+      "sha256": "dfd67e1c6c7199a9c0013f6ab985adc1df68e2b0807c2bf03b814633f6c983d2",
       "bytes": 62868
     },
     "prototype/budget/README.md": {
@@ -1303,8 +1303,8 @@
     },
     "prototype/cert-checker/certcheck/analyzer.py": {
       "category": "prototypes",
-      "sha256": "f387c9d9ad993304c48b5cb0815404805c52f24f2a39d2a89edc061c7ca70e0f",
-      "bytes": 32891
+      "sha256": "30f58a46a010bee83741b1926b8835e6d1215e0f13aace33096083e7035d8338",
+      "bytes": 35329
     },
     "prototype/cert-checker/certcheck/canonical.py": {
       "category": "prototypes",
@@ -1313,13 +1313,13 @@
     },
     "prototype/cert-checker/certcheck/checker.py": {
       "category": "prototypes",
-      "sha256": "34b8d8f447621c63b369b7dce2bc17920fbe2c9484085f8139a83403b5961b94",
-      "bytes": 80540
+      "sha256": "9f54dd066bb6f35149b44e8390a798bf24e569984ab4890e2e9332b70848c0b9",
+      "bytes": 82874
     },
     "prototype/cert-checker/certcheck/decode.py": {
       "category": "prototypes",
-      "sha256": "54398428b9ab12cfa054f95c2bf7b5eeb31bebd5482dbe03c13cd668a8146e7c",
-      "bytes": 82794
+      "sha256": "4c4508398fe958ba7ce3aafa14e7aaff6ccf2ad3724d51271b5cd5f1c53a800a",
+      "bytes": 88433
     },
     "prototype/cert-checker/certcheck/elf.py": {
       "category": "prototypes",
@@ -1333,8 +1333,8 @@
     },
     "prototype/cert-checker/certcheck/errors.py": {
       "category": "prototypes",
-      "sha256": "047a83a0d65f6fc714f0a24880c07482b21fd3fc62a44d1751dd57c8cb0dac2c",
-      "bytes": 2062
+      "sha256": "b2558511da3f5d188fe5721ac8a4db8be079b71db0c33bec2bade64b97d113ad",
+      "bytes": 2186
     },
     "prototype/cert-checker/certcheck/tooling.py": {
       "category": "prototypes",
@@ -1440,6 +1440,11 @@
       "category": "prototypes",
       "sha256": "eff8c3ba64d53aea64fa088d91f9f1d228bc23eca1cffec8fdfe6dd0a86cb113",
       "bytes": 43121
+    },
+    "prototype/cert-checker/tests/test_widen_and_forms.py": {
+      "category": "prototypes",
+      "sha256": "854ada03749a4126554d28a74a975b81eeef94959a73e91af02aee647b50ae02",
+      "bytes": 33562
     },
     "prototype/manifest/README.md": {
       "category": "prototypes",
@@ -1585,6 +1590,11 @@
       "category": "reports",
       "sha256": "1e867f27ed8649fda3eaf40807c4b894461679c561be8e46f35826e453d39080",
       "bytes": 17916
+    },
+    "research/checker-widen-forms-2026-12-27.md": {
+      "category": "reports",
+      "sha256": "85700a12a500c4fd5994154b9f8434b5d2c3072af8055b04d7588397ded02e9f",
+      "bytes": 11737
     },
     "research/concrete-t1-2026-12-24.md": {
       "category": "reports",
@@ -2161,7 +2171,7 @@
     {
       "id": "cert-checker-prototype-tests",
       "status": "pass",
-      "note": "268/268 unittest OK (reference model, synthesized fixtures + deterministic byte-built ELF fixture; tooling/emit_cli round 2026-12-27)"
+      "note": "313/313 unittest OK (reference model, synthesized fixtures + deterministic byte-built ELF fixture; tooling/emit_cli round + bounded widening/decoder forms 2026-12-27)"
     },
     {
       "id": "manifest-generator",
@@ -2176,7 +2186,7 @@
     {
       "id": "file-hashes",
       "status": "pass",
-      "note": "206 files hashed into manifest.json and checksums.sha256"
+      "note": "208 files hashed into manifest.json and checksums.sha256"
     }
   ],
   "assumed": [
@@ -2222,7 +2232,7 @@
     },
     {
       "id": "cert-checker",
-      "note": "rq1-stack-cert/1 Python reference model only (synthesized ET_DYN fixtures, 268 tests); not the proved x86 checker; hardened 2026-12-26 with Rattle frame shape (LeaStackAddr lea GPR,[rsp/rbp+disp], non-VEX movaps/movapd, above-entry callee-saved frame-save rule protecting return slot [0,8), matched mov rsp,reg restore typing without DynEntry, analyzer rbp intervals), analyzer intra-function jump-table CFG edges for resolved jmp [rip+slot] read-only slots, explicit probe witnesses for matched restores with drops >= 4096, 64-bit mov reg,rsp copy origins, spilled stack-pointer restore provenance (mov [slot],reg -> mov reg,[same slot] -> mov rsp,reg with exact static rsp drift and strict rejects), targeted rbp fallbacks (mov rsp,rbp from mov rbp,rsp; lea rsp,[rbp+disp] from in-block lea rbp/mov rbp,rsp when rbp Top, checker+analyzer), cross-base spilled slots canonicalized via tracked in-block rbp-rsp gap with exact static rsp drift between store and reload, and LeaStackAddr-derived memory access resolution ([reg+k] accesses mapped to stack depth with rsp drift tracking; overwrite/branch/call/rbp-write ends provenance, rbp Top rejects fp_unknown), 64-bit mov GPR,rbp copy origins, and provenance-preserving pointer arithmetic (exact 64-bit add/sub reg,imm including accumulator forms, lea reg,[reg+k], inc/dec reg, mov reg2,reg copies) feeding accesses, matched restores and spilled-slot origins, rbp-Top gap fallback via tracked in-block rbp-rsp gap for rbp-based LeaStackAddr accesses/direct rbp StackOps/call-jmp [rbp+disp]/probe touches/matched restores/rbp-slot spilled origins (checker+analyzer; unmatched rbp Top still fp_unknown), and decoder neutral codegen forms (xchg accumulator 90-97 with REX.B/66/REX.W, cbw/cwde/cdqe 98, cwd/cdq/cqo 99, lahf 9F, wait 9B, endbr64, multi-byte nop), explicit Leave (C9: rsp := rbp, pop rbp; rbp-Top gap fallback, interval bounds, P2 window drop accounting, P3 explicit probe synthesis), RIP-relative/absolute non-branch memory metadata (Neutral; not stack accesses), and push/pop r/m64 memory forms (stack bounds, red-zone, fp_unknown gap fallback; memory pops abort spilled-restore matching; enter/ret imm16 and privileged/runtime forms still rejected); ud2/syscall remain explicit runtime-only rejections; indexed forms, non-exact/unknown pointer arithmetic, drift through unknown writes, crude widening and a proved x86 checker remain open; 2026-12-27 tooling round adds certcheck/tooling.py (strict rq1-stack-cert-job/1 parser, P2/P3 policy wiring, analyzer emit driver, canonical rq1-stack-cert-manifest/1 sidecar with verification), certcheck/emit_cli.py (emit/verify/verify-manifest), 20 tests (tests/test_tooling.py) and tests/fixtures_elf/ deterministic byte-built ET_DYN static PIE fixture covering Rattle prologue/lea accesses/leave/matched restore/spilled slot/push-pop r/m64/raw+RELA jump tables/P3 probe drop (268 tests total; report research/checker-tooling-elf-2026-12-27.md)."
+      "note": "rq1-stack-cert/1 Python reference model only (synthesized ET_DYN fixtures, 313 tests); not the proved x86 checker; hardened 2026-12-26 with Rattle frame shape (LeaStackAddr lea GPR,[rsp/rbp+disp], non-VEX movaps/movapd, above-entry callee-saved frame-save rule protecting return slot [0,8), matched mov rsp,reg restore typing without DynEntry, analyzer rbp intervals), analyzer intra-function jump-table CFG edges for resolved jmp [rip+slot] read-only slots, explicit probe witnesses for matched restores with drops >= 4096, 64-bit mov reg,rsp copy origins, spilled stack-pointer restore provenance (mov [slot],reg -> mov reg,[same slot] -> mov rsp,reg with exact static rsp drift and strict rejects), targeted rbp fallbacks (mov rsp,rbp from mov rbp,rsp; lea rsp,[rbp+disp] from in-block lea rbp/mov rbp,rsp when rbp Top, checker+analyzer), cross-base spilled slots canonicalized via tracked in-block rbp-rsp gap with exact static rsp drift between store and reload, and LeaStackAddr-derived memory access resolution ([reg+k] accesses mapped to stack depth with rsp drift tracking; overwrite/branch/call/rbp-write ends provenance, rbp Top rejects fp_unknown), 64-bit mov GPR,rbp copy origins, and provenance-preserving pointer arithmetic (exact 64-bit add/sub reg,imm including accumulator forms, lea reg,[reg+k], inc/dec reg, mov reg2,reg copies) feeding accesses, matched restores and spilled-slot origins, rbp-Top gap fallback via tracked in-block rbp-rsp gap for rbp-based LeaStackAddr accesses/direct rbp StackOps/call-jmp [rbp+disp]/probe touches/matched restores/rbp-slot spilled origins (checker+analyzer; unmatched rbp Top still fp_unknown), and decoder neutral codegen forms (xchg accumulator 90-97 with REX.B/66/REX.W, cbw/cwde/cdqe 98, cwd/cdq/cqo 99, lahf 9F, wait 9B, endbr64, multi-byte nop), explicit Leave (C9: rsp := rbp, pop rbp; rbp-Top gap fallback, interval bounds, P2 window drop accounting, P3 explicit probe synthesis), RIP-relative/absolute non-branch memory metadata (Neutral; not stack accesses), and push/pop r/m64 memory forms (stack bounds, red-zone, fp_unknown gap fallback; memory pops abort spilled-restore matching; enter/ret imm16 and privileged/runtime forms still rejected); ud2/syscall remain explicit runtime-only rejections; indexed forms, non-exact/unknown pointer arithmetic, drift through unknown writes, crude widening and a proved x86 checker remain open; 2026-12-27 tooling round adds certcheck/tooling.py (strict rq1-stack-cert-job/1 parser, P2/P3 policy wiring, analyzer emit driver, canonical rq1-stack-cert-manifest/1 sidecar with verification), certcheck/emit_cli.py (emit/verify/verify-manifest), 20 tests (tests/test_tooling.py) and tests/fixtures_elf/ deterministic byte-built ET_DYN static PIE fixture covering Rattle prologue/lea accesses/leave/matched restore/spilled slot/push-pop r/m64/raw+RELA jump tables/P3 probe drop (268 tests total; report research/checker-tooling-elf-2026-12-27.md); 2026-12-27 widening/forms round replaces crude rsp_hi->MAX_PHI/unstable-rbp widening with bounded threshold widening (WIDEN_AFTER 64, ladder to MAX_PHI, per-component snapping, phase-2 post-fixpoint unchanged), adds decoder forms shld/shrd (0F A4/A5/AC/AD), movbe (0F 38 F0/F1), crc32 (F2 0F 38 F0/F1), carries indexed operand metadata (index_reg/scale/sib_base_reg) with conservative indexed_stack_access and stack_ptr_escape reject codes in the shared resolver, adds 45 tests in tests/test_widen_and_forms.py (Rattle end-to-end leave/lea, spilled restore + push/pop r/m, jump table + leave, matched mov rsp,reg restore), keeps enter/ret imm16 rejected with documented reasons (313 tests total; report research/checker-widen-forms-2026-12-27.md)."
     },
     {
       "id": "runtime handshake",
@@ -2234,7 +2244,7 @@
     },
     {
       "id": "status docs",
-      "note": "status docs reconciled to the 1851/39 state and checker 268 at 0034605 (docs-268; earlier checker 248 at 7a793f8, docs-248; earlier checker 218 at 25465b6, docs-218); cert-checker 268 tests (248 + 20 new tests in tests/test_tooling.py; already-added 2026-12-27 tooling round: certcheck/tooling.py strict rq1-stack-cert-job/1 job parser, P2/P3 policy wiring, emit_certificate/emit_job analyzer driver, canonical rq1-stack-cert-manifest/1 sidecar + parse_manifest_bytes/verify_manifest_bytes, certcheck/emit_cli.py emit|verify|verify-manifest, deterministic byte-built x86-64 ELF64 static PIE fixture tests/fixtures_elf/rattle_shapes_pie.elf sha256 76b8090c..., 12 remaining real-Rattle-ELF rejection points; report research/checker-tooling-elf-2026-12-27.md; report research/docs-268-2026-12-27.md; earlier 248-test hardening: explicit Leave C9 semantics, RIP-relative/absolute non-branch memory metadata, push/pop r/m64 memory forms; report research/checker-leave-ripmem-2026-12-26.md), eval refresh (results sha d60c1fe3.../manifest sha 529ee270..., E7-SUITE 268, tests/test_certcheck.py hash 1ea045d8b83c unchanged; new tests in tests/test_tooling.py); library advanced to 40 modules / 1876 declarations (LeafK 25) in the following code commit; full docs reconcile to 1876/40 follows in the next docs pass."
+      "note": "status docs reconciled to the 1851/39 state and checker 268 at 0034605 (docs-268; earlier checker 248 at 7a793f8, docs-248; earlier checker 218 at 25465b6, docs-218); cert-checker 268 tests (248 + 20 new tests in tests/test_tooling.py; already-added 2026-12-27 tooling round: certcheck/tooling.py strict rq1-stack-cert-job/1 job parser, P2/P3 policy wiring, emit_certificate/emit_job analyzer driver, canonical rq1-stack-cert-manifest/1 sidecar + parse_manifest_bytes/verify_manifest_bytes, certcheck/emit_cli.py emit|verify|verify-manifest, deterministic byte-built x86-64 ELF64 static PIE fixture tests/fixtures_elf/rattle_shapes_pie.elf sha256 76b8090c..., 12 remaining real-Rattle-ELF rejection points; report research/checker-tooling-elf-2026-12-27.md; report research/docs-268-2026-12-27.md; earlier 248-test hardening: explicit Leave C9 semantics, RIP-relative/absolute non-branch memory metadata, push/pop r/m64 memory forms; report research/checker-leave-ripmem-2026-12-26.md), eval refresh (results sha d60c1fe3.../manifest sha 529ee270..., E7-SUITE 268, tests/test_certcheck.py hash 1ea045d8b83c unchanged; new tests in tests/test_tooling.py); library advanced to 40 modules / 1876 declarations (LeafK 25) in the following code commit; cert-checker advanced to 313 tests (268 + 45 new tests in tests/test_widen_and_forms.py: bounded threshold widening, shld/shrd/movbe/crc32, indexed_stack_access/stack_ptr_escape reject codes, Rattle end-to-end fixtures; report research/checker-widen-forms-2026-12-27.md), eval refresh (results sha 579a57b4.../manifest sha b247fb14..., E7-SUITE 313, tests/test_certcheck.py hash 1ea045d8b83c unchanged); full docs reconcile to 1876/40 + checker 313 follows in the next docs pass."
     }
   ],
   "residual_channels": [
@@ -2441,7 +2451,7 @@
       "tls_sites": null,
       "dynamic_stack_sites": null,
       "probe_obligation": "in_span_plus_precheck_window (design; checker prototype Stage-C)",
-      "status": "toy Valid relation + valid_sound; Python rq1-stack-cert/1 reference checker passes 268/268 tests (hardened 2026-12-26; tooling + ELF fixtures 2026-12-27); no proved executable checker"
+      "status": "toy Valid relation + valid_sound; Python rq1-stack-cert/1 reference checker passes 313/313 tests (hardened 2026-12-26; tooling + ELF fixtures + bounded widening/decoder forms 2026-12-27); no proved executable checker"
     },
     "proof": {
       "stack_judgment": "toy_partial",
@@ -2524,7 +2534,7 @@
       },
       {
         "id": "cert-checker",
-        "note": "rq1-stack-cert/1 Python reference model only (synthesized ET_DYN fixtures, 268 tests); not the proved x86 checker; hardened 2026-12-26 with Rattle frame shape (LeaStackAddr lea GPR,[rsp/rbp+disp], non-VEX movaps/movapd, above-entry callee-saved frame-save rule protecting return slot [0,8), matched mov rsp,reg restore typing without DynEntry, analyzer rbp intervals), analyzer intra-function jump-table CFG edges for resolved jmp [rip+slot] read-only slots, explicit probe witnesses for matched restores with drops >= 4096, 64-bit mov reg,rsp copy origins, spilled stack-pointer restore provenance (mov [slot],reg -> mov reg,[same slot] -> mov rsp,reg with exact static rsp drift and strict rejects), targeted rbp fallbacks (mov rsp,rbp from mov rbp,rsp; lea rsp,[rbp+disp] from in-block lea rbp/mov rbp,rsp when rbp Top, checker+analyzer), cross-base spilled slots canonicalized via tracked in-block rbp-rsp gap with exact static rsp drift between store and reload, and LeaStackAddr-derived memory access resolution ([reg+k] accesses mapped to stack depth with rsp drift tracking; overwrite/branch/call/rbp-write ends provenance, rbp Top rejects fp_unknown), 64-bit mov GPR,rbp copy origins, and provenance-preserving pointer arithmetic (exact 64-bit add/sub reg,imm including accumulator forms, lea reg,[reg+k], inc/dec reg, mov reg2,reg copies) feeding accesses, matched restores and spilled-slot origins, rbp-Top gap fallback via tracked in-block rbp-rsp gap for rbp-based LeaStackAddr accesses/direct rbp StackOps/call-jmp [rbp+disp]/probe touches/matched restores/rbp-slot spilled origins (checker+analyzer; unmatched rbp Top still fp_unknown), and decoder neutral codegen forms (xchg accumulator 90-97 with REX.B/66/REX.W, cbw/cwde/cdqe 98, cwd/cdq/cqo 99, lahf 9F, wait 9B, endbr64, multi-byte nop), explicit Leave (C9: rsp := rbp, pop rbp; rbp-Top gap fallback, interval bounds, P2 window drop accounting, P3 explicit probe synthesis), RIP-relative/absolute non-branch memory metadata (Neutral; not stack accesses), and push/pop r/m64 memory forms (stack bounds, red-zone, fp_unknown gap fallback; memory pops abort spilled-restore matching; enter/ret imm16 and privileged/runtime forms still rejected); ud2/syscall remain explicit runtime-only rejections; indexed forms, non-exact/unknown pointer arithmetic, drift through unknown writes, crude widening and a proved x86 checker remain open; 2026-12-27 tooling round adds certcheck/tooling.py (strict rq1-stack-cert-job/1 parser, P2/P3 policy wiring, analyzer emit driver, canonical rq1-stack-cert-manifest/1 sidecar with verification), certcheck/emit_cli.py (emit/verify/verify-manifest), 20 tests (tests/test_tooling.py) and tests/fixtures_elf/ deterministic byte-built ET_DYN static PIE fixture covering Rattle prologue/lea accesses/leave/matched restore/spilled slot/push-pop r/m64/raw+RELA jump tables/P3 probe drop (268 tests total; report research/checker-tooling-elf-2026-12-27.md)."
+        "note": "rq1-stack-cert/1 Python reference model only (synthesized ET_DYN fixtures, 313 tests); not the proved x86 checker; hardened 2026-12-26 with Rattle frame shape (LeaStackAddr lea GPR,[rsp/rbp+disp], non-VEX movaps/movapd, above-entry callee-saved frame-save rule protecting return slot [0,8), matched mov rsp,reg restore typing without DynEntry, analyzer rbp intervals), analyzer intra-function jump-table CFG edges for resolved jmp [rip+slot] read-only slots, explicit probe witnesses for matched restores with drops >= 4096, 64-bit mov reg,rsp copy origins, spilled stack-pointer restore provenance (mov [slot],reg -> mov reg,[same slot] -> mov rsp,reg with exact static rsp drift and strict rejects), targeted rbp fallbacks (mov rsp,rbp from mov rbp,rsp; lea rsp,[rbp+disp] from in-block lea rbp/mov rbp,rsp when rbp Top, checker+analyzer), cross-base spilled slots canonicalized via tracked in-block rbp-rsp gap with exact static rsp drift between store and reload, and LeaStackAddr-derived memory access resolution ([reg+k] accesses mapped to stack depth with rsp drift tracking; overwrite/branch/call/rbp-write ends provenance, rbp Top rejects fp_unknown), 64-bit mov GPR,rbp copy origins, and provenance-preserving pointer arithmetic (exact 64-bit add/sub reg,imm including accumulator forms, lea reg,[reg+k], inc/dec reg, mov reg2,reg copies) feeding accesses, matched restores and spilled-slot origins, rbp-Top gap fallback via tracked in-block rbp-rsp gap for rbp-based LeaStackAddr accesses/direct rbp StackOps/call-jmp [rbp+disp]/probe touches/matched restores/rbp-slot spilled origins (checker+analyzer; unmatched rbp Top still fp_unknown), and decoder neutral codegen forms (xchg accumulator 90-97 with REX.B/66/REX.W, cbw/cwde/cdqe 98, cwd/cdq/cqo 99, lahf 9F, wait 9B, endbr64, multi-byte nop), explicit Leave (C9: rsp := rbp, pop rbp; rbp-Top gap fallback, interval bounds, P2 window drop accounting, P3 explicit probe synthesis), RIP-relative/absolute non-branch memory metadata (Neutral; not stack accesses), and push/pop r/m64 memory forms (stack bounds, red-zone, fp_unknown gap fallback; memory pops abort spilled-restore matching; enter/ret imm16 and privileged/runtime forms still rejected); ud2/syscall remain explicit runtime-only rejections; indexed forms, non-exact/unknown pointer arithmetic, drift through unknown writes, crude widening and a proved x86 checker remain open; 2026-12-27 tooling round adds certcheck/tooling.py (strict rq1-stack-cert-job/1 parser, P2/P3 policy wiring, analyzer emit driver, canonical rq1-stack-cert-manifest/1 sidecar with verification), certcheck/emit_cli.py (emit/verify/verify-manifest), 20 tests (tests/test_tooling.py) and tests/fixtures_elf/ deterministic byte-built ET_DYN static PIE fixture covering Rattle prologue/lea accesses/leave/matched restore/spilled slot/push-pop r/m64/raw+RELA jump tables/P3 probe drop (268 tests total; report research/checker-tooling-elf-2026-12-27.md); 2026-12-27 widening/forms round replaces crude rsp_hi->MAX_PHI/unstable-rbp widening with bounded threshold widening (WIDEN_AFTER 64, ladder to MAX_PHI, per-component snapping, phase-2 post-fixpoint unchanged), adds decoder forms shld/shrd (0F A4/A5/AC/AD), movbe (0F 38 F0/F1), crc32 (F2 0F 38 F0/F1), carries indexed operand metadata (index_reg/scale/sib_base_reg) with conservative indexed_stack_access and stack_ptr_escape reject codes in the shared resolver, adds 45 tests in tests/test_widen_and_forms.py (Rattle end-to-end leave/lea, spilled restore + push/pop r/m, jump table + leave, matched mov rsp,reg restore), keeps enter/ret imm16 rejected with documented reasons (313 tests total; report research/checker-widen-forms-2026-12-27.md)."
       },
       {
         "id": "runtime handshake",
@@ -2536,7 +2546,7 @@
       },
       {
         "id": "status docs",
-        "note": "status docs reconciled to the 1851/39 state and checker 268 at 0034605 (docs-268; earlier checker 248 at 7a793f8, docs-248; earlier checker 218 at 25465b6, docs-218); cert-checker 268 tests (248 + 20 new tests in tests/test_tooling.py; already-added 2026-12-27 tooling round: certcheck/tooling.py strict rq1-stack-cert-job/1 job parser, P2/P3 policy wiring, emit_certificate/emit_job analyzer driver, canonical rq1-stack-cert-manifest/1 sidecar + parse_manifest_bytes/verify_manifest_bytes, certcheck/emit_cli.py emit|verify|verify-manifest, deterministic byte-built x86-64 ELF64 static PIE fixture tests/fixtures_elf/rattle_shapes_pie.elf sha256 76b8090c..., 12 remaining real-Rattle-ELF rejection points; report research/checker-tooling-elf-2026-12-27.md; report research/docs-268-2026-12-27.md; earlier 248-test hardening: explicit Leave C9 semantics, RIP-relative/absolute non-branch memory metadata, push/pop r/m64 memory forms; report research/checker-leave-ripmem-2026-12-26.md), eval refresh (results sha d60c1fe3.../manifest sha 529ee270..., E7-SUITE 268, tests/test_certcheck.py hash 1ea045d8b83c unchanged; new tests in tests/test_tooling.py); library advanced to 40 modules / 1876 declarations (LeafK 25) in the following code commit; full docs reconcile to 1876/40 follows in the next docs pass."
+        "note": "status docs reconciled to the 1851/39 state and checker 268 at 0034605 (docs-268; earlier checker 248 at 7a793f8, docs-248; earlier checker 218 at 25465b6, docs-218); cert-checker 268 tests (248 + 20 new tests in tests/test_tooling.py; already-added 2026-12-27 tooling round: certcheck/tooling.py strict rq1-stack-cert-job/1 job parser, P2/P3 policy wiring, emit_certificate/emit_job analyzer driver, canonical rq1-stack-cert-manifest/1 sidecar + parse_manifest_bytes/verify_manifest_bytes, certcheck/emit_cli.py emit|verify|verify-manifest, deterministic byte-built x86-64 ELF64 static PIE fixture tests/fixtures_elf/rattle_shapes_pie.elf sha256 76b8090c..., 12 remaining real-Rattle-ELF rejection points; report research/checker-tooling-elf-2026-12-27.md; report research/docs-268-2026-12-27.md; earlier 248-test hardening: explicit Leave C9 semantics, RIP-relative/absolute non-branch memory metadata, push/pop r/m64 memory forms; report research/checker-leave-ripmem-2026-12-26.md), eval refresh (results sha d60c1fe3.../manifest sha 529ee270..., E7-SUITE 268, tests/test_certcheck.py hash 1ea045d8b83c unchanged; new tests in tests/test_tooling.py); library advanced to 40 modules / 1876 declarations (LeafK 25) in the following code commit; cert-checker advanced to 313 tests (268 + 45 new tests in tests/test_widen_and_forms.py: bounded threshold widening, shld/shrd/movbe/crc32, indexed_stack_access/stack_ptr_escape reject codes, Rattle end-to-end fixtures; report research/checker-widen-forms-2026-12-27.md), eval refresh (results sha 579a57b4.../manifest sha b247fb14..., E7-SUITE 313, tests/test_certcheck.py hash 1ea045d8b83c unchanged); full docs reconcile to 1876/40 + checker 313 follows in the next docs pass."
       }
     ],
     "residual_channels": [

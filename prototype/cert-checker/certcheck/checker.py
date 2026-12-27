@@ -262,7 +262,8 @@ def _rbp_gap_map(instrs: List[Instr], entry: int, size: int,
 
 
 def _resolve_lea_accesses(instrs: List[Instr],
-                          incoming: Set[int]) -> Dict[int, LeaAccess]:
+                          incoming: Set[int],
+                          extra: Optional[Dict[str, Set[int]]] = None) -> Dict[int, LeaAccess]:
     """Resolve Neutral [reg+k] accesses through active LeaStackAddr provenance.
 
     Provenance starts at lea reg,[rsp/rbp+disp] / 64-bit mov reg,rsp / mov
@@ -275,9 +276,20 @@ def _resolve_lea_accesses(instrs: List[Instr],
     displacement is relative to rsp at the access pc (rsp-based) or rbp at the
     access pc (rbp-based).  Flags are not provenance state: jcc/guard keep
     fall-through provenance and only their incoming target clears it.
+
+    When `extra` is supplied, two conservative rejection sets are collected:
+      * extra["indexed"]: pcs of indexed memory operands ([base+index*scale]
+        or [index*scale+disp], decoded with index_reg/sib_base_reg metadata)
+        where the sib base or index GPR holds active LeaStackAddr provenance
+        (the offset is dynamic, so the access cannot be bounded);
+      * extra["escaped_reads"]: pcs of non-stack Neutral memory reads after a
+        stack-derived pointer (active provenance present) was stored to
+        non-stack memory in the same straight-line segment (the escaped
+        pointer could be reloaded into any register).
     """
     lea_map: Dict[int, LeaAccess] = {}
     active: Dict[str, Tuple[str, int, int]] = {}   # reg -> (kind, disp0, rsp_delta)
+    escaped = False
 
     def drop_kind(kind: str) -> None:
         for r in [r for r, v in active.items() if v[0] == kind]:
@@ -286,7 +298,9 @@ def _resolve_lea_accesses(instrs: List[Instr],
     for ins in instrs:
         if ins.pc in incoming:
             active.clear()
+            escaped = False
         cls = ins.cls
+        resolved = False
         if (cls == "Neutral" and ins.base_reg in active and ins.width > 0
                 and (ins.is_read or ins.is_write)):
             kind, disp0, delta = active[ins.base_reg]
@@ -298,12 +312,30 @@ def _resolve_lea_accesses(instrs: List[Instr],
                 lea_map[ins.pc] = LeaAccess("rbp", disp0 + ins.disp,
                                             ins.width, ins.is_write, ins.is_read,
                                             ins.dest_reg, ins.store_reg)
+            resolved = True
+        if extra is not None:
+            ptr_regs = [r for r in (ins.sib_base_reg, ins.index_reg) if r]
+            if ptr_regs and any(r in active for r in ptr_regs):
+                extra.setdefault("indexed", set()).add(ins.pc)
+            if cls == "Neutral" and ins.width > 0 and not resolved:
+                if ins.is_read and escaped:
+                    extra.setdefault("escaped_reads", set()).add(ins.pc)
+                if ins.is_write and active:
+                    escaped = True
+            elif (cls == "Push" and ins.is_read
+                  and ins.mem_kind in ("mem_rip", "abs", "mem_other") and escaped):
+                extra.setdefault("escaped_reads", set()).add(ins.pc)
+            elif (cls == "Pop" and ins.is_write
+                  and ins.mem_kind in ("mem_rip", "abs", "mem_other") and active):
+                escaped = True
         if cls in ("Ret", "JmpRel", "JmpInd", "CallRel", "CallInd"):
             active.clear()
+            escaped = False
             continue
         if cls == "Leave":
             # leave rewrites rsp from rbp and pops rbp: both bases lose provenance
             active.clear()
+            escaped = False
             continue
         if cls == "Push":
             for r, (k, d0, dl) in list(active.items()):
@@ -1023,7 +1055,10 @@ def _check_function(f: FuncCert, cert: StackCert, ctx: _Ctx) -> _FuncState:
 
     incoming = _incoming_targets(instrs, f.entry, f.size, elf)
     rbp_gaps = _rbp_gap_map(instrs, f.entry, f.size, incoming)
-    lea_accesses = _resolve_lea_accesses(instrs, incoming)
+    lea_extra: Dict[str, Set[int]] = {}
+    lea_accesses = _resolve_lea_accesses(instrs, incoming, lea_extra)
+    indexed_stack = lea_extra.get("indexed", set())
+    escaped_reads = lea_extra.get("escaped_reads", set())
     restores: Dict[int, Tuple[str, int, int]] = {}
     for idx, i in enumerate(instrs):
         if i.cls == "NonConstRsp" and i.form == "mov_rsp_reg":
@@ -1046,6 +1081,14 @@ def _check_function(f: FuncCert, cert: StackCert, ctx: _Ctx) -> _FuncState:
     for idx, (p, ins) in enumerate(zip(f.pcs, instrs)):
         pc = ins.pc
         at = (mid, pc)
+
+        # conservative rejections from the shared lea-provenance resolver
+        if pc in indexed_stack:
+            raise Reject("indexed_stack_access",
+                         "indexed memory operand through a lea-derived stack address", at=at)
+        if pc in escaped_reads:
+            raise Reject("stack_ptr_escape",
+                         "memory read after a stack-derived pointer was stored to non-stack memory", at=at)
 
         # interval domain for the claimed state
         if p.lo > p.hi:
