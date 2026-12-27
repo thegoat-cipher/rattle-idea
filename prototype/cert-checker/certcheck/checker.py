@@ -307,6 +307,11 @@ def _resolve_lea_accesses(instrs: List[Instr],
     checker and analyzer apply all frame-bound / above-entry / red-zone rules.
     A non-constant index, a provenance index register, or a constant base with
     no provenance keeps the conservative extra["indexed"] rejection below.
+    No-base SIB operands [index*scale+disp] (sib_base_reg is None) are not
+    folded: a constant index with no provenance base is already an ordinary
+    non-stack access, and marking it resolved would suppress the escaped-store/
+    escaped-read tracking that must stay armed for non-stack accesses; a
+    provenance index register there still adds extra["indexed"].
 
     When `extra` is supplied, two conservative rejection sets are collected:
       * extra["indexed"]: pcs of indexed memory operands ([base+index*scale]

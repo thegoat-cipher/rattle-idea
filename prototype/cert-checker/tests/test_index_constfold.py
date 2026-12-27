@@ -564,3 +564,114 @@ class TestFoldEndToEnd(Base):
         body = (SUB20 + hx("488d0424") + hx("4889442408") + hx("488d5c2408")
                 + hx("48c7c200000000") + hx("488b0c13") + hx("4889cc") + RET)
         self.assertAnalyzerFail(body, "unsupported_dynamic")
+
+
+# =========================================================================== round 5: 32-bit imm, negative C7, no-base SIB
+
+class TestRound5ImmIndexAndNoBaseSib(Base):
+    def test_fold_32bit_b8_and_c7_imm_index(self):
+        # mov edx,2 (B8+rd r32 zero-extended) and mov edx,2 (C7 /0 r32
+        # zero-extended) both fold with lea [rsp-0x10] + 2*8 = 0:
+        # depth 32, 8-byte read bound 40.
+        for mov in (mov_edx_i32(2), hx("c7c202000000")):
+            body = SUB20 + LEA_RAX_RSP_M16 + mov + LD_RCX + ADD20 + RET
+            ins = decoded(body)
+            mov_ins = [i for i in ins if i.dest_reg == "rdx" and i.const_imm is not None]
+            self.assertEqual(len(mov_ins), 1, mov.hex())
+            self.assertEqual((mov_ins[0].const_imm, mov_ins[0].src_reg,
+                              mov_ins[0].arith_op), (2, None, None), mov.hex())
+            elf, cert, cb = self.analyze_ok(body, mov.hex())
+            f = cert.functions[0]
+            self.assertEqual(f.frame_bound, 40, mov.hex())
+            self.assertEqual(f.pcs[3].lo, 32, mov.hex())
+            self.assertEqual(f.pcs[3].hi, 32, mov.hex())
+
+    def test_fold_32bit_imm_zero_extends_high_bit(self):
+        # A 32-bit imm move zero-extends even with bit 31/32 set.  With scale 1
+        # and lea [rsp-0x10], 0xFFFFFFFF / 0x80000000 land far above entry:
+        # stores must reject access_above_entry (an erroneous sign-extension
+        # would fold to a small negative in-frame offset and accept).
+        for mov in (mov_edx_i32(0xFFFFFFFF), hx("c7c2ffffffff"),
+                    mov_edx_i32(0x80000000), hx("c7c200000080")):
+            body = SUB20 + LEA_RAX_RSP_M16 + mov + hx("48890c10") + ADD20 + RET
+            self.assertAnalyzerFail(body, "access_above_entry", mov.hex())
+            ins = decoded(body)
+            m = [i for i in ins if i.dest_reg == "rdx"][0]
+            self.assertEqual(m.const_imm,
+                             int.from_bytes(mov[1:], "little") if mov[0] == 0xBA
+                             else int.from_bytes(mov[2:], "little"),
+                             mov.hex())
+
+    def test_fold_c7_64bit_sign_extended_negative_index(self):
+        # REX.W C7 /0 rdx, -1 sign-extends to 0xFFFFFFFFFFFFFFFF; scale 8
+        # gives -8; lea [rsp-0x10] -> disp -24 -> depth 56, bound 64.
+        body = SUB20 + LEA_RAX_RSP_M16 + mov_rdx_i32(-1) + LD_RCX + ADD20 + RET
+        ins = decoded(body)
+        mov = [i for i in ins if i.dest_reg == "rdx"][0]
+        self.assertEqual(mov.const_imm, 0xFFFFFFFFFFFFFFFF)
+        elf, cert, cb = self.analyze_ok(body)
+        f = cert.functions[0]
+        self.assertEqual(f.frame_bound, 64)
+        # one byte short of the folded read bound rejects in the checker
+        v = check(elf, manual_cert(elf, body, [0, 32, 32, 32, 32, 0], 63))
+        self.assertReject(v, "frame_bound")
+        self.assertEqual(v.at, (0, f.pcs[3].pc))
+        # same -1 via B8 imm64 folds identically
+        body64 = (SUB20 + LEA_RAX_RSP_M16 + mov_rdx_i64(0xFFFFFFFFFFFFFFFF)
+                  + LD_RCX + ADD20 + RET)
+        elf2, cert2, cb2 = self.analyze_ok(body64)
+        self.assertEqual(cert2.functions[0].frame_bound, 64)
+
+    def test_partial_width_writes_kill_new_const(self):
+        for killer in (hx("66c7c20500"),   # mov dx,5
+                       hx("b205"),         # mov dl,5
+                       hx("89ca"),         # mov edx,ecx (32-bit copy)
+                       hx("89d1") + hx("4889ca")):  # churn rcx/rdx
+            body = (SUB20 + LEA_RAX_RSP_M16 + mov_edx_i32(3) + killer
+                    + LD_RCX + ADD20 + RET)
+            self.assertAnalyzerFail(body, "indexed_stack_access", killer.hex())
+
+    def test_no_base_sib_constant_index_stays_non_stack(self):
+        # mov rdx,2; mov rcx,[rdx*8+0x2000]: SIB with no base register and a
+        # tracked constant index is an ordinary non-stack access (no lea base,
+        # no stack-relative claim, no indexed rejection, does not grow phi).
+        ld = hx("488b0cd500200000")
+        body = mov_edx_i32(2) + ld + RET
+        ins = decoded(body)
+        acc = [i for i in ins if i.cls == "Neutral" and i.width == 8][0]
+        self.assertEqual((acc.base_reg, acc.sib_base_reg, acc.index_reg,
+                          acc.scale, acc.disp, acc.is_read, acc.is_write),
+                         (None, None, "rdx", 8, 0x2000, True, False))
+        extra = {}
+        self.assertEqual(_resolve_lea_accesses(ins, set(), extra), {})
+        self.assertNotIn("indexed", extra)
+        elf, cert, cb = self.analyze_ok(body)
+        self.assertEqual(cert.functions[0].frame_bound, 8)
+        # same for a store with no active stack provenance
+        st = hx("488904d500200000")
+        body_st = mov_edx_i32(2) + st + RET
+        elf2, cert2, cb2 = self.analyze_ok(body_st)
+        self.assertEqual(cert2.functions[0].frame_bound, 8)
+
+    def test_no_base_sib_provenance_index_still_rejected(self):
+        # lea rdx,[rsp-0x10]; mov rcx,[rdx*8+0x2000]: no SIB base but the
+        # index itself carries provenance -> conservative indexed rejection.
+        body = (SUB20 + hx("488d5424f0") + hx("488b0cd500200000")
+                + ADD20 + RET)
+        self.assertAnalyzerFail(body, "indexed_stack_access")
+        elf, _ = single_elf(body)
+        v = check(elf, manual_cert(elf, body, [0, 32, 32, 32, 0], 40))
+        self.assertReject(v, "indexed_stack_access")
+
+    def test_no_base_sib_constant_index_escape_still_tracked(self):
+        # Storing a stack pointer through a constant-index no-base SIB is a
+        # non-stack store; it must still arm escape tracking, so a following
+        # non-stack read rejects stack_ptr_escape.
+        st = hx("488904d500200000")   # mov [rdx*8+0x2000],rax
+        ld = hx("488b0cd500200000")   # mov rcx,[rdx*8+0x2000]
+        body = (SUB20 + LEA_RAX_RSP_M16 + mov_edx_i32(2) + st + ld
+                + ADD20 + RET)
+        self.assertAnalyzerFail(body, "stack_ptr_escape")
+        elf, _ = single_elf(body)
+        v = check(elf, manual_cert(elf, body, [0, 32, 32, 32, 32, 32, 0], 40))
+        self.assertReject(v, "stack_ptr_escape")

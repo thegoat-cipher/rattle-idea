@@ -14,10 +14,10 @@ python tests/fixtures_elf/build_fixtures.py
   `FUNCS`, `EXTRA_FUNCS`, `jump_table_targets()`).
 - `build_fixtures.py` — deterministic regeneration script.
 - `rattle_shapes_pie.elf` — 16384-byte ELF64 PIE fixture,
-  sha256 `e6f8599166b12948337ab6d5c7865e01d5397bb9c7a0b9d119edfefc77a78e18`.
+  sha256 `48819adfc4f1f268581d98e8407b5b5571491f8ca457bb02380e82442ef11f0c`.
 - `rattle_shapes_pie.plan.json` — strict `rq1-stack-cert-job/1` job document
-  for the eleven certified functions (consumed by `python -m certcheck.emit_cli`),
-  sha256 `6ec9d87ad884f294b5a96b51b2b72b56ce444cac34943eebb5b2d92d1f6334d1`.
+  for the twelve certified functions (consumed by `python -m certcheck.emit_cli`),
+  sha256 `bc978e60a4c5d200c402e09e1eaedabc23ccbbabfd5a4a776ffd2a5ee3818ea0`.
 
 ## ELF shape
 
@@ -26,7 +26,7 @@ All vaddrs are link-time PIE vaddrs (offset == vaddr):
 | phdr | flags | off/vaddr | contents |
 |---|---|---|---|
 | PT_LOAD | R | 0x0000 | ELF header, 7 phdrs, PT_NOTE bytes |
-| PT_LOAD | R E | 0x1000 | text (0x800 bytes): 11 certified + 6 probe functions |
+| PT_LOAD | R E | 0x1000 | text (0x800 bytes): 12 certified + 7 probe functions |
 | PT_LOAD | R | 0x2000 | rodata: raw slot 0x2000, RELA slot 0x2010, RELA table 0x2020 (2 x 24B) |
 | PT_LOAD | R W | 0x3000 | data: RELA-covered pointer 0x3000, escape-probe slot 0x3010, PT_DYNAMIC at 0x3080 |
 | PT_DYNAMIC | R W | 0x3080 | DT_RELA=0x2020, DT_RELASZ=48, DT_RELAENT=24, DT_NULL |
@@ -36,7 +36,7 @@ All vaddrs are link-time PIE vaddrs (offset == vaddr):
 RELA entries (`R_X86_64_RELATIVE`): `0x2010 -> jump_table_rela target`,
 `0x3000 -> 0x2000` (cross-segment data pointer).
 
-## Certified functions (`FUNCS`, mir 0..10)
+## Certified functions (`FUNCS`, mir 0..11)
 
 | mir | entry | form exercised |
 |---|---|---|
@@ -51,10 +51,11 @@ RELA entries (`R_X86_64_RELATIVE`): `0x2010 -> jump_table_rela target`,
 | 8 `shld_shrd_forms` | 0x1500 | prologue; `shld rax,rcx,4`; `shld rdx,rsi,cl`; `shrd rax,rcx,8`; `shrd qword [rsp+0x10],rcx,3` (stack read+write); `shld r8,r9,1`; stack store; `add rsp,0x20; pop rbp; ret` |
 | 9 `movbe_crc32_forms` | 0x1580 | prologue; `movbe rax,[rsp+0x10]`; `movbe [rsp+0x18],rax`; `movbe rdx,rax`; `crc32 rax,[rsp+0x10]` (qword); `crc32 ecx,[rsp+0x14]` (dword); `crc32 r9d,[rsp+0x1c]` (dword); `crc32 r10,[rsp+0x10]` (qword); `bswap rax`; `popcnt r11,rax`; `lzcnt r12,r11`; `tzcnt r13,r12`; `lfence`; `mfence`; `sfence`; `clflush [rsp+0x10]`; `add rsp,0x20; pop rbp; ret` |
 | 10 `call_loop` | 0x1600 | prologue `sub rsp,0x10`; `xor ecx,ecx`; `L: call leaf` at depth 24 (8 mod 16) inside a stable-depth loop (`inc rcx; cmp rcx,4; jl L`); `add rsp,0x10; pop rbp; ret` (P2 window: call is a transient dip, no per-lap +8 growth) |
+| 11 `const_index_fold` | 0x1640 | prologue `push rbp; mov rbp,rsp; sub rsp,0x30`; `mov edx,2` (32-bit imm zero-extended); `lea rax,[rsp-0x20]`; `mov rcx,[rax+rdx*8]` (constant-index folded: disp `-0x20 + 2*8 = -0x10`, access depth 72, read bound 80); `leave`; `ret` |
 
 Expected analyzer/checker results (claim policy):
 
-- frame bounds: `{0:64, 1:24, 2:72, 3:40, 4:40, 5:48, 6:56, 7:4104, 8:40, 9:40, 10:32}`
+- frame bounds: `{0:64, 1:24, 2:72, 3:40, 4:40, 5:48, 6:56, 7:4104, 8:40, 9:40, 10:32, 11:80}`
 - `w_max = 4096` (from mir 7; mir 10 contributes 32 = 24 depth + 8 call peak);
   all `dynamic` lists empty; all `probes` lists empty under `claim`;
   `explicit` synthesizes one probe for mir 7
@@ -65,16 +66,17 @@ Expected analyzer/checker results (claim policy):
   `explicit` (`probe_missing`); `explicit`-emitted certificate: accepted under
   `explicit`, rejected under `claim` (`probe_unexpected`).
 
-## Extra probe functions (`EXTRA_FUNCS`, mir 11..16, not in the plan)
+## Extra probe functions (`EXTRA_FUNCS`, mir 12..18, not in the plan)
 
 | mir | entry | probe |
 |---|---|---|
-| 11 `panic_ud2` | 0x1480 | `ud2` -> analyzer `unsupported_instr` (runtime-only) |
-| 12 `unmatched_mov_rsp_reg` | 0x1490 | `mov rsp,rax; ret` -> `unsupported_dynamic` |
-| 13 `above_entry_non_save` | 0x14a0 | `mov [rsp+8],rdi; ret` -> `access_above_entry` |
-| 14 `misaligned_call` | 0x14c0 | `sub rsp,0x20; call leaf; add rsp,0x20; ret` at depth 32 -> `align` (with leaf mir 1 also listed) |
-| 15 `indexed_stack_access_probe` | 0x1700 | `sub rsp,0x20; lea rax,[rsp-0x10]; mov rcx,[rax+rdx*8]; add rsp,0x20; ret` -> `indexed_stack_access` at 0x1709 |
-| 16 `stack_ptr_escape_probe` | 0x1720 | `sub rsp,0x20; lea rax,[rsp-0x10]; mov [rip+0x3010],rax; mov rdx,[rip+0x3010]; mov [rdx],rdi; add rsp,0x20; ret` -> `stack_ptr_escape` at 0x1730 |
+| 12 `panic_ud2` | 0x1480 | `ud2` -> analyzer `unsupported_instr` (runtime-only) |
+| 13 `unmatched_mov_rsp_reg` | 0x1490 | `mov rsp,rax; ret` -> `unsupported_dynamic` |
+| 14 `above_entry_non_save` | 0x14a0 | `mov [rsp+8],rdi; ret` -> `access_above_entry` |
+| 15 `misaligned_call` | 0x14c0 | `sub rsp,0x20; call leaf; add rsp,0x20; ret` at depth 32 -> `align` (with leaf mir 1 also listed) |
+| 16 `indexed_stack_access_probe` | 0x1700 | `sub rsp,0x20; lea rax,[rsp-0x10]; mov rcx,[rax+rdx*8]; add rsp,0x20; ret` -> `indexed_stack_access` at 0x1709 |
+| 17 `stack_ptr_escape_probe` | 0x1720 | `sub rsp,0x20; lea rax,[rsp-0x10]; mov [rip+0x3010],rax; mov rdx,[rip+0x3010]; mov [rdx],rdi; add rsp,0x20; ret` -> `stack_ptr_escape` at 0x1730 |
+| 18 `killed_const_index_probe` | 0x1740 | `sub rsp,0x20; lea rax,[rsp-0x10]; mov edx,2; mov edx,ecx` (write kills the tracked constant); `mov rcx,[rax+rdx*8]`; `add rsp,0x20; ret` -> `indexed_stack_access` at 0x1750 |
 
 ## Remaining rejection points for a real Rattle ELF
 
@@ -101,12 +103,14 @@ conservative rejections, never silent acceptance:
    function sizes.
 5. Stack-pointer escapes: stack-indexed operands `[rsp/rbp + index*scale]`,
    32-bit `mov GPR,esp/ebp`, 16-bit stack-pointer moves, `rsp/rbp` into XMM,
-   cmov/imul/mulx/ALU with `rsp/rbp` reject `unsupported_operand`; indexed
-   memory operands (`[base+index*scale]`, `[index*scale+disp]`, indexed
+   cmov/imul/mulx/ALU with `rsp/rbp` reject `unsupported_operand`; non-constant
+   indexed memory operands (`[base+index*scale]`, `[index*scale+disp]`, indexed
    push/pop/movbe/crc32/clflush) through a lea-derived stack address reject
-   `indexed_stack_access`; a non-stack read after a stack-derived pointer was
-   stored to non-stack memory in the same straight-line segment rejects
-   `stack_ptr_escape`.
+   `indexed_stack_access` (a SIB base with provenance plus a tracked in-block
+   constant index folds `c*scale`; a no-base SIB with a constant index stays an
+   ordinary non-stack access; a provenance index still rejects); a non-stack
+   read after a stack-derived pointer was stored to non-stack memory in the same
+   straight-line segment rejects `stack_ptr_escape`.
 6. Unmatched `NonConstRsp`: any `mov rsp,reg` / `lea rsp,[other+disp]` /
    `pop rsp` / `xchg rsp` / `and rsp,imm`-style realignment that is not a
    matched frame restore (lea/copy provenance chain, 64-bit self adjustments,

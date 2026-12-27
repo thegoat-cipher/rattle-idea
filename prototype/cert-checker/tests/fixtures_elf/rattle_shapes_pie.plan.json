@@ -69,6 +69,12 @@
       "name": "call_loop",
       "entry": 5632,
       "size": 34
+    },
+    {
+      "mir_id": 11,
+      "name": "const_index_fold",
+      "entry": 5696,
+      "size": 24
     }
   ],
   "hints": []

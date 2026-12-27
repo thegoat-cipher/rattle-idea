@@ -3,7 +3,7 @@
 Shape (all vaddrs are link-time PIE vaddrs, offsets == vaddrs):
 
   PT_LOAD  R      off 0x0000  vaddr 0x0000  ELF header + phdrs + PT_NOTE bytes
-  PT_LOAD  R E    off 0x1000  vaddr 0x1000  text (11 certified + 6 probe functions)
+  PT_LOAD  R E    off 0x1000  vaddr 0x1000  text (12 certified + 7 probe functions)
   PT_LOAD  R      off 0x2000  vaddr 0x2000  rodata (raw + RELA pointer slots, RELA table)
   PT_LOAD  R W    off 0x3000  vaddr 0x3000  data (RELA-covered pointer, escape slot) + PT_DYNAMIC
   PT_DYNAMIC      off 0x3080  vaddr 0x3080  DT_RELA/DT_RELASZ/DT_RELAENT/DT_NULL
@@ -36,15 +36,21 @@ Functions (see FUNCS):
                              lfence/mfence/sfence; clflush [rsp+0x10]
   mir 10 call_loop           prologue; stable-depth loop containing call leaf
                              (P2 window: transient call dip, no per-lap growth)
+  mir 11 const_index_fold    Rattle prologue; mov edx,2 (32-bit imm); lea
+                             rax,[rsp-0x20]; mov rcx,[rax+rdx*8] (folded
+                             constant-index stack access); leave; ret
 
 Extra non-certified functions placed in text for rejection probes:
-  mir 11 panic_ud2               ud2 (runtime-only instruction)
-  mir 12 unmatched_mov_rsp_reg   mov rsp,rax; ret
-  mir 13 above_entry_non_save    mov [rsp+8],rdi; ret
-  mir 14 misaligned_call         sub rsp,0x20; call leaf; add rsp,0x20; ret
-  mir 15 indexed_stack_access_probe  lea rax,[rsp-0x10]; mov rcx,[rax+rdx*8]
-  mir 16 stack_ptr_escape_probe      lea rax,[rsp-0x10]; mov [rip+slot],rax;
+  mir 12 panic_ud2               ud2 (runtime-only instruction)
+  mir 13 unmatched_mov_rsp_reg   mov rsp,rax; ret
+  mir 14 above_entry_non_save    mov [rsp+8],rdi; ret
+  mir 15 misaligned_call         sub rsp,0x20; call leaf; add rsp,0x20; ret
+  mir 16 indexed_stack_access_probe  lea rax,[rsp-0x10]; mov rcx,[rax+rdx*8]
+  mir 17 stack_ptr_escape_probe      lea rax,[rsp-0x10]; mov [rip+slot],rax;
                                      mov rdx,[rip+slot]; mov [rdx],rdi
+  mir 18 killed_const_index_probe    lea rax,[rsp-0x10]; mov edx,2;
+                                     mov edx,ecx (kills constant); mov
+                                     rcx,[rax+rdx*8]
 """
 
 from __future__ import annotations
@@ -102,16 +108,18 @@ FUNCS: Tuple[Tuple[int, str, int], ...] = (
     (8, "shld_shrd_forms", TEXT_VA + 0x500),
     (9, "movbe_crc32_forms", TEXT_VA + 0x580),
     (10, "call_loop", TEXT_VA + 0x600),
+    (11, "const_index_fold", TEXT_VA + 0x640),
 )
 
 # extra, non-certified probe functions: (mir_id, name, entry)
 EXTRA_FUNCS: Tuple[Tuple[int, str, int], ...] = (
-    (11, "panic_ud2", TEXT_VA + 0x480),
-    (12, "unmatched_mov_rsp_reg", TEXT_VA + 0x490),
-    (13, "above_entry_non_save", TEXT_VA + 0x4A0),
-    (14, "misaligned_call", TEXT_VA + 0x4C0),
-    (15, "indexed_stack_access_probe", TEXT_VA + 0x700),
-    (16, "stack_ptr_escape_probe", TEXT_VA + 0x720),
+    (12, "panic_ud2", TEXT_VA + 0x480),
+    (13, "unmatched_mov_rsp_reg", TEXT_VA + 0x490),
+    (14, "above_entry_non_save", TEXT_VA + 0x4A0),
+    (15, "misaligned_call", TEXT_VA + 0x4C0),
+    (16, "indexed_stack_access_probe", TEXT_VA + 0x700),
+    (17, "stack_ptr_escape_probe", TEXT_VA + 0x720),
+    (18, "killed_const_index_probe", TEXT_VA + 0x740),
 )
 
 
@@ -329,6 +337,19 @@ def _call_loop() -> bytes:
     return a.bytes()
 
 
+def _const_index_fold() -> bytes:
+    a = Asm(TEXT_VA + 0x640)
+    a.emit("55")                    # push rbp
+    a.emit("4889e5")                # mov rbp,rsp
+    a.emit("4883ec30")              # sub rsp,0x30
+    a.emit("ba02000000")            # mov edx,2 (32-bit imm, zero-extends)
+    a.emit("488d4424e0")            # lea rax,[rsp-0x20]
+    a.emit("488b0cd0")              # mov rcx,[rax+rdx*8] (folded: -0x20+16)
+    a.emit("c9")                    # leave
+    a.emit("c3")                    # ret
+    return a.bytes()
+
+
 def _indexed_probe() -> bytes:
     a = Asm(TEXT_VA + 0x700)
     a.emit("4883ec20")              # sub rsp,0x20
@@ -351,8 +372,20 @@ def _escape_probe() -> bytes:
     return a.bytes()
 
 
+def _killed_index_probe() -> bytes:
+    a = Asm(TEXT_VA + 0x740)
+    a.emit("4883ec20")              # sub rsp,0x20
+    a.emit("488d4424f0")            # lea rax,[rsp-0x10]
+    a.emit("ba02000000")            # mov edx,2 (constant)
+    a.emit("89ca")                  # mov edx,ecx (kills rdx constant)
+    a.emit("488b0cd0")              # mov rcx,[rax+rdx*8] (indexed stack-derived)
+    a.emit("4883c420")              # add rsp,0x20
+    a.emit("c3")                    # ret
+    return a.bytes()
+
+
 def function_bodies() -> Dict[int, bytes]:
-    """All function bodies keyed by mir_id (certified 0-10, extras 11-16)."""
+    """All function bodies keyed by mir_id (certified 0-11, extras 12-18)."""
     jraw, t_raw = _jump_table(JRAW_SLOT)
     jrela, t_rela = _jump_table(JRELA_SLOT)
     # sanity: entries match FUNCS/EXTRA_FUNCS
@@ -371,12 +404,14 @@ def function_bodies() -> Dict[int, bytes]:
         8: _shld_shrd_forms(),
         9: _movbe_crc32_forms(),
         10: _call_loop(),
-        11: hx("0f0b"),                     # ud2
-        12: hx("4889c4") + hx("c3"),        # mov rsp,rax; ret
-        13: hx("48897c2408") + hx("c3"),    # mov [rsp+8],rdi; ret
-        14: mis,                            # sub rsp,0x20; call leaf (depth 32, misaligned); add; ret
-        15: _indexed_probe(),               # indexed stack-derived access probe
-        16: _escape_probe(),                # stack pointer escape probe
+        11: _const_index_fold(),            # 32-bit constant-index folded stack access
+        12: hx("0f0b"),                     # ud2
+        13: hx("4889c4") + hx("c3"),        # mov rsp,rax; ret
+        14: hx("48897c2408") + hx("c3"),    # mov [rsp+8],rdi; ret
+        15: mis,                            # sub rsp,0x20; call leaf (depth 32, misaligned); add; ret
+        16: _indexed_probe(),               # indexed stack-derived access probe
+        17: _escape_probe(),                # stack pointer escape probe
+        18: _killed_index_probe(),          # killed-constant indexed access probe
     }
     return bodies
 

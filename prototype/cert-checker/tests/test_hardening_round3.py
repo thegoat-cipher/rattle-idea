@@ -783,7 +783,7 @@ class TestCliRoundTripHardening(unittest.TestCase):
                 self.assertEqual(man["certificate"]["sha256"],
                                  hashlib.sha256(c1).hexdigest())
                 self.assertEqual(man["certificate"]["size"], len(c1))
-                self.assertEqual([f["mir_id"] for f in man["functions"]], list(range(11)))
+                self.assertEqual([f["mir_id"] for f in man["functions"]], list(range(12)))
                 self.assertTrue(man["policy_report"][policy]["accepted"])
                 self.assertEqual(man["policy_report"][other_policy]["code"], other_code)
 
