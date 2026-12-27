@@ -13,11 +13,20 @@ planned paper sections; unverified points are marked `[check]`.
 (0 rejected, 0 holes, 0 warnings, peak process/job 18431.8 MB at the 18.0 GB cap; the
 `2f972ab` unused-import trim removed 890 unused import names across 29 `logic/stack/src/*.antt`
 files, `use` lines only, 0 declaration changes, no memory headroom recovered; cert-checker
-392/392 tests at `4b4db4f` on `01c2527` with the 2026-12-27 round 5 (32-bit/sign-extended
-const-index folds pinned, no-base SIB constant index stays ordinary non-stack with escape
-tracking preserved, checker.py docstring-only, fixture 12 certified functions mir 0..11 +
-probes mir 12..18 incl. 18 `killed_const_index_probe`, TEXT_SPAN 0x800, elf sha256
-`48819adf...`, plan `bc978e60...`) on round 4 constant-index folding;
+424/424 tests at `64e5b2a` on `4b4db4f` on `01c2527` with the 2026-12-27 round 6 (sound
+intra-block constant propagation: decode additive `const_op`/`const_src`/`const_width`/
+`const_arg` metadata for reg-reg mov copies, same-reg xor/sub zero idiom, add/sub imm, inc/dec,
+shl/shr imm8/1; `checker.py` single `_const_result` shared helper before the `_written_gprs`
+kill loop in `_resolve_lea_accesses`, exact unsigned 64-bit, 32-bit zero-extend,
+overflow/underflow/wrap and out-of-width shifts unknown; `analyzer.py` docstring-only; 32 new
+tests in `tests/test_index_constprop.py`; 3 stale no-propagation expectations in
+`tests/test_index_constfold.py` updated to non-propagated killers (43 cases unchanged); no
+fixture changes: 12 certified functions mir 0..11 + probes mir 12..18, TEXT_SPAN 0x800, elf
+sha256 `48819adf...`, plan `bc978e60...`; limits: straight-line only, no memory/lea/
+multi-register except same-reg zero idiom propagation, wrap-exact add/sub and hardware
+shift-count masking unknown, no-base SIB never stack-folded, folded spilled-slot restores
+`unsupported_dynamic`) on round 5 32-bit/sign-extended const-index folds pinned, round 4
+constant-index folding;
 `has_res` is proved for `K_toy` over the inhabited wrapper-aware
 `InToyR` in `PortR` and, vacuously, under legacy `InToy`, which `ToyProgram.intoy_uninhabited`
 proves uninhabited; `LeafClose` closes `NoResidualAbort K_toy leafProgram`, constructs
@@ -126,6 +135,36 @@ results sha256 `df41e828...`, manifest `17361a33...`, manifest.yaml `3736da83...
 artifact to 1887/41 (`M1-toy-partial-1887`, 392 cert tests, 223 checksum entries before this docs
 pass, 224 after; `RESULT: PASS`; `research/checker-const-index-2026-12-27.md`,
 `research/docs-392-2026-12-27.md`);
+the 2026-12-27 sixteenth batch keeps **1887 declarations in 41 modules** at `2f972ab`
+(0 warnings, peak 18431.8 MB; no headroom recovered so the L2Sim call-budget route stays
+blocked) and `64e5b2a` advances `prototype/cert-checker` 392 -> **424 tests** (+32 new tests in
+`tests/test_index_constprop.py`: decode `const_op` metadata 3, copy propagation 5, zero idiom 3,
+arithmetic propagation 7, shift propagation 4, kills/partial writes 4, loop/control flow 3,
+propagation end-to-end 3; `tests/test_certcheck.py` unchanged, sha256 `1ea045d8b83c`): round 6
+sound intra-block constant propagation — `certcheck/decode.py` additive defaulted `Instr`
+fields `const_op`/`const_src`/`const_width`/`const_arg` on pure register `Neutral` forms
+(reg-reg mov `89`/`8B` w=4/8 `"mov"` copy, 64-bit `src_reg` provenance unchanged, 32-bit copies
+`const_width=4`; `xor`/`sub` same-reg zero idiom `28`/`29`/`30`/`31` mod=3 dest==src `"zero"`;
+add/sub imm `81`/`83` and accumulator `05`/`2D` w=4/8 signed imm8/imm32, 64-bit keeps
+`arith_op`/`arith_imm`, 32-bit gets `const_op` only; `FF /0 /1` inc/dec reg; `C1 /4 /5` shl/shr
+imm8 and `D1 /4 /5` by-1 w=4/8 only; byte/word/by-CL/sal/sar/rotate kill only); `checker.py`
+single shared helper `_const_result(ins, consts)` computed before the `_written_gprs(ins)` kill
+loop in `_resolve_lea_accesses` (exact unsigned 64-bit result: mov copy mask; zero 0;
+add/sub/inc/dec accepted only if 0 <= result <= mask; shl only if count < 8*width and no
+shifted-out bits; shr exact; counts >= width unknown; overflow/underflow/wrap drop to
+unknown), then `const_imm` or `new_const` sets dest; branch-target/call/jump/ret/leave clears
+and partial/unknown write kills unchanged; `certcheck/analyzer.py` docstring-only;
+`tests/test_index_constfold.py` updates 3 stale no-propagation expectations to non-propagated
+killers `4883e201`/`4883ca01`/`48f7da` (43 cases unchanged); no ELF fixture changes (12
+certified functions mir 0..11 + probes mir 12..18, elf sha256 `48819adf...`, plan
+`bc978e60...`); limits: straight-line only, no memory/lea/multi-register except same-reg zero
+idiom propagation, wrap-exact add/sub and hardware shift-count masking unknown, no-base SIB
+never stack-folded, folded spilled-slot restores `unsupported_dynamic`; refreshes the dry-run
+eval outputs (125 rows = 69/0/56; `E7-SUITE` expects `Ran 424 tests, OK (exit 0)`, `n == 424`;
+`tests_sha256=1ea045d8b83c`; results sha256 `50f1b276...`, manifest `8e819e1d...`,
+manifest.yaml `6e66b924...`) and the artifact to 1887/41 (`M1-toy-partial-1887`, 424 cert tests,
+226 checksum entries before this docs pass, 227 after; `RESULT: PASS`;
+`research/checker-const-prop-2026-12-27.md`, `research/docs-424-2026-12-27.md`);
 `H1Link` (34 at `f529373`, 33 at commit
 `76e1a9f`; adds `AllowSoundSt_used`) adds concrete carrier semantics `AllowHolds n g` on `modelR.Carrier`,
 `AllowPossible`/`allow_possible`, carrier moves, credit `AllowCredit_calls`/`AllowSound`/
@@ -156,10 +195,10 @@ and executable/MIR correspondence remain open (`L2SimBridge` adds the generic al
 bridge only under explicit `FlatCallBudget`/`FlatCallBudgetIndirect` guards, canonical
 `brMirCallsStep` only; `L2SimBudget` adds `callFitsState_brMirCallsStep` and `runB_step_match`
 (single-step `RunB` → `StepBMatchPossible`); `L2SimValidR`/`L2SimValidRLeaf` give the `InToyR` B4 port and leaf
-instance); artifact/ is refreshed to 1887/41 (2026-12-27 fifteenth pass, `M1-toy-partial-1887`, zero warnings, peak 18431.8 MB, 1887
+instance); artifact/ is refreshed to 1887/41 (2026-12-27 sixteenth pass, `M1-toy-partial-1887`, zero warnings, peak 18431.8 MB, 1887
 declarations / 41 modules including `LeafK` 25, `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay`
 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBudget` 2, `L2SimBridge` 5, `L2SimValidR` 1,
-`L2SimValidRLeaf` 1 and `L2SimHalting` 17; 392 cert tests, 224 checksum entries, `RESULT: PASS`; earlier fourteenth pass 384 cert tests, 222 entries; earlier thirteenth pass 348 cert tests, 218 entries; earlier twelfth pass `M1-toy-partial-1885` (335 cert tests, 213 entries), earlier tenth pass `M1-toy-partial-1876` (313 cert tests, 209 entries), earlier ninth pass `M1-toy-partial-1851` (268 cert tests, 204 entries), earlier eighth pass `M1-toy-partial-1851` (248 cert tests, 193 entries), seventh pass `M1-toy-partial-1851` (218 cert tests, 190 entries), sixth pass `M1-toy-partial-1851` (195 cert tests, 187 entries), `M1-toy-partial-1806`
+`L2SimValidRLeaf` 1 and `L2SimHalting` 17; 424 cert tests, 227 checksum entries, `RESULT: PASS`; earlier fifteenth pass 392 cert tests, 224 entries; earlier fourteenth pass 384 cert tests, 222 entries; earlier thirteenth pass 348 cert tests, 218 entries; earlier twelfth pass `M1-toy-partial-1885` (335 cert tests, 213 entries), earlier tenth pass `M1-toy-partial-1876` (313 cert tests, 209 entries), earlier ninth pass `M1-toy-partial-1851` (268 cert tests, 204 entries), earlier eighth pass `M1-toy-partial-1851` (248 cert tests, 193 entries), seventh pass `M1-toy-partial-1851` (218 cert tests, 190 entries), sixth pass `M1-toy-partial-1851` (195 cert tests, 187 entries), `M1-toy-partial-1806`
 (160 entries) and `M1-toy-partial-1803` (157 entries) in the first two 2026-12-26 passes;
 `M1-toy-partial-1735` in `a7efc79`, 145 entries; `M1-toy-partial-1701` in `5e22a45`, 141
 entries — see [`m1-status.md`](m1-status.md)). Reports for the 2026-12-26 batch:
@@ -212,6 +251,17 @@ fixture 12 certified functions mir 0..11 `const_index_fold` phi 80 + probes mir 
 `killed_const_index_probe`),
 `research/docs-392-2026-12-27.md` (docs reconciliation to 1887/41 zero warnings, peak 18431.8 MB
 + checker 392),
+`research/checker-const-prop-2026-12-27.md` (cert-checker 392 -> 424 tests; round 6 sound
+intra-block constant propagation: decode additive `const_op`/`const_src`/`const_width`/
+`const_arg` metadata for reg-reg mov copies, same-reg xor/sub zero idiom, add/sub imm, inc/dec,
+shl/shr imm8/1; `checker.py` single `_const_result` shared helper before the `_written_gprs`
+kill loop in `_resolve_lea_accesses` (exact unsigned 64-bit, 32-bit zero-extend,
+overflow/underflow/wrap and out-of-width shifts unknown); `analyzer.py` docstring-only; 32
+tests in `tests/test_index_constprop.py`; 3 stale no-propagation expectations in
+`tests/test_index_constfold.py` updated to non-propagated killers (43 cases unchanged); no
+fixture changes),
+`research/docs-424-2026-12-27.md` (docs reconciliation to 1887/41 zero warnings, peak 18431.8 MB
++ checker 424),
 `research/e11-tabletop-2026-12-26.md` (manual documentary mapping of blocked E11' rows;
 not execution evidence, not a pass row),
 `research/arbk-2026-12-26.md`, `research/reskmodel-2026-12-26.md`,
@@ -386,11 +436,11 @@ S1 statement; (5) decide CPP/ITP vs MVP-C.
   ResourcesInst +1 (24 → 25: `P2_universal_model`) 1735, ResK 43 1778, H1StepMatch 8 +
   L2SimHalting 17 1803, H1StepMatch 9 (+`StepBMatchPossible`) + H1StepSound 2 1806,
   ResKModel 14 + ResKReplay 5 + ResKLeaf 1 + L2SimBridge 5 + L2SimValidR 1 + L2SimValidRLeaf 1
-  1833, TableWitness 18 1851, LeafK 25 1876, misc2 +9 (Term 70 → 75, L3Closure 49 → 52, H1Link 33 → 34) 1885, L2SimBudget 2 (`callFitsState_brMirCallsStep`, `runB_step_match`; new module, `Lib` 40 exports + `Lib` = 41 modules; `L2SimBridge.brMirCallsStep` `pub`) 1887, unused-import trim 890 names across 29 files (0 declaration changes; 0 warnings; peak 18431.8 MB; no headroom recovered) 1887; cert-checker 168 at `71713cc`, 195 at `7826f32`, 218 at `d5b4e30`, 248 at `7a793f8`, 268 at `0034605`, 313 at `6bd11dd`, 335 at `7dedf3f`, 348 at `aa661f6`, 384 at `01c2527`, 392 at `4b4db4f`). No new
+  1833, TableWitness 18 1851, LeafK 25 1876, misc2 +9 (Term 70 → 75, L3Closure 49 → 52, H1Link 33 → 34) 1885, L2SimBudget 2 (`callFitsState_brMirCallsStep`, `runB_step_match`; new module, `Lib` 40 exports + `Lib` = 41 modules; `L2SimBridge.brMirCallsStep` `pub`) 1887, unused-import trim 890 names across 29 files (0 declaration changes; 0 warnings; peak 18431.8 MB; no headroom recovered) 1887; cert-checker 168 at `71713cc`, 195 at `7826f32`, 218 at `d5b4e30`, 248 at `7a793f8`, 268 at `0034605`, 313 at `6bd11dd`, 335 at `7dedf3f`, 348 at `aa661f6`, 384 at `01c2527`, 392 at `4b4db4f`, 424 at `64e5b2a`). No new
   `axiom`/trusted primitive; no trusted `.antt` file edited. Exact check:
   `antt.exe check --arena-nodes 33554432 --memory-limit 8GiB --no-cache -j 1 logic\stack\src`
   (exit 0; 0 warnings; verified at library commit `2f972ab` (trim) on `a1679d9` on `aa661f6` on `ca72f75` on `518c805` on `f529373` on `7dedf3f` on `522bc86` on `6bd11dd` on `07276ef` on `1737bfa` on `0034605` on `66ca182` on `7a793f8` on `25465b6` on `d5b4e30` on `ed3fd28` on `7826f32` on `a908441` on `71713cc` on `d29e743`,
-  docs/artifact at `4b4db4f`; peak process/job 18431.8 MB at the 18 GiB Job
+  docs/artifact at `64e5b2a`; peak process/job 18431.8 MB at the 18 GiB Job
   Object cap because a 16 GiB cap OOMs at this size).
 - Checked in the toy: `project_step`, `project_run`/`project_run_of_runs` to a local
   `ErasedRun` (`state`/`step` shape; no fairness/goal transfer into `Keep_B`); `ResProof`
@@ -537,7 +587,19 @@ S1 statement; (5) decide CPP/ITP vs MVP-C.
   prototype exists at `prototype/cert-checker/` (canonical JSON, ELF64 reader, x86-64 decoder
   subset, `V(E,C)` with corrected budget arithmetic `reserve == 4112`/`E_rt >= 16`/
   `threshold = B_root + E_rt + E_sig`, interval post-fixpoint, probe policies, 52 codes,
-  reference analyzer for small fixtures; 392/392 tests pass after the 2026-12-27 round 5
+  reference analyzer for small fixtures; 424/424 tests pass after the 2026-12-27 round 6
+  (sound intra-block constant propagation, 32 new tests in `tests/test_index_constprop.py`:
+  decode additive `const_op`/`const_src`/`const_width`/`const_arg` metadata for reg-reg mov
+  copies, same-reg xor/sub zero idiom, add/sub imm, inc/dec, shl/shr imm8/1; `checker.py`
+  single `_const_result` shared helper before the `_written_gprs` kill loop in
+  `_resolve_lea_accesses` (exact unsigned 64-bit, 32-bit zero-extend, overflow/underflow/wrap
+  and out-of-width shifts unknown); `analyzer.py` docstring-only; 3 stale no-propagation
+  expectations in `tests/test_index_constfold.py` updated to non-propagated killers (43 cases
+  unchanged); no fixture changes (12 certified functions mir 0..11 + probes mir 12..18, elf
+  sha256 `48819adf...`, plan `bc978e60...`); limits: straight-line only, no memory/lea/
+  multi-register except same-reg zero idiom propagation, wrap-exact add/sub and hardware
+  shift-count masking unknown, no-base SIB never stack-folded, folded spilled-slot restores
+  `unsupported_dynamic`) after the 2026-12-27 round 5
   (8 new tests — 7 in `tests/test_index_constfold.py` `TestRound5ImmIndexAndNoBaseSib`, 1 in
   `tests/test_tooling.py`: 32-bit `B8`/`C7` zero-extended and REX.W `C7` sign-extended
   const-index folds pinned, high-bit zero-extension store rejects `access_above_entry`, REX.W
@@ -607,8 +669,8 @@ S1 statement; (5) decide CPP/ITP vs MVP-C.
   metadata (`index_reg`/`scale`/`sib_base_reg`; `base_reg`/`mem_kind` shape preserved),
   shared-resolver reject codes `indexed_stack_access`/`stack_ptr_escape` (52 codes); `enter`/`ret
   imm16` still `unsupported_instr` with exact reasons; Rattle end-to-end fixtures; 45 new
-  tests in `tests/test_widen_and_forms.py`; `tests/test_certcheck.py` unchanged (392 tests after
-  round 4) — a behavioral reference model with known
+  tests in `tests/test_widen_and_forms.py`; `tests/test_certcheck.py` unchanged (424 tests after
+  round 6) — a behavioral reference model with known
   gaps (`enter` (C8) and `ret imm16` rejected, privileged/runtime forms rejected, non-constant indexed stack-derived accesses rejected `indexed_stack_access` (constant-index folding for full-width immediate movs in round 4), post-escape non-stack reads rejected `stack_ptr_escape` (straight-line-segment scoped), non-exact/unknown pointer arithmetic, drift through unknown
   writes, no proved
   x86 checker), not the proved checker.
@@ -616,7 +678,7 @@ S1 statement; (5) decide CPP/ITP vs MVP-C.
   P0); `prototype/manifest/` sample output only (toy manifest generator); `prototype/eval/`
   dry-run E1'–E12' harness (125 rows: 69 pass, 0 fail, 56 blocked; deterministic manifest;
   parses captured 753/15 log; never invokes `antt`; harness-shape checks only, not paper
-  results); `artifact/` package skeleton (commit `9cc291f`; refreshed to 1887/41 (`M1-toy-partial-1887`, 1887 declarations / 41 modules including `LeafK` 25, `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBudget` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-27 pass, 392 cert tests, 224 checksum entries, `RESULT: PASS`): `verify.py`, `reproduce.ps1`, `manifest.json`, `checksums.sha256`,
+  results); `artifact/` package skeleton (commit `9cc291f`; refreshed to 1887/41 (`M1-toy-partial-1887`, 1887 declarations / 41 modules including `LeafK` 25, `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBudget` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-27 pass, 424 cert tests, 227 checksum entries, `RESULT: PASS`): `verify.py`, `reproduce.ps1`, `manifest.json`, `checksums.sha256`,
   `verify-output.txt`, README; never invokes `antt`; not the P3.5 generated manifest and not paper results). No proved analyzer, real x86-64 ELF
   checker, codegen pipeline, executable evaluation or runtime preamble exists. No paper
   evaluation has been run; all numbers in the evaluation plan are planning envelopes.
@@ -860,8 +922,19 @@ S1 statement; (5) decide CPP/ITP vs MVP-C.
   finite certificate, decoder, boolean check, and prove `check c = true ↔ Valid c`. A Python 3
   stdlib `rq1-stack-cert/1` reference checker exists at `prototype/cert-checker/` (canonical
   JSON, ELF64 reader, x86-64 decoder subset, `V(E,C)` with corrected budget arithmetic,
-  interval post-fixpoint, probe policies, 52 codes, analyzer for small fixtures; 392/392
-  tests; 2026-12-27 round 5: 8 new tests — 7 in `tests/test_index_constfold.py`
+  interval post-fixpoint, probe policies, 52 codes, analyzer for small fixtures; 424/424
+  tests; 2026-12-27 round 6: sound intra-block constant propagation, 32 new tests in
+  `tests/test_index_constprop.py` — decode additive `const_op`/`const_src`/`const_width`/
+  `const_arg` metadata for reg-reg mov copies, same-reg xor/sub zero idiom, add/sub imm,
+  inc/dec, shl/shr imm8/1; `checker.py` single `_const_result` shared helper before the
+  `_written_gprs` kill loop in `_resolve_lea_accesses` (exact unsigned 64-bit, 32-bit
+  zero-extend, overflow/underflow/wrap and out-of-width shifts unknown); `analyzer.py`
+  docstring-only; 3 stale no-propagation expectations in `tests/test_index_constfold.py`
+  updated to non-propagated killers (43 cases unchanged); no fixture changes (12 certified
+  functions mir 0..11 + probes mir 12..18, elf sha256 `48819adf...`, plan `bc978e60...`);
+  limits: straight-line only, no memory/lea/multi-register except same-reg zero idiom
+  propagation, wrap-exact add/sub and hardware shift-count masking unknown, no-base SIB never
+  stack-folded, folded spilled-slot restores `unsupported_dynamic`; 2026-12-27 round 5: 8 new tests — 7 in `tests/test_index_constfold.py`
   `TestRound5ImmIndexAndNoBaseSib`, 1 in `tests/test_tooling.py`: 32-bit `B8`/`C7`
   zero-extended and REX.W `C7` sign-extended const-index folds pinned, high-bit zero-extension
   store rejects `access_above_entry`, REX.W `C7 -1` disp -24/depth 56/bound 64, partial/copy
@@ -1152,9 +1225,9 @@ been run; no measured numbers exist.** A **dry-run** E1'–E12' harness exists a
 [`prototype/eval/`](prototype/eval/) (125 rows: 69 pass, 0 fail, 56 blocked; deterministic
 manifest; parses a captured 753/15 toy check log; never invokes `antt`; harness-shape checks
 only, **not paper results**), alongside Python prototypes `prototype/budget/` (27/27 tests),
-`prototype/cert-checker/` (392/392 tests; reference model only, not the proved checker; 2026-12-27 round 5 32-bit/sign-extended const forms + no-base SIB note + 12-function fixture/probe 18, round 4 constant-index folding, round 3 hardening, round 2, widening/forms and tooling rounds),
+`prototype/cert-checker/` (424/424 tests; reference model only, not the proved checker; 2026-12-27 round 6 sound intra-block constant propagation — 32 new tests in `tests/test_index_constprop.py`, decode additive `const_op`/`const_src`/`const_width`/`const_arg` metadata for reg-reg mov copies, same-reg xor/sub zero idiom, add/sub imm, inc/dec, shl/shr imm8/1, `checker.py` single `_const_result` shared helper before the `_written_gprs` kill loop in `_resolve_lea_accesses`, `analyzer.py` docstring-only, 3 stale no-propagation expectations in `tests/test_index_constfold.py` updated to non-propagated killers (43 cases unchanged), no fixture changes — round 5 32-bit/sign-extended const forms + no-base SIB note + 12-function fixture/probe 18, round 4 constant-index folding, round 3 hardening, round 2, widening/forms and tooling rounds),
 `prototype/manifest/` (sample only), and the [`artifact/`](artifact/) package skeleton
-(refreshed to 1887/41 (`M1-toy-partial-1887`, 1887 declarations / 41 modules including `LeafK` 25, `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBudget` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-27 pass, 392 cert tests, 224 checksum entries, `RESULT: PASS`); not the P3.5 build
+(refreshed to 1887/41 (`M1-toy-partial-1887`, 1887 declarations / 41 modules including `LeafK` 25, `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBudget` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-27 pass, 424 cert tests, 227 checksum entries, `RESULT: PASS`); not the P3.5 build
 output). Lead with E2' (teeth), E9'
 (precision), E10' (interface), and
 E11' (falsification-first), because they answer "does it work"; E12' is the artifact and
@@ -1243,7 +1316,7 @@ Limitations (own up front; every item is a reviewer/audit finding that must be s
   degenerately (`L2SimInhabit.l2simCall`). The toy `Valid`/`ProbeWitness` still
   encodes page-spaced touches for `sub ≥ 4096`; the real system's `L2.probe` is the corrected
   two-part obligation (in-span + pre-check window). A Python reference checker prototype
-  exists at `prototype/cert-checker/` (392/392 tests after the 2026-12-27 round 5 32-bit/sign-extended const forms + no-base SIB note + 12-function fixture/probe 18, round 4 constant-index folding, round 3 hardening, round 2, widening/forms and
+  exists at `prototype/cert-checker/` (424/424 tests after the 2026-12-27 round 6 sound intra-block constant propagation — 32 new tests in `tests/test_index_constprop.py`, decode additive `const_op`/`const_src`/`const_width`/`const_arg` metadata for reg-reg mov copies, same-reg xor/sub zero idiom, add/sub imm, inc/dec, shl/shr imm8/1, `checker.py` single `_const_result` shared helper before the `_written_gprs` kill loop in `_resolve_lea_accesses`, `analyzer.py` docstring-only, 3 stale no-propagation expectations in `tests/test_index_constfold.py` updated to non-propagated killers (43 cases unchanged), no fixture changes — round 5 32-bit/sign-extended const forms + no-base SIB note + 12-function fixture/probe 18, round 4 constant-index folding, round 3 hardening, round 2, widening/forms and
   tooling rounds: bounded threshold widening `WIDEN_AFTER = 64` ladder to `MAX_PHI`,
   per-component snapping, phase-2 post-fixpoint unchanged; `shld`/`shrd` `0F A4/A5/AC/AD`,
   `movbe` `0F 38 F0/F1`, `crc32` `F2 0F 38 F0/F1` incl. `66 F2 0F 38 F1`; indexed operand
@@ -1415,10 +1488,10 @@ report (`research/e11-tabletop-2026-12-26.md`) is a manual documentary mapping o
 rows only (no execution, no pass row, `E11-TABLETOP` stays blocked); `ResKModel`/`ResKReplay`/`ResKLeaf` add model instances, old-step arbitrary-`K` replay and leaf `K_unit` replay; `L2SimBridge` adds the generic all-step bridge under explicit flat call-budget guards (canonical `brMirCallsStep` only), `L2SimBudget` adds `callFitsState_brMirCallsStep` and `runB_step_match` (single-step `RunB` → `StepBMatchPossible`), and `L2SimValidR`/`L2SimValidRLeaf` give the `InToyR` B4 port and leaf instance; legacy `InToy` is
 proved uninhabited); the artifact is the toy library plus
 status, the `STACK-BOUNDED` manifest schema, a Python reference checker prototype
-(`prototype/cert-checker/`, 392/392 tests), a budget prototype (`prototype/budget/`, 27/27),
+(`prototype/cert-checker/`, 424/424 tests), a budget prototype (`prototype/budget/`, 27/27),
 a manifest-generator sample (`prototype/manifest/`), a dry-run eval harness
 (`prototype/eval/`: 125 rows, 69 pass, 0 fail, 56 blocked; harness shape only, not paper
-results), and an `artifact/` package skeleton (refreshed to 1887/41 (`M1-toy-partial-1887`, 1887 declarations / 41 modules including `LeafK` 25, `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBudget` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-27 pass, 392 cert tests, 224 checksum entries, `RESULT: PASS`); not the P3.5
+results), and an `artifact/` package skeleton (refreshed to 1887/41 (`M1-toy-partial-1887`, 1887 declarations / 41 modules including `LeafK` 25, `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBudget` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-27 pass, 424 cert tests, 227 checksum entries, `RESULT: PASS`); not the P3.5
 output). Planned harnesses
 E1'–E12' and the generated manifest are future work; runtime fixes in
 `D:\rq1-work\work-runtime` (and fresh `work-runtime2` with the full 33-file patch) are source-level and unbuilt; **do not merge yet**. All claims trace to

@@ -1,10 +1,14 @@
 # certcheck — rq1-stack-cert/1 prototype checker (Python 3, stdlib only)
 
-Working dir: `D:\rq1-work\work-checker15` (2026-12-27 round 5: 32-bit imm const index,
-negative C7, no-base SIB note, fixture mir 11 + probe 18, +8 tests: 7 in
-`tests/test_index_constfold.py` `TestRound5ImmIndexAndNoBaseSib`, 1 in `tests/test_tooling.py`;
-`certcheck/checker.py` docstring-only, `decode.py`/`analyzer.py` unchanged; earlier
-`work-checker14` round 4: constant-index folding, +36 tests in `tests/test_index_constfold.py`,
+Working dir: `D:\rq1-work\work-checker16` (2026-12-27 round 6: sound intra-block constant
+propagation, +32 tests in `tests/test_index_constprop.py`, `certcheck/decode.py` additive
+`const_op`/`const_src`/`const_width`/`const_arg` metadata, `certcheck/checker.py` new
+`_const_result` shared helper in `_resolve_lea_accesses`, `certcheck/analyzer.py` docstring-only,
+3 stale no-propagation expectations updated in `tests/test_index_constfold.py`; earlier
+`work-checker15` round 5: 32-bit imm const index, negative C7, no-base SIB note, fixture mir 11
++ probe 18, +8 tests: 7 in `tests/test_index_constfold.py` `TestRound5ImmIndexAndNoBaseSib`, 1
+in `tests/test_tooling.py`; `certcheck/checker.py` docstring-only; earlier `work-checker14`
+round 4: constant-index folding, +36 tests in `tests/test_index_constfold.py`,
 `certcheck/decode.py`/`checker.py`/`analyzer.py` modified; earlier `work-checker13` round 3:
 hardening / differential / coverage, +13 tests in
 `tests/test_hardening_round3.py`, `certcheck/` untouched; `work-checker12` round 2: P2 window
@@ -160,9 +164,27 @@ call dip + `0F AE` fences/clflush + expanded fixture; `work-checker10` widening/
   indexed write, pop post-pop red-zone boundary, pop above-entry rejected, provenance index
   and both-provenance rejected), `TestFoldEndToEnd` 4 (Rattle framed constant-index end-to-end,
   two-function call + constant index, manual cert claim containment, folded indexed slot
-  reload does not match spilled restore and stays `unsupported_dynamic`). 392 cases total (384
-  existing + 8 new; `tests/test_certcheck.py` unchanged,
+  reload does not match spilled restore and stays `unsupported_dynamic`). 424 cases total (392
+  existing + 32 new in `tests/test_index_constprop.py`; `tests/test_certcheck.py` unchanged,
   sha256 `1EA045D8B83CD208F405EE6C63D8CB1E26F129481FCCB3108FD19E7BEB486035`).
+- `tests/test_index_constprop.py` — 32 cases (2026-12-27 round 6 sound intra-block constant
+  propagation): `TestDecodeConstOpMeta` 3 (const_op/const_src/const_width/const_arg shapes;
+  frozen fields unchanged on new forms; untracked forms have no const_op),
+  `TestCopyPropagation` 5 (64-bit mov copy chain; 32-bit mov copy and self copy; 32-bit copy
+  zero-extends; copy from unknown kills; copy chain branch target clears),
+  `TestZeroIdiom` 3 (xor/sub same-reg zero 32/64; zero then add and copy; zero then fold exact
+  bounds), `TestArithmeticPropagation` 7 (add/sub/inc/dec 32-bit chain; 64-bit chain;
+  accumulator add/sub forms; 32-bit result zero-extends; negative imm add/sub; overflow and
+  wrap drop to unknown; 64-bit add overflow final step unknown), `TestShiftPropagation` 4
+  (shl/shr imm; shift by zero keeps value; shift overflow or wide count unknown; untracked
+  shifts kill), `TestKillsAndPartialWrites` 4 (partial-width ops kill; unknown ALU and other
+  writes kill; copy after kill stays unknown; silent kill on unknown add imm),
+  `TestLoopAndControlFlow` 3 (loop variable back edge clears const; loop var not const
+  rejected; call clears propagated const), `TestPropEndToEnd` 3 (Rattle framed prop chain end
+  to end; checker rejects frame bound one short; two-function call copy chain end to end).
+  Round 6 also updated 3 stale no-propagation expectations in `tests/test_index_constfold.py`
+  to non-propagated killers (`4883e201` and rdx,1 / `48f7da` neg rdx / `4883ca01` or rdx,1;
+  case count unchanged at 43); all other 389 original tests pass unmodified;
 - `tests/fixtures_elf/` — deterministic byte-built x86-64 ELF64 static PIE fixture:
   `rattle_pie.py` (builder, text span 0x800), `build_fixtures.py` (regeneration script),
   `rattle_shapes_pie.elf` (16384 B, sha256
@@ -182,8 +204,8 @@ call dip + `0F AE` fences/clflush + expanded fixture; `work-checker10` widening/
   results, 12 remaining real-Rattle-ELF rejection points).
 - `tests/last_run.txt` — exact verbose output of the last test run.
 
-Run: `python -m unittest discover -s tests` from `D:\rq1-work\work-checker15\prototype\cert-checker`
-(392 tests, OK, ~10.2 s including subprocess CLI round trips).
+Run: `python -m unittest discover -s tests` from `D:\rq1-work\work-checker16\prototype\cert-checker`
+(424 tests, OK, ~10.3 s including subprocess CLI round trips).
 
 ## Supported instruction subset (decoder)
 
@@ -209,20 +231,20 @@ reject `unsupported_instr`.
 | `70–7F`, `0F 80–8F` | jcc rel8 / rel32 | Jcc |
 | `C3` | ret (`C2` ret imm16 → unsupported_instr) | Ret |
 | `C9` | leave (`mov rsp,rbp; pop rbp`) | Leave |
-| `88`, `89`, `8A`, `8B` (+`66` 16-bit) | mov r/m,r / r,r/m (8/16/32/64) | Neutral / StackOp (loads record `dest_reg`) / MovRbpRsp / OtherRbpWrite / NonConstRsp / partial_rsp; 64-bit `mov GPR,rsp` and `mov GPR,rbp` → LeaStackAddr (`base=rsp`/`rbp, imm=0` copy origin); 32-bit `mov GPR,esp/ebp` → unsupported_operand; pure 64-bit reg-reg movs record `src_reg`; non-stack GPR memory forms are Neutral carrying `base_reg`/`disp`/`width`/`is_read`/`is_write`/`dest_reg`/`store_reg`; RIP-relative/absolute forms carry `mem_kind="mem_rip"`/`"abs"` with `base_reg=None` |
+| `88`, `89`, `8A`, `8B` (+`66` 16-bit) | mov r/m,r / r,r/m (8/16/32/64) | Neutral / StackOp (loads record `dest_reg`) / MovRbpRsp / OtherRbpWrite / NonConstRsp / partial_rsp; 64-bit `mov GPR,rsp` and `mov GPR,rbp` → LeaStackAddr (`base=rsp`/`rbp, imm=0` copy origin); 32-bit `mov GPR,esp/ebp` → unsupported_operand; pure 64-bit reg-reg movs record `src_reg`; pure reg-reg movs w=4/8 carry additive `const_op="mov"`/`const_src`/`const_width` (round 6); non-stack GPR memory forms are Neutral carrying `base_reg`/`disp`/`width`/`is_read`/`is_write`/`dest_reg`/`store_reg`; RIP-relative/absolute forms carry `mem_kind="mem_rip"`/`"abs"` with `base_reg=None` |
 | `C6 /0`, `C7 /0` (+`66` imm16) | mov r/m, imm8/imm16/imm32 | Neutral / StackOp / OtherRbpWrite / NonConstRsp (mov rsp,imm) / partial_rsp; full-width `C7 /0` (mod=3) records `const_imm` (REX.W imm32 sign-extended; 32-bit imm32 zero-extended); 16-bit, rsp/rbp destinations and all other forms leave `const_imm=None` |
 | `B0–B7` | mov r8, imm8 | Neutral (spl/bpl → NonConstRsp/OtherRbpWrite when REX) |
 | `B8–BF` | mov r32/r64, imm32/imm64 | Neutral / OtherRbpWrite / NonConstRsp; `B8+rd` records `const_imm` (REX.W imm64; otherwise imm32 zero-extended); rsp/rbp destinations leave `const_imm=None` |
 | `8D` | lea r, m | LeaRsp (`rsp←rsp+disp`), LeaRspRbp (`rsp←rbp+disp`), LeaRbp (`rbp←rsp+disp`), LeaStackAddr (GPR←`rsp/rbp+disp` stack-address computation), Neutral, OtherRbpWrite, NonConstRsp; 64-bit `lea reg,[reg+k]` is Neutral with exact self-adjustment metadata (`arith_op="lea"`, `arith_imm=k`) |
 | `69/6B` | imul r, r/m, imm32/imm8 | Neutral / StackOp / OtherRbpWrite / NonConstRsp / unsupported_operand |
-| `80/81/83` /0–/7 (+`66` 16-bit) | group-1 imm ALU (add,or,adc,sbb,and,sub,xor,cmp) | SubRspImm/AddRspImm for add/sub rsp with REX.W; Neutral/OtherRbpWrite/StackOp/NonConstRsp/partial_rsp otherwise; exact 64-bit `add/sub reg,imm` record `arith_op`/`arith_imm` |
-| `05`, `2D` | add/sub rax/eax, imm32 | Neutral; REX.W records exact `arith_op`/`arith_imm` on `rax`, 32-bit only invalidates |
-| `00–3D` (r/m forms), `84/85` (+`66` 16-bit) | add/or/adc/sbb/and/sub/xor/cmp, test | Neutral / StackOp / OtherRbpWrite / NonConstRsp / partial_rsp / Guard (`cmp r,r15` either order, REX.W, `39`/`3B`; `reg` records the compared GPR) |
+| `80/81/83` /0–/7 (+`66` 16-bit) | group-1 imm ALU (add,or,adc,sbb,and,sub,xor,cmp) | SubRspImm/AddRspImm for add/sub rsp with REX.W; Neutral/OtherRbpWrite/StackOp/NonConstRsp/partial_rsp otherwise; exact 64-bit `add/sub reg,imm` record `arith_op`/`arith_imm`; `81`/`83` reg,imm add/sub w=4/8 carry additive `const_op`/`const_width`/`const_arg` (round 6; 32-bit has `arith_op=None`) |
+| `05`, `2D` | add/sub rax/eax, imm32 | Neutral; REX.W records exact `arith_op`/`arith_imm` on `rax`, 32-bit only invalidates; both widths carry additive `const_op="add"/"sub"`/`const_width`/`const_arg` (round 6) |
+| `00–3D` (r/m forms), `84/85` (+`66` 16-bit) | add/or/adc/sbb/and/sub/xor/cmp, test | Neutral / StackOp / OtherRbpWrite / NonConstRsp / partial_rsp / Guard (`cmp r,r15` either order, REX.W, `39`/`3B`; `reg` records the compared GPR); same-register `28/29/30/31` mod=3 dest==src w=4/8 (`sub`/`xor`) carry additive `const_op="zero"`/`const_width` (round 6) |
 | `F6/F7` /0–/7 (+`66` 16-bit) | test/not/neg/mul/imul/div/idiv | Neutral / StackOp / OtherRbpWrite / NonConstRsp / partial_rsp |
-| `FE/FF` /0,/1 (+`66` 16-bit) | inc/dec r/m8 / r/m | Neutral / StackOp / OtherRbpWrite / NonConstRsp / partial_rsp; 64-bit register `inc/dec reg` record `arith_op`/`arith_imm` |
+| `FE/FF` /0,/1 (+`66` 16-bit) | inc/dec r/m8 / r/m | Neutral / StackOp / OtherRbpWrite / NonConstRsp / partial_rsp; 64-bit register `inc/dec reg` record `arith_op`/`arith_imm`; `FF /0 /1` reg w=4/8 carry additive `const_op="inc"/"dec"`/`const_width`/`const_arg=1` (round 6) |
 | `FF /2`, `FF /4` | call/jmp r/m64 | CallInd / JmpInd (reg, [rip+disp], [rsp/rbp+disp], other-mem) |
 | `86/87` (+`F0` LOCK) | xchg r/m,r | Neutral / StackOp (read+write) / OtherRbpWrite / NonConstRsp (`xchg_rsp`, `partial_rsp`) |
-| `C0/C1/D0–D3` /4–/7 | shl/shr/sar by imm8/1/CL | Neutral / StackOp / OtherRbpWrite / NonConstRsp |
+| `C0/C1/D0–D3` /4–/7 | shl/shr/sar by imm8/1/CL | Neutral / StackOp / OtherRbpWrite / NonConstRsp; `C1 /4 /5` imm8 and `D1 /4 /5` by-1 w=4/8 carry additive `const_op="shl"/"shr"`/`const_width`/`const_arg` (round 6); byte/word, by-CL, sal/sar, rotate have no metadata (kill only) |
 | `0F A4/A5/AC/AD` | shld/shrd r/m,r,imm8/CL | Neutral (dest read+write, source reg read) / StackOp (read+write) / OtherRbpWrite / NonConstRsp; source rsp/rbp → unsupported_operand; LOCK/F2/F3 → unsupported_instr |
 | `0F 38 F0/F1` | movbe r, r/m / r/m, r | Neutral / StackOp / OtherRbpWrite / NonConstRsp (no flags); reg-form source rsp/rbp → unsupported_operand |
 | `F2 0F 38 F0/F1` (`66 F2 0F 38 F1` allowed) | crc32 r, r/m | Neutral / StackOp (read; width 1/2/4/8) / OtherRbpWrite / NonConstRsp; `66`+`F0` rejected; F3/F0 or other `0F 38` sub-opcodes → unsupported_instr |
@@ -369,8 +391,32 @@ leave `const_imm=None`). The shared resolver carries `consts` (register -> exact
 intra-function branch target and at `Ret`/`JmpRel`/`JmpInd`/`CallRel`/`CallInd`/`Leave`; any
 register in `_written_gprs(ins)` (dest/pop/extra/implicit writer, including partial-width
 writes to the canonical GPR) is killed; a `Neutral` with `const_imm` and no `extra_writes`
-sets `consts[dest_reg]`; constants are never propagated through memory, reg-reg copies,
-arithmetic or `xor`. An indexed operand with `base_reg is None`, `sib_base_reg != index_reg`,
+sets `consts[dest_reg]`; constants are never propagated through memory or `lea` (from round 6
+they are propagated through pure reg-reg copies, the same-reg `xor`/`sub` zero idiom,
+non-wrapping `add`/`sub`/`inc`/`dec` immediates and logical `shl`/`shr` by imm8/1 — see below).
+Intra-block constant propagation (2026-12-27 round 6): `Instr` gains four additive defaulted
+fields `const_op`, `const_src`, `const_width`, `const_arg`, attached only on pure register
+`Neutral` forms (non-rsp/rbp dest, width 4/8, no extra reads/writes): reg-reg mov `89`/`8B`
+w=4/8 (`"mov"`, `const_src`, `const_width`; existing 64-bit `src_reg` provenance copy
+unchanged, 32-bit copies carry `const_width=4`); same-register `xor`/`sub` zero idiom
+`28`/`29`/`30`/`31` mod=3 dest==src (`"zero"`, w=4/8); add/sub imm `81`/`83` reg,imm and
+accumulator `05`/`2D` (`"add"`/`"sub"` with decoded signed imm8/imm32; 64-bit keeps existing
+`arith_op`/`arith_imm`, 32-bit gets `const_op` only); `FF /0 /1` inc/dec reg (`"inc"`/`"dec"`,
+arg 1); `C1 /4 /5` shl/shr imm8 and `D1 /4 /5` by-1 (`"shl"`/`"shr"`, w=4/8 only; byte/word,
+by-CL `D2/D3`, sal/sar and rotate get no metadata and only kill). `certcheck/checker.py` adds
+the single shared helper `_const_result(ins, consts)` computing the exact unsigned 64-bit
+result from the pre-instruction map: `"mov"` copies `src & mask` (32-bit zero-extends),
+`"zero"` is 0, `"add"/"sub"/"inc"/"dec"` require the dest in `consts` and accept only
+`0 <= result <= mask` (overflow/underflow/wrap incl. negative drops to unknown; 32-bit results
+zero-extend), `"shl"` requires `0 <= count < 8*width` and no shifted-out bits, `"shr"` is exact,
+counts `>= width` (hardware masking) stay unknown. In `_resolve_lea_accesses`,
+`new_const = _const_result(ins, consts)` is computed before the `_written_gprs(ins)` kill loop
+(copies read the old source value), the kill loop still clears every written canonical GPR,
+then existing `const_imm` or `new_const` sets `consts[dest_reg]`; branch-target/call/jump/ret/
+leave clears and partial/unknown write kills are unchanged. `certcheck/analyzer.py` consumes
+the shared resolver with no duplicated const logic (module docstring only). Constants are
+still never tracked through memory/spills or `lea`, and multi-register arithmetic other than
+the same-register zero idiom kills. An indexed operand with `base_reg is None`, `sib_base_reg != index_reg`,
 `sib_base_reg` carrying active provenance and `index_reg` holding a tracked constant `c` folds
 `off = disp0 + (rsp delta) + disp + c * scale` via signed 64-bit `_s64(off)` and is checked
 like a non-indexed provenance access through `_check_access(depth_shift=...)` (folded `Push`
@@ -588,6 +634,30 @@ frame is not composed into the caller's `w_max`. Indirect calls still need resol
   probes as of round 5); no real Rattle ELF is exercised in this round; `tests/last_run.txt`
   and this README were not updated by the round-3 work-tree pass (README deltas applied in the
   docs pass).
+- Round-6 notes and limits (unchanged behavior otherwise): 424/424 tests (392 existing + 32 new
+  in `tests/test_index_constprop.py`; 3 stale no-propagation kill expectations updated in
+  `tests/test_index_constfold.py` to non-propagated killers, 43 cases unchanged;
+  `tests/test_certcheck.py` unchanged, sha256
+  `1EA045D8B83CD208F405EE6C63D8CB1E26F129481FCCB3108FD19E7BEB486035`). Sound intra-block
+  constant propagation: `decode.py` adds the four additive defaulted `Instr` fields
+  (`const_op`/`const_src`/`const_width`/`const_arg`; any external consumer comparing the full
+  field tuple sees them), `checker.py` adds the single `_const_result(ins, consts)` shared
+  helper computed before the `_written_gprs` kill loop in `_resolve_lea_accesses`, and
+  `analyzer.py` is docstring-only (the analyzer already calls the shared resolver). No ELF
+  fixture changes: 12 certified functions mir 0..11 + probes mir 12..18, elf sha256
+  `48819adfc4f1f268581d98e8407b5b5571491f8ca457bb02380e82442ef11f0c`, plan sha256
+  `bc978e60a4c5d200c402e09e1eaedabc23ccbbabfd5a4a776ffd2a5ee3818ea0`, `TEXT_SPAN` 0x800.
+  Limits: constants are only tracked within a single straight-line segment and cleared at
+  every incoming branch target, call/jump/ret and `leave` (no loop-invariant or cross-block
+  propagation); no constant tracking through memory (spill/reload), `lea` or multi-register
+  arithmetic (only the same-register `xor`/`sub` zero idiom is propagated); wrap-exact
+  modular add/sub/inc/dec and hardware shift-count masking (`count & 31/63`) are
+  conservatively unknown; `shl` with shifted-out bits is unknown; `sal`/`sar`, rotate,
+  by-CL shifts and 8/16-bit forms kill only; no-base SIB `[index*scale+disp]` is still never
+  folded stack-relative (constant index stays ordinary non-stack; provenance index still
+  rejects `indexed_stack_access`; escape-store/read tracking preserved); folded spilled-slot
+  restore matching remains `unsupported_dynamic`; `_s64` far offsets >= 2^63 behave like
+  directly encoded far offsets.
 - Round-5 notes and limits (unchanged behavior otherwise): `certcheck/decode.py` at `01c2527`
   already tracked 32-bit `B8+rd` / `C7 /0` zero-extended and REX.W `C7 /0` sign-extended
   constants; round 5 pins them with tests (32-bit `mov edx,2` folding, high-bit zero-extension
