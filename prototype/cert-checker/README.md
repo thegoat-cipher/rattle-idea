@@ -1,9 +1,11 @@
 # certcheck — rq1-stack-cert/1 prototype checker (Python 3, stdlib only)
 
-Working dir: `D:\rq1-work\work-checker13` (2026-12-27 round 3: hardening / differential /
-coverage, +13 tests in `tests/test_hardening_round3.py`, `certcheck/` untouched; earlier
-`work-checker12` round 2: P2 window call dip + `0F AE` fences/clflush + expanded fixture;
-`work-checker10` widening/forms round, `work-checker9`). Design source:
+Working dir: `D:\rq1-work\work-checker14` (2026-12-27 round 4: constant-index folding, +36
+tests in `tests/test_index_constfold.py`, `certcheck/decode.py`/`checker.py`/`analyzer.py`
+modified; earlier `work-checker13` round 3: hardening / differential / coverage, +13 tests in
+`tests/test_hardening_round3.py`, `certcheck/` untouched; `work-checker12` round 2: P2 window
+call dip + `0F AE` fences/clflush + expanded fixture; `work-checker10` widening/forms round,
+`work-checker9`). Design source:
 `research/certificate-checker-design-2026-12-23.md` (+ corrected budget arithmetic from
 `research/esig-probing-memo-2026-12-23.md` §3–4 and `research/runtime-handshake-impl-2026-12-23.md`).
 
@@ -117,6 +119,23 @@ coverage, +13 tests in `tests/test_hardening_round3.py`, `certcheck/` untouched;
   `tests/test_certcheck.py` unchanged, sha256
   `1EA045D8B83CD208F405EE6C63D8CB1E26F129481FCCB3108FD19E7BEB486035`; `certcheck/` untouched,
   no soundness bug found).
+- `tests/test_index_constfold.py` — 36 cases (2026-12-27 round 4 constant-index folding):
+  `TestConstDecode` 4 (decoder `const_imm` metadata for full-width `B8`/`C7` reg-immediate
+  moves; partial/stack/non-immediate forms leave it `None`; `_written_gprs` covers const
+  destinations), `TestResolverConstFold` 5 (`_s64`; resolver folds constant indexed rsp access;
+  keeps indexed without const; incoming branch clears const; write/partial-write kills const),
+  `TestConstFoldBounds` 9 (exact folded bounds/depths, encoding variants agree, scales
+  1/2/4/8, negative constant, 64-bit wraparound, large constant read allowed / store rejected,
+  store within frame and above-entry rejected, rbp base read accepts, rbp base pop write
+  accepts), `TestConstKilledRejected` 7 (write/partial/ALU kills, branch target, jump, call,
+  ret in unreachable tail, leave clear and reject `indexed_stack_access`), `TestFoldedForms` 7
+  (folded movbe/crc32, folded push indexed read, push red-zone-with-call rejected, folded pop
+  indexed write, pop post-pop red-zone boundary, pop above-entry rejected, provenance index
+  and both-provenance rejected), `TestFoldEndToEnd` 4 (Rattle framed constant-index end-to-end,
+  two-function call + constant index, manual cert claim containment, folded indexed slot
+  reload does not match spilled restore and stays `unsupported_dynamic`). 384 cases total (348
+  existing + 36 new; no frozen expectation changed; `tests/test_certcheck.py` unchanged,
+  sha256 `1EA045D8B83CD208F405EE6C63D8CB1E26F129481FCCB3108FD19E7BEB486035`).
 - `tests/fixtures_elf/` — deterministic byte-built x86-64 ELF64 static PIE fixture:
   `rattle_pie.py` (builder, text span 0x800), `build_fixtures.py` (regeneration script),
   `rattle_shapes_pie.elf` (16384 B, sha256
@@ -132,8 +151,8 @@ coverage, +13 tests in `tests/test_hardening_round3.py`, `certcheck/` untouched;
   results, 12 remaining real-Rattle-ELF rejection points).
 - `tests/last_run.txt` — exact verbose output of the last test run.
 
-Run: `python -m unittest discover -s tests` from `D:\rq1-work\work-checker13\prototype\cert-checker`
-(348 tests, OK, ~6.75 s including subprocess CLI round trips).
+Run: `python -m unittest discover -s tests` from `D:\rq1-work\work-checker14\prototype\cert-checker`
+(384 tests, OK, ~10.2 s including subprocess CLI round trips).
 
 ## Supported instruction subset (decoder)
 
@@ -160,9 +179,9 @@ reject `unsupported_instr`.
 | `C3` | ret (`C2` ret imm16 → unsupported_instr) | Ret |
 | `C9` | leave (`mov rsp,rbp; pop rbp`) | Leave |
 | `88`, `89`, `8A`, `8B` (+`66` 16-bit) | mov r/m,r / r,r/m (8/16/32/64) | Neutral / StackOp (loads record `dest_reg`) / MovRbpRsp / OtherRbpWrite / NonConstRsp / partial_rsp; 64-bit `mov GPR,rsp` and `mov GPR,rbp` → LeaStackAddr (`base=rsp`/`rbp, imm=0` copy origin); 32-bit `mov GPR,esp/ebp` → unsupported_operand; pure 64-bit reg-reg movs record `src_reg`; non-stack GPR memory forms are Neutral carrying `base_reg`/`disp`/`width`/`is_read`/`is_write`/`dest_reg`/`store_reg`; RIP-relative/absolute forms carry `mem_kind="mem_rip"`/`"abs"` with `base_reg=None` |
-| `C6 /0`, `C7 /0` (+`66` imm16) | mov r/m, imm8/imm16/imm32 | Neutral / StackOp / OtherRbpWrite / NonConstRsp (mov rsp,imm) / partial_rsp |
+| `C6 /0`, `C7 /0` (+`66` imm16) | mov r/m, imm8/imm16/imm32 | Neutral / StackOp / OtherRbpWrite / NonConstRsp (mov rsp,imm) / partial_rsp; full-width `C7 /0` (mod=3) records `const_imm` (REX.W imm32 sign-extended; 32-bit imm32 zero-extended); 16-bit, rsp/rbp destinations and all other forms leave `const_imm=None` |
 | `B0–B7` | mov r8, imm8 | Neutral (spl/bpl → NonConstRsp/OtherRbpWrite when REX) |
-| `B8–BF` | mov r32/r64, imm32/imm64 | Neutral / OtherRbpWrite / NonConstRsp |
+| `B8–BF` | mov r32/r64, imm32/imm64 | Neutral / OtherRbpWrite / NonConstRsp; `B8+rd` records `const_imm` (REX.W imm64; otherwise imm32 zero-extended); rsp/rbp destinations leave `const_imm=None` |
 | `8D` | lea r, m | LeaRsp (`rsp←rsp+disp`), LeaRspRbp (`rsp←rbp+disp`), LeaRbp (`rbp←rsp+disp`), LeaStackAddr (GPR←`rsp/rbp+disp` stack-address computation), Neutral, OtherRbpWrite, NonConstRsp; 64-bit `lea reg,[reg+k]` is Neutral with exact self-adjustment metadata (`arith_op="lea"`, `arith_imm=k`) |
 | `69/6B` | imul r, r/m, imm32/imm8 | Neutral / StackOp / OtherRbpWrite / NonConstRsp / unsupported_operand |
 | `80/81/83` /0–/7 (+`66` 16-bit) | group-1 imm ALU (add,or,adc,sbb,and,sub,xor,cmp) | SubRspImm/AddRspImm for add/sub rsp with REX.W; Neutral/OtherRbpWrite/StackOp/NonConstRsp/partial_rsp otherwise; exact 64-bit `add/sub reg,imm` record `arith_op`/`arith_imm` |
@@ -220,9 +239,12 @@ also record `src_reg` (provenance copy); exact 64-bit `add/sub reg,imm`, `lea re
 and all other ALU operations carry no exact-adjustment metadata. Indexed operands
 (`[base+index*scale]`, no-base SIB `[index*scale+disp]`) keep the frozen `base_reg=None`,
 `mem_kind=None` shape and carry `index_reg`/`scale`/`sib_base_reg` metadata; an indexed
-operand whose base or index GPR has active `LeaStackAddr` provenance is rejected
-`indexed_stack_access` by the shared resolver, while non-provenance indexed operands stay
-non-stack `Neutral` (stack base + index still rejects `unsupported_operand` at decode).
+operand whose base or index GPR has active `LeaStackAddr` provenance (or whose index is not a
+tracked constant) is rejected `indexed_stack_access` by the shared resolver, while
+non-provenance indexed operands stay non-stack `Neutral` (stack base + index still rejects
+`unsupported_operand` at decode). An indexed operand whose SIB base carries provenance and
+whose index register holds a tracked full-width immediate constant folds `c * scale` into the
+stack displacement (see "intra-block constant tracking and constant-index folding" below).
 `shld`/`shrd` writing the provenance register invalidate provenance; `movbe`/`crc32` follow
 the same rule (no invented adjustment metadata). Fences are GPR-free `Neutral` (no stack
 access); `clflush` is read-class and never writes a GPR or the stack pointer: its stack-form
@@ -305,7 +327,28 @@ like an rsp-based access (including `red_zone_call`); unmatched rbp Top still re
 The access then undergoes the normal `_check_access` bounds, above-entry store, frame_bound and
 red-zone checks (checker and analyzer). Indexed operands (`index_reg`/`sib_base_reg`) whose
 base or index GPR carries active provenance reject `indexed_stack_access` in the shared
-resolver (checker and analyzer, at the operand pc). Stack-pointer escape: after a stack-derived
+resolver (checker and analyzer, at the operand pc), except when the index register holds a
+tracked constant and the SIB base carries provenance (constant-index folding below).
+Intra-block constant tracking and constant-index folding (2026-12-27 round 4): `Instr.const_imm`
+records the exact value of full-width register-immediate moves (`REX.W C7 /0` imm32
+sign-extended; `REX.W B8+rd` imm64; 32-bit `C7 /0`/`B8+rd` imm32 zero-extended; rsp/rbp
+destinations, 16/8-bit partial moves, reg-reg copies, `lea`, loads/stores and all other forms
+leave `const_imm=None`). The shared resolver carries `consts` (register -> exact unsigned
+64-bit value) on the same straight-line segment beside provenance: cleared at every incoming
+intra-function branch target and at `Ret`/`JmpRel`/`JmpInd`/`CallRel`/`CallInd`/`Leave`; any
+register in `_written_gprs(ins)` (dest/pop/extra/implicit writer, including partial-width
+writes to the canonical GPR) is killed; a `Neutral` with `const_imm` and no `extra_writes`
+sets `consts[dest_reg]`; constants are never propagated through memory, reg-reg copies,
+arithmetic or `xor`. An indexed operand with `base_reg is None`, `sib_base_reg != index_reg`,
+`sib_base_reg` carrying active provenance and `index_reg` holding a tracked constant `c` folds
+`off = disp0 + (rsp delta) + disp + c * scale` via signed 64-bit `_s64(off)` and is checked
+like a non-indexed provenance access through `_check_access(depth_shift=...)` (folded `Push`
+read validated at the resolved base/disp and folded `Pop` write against post-pop rsp: `disp -
+8`, depth `-8`, rbp-Top gap `-8`, with the red-zone sign relative to post-pop rsp). The
+analyzer mirrors the folded `Neutral`/`Push`/`Pop` phase-3 validation with the same post-pop
+rsp rules. Non-constant index, provenance index, constant base without provenance and no-base
+SIB `[index*scale+disp]` keep the existing `indexed_stack_access`/non-stack behavior.
+Stack-pointer escape: after a stack-derived
 pointer (active provenance) is stored to non-stack memory (Neutral write or non-stack `pop r/m`),
 any later non-stack `Neutral` read (or non-stack `push r/m` read) in the same straight-line
 segment rejects `stack_ptr_escape`; escape state resets at incoming targets, calls/jmps/rets
@@ -513,6 +556,22 @@ frame is not composed into the caller's `w_max`. Indirect calls still need resol
   spawn subprocesses (~0.14 s each); the fixture remains synthetic (11 certified functions + 6
   probes); no real Rattle ELF is exercised in this round; `tests/last_run.txt` and this README
   were not updated by the round-3 work-tree pass (README deltas applied in the docs pass).
+- Round-4 limits (unchanged behavior otherwise): constants are tracked only from full-width
+  immediate `mov` (`B8+rd`/`C7 /0`) and only within a straight-line segment; any write (full or
+  partial, including arithmetic and copies) kills the register, and every branch target / call
+  / jump / ret / leave clears all constants (calls clear callee-saved constants too); no
+  constant propagation through `mov reg,reg`, no arithmetic constant evaluation, no
+  `xor reg,reg` zero idiom; no folding of no-base SIB `[index*scale+disp]` stack-derived
+  accesses (a provenance index there still rejects `indexed_stack_access`; a constant index
+  without a provenance base stays an ordinary non-stack access; a constant SIB base with a
+  provenance index still rejects); folded spilled-slot restore matching is not supported (the
+  frame-restore/spilled-origin matchers recognize only `StackOp` slot loads/stores, so a
+  folded indexed slot reload remains `unsupported_dynamic`); `_s64` represents folded offsets
+  as signed 64-bit values, so offsets crossing the 2^63 boundary behave like directly encoded
+  far offsets under the existing model (far-above reads allowed, writes reject
+  `access_above_entry`, far-below accesses exceed `frame_bound` and reject); pre-existing
+  limits unchanged (`enter`/`ret imm16` rejected, escape/provenance straight-line scope,
+  per-function window, synthetic fixture).
 - Round-2 limits (unchanged behavior otherwise): the P2 window is per-function — the callee's
   frame is not composed into the caller's `w_max` (covered by `frame_bound`/call-stack budget/
   table agreement); indirect calls still need resolvable targets; `clflush` is modeled as a

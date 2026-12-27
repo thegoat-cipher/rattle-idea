@@ -23,12 +23,14 @@ LeafK`; visibility-only `pub` marks in `ResK` 2 and `TableWitness` 5) → **1876
 modules**; then misc2 +9 (Term 70 → 75, L3Closure 49 → 52, H1Link 33 → 34; no new module,
 `Lib.antt` unchanged) → **1885 at 40 modules**; then L2SimBudget.antt 2 (new module,
 `Lib` adds `pub mod L2SimBudget` → 40 `pub mod` exports + `Lib` = 41 modules; visibility-only
-`pub` mark on `L2SimBridge.brMirCallsStep`) → **1887 at 41 modules**; verified at library
-commit `ca72f75` on `518c805` on `f529373` on `7dedf3f` on `522bc86` on `6bd11dd` on
+`pub` mark on `L2SimBridge.brMirCallsStep`) → **1887 at 41 modules**; unused imports trimmed at
+`2f972ab` (890 unused names in 29 files, `use` lines only, 0 declaration changes, 0 warnings);
+verified at library
+commit `2f972ab` on `a1679d9` on `aa661f6` on `ca72f75` on `518c805` on `f529373` on `7dedf3f` on `522bc86` on `6bd11dd` on
 `07276ef` on `1737bfa` on `0034605` on `66ca182` on `7a793f8` on `25465b6` on `d5b4e30` on
-`ed3fd28` on `7826f32` on `a908441` on `71713cc` on `d29e743`, docs/artifact at `aa661f6`,
-2026-12-27; peak process/job 18431.3 MB at
-the 18.0 GB cap). Round 3
+`ed3fd28` on `7826f32` on `a908441` on `71713cc` on `d29e743`, docs/artifact at `01c2527`,
+2026-12-27; **0 warnings**, peak process/job 18431.8 MB at
+the 18.0 GB cap; no memory headroom recovered). Round 3
 (2026-12-24, commit `5d4a10b`) merged `Term.antt` (70), `Witness.antt` (57) +
 `Theorem1.antt` (13), the `Allow` ghost-cell pile with `Top`/`allow_split`/`allow_rejoin`
 (Allow 2 → 6), and the L2 additions (Check 81 → 111, Toy 120 → 124);
@@ -449,6 +451,46 @@ Reports: `../research/l2sim3-2026-12-27.md`,
 `../research/checker-hardening-round3-2026-12-27.md`,
 `../research/docs-1887-2026-12-27.md`.
 
+The 2026-12-27 fourteenth batch adds two commits on top of `a1679d9` (docs-1887):
+`2f972ab` trims **890 wrapper-reported unused import names across 29 `logic/stack/src/*.antt`
+files** (header `use` lines only; 0 declaration changes; `Lib.antt` untouched; per-module
+counts unchanged, still 41 modules / 1887 declarations) and the canonical wrapper check on
+`rattle-src` is exit 0, 41 modules / 1887 declarations admitted, 0 rejected, 0 holes, 229
+dependency modules, **0 warnings** (previously unused-import only), peak process/job
+**18431.8 MB** at the 18.0 GB cap. No memory headroom was recovered (trim1 work-tree peak
+18431.9 MB vs baseline 18431.5 MB; canonical 18431.8 MB), so the cap-blocked L2Sim
+call-budget route was not attempted and stays blocked: `flatCallBudget_callRun` (22528 B at
+18431.6 MB), `flatCallBudget_of_succ` with `Check` pub marks (22528 B at 18431.7 MB),
+`cdStepLeLive` (1408 B at 18432.0 MB), `cdStepLe`/`cdMoveLe` and the 8-declaration helper
+subset (45056 B at 18431.7 MB); general `FlatCallBudget`/`FlatCallBudgetIndirect` derivation,
+`CallFitsRun` at `RunB` level and `StackMachine.project_step` pub mark remain open; misc2
+reverted `AllowSoundSt_of_credit` at 18431.7–18431.9 MB and l2sim3 reverted routes at
+18431.6–18432.0 MB (report `../research/trim-imports-2026-12-27.md`). `01c2527` (on
+`2f972ab`) advances `prototype/cert-checker` 348 → **384 tests** (+36 new tests in
+`tests/test_index_constfold.py`; `tests/test_certcheck.py` unchanged, sha256
+`1EA045D8B83CD208F405EE6C63D8CB1E26F129481FCCB3108FD19E7BEB486035`): round 4 constant-index
+folding — `certcheck/decode.py` adds `Instr.const_imm` for full-width `B8`/`C7` reg-immediate
+moves; `certcheck/checker.py` adds `_s64` and intra-block `consts` state in
+`_resolve_lea_accesses` (kill on any write to the GPR/partial write, clear at branch
+targets/calls/jumps/rets/leave), folding constant `c * scale` into exact stack displacement
+via `_check_access(depth_shift=...)` and folded Push/Pop bounds (pop uses post-pop rsp);
+`certcheck/analyzer.py` adds folded Push/Pop phase-3 validation with pop post-pop rsp
+semantics; non-constant index still rejects `indexed_stack_access`; existing 348 tests stay
+green; limits: only full-width immediate movs tracked per straight-line segment (no
+copy/arith/xor-zero propagation), no-base SIB `[index*scale+disp]` not folded, folded
+spilled-slot restores not recognized (`unsupported_dynamic`), far offsets >= 2^63 behave like
+directly encoded far offsets. It refreshes the dry-run eval outputs (125 rows = 69 pass / 0
+fail / 56 blocked; `E7-SUITE` expects `Ran 384 tests, OK (exit 0)` and `n == 384`;
+`E7-SUITE` inputs hash `tests_sha256=1ea045d8b83c`; results sha256
+`27f1b9430674c8319618b09e227ffe91c6565c98295c02e324d72f55e611b752`, manifest sha256
+`bcba6f556504c7ed7c6b17da8c5ee2620f1b99745a9aabfbbefe1bd7dbc0f997`, eval manifest.yaml sha256
+`8ef1c03470f9790d56bf74a47f01408610c71fed310ea53b5bbb6fe1cdcf7332`) and refreshes the artifact
+to 41 modules / 1887 declarations (`M1-toy-partial-1887`, 384 cert tests, 221 checksum entries
+before this docs pass, 222 after `../research/docs-384-2026-12-27.md`, `RESULT: PASS`).
+Reports: `../research/trim-imports-2026-12-27.md`,
+`../research/checker-index-constfold-2026-12-27.md`,
+`../research/docs-384-2026-12-27.md`.
+
 **Legacy `InToy` is uninhabited** (`intoy_uninhabited`), so legacy-`InToy` theorems
 are vacuous; the toy match/HasRes layer and the old-only replay/Theorem 1 wiring are ported
 to `InToyR` in `PortR.antt`/`PortR2.antt`, while legacy `Replay`/`KeepBE`/`Theorem1*` still
@@ -533,7 +575,7 @@ for round 2 (and [`../audit/implementation-round-1-2026-12-22.md`](../audit/impl
 for round 1), and [`../STACK-BOUNDED.md`](../STACK-BOUNDED.md) for the checked-versus-assumed
 manifest. The 2026-12-23 and 2026-12-24 batches are indexed in
 [`../research/README.md`](../research/README.md). The [`../artifact/`](../artifact/) package
-skeleton is refreshed to 1887/41 (`M1-toy-partial-1887`, 1887 declarations / 41 modules including `LeafK` 25, `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBudget` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-27 pass, 348 cert tests, 218 checksum entries, `RESULT: PASS`)).
+skeleton is refreshed to 1887/41 (`M1-toy-partial-1887`, 1887 declarations / 41 modules including `LeafK` 25, `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBudget` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-27 pass, 384 cert tests, 222 checksum entries, `RESULT: PASS`)).
 
 ## Contents
 
@@ -826,7 +868,7 @@ all indexed in `../research/README.md`. Related
 non-library artifacts: `../artifact/` (commit `9cc291f`: `verify.py`,
 `reproduce.ps1`, `manifest.json`, `checksums.sha256`, `verify-output.txt`, README; stage
 `M1-toy-partial-1545`, 24-module/1545 static scan, 129 checksum entries, `RESULT: PASS`;
-never invokes `antt`; refreshed to 1545 in commit `a43e8fd`, 129 checksum entries, refreshed to 1701/27 in commit `5e22a45`, refreshed to 1734/28 in commit `e212334` (144 checksum entries), refreshed to 1803/31 (`M1-toy-partial-1803`, 157 checksum entries, `RESULT: PASS`), refreshed to 1806/32 (`M1-toy-partial-1806`, 160 checksum entries, `RESULT: PASS`), refreshed to 1876/40 (`M1-toy-partial-1876`, 1876 declarations / 40 modules including `LeafK` 25, `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-27 pass, 313 cert tests, 209 checksum entries, `RESULT: PASS`), and to 1885/40 (`M1-toy-partial-1885`, 1885 declarations / 40 modules including `LeafK` 25, `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-27 pass, 335 cert tests, 213 checksum entries, `RESULT: PASS`; 212 before `docs-1885`), and to 1887/41 (`M1-toy-partial-1887`, 1887 declarations / 41 modules including `LeafK` 25, `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBudget` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-27 pass, 348 cert tests, 218 checksum entries, `RESULT: PASS`; 217 before `docs-1887`), 1851/39 ninth pass (268 cert tests, 204 entries), 1851/39 eighth pass (248 cert tests, 193 entries), 1851/39 seventh pass (218 cert tests, 190 entries), 1851/39 sixth pass (195 cert tests, 187 entries)),
+never invokes `antt`; refreshed to 1545 in commit `a43e8fd`, 129 checksum entries, refreshed to 1701/27 in commit `5e22a45`, refreshed to 1734/28 in commit `e212334` (144 checksum entries), refreshed to 1803/31 (`M1-toy-partial-1803`, 157 checksum entries, `RESULT: PASS`), refreshed to 1806/32 (`M1-toy-partial-1806`, 160 checksum entries, `RESULT: PASS`), refreshed to 1876/40 (`M1-toy-partial-1876`, 1876 declarations / 40 modules including `LeafK` 25, `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-27 pass, 313 cert tests, 209 checksum entries, `RESULT: PASS`), and to 1885/40 (`M1-toy-partial-1885`, 1885 declarations / 40 modules including `LeafK` 25, `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-27 pass, 335 cert tests, 213 checksum entries, `RESULT: PASS`; 212 before `docs-1885`), and to 1887/41 (`M1-toy-partial-1887`, 1887 declarations / 41 modules including `LeafK` 25, `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBudget` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-27 pass, 348 cert tests, 218 checksum entries, `RESULT: PASS`; 217 before `docs-1887`), and to 1887/41 with zero warnings, peak 18431.8 MB, cert-checker 384 (`M1-toy-partial-1887`, 1887 declarations / 41 modules including `LeafK` 25, `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBudget` 2, `L2SimBridge` 5, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-27 pass, 384 cert tests, 222 checksum entries, `RESULT: PASS`; 221 before `docs-384`), 1851/39 ninth pass (268 cert tests, 204 entries), 1851/39 eighth pass (248 cert tests, 193 entries), 1851/39 seventh pass (218 cert tests, 190 entries), 1851/39 sixth pass (195 cert tests, 187 entries)),
 `../prototype/budget/` (Python stdlib prototype, 27/27 tests pass, not
 a P0 implementation); `../prototype/manifest/` (Python stdlib manifest-generator prototype,
 sample log/manifest, not the P3.5 output); `../prototype/eval/` (dry-run E1'–E12' harness:
@@ -836,7 +878,16 @@ sample log/manifest, not the P3.5 output); `../prototype/eval/` (dry-run E1'–E
 `rq1-stack-cert/1` checker prototype: canonical JSON, ELF64 reader, x86-64 decoder subset,
 `V(E,C)` with corrected budget arithmetic `reserve == 4112`/`E_rt >= 16`/`threshold = B_root +
 E_rt + E_sig`, interval post-fixpoint, probe policies, 52 codes, reference analyzer for
-small fixtures; 348/348 tests pass via `python -m unittest discover -s tests` (2026-12-27
+small fixtures; 384/384 tests pass via `python -m unittest discover -s tests` (2026-12-27
+round 4 constant-index folding: 36 tests in `tests/test_index_constfold.py` — `Instr.const_imm`
+for full-width `B8`/`C7` reg-immediate moves, intra-block `consts` state in
+`_resolve_lea_accesses` with kill on any write/partial write and clear at branch targets/calls/
+jumps/rets/leave, `_s64`-reduced folding of `c*scale` into exact stack displacement via
+`_check_access(depth_shift=...)`, folded Push/Pop bounds and analyzer phase-3 validation with
+pop post-pop rsp semantics, non-constant index still rejects `indexed_stack_access`; limits:
+full-width immediate movs only per straight-line segment, no copy/arith/xor-zero propagation,
+no-base SIB not folded, folded spilled-slot restores `unsupported_dynamic`, far offsets
+>= 2^63 like directly encoded far offsets; 2026-12-27
 round 3 hardening: 13 tests in `tests/test_hardening_round3.py` — fixed-seed deterministic
 differential on 160 structured + 100 unstructured programs + 20 single-bit mutants,
 analyzer/cert/check determinism, claim/explicit `policy_report` agreement, accepted certs
@@ -917,11 +968,11 @@ AnTT. The copied files are byte-identical to the verified library (LF, no CR byt
 ## Check
 
 Fresh no-cache check on the build machine (exit 0; recorded for the 1887 state at
-library commit `ca72f75` on `518c805` on `f529373` on `7dedf3f` on `522bc86` on `6bd11dd` on
+library commit `2f972ab` (trim imports, 0 warnings) on `a1679d9` on `aa661f6` on `ca72f75` on `518c805` on `f529373` on `7dedf3f` on `522bc86` on `6bd11dd` on
 `07276ef` on `1737bfa` on `0034605` on `66ca182` on `7a793f8` on `25465b6` on `d5b4e30` on
-`ed3fd28` on `7826f32` on `a908441` on `71713cc` on `d29e743`, docs/artifact at `aa661f6`,
+`ed3fd28` on `7826f32` on `a908441` on `71713cc` on `d29e743`, docs/artifact at `01c2527`,
 on 2026-12-27;
-peak process/job 18431.3 MB at the 18.0 GB cap; the
+**0 warnings**, peak process/job 18431.8 MB at the 18.0 GB cap; the
 safe wrapper
 `D:\rq1-work\check-stack.ps1` defaults to an 18 GiB Job Object cap because a 16 GiB cap OOMs
 at this size):
@@ -1031,10 +1082,21 @@ unstructured programs + 20 single-bit mutants, analyzer/cert/check determinism, 
 samples, above-entry store and red-zone-with-call rejects; CODES audit 52/52 frozen codes with
 literal raise sites, 0 dead/reserved; CLI/manifest byte determinism across two emits for both
 policies and single-byte raw tamper detection for cert/manifest/ELF; `certcheck/` untouched, no
-bugs found).
+bugs found), then cert-checker 384 at `01c2527` (2026-12-27 round 4 constant-index folding: 36
+tests in `tests/test_index_constfold.py` — `Instr.const_imm` for full-width `B8`/`C7`
+reg-immediate moves, intra-block `consts` state in `_resolve_lea_accesses` with kill on any
+write/partial write and clear at branch targets/calls/jumps/rets/leave, `_s64`-reduced folding
+of `c*scale` into exact stack displacement via `_check_access(depth_shift=...)`, folded
+Push/Pop bounds and analyzer phase-3 validation with pop post-pop rsp semantics, non-constant
+index still rejects `indexed_stack_access`, folded spilled-slot restores `unsupported_dynamic`;
+limits: full-width immediate movs only per straight-line segment, no copy/arith/xor-zero
+propagation, no-base SIB not folded, far offsets >= 2^63 like directly encoded far offsets),
+and the `2f972ab` trim removes 890 unused import names across 29 files (`use` lines only, 0
+declaration changes, no memory headroom recovered so the cap-blocked L2Sim call-budget route
+stays blocked).
 The per-module
-lines use `0 rejected, 0 with holes`; the library line uses `0 not`. Warnings are
-unused-import warnings only.
+lines use `0 rejected, 0 with holes`; the library line uses `0 not`. There are now 0 warnings
+(previously unused-import only; removed by the `2f972ab` trim).
 
 Cached run on the same machine (after the cache exists):
 

@@ -8,9 +8,12 @@ module — `callFitsState_brMirCallsStep`, `runB_step_match` — `Lib.antt` adds
 L2SimBudget` (40 `pub mod` exports + `Lib` = 41 modules), visibility-only `pub` on
 `L2SimBridge.brMirCallsStep`; on top of misc2 `Term` 75 P2 root fuel completing P0–P3
 `RootFuel`, `L3Closure` 52 general `l3cMeetsClaim_gen` + projections, `H1Link` 34
-`AllowSoundSt_used`; peak process/job 18431.3 MB at the 18.0 GB cap; blocked routes at the cap
-recorded in `research/l2sim3-2026-12-27.md`; l2sim3 work-tree snapshot 41/1878 reconciled to the
-merged 41/1887), including the new
+`AllowSoundSt_used`; unused imports trimmed at `2f972ab` (890 unused names across 29
+`logic/stack/src/*.antt` files, header `use` lines only, 0 declaration changes, 0 warnings;
+canonical wrapper check peak process/job 18431.8 MB at the 18.0 GB cap, zero warnings; no
+memory headroom recovered, so the cap-blocked L2Sim call-budget route stays blocked; blocked
+routes recorded in `research/l2sim3-2026-12-27.md`; l2sim3 work-tree snapshot 41/1878
+reconciled to the merged 41/1887), including the new
 `LeafK` (25: closed leaf theorem for arbitrary `K` under `KZeroOK K` and `K.total ≡ some A`
 via `theorem1_leaf_K_closed`/`leafCoreK`/`leafWitnessRK`/`theorem1_leaf_K_core` and generic
 `leafNoResidualK`, `K_unit`/`K_toy` instances, `TableWitness` `twRun` embedded into the
@@ -43,7 +46,21 @@ constructor `l3cMeetsClaim_gen` + `l3cMeetsClaim_no_residual`/`l3cMeetsClaim_end
 and `P03Concrete` (83);
 remaining H1 gaps are the cell-level `iff`/countermodel, the trusted `Model` API gap and
 concrete-state `AllowSound` (specific carrier state `g`) threading). The cert-checker
-prototype is at **348/348 tests** (`aa661f6` on `ca72f75`: 2026-12-27 round 3 hardening — 13
+prototype is at **384/384 tests** (`01c2527` on `2f972ab` on `a1679d9` on `aa661f6` on
+`ca72f75`: 2026-12-27 round 4 constant-index folding — 36 new tests in
+`tests/test_index_constfold.py`: `certcheck/decode.py` adds `Instr.const_imm` for full-width
+`B8`/`C7` reg-immediate moves; `certcheck/checker.py` adds `_s64` and intra-block `consts`
+state in `_resolve_lea_accesses` (kill on any write to the GPR/partial write, clear at
+branch targets/calls/jumps/rets/leave) folding constant `c*scale` into exact stack
+displacement via `_check_access(depth_shift=...)` and folded Push/Pop bounds (pop post-pop
+rsp); `certcheck/analyzer.py` adds folded Push/Pop phase-3 validation with pop post-pop rsp
+semantics; non-constant index still rejects `indexed_stack_access`; existing 348 tests stay
+green; `tests/test_certcheck.py` unchanged sha256
+`1EA045D8B83CD208F405EE6C63D8CB1E26F129481FCCB3108FD19E7BEB486035`; limits: only full-width
+immediate movs tracked per straight-line segment (no copy/arith/xor-zero propagation), no-base
+SIB `[index*scale+disp]` not folded, folded spilled-slot restores not recognized
+(`unsupported_dynamic`), far offsets >= 2^63 behave like directly encoded far offsets;
+earlier `aa661f6` on `ca72f75`: 2026-12-27 round 3 hardening — 13
 new tests in `tests/test_hardening_round3.py`: fixed-seed deterministic differential on 160
 structured + 100 unstructured programs + 20 single-bit mutants, analyzer/cert/check determinism,
 claim/explicit `policy_report` agreement, accepted certs re-verify, independent conservative
@@ -91,16 +108,18 @@ tests in `tests/test_tooling.py`; deterministic byte-built x86-64 ELF64 static P
 2026-12-26 hardening rules — explicit `Leave` C9, RIP-relative/absolute non-branch memory
 metadata, push/pop r/m64 memory forms — remain; `enter` (`C8`) and `ret imm16` plus
 privileged/runtime forms still rejected; 12 remaining real-Rattle-ELF rejection points
-documented in `tests/fixtures_elf/README.md`; eval `E7-SUITE` 348; `E7-SUITE` inputs hash
+documented in `tests/fixtures_elf/README.md`; eval `E7-SUITE` expects `Ran 384 tests, OK
+(exit 0)`, `n == 384`; `E7-SUITE` inputs hash
 `tests_sha256=1ea045d8b83c`; results sha256
-`d64c875bac9e7c2411216b51b581f784a5fe8f5b7a908c13e080edcd8f8a8708`, manifest sha256
-`620117f5e096c24bfd1ad0dbec418ac7db02d712045dce9d1d3f12ec7eca20ae`; eval manifest.yaml
-sha256 `bb4c3c83086b0224f24f6221174e885504aa94adf4f27397a8eb28a982583049`;
+`27f1b9430674c8319618b09e227ffe91c6565c98295c02e324d72f55e611b752`, manifest sha256
+`bcba6f556504c7ed7c6b17da8c5ee2620f1b99745a9aabfbbefe1bd7dbc0f997`; eval manifest.yaml
+sha256 `8ef1c03470f9790d56bf74a47f01408610c71fed310ea53b5bbb6fe1cdcf7332`;
 `research/leafk-2026-12-27.md`, `research/checker-widen-forms-2026-12-27.md`,
 `research/checker-forms-round2-2026-12-27.md`, `research/misc2-2026-12-27.md`,
 `research/l2sim3-2026-12-27.md`, `research/checker-hardening-round3-2026-12-27.md`,
-`research/docs-1887-2026-12-27.md`, `research/docs-1885-2026-12-27.md`,
-`research/checker-tooling-elf-2026-12-27.md`).
+`research/trim-imports-2026-12-27.md`, `research/checker-index-constfold-2026-12-27.md`,
+`research/docs-1887-2026-12-27.md`, `research/docs-384-2026-12-27.md`,
+`research/docs-1885-2026-12-27.md`, `research/checker-tooling-elf-2026-12-27.md`).
 The E11' tabletop statement map is documentary-only (`research/e11-tabletop-2026-12-26.md`):
 not execution evidence, not a pass row, and `E11-TABLETOP` stays blocked. This
 directory verifies the non-AnTT parts of the RQ1 working set and packages a design-stage
@@ -127,10 +146,11 @@ The files it hashes and tests live in the working repository, not copied here:
   `L2SimBudget.antt` 2, `L2SimBridge.antt` 5, `L2SimValidR.antt` 1, `L2SimValidRLeaf.antt` 1, `L2SimHalting.antt` 17,
   `Term.antt` 75, `L3Closure.antt` 52, `H1Link.antt` 34;
   visibility-only `pub` marks in `ResK` (2), `TableWitness` (5) and `L2SimBridge` (`brMirCallsStep`);
-  peak process/job
-  18431.3 MB at the 18.0 GB cap manual wrapper check;
+  unused-import trim `2f972ab` (890 names across 29 files, `use` lines only, 0 declaration
+  changes, 0 warnings); peak process/job
+  18431.8 MB at the 18.0 GB cap manual wrapper check (zero warnings; no headroom recovered);
 - `prototype/budget/` — P0 canonical budget prototype (27 tests);
-- `prototype/cert-checker/` — `rq1-stack-cert/1` Python reference checker (348 tests; includes the 2026-12-27 tooling layer `certcheck/tooling.py`/`certcheck/emit_cli.py`, deterministic ELF fixture `tests/fixtures_elf/` (11 certified functions mir 0..10 + probes mir 11..16), the bounded-widening/decoder-forms round `tests/test_widen_and_forms.py`, the round-2 `tests/test_forms_round2.py`, and the round-3 `tests/test_hardening_round3.py`);
+- `prototype/cert-checker/` — `rq1-stack-cert/1` Python reference checker (384 tests; includes the 2026-12-27 tooling layer `certcheck/tooling.py`/`certcheck/emit_cli.py`, deterministic ELF fixture `tests/fixtures_elf/` (11 certified functions mir 0..10 + probes mir 11..16), the bounded-widening/decoder-forms round `tests/test_widen_and_forms.py`, the round-2 `tests/test_forms_round2.py`, the round-3 `tests/test_hardening_round3.py`, and the round-4 `tests/test_index_constfold.py`);
 - `prototype/eval/` — dry-run E1'–E12' harness (125 rows: 69 pass, 0 fail, 56 blocked);
 - `prototype/manifest/gen_manifest.py` — toy manifest generator prototype;
 - key root/report docs (`README.md`, `STACK-BOUNDED.md`, `evaluation-plan.md`, `m1-status.md`,
@@ -158,7 +178,7 @@ recorded output is in `verify-output.txt`. It runs, in order:
   match the reported AnTT counts, LF-only/no BOM/no CR, zero
   `axiom|postulate|opaque|sorry|admit`, `m1` tree byte-identical to `rattle-src`;
 - `python -m unittest discover -s tests` in `prototype\budget` → `Ran 27 tests ... OK`;
-- `python -m unittest discover -s tests` in `prototype\cert-checker` → `Ran 348 tests ... OK`;
+- `python -m unittest discover -s tests` in `prototype\cert-checker` → `Ran 384 tests ... OK`;
 - `gen_manifest.py --tree m1\rattle --log <nonexistent> --out <tmp>` → exit 0,
   `modules_declared: 40`, `log_used: False`, `residual_channels` present;
 - eval harness in a temporary staging tree (`eval/` copied from `prototype/eval/eval/`,
@@ -171,7 +191,7 @@ recorded output is in `verify-output.txt`. It runs, in order:
 ### 2. Toy library AnTT check — MANUAL, not run by `verify.py`
 
 Expected for the current live tree: **`RattleStack`: 41 modules, 1887 declarations admitted,
-0 rejected, 0 holes** (exit 0, peak process/job 18431.3 MB at the 18.0 GB cap). This count is the
+0 rejected, 0 holes, 0 warnings** (exit 0, peak process/job 18431.8 MB at the 18.0 GB cap). This count is the
 sum of the reported per-module checks merged into `m1/rattle/logic/stack/src` (including
 `LeafK` at 25, `TableWitness` at 18, `ResK` at 43, `ResKModel` at 14, `ResKReplay` at 5, `ResKLeaf` at 1, `H1StepMatch` at 9,
 `H1StepSound` at 2, `L2SimBudget` at 2, `L2SimBridge` at 5, `L2SimValidR` at 1, `L2SimValidRLeaf` at 1,
@@ -198,7 +218,7 @@ D:\rq1-work\target\debug\antt.exe check --arena-nodes 33554432 --memory-limit 8G
 Set-Location "C:\Users\Avi\Documents\Default Project\prototype\budget"
 python -m unittest discover -s tests
 
-# Certificate-checker prototype: 348/348 (synthesized + deterministic byte-built ELF fixtures; reference model)
+# Certificate-checker prototype: 384/384 (synthesized + deterministic byte-built ELF fixtures; reference model)
 Set-Location "C:\Users\Avi\Documents\Default Project\prototype\cert-checker"
 python -m unittest discover -s tests
 
@@ -242,12 +262,12 @@ sha256sum -c D:\rq1-work\work-artifact\artifact\checksums.sha256
 | Toy library declarations (static scan) | 1887 | PASS |
 | Toy AnTT check (manual) | 41 modules, 1887 admitted, 0 rejected, 0 holes | not run by verifier (wrapper check recorded in `m1-status.md`) |
 | Budget prototype | 27/27 tests OK | PASS |
-| Cert-checker prototype | 348/348 tests OK | PASS |
+| Cert-checker prototype | 384/384 tests OK | PASS |
 | Manifest generator | exit 0; `modules_declared: 40` (+ Lib = 41); `log_used: False` | PASS |
 | Eval harness | 125 rows: 69 pass, 0 fail, 56 blocked | PASS |
 | Eval manifest `--verify` | `manifest OK: 125 rows (69 pass, 0 fail, 56 blocked); residual_channels=8; stack_overflow=OPEN_PENDING_HAS_RES` | PASS |
-| Eval determinism | staged `results.json` sha256 `d64c875b…` and `manifest.json` sha256 `620117f5…` match repo samples | PASS |
-| Checksum entries | 218 files in `checksums.sha256` | PASS |
+| Eval determinism | staged `results.json` sha256 `27f1b943…`, `manifest.json` sha256 `bcba6f55…` and `manifest.yaml` sha256 `8ef1c034…` match repo samples | PASS |
+| Checksum entries | 222 files in `checksums.sha256` | PASS |
 
 Per-module expected declarations (all 41 modules):
 `Allow 6, Check 111, ConcreteT1 87, H1Link 34, H1StepMatch 9, H1StepSound 2, HasRes 90, InToyFix 62, KeepBE 89,
@@ -528,8 +548,17 @@ Witness 57` (sum 1887).
   records the failed attempt (no prebuilt artifact; debug `antt.exe` exceeds 12 GiB cap;
   x86-model extracted and mounts ported to Python in `work-elf`; zero blocked eval rows are
   blocked solely on an ELF; P3.5 blocked). `prototype/cert-checker` is a Python reference
-  model (348 tests, synthesized fixtures after the 2026-12-26 hardening plus the 2026-12-27
-  round 3 hardening: 13 tests in `tests/test_hardening_round3.py` — fixed-seed deterministic
+  model (384 tests, synthesized fixtures after the 2026-12-26 hardening plus the 2026-12-27
+  round 4 constant-index folding: 36 tests in `tests/test_index_constfold.py` — `Instr.const_imm`
+  for full-width `B8`/`C7` reg-immediate moves, intra-block `consts` state in
+  `_resolve_lea_accesses` (kill on any write/partial write, clear at branch targets/calls/
+  jumps/rets/leave), `_s64`-reduced folding of constant `c*scale` into exact stack
+  displacement via `_check_access(depth_shift=...)`, folded Push/Pop bounds and analyzer
+  phase-3 validation with pop post-pop rsp semantics, non-constant index still rejects
+  `indexed_stack_access`, folded spilled-slot restores stay `unsupported_dynamic`; limits:
+  only full-width immediate movs per straight-line segment, no copy/arith/xor-zero
+  propagation, no no-base SIB folding, far offsets >= 2^63 behave like directly encoded far
+  offsets; round 3 hardening: 13 tests in `tests/test_hardening_round3.py` — fixed-seed deterministic
   differential on 160 structured + 100 unstructured programs + 20 single-bit mutants,
   analyzer/cert/check determinism, claim/explicit `policy_report` agreement, accepted certs
   re-verify, independent conservative frame bound and `frame_bound = req - 1` rejected, 8
@@ -584,8 +613,9 @@ Witness 57` (sum 1887).
   Neutral with width/read/write/dest/store; branch RIP handling unchanged), and push r/m64
   memory / pop r/m64 register-memory forms with stack bounds, red-zone, `fp_unknown` gap
   fallback and spilled-restore matcher abort on memory pop) with known gaps (`enter` (C8) and
-  `ret imm16` rejected, privileged/runtime forms rejected, indexed stack-derived accesses
-  rejected `indexed_stack_access` and post-escape non-stack reads rejected
+  `ret imm16` rejected, privileged/runtime forms rejected, non-constant indexed stack-derived
+  accesses rejected `indexed_stack_access` (constant-index folding for full-width immediate
+  movs in round 4) and post-escape non-stack reads rejected
   `stack_ptr_escape` (segment-scoped), non-indexed `push qword [reg]` through provenance
   still Neutral, non-exact/unknown pointer arithmetic, drift through unknown writes,
   indexed jump tables outside the subset, no proved x86 checker), not the
@@ -598,8 +628,10 @@ Witness 57` (sum 1887).
   only (`manifest_version: 0`), not P3.5.
 - **Documentation notes.** Status docs (`README.md`, `STACK-BOUNDED.md`, `evaluation-plan.md`,
   `m1-status.md`, `m1/README.md`, `paper-outline.md`, `research/README.md`) are reconciled to
-  the 1887 declarations / 41 modules state and cert-checker 348 in the 2026-12-27 thirteenth
-  pass (`research/docs-1887-2026-12-27.md`; earlier passes `research/docs-1885-2026-12-27.md`, `research/docs-1876-2026-12-27.md`,
+  the 1887 declarations / 41 modules state (zero warnings, peak 18431.8 MB) and cert-checker
+  384 in the 2026-12-27 fourteenth pass (`research/docs-384-2026-12-27.md`,
+  `research/trim-imports-2026-12-27.md`, `research/checker-index-constfold-2026-12-27.md`;
+  earlier passes `research/docs-1887-2026-12-27.md`, `research/docs-1885-2026-12-27.md`, `research/docs-1876-2026-12-27.md`,
   `research/docs-268-2026-12-27.md`,
   `research/docs-248-2026-12-26.md`,
   `research/docs-218-2026-12-26.md`,
@@ -615,6 +647,8 @@ Witness 57` (sum 1887).
   `leafk-2026-12-27.md`, `checker-widen-forms-2026-12-27.md`, `docs-1876-2026-12-27.md`,
   `checker-forms-round2-2026-12-27.md`, `misc2-2026-12-27.md`, `docs-1885-2026-12-27.md`,
   `l2sim3-2026-12-27.md`, `checker-hardening-round3-2026-12-27.md`, `docs-1887-2026-12-27.md`,
+  `trim-imports-2026-12-27.md`, `checker-index-constfold-2026-12-27.md`,
+  `docs-384-2026-12-27.md`,
   `checker-pointerarith-2026-12-26.md`, `e11-tabletop-2026-12-26.md`,
   `checker-restoreprov-2026-12-26.md`, `reskmodel-2026-12-26.md`,
   `reskreplay-2026-12-26.md`, `reskleaf-2026-12-26.md`,

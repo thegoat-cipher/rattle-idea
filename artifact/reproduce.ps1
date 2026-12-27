@@ -22,9 +22,9 @@ if ($code -ne 0) {
 
 Write-Host ''
 Write-Host '=== Manual AnTT toy-library check (NOT executed by this script) ==='
-Write-Host 'Expected output: RattleStack: 41 modules, 1887 declarations admitted, 0 rejected, 0 holes; exit 0.'
-Write-Host 'Peak process/job 18431.3 MB at the 18.0 GB Job Object cap (16 GiB OOMs at this size).'
-Write-Host 'Cert-checker prototype: 348/348 tests OK (reference model; includes tests/test_widen_and_forms.py, tests/test_forms_round2.py and tests/test_hardening_round3.py).'
+Write-Host 'Expected output: RattleStack: 41 modules, 1887 declarations admitted, 0 rejected, 0 holes, 0 warnings; exit 0.'
+Write-Host 'Peak process/job 18431.8 MB at the 18.0 GB Job Object cap (16 GiB OOMs at this size; unused imports trimmed, no headroom recovered).'
+Write-Host 'Cert-checker prototype: 384/384 tests OK (reference model; includes tests/test_widen_and_forms.py, tests/test_forms_round2.py, tests/test_hardening_round3.py and tests/test_index_constfold.py).'
 Write-Host 'Memory: 18 GiB Job Object cap via check-stack.ps1 (default -CapGb 18) + antt --memory-limit 8GiB; NEVER 32GiB.'
 Write-Host ''
 Write-Host 'Recommended wrapper (global mutex + 18 GiB Job Object cap):'
