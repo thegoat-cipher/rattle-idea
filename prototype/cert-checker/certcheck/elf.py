@@ -2,7 +2,12 @@
 
 Design reference: certificate-checker-design-2026-12-23.md section 2.2 step 3-5.
 Program headers, PT_LOAD, PT_INTERP, PT_GNU_RELRO, PT_DYNAMIC (Elf64_Dyn) and
-RELA relocations are interpreted. Section headers are optional: when they are
+RELA relocations are interpreted. Accepted object types:
+  * ET_DYN: static PIE / shared-object shape (base-0 link-time addresses); and
+  * ET_EXEC: strictly static non-PIE only -- no PT_INTERP, no PT_DYNAMIC (so no
+    DT_NEEDED/DT_INIT/DT_FINI/RELA), and e_entry inside an executable PT_LOAD
+    file range. Fixed link-time virtual addresses are runtime addresses.
+Section headers are optional: when they are
 absent or structurally invalid they are ignored (the frozen P11 behaviour), but
 when valid they are used only for two conservative extensions:
   * validated ``.data.rel.ro`` / ``.data.rel.ro.local`` jump-table slots
@@ -57,6 +62,7 @@ STT_FUNC = 2
 ELF64_SHDR_SIZE = 64
 ELF64_SYM_SIZE = 24
 
+ET_EXEC = 2
 ET_DYN = 3
 EM_X86_64 = 62
 
@@ -527,12 +533,12 @@ def parse_elf(data: bytes) -> ElfImage:
     if n < 64:
         raise Reject("elf_bounds", "truncated ELF header")
 
-    (e_type, e_machine, e_version, _e_entry, e_phoff, e_shoff, _e_flags,
+    (e_type, e_machine, e_version, e_entry, e_phoff, e_shoff, _e_flags,
      _e_ehsize, e_phentsize, e_phnum, e_shentsize, e_shnum, e_shstrndx) = struct.unpack_from(
         "<HHIQQQIHHHHHH", data, 16)
 
-    if e_type != ET_DYN:
-        raise Reject("elf_header", f"e_type {e_type} is not ET_DYN")
+    if e_type not in (ET_DYN, ET_EXEC):
+        raise Reject("elf_header", f"e_type {e_type} is not ET_DYN or ET_EXEC")
     if e_machine != EM_X86_64:
         raise Reject("elf_header", f"e_machine {e_machine} is not EM_X86_64")
     if e_version != 1:
@@ -579,6 +585,21 @@ def parse_elf(data: bytes) -> ElfImage:
         if (s.offset % mod) != (s.vaddr % mod):
             raise Reject("elf_bounds", f"PT_LOAD p_offset !≡ p_vaddr (mod {mod:#x})")
         loads.append(s)
+
+    # ET_EXEC: strictly static non-PIE only.  A fixed-address executable has
+    # no loader-supplied base; any dynamic segment could bring in DT_NEEDED,
+    # init/fini code or relocations that mutate link-time state, so reject the
+    # whole shape rather than trying to model it.  The ELF entry point must
+    # land in file-backed executable segment bytes (the checker resolves all
+    # entries, symbols and jump-table slots as absolute link-time vaddrs).
+    if e_type == ET_EXEC:
+        if any(s.p_type == PT_DYNAMIC for s in phdrs):
+            raise Reject("elf_header",
+                         "ET_EXEC with PT_DYNAMIC is not supported (static non-PIE only)")
+        if not any(e_entry >= s.vaddr and e_entry < s.vaddr + s.filesz
+                   for s in loads if s.is_exec):
+            raise Reject("elf_header",
+                         f"ET_EXEC e_entry {e_entry:#x} is not inside executable PT_LOAD file bytes")
 
     # writable text
     for s in loads:

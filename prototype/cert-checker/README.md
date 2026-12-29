@@ -1,9 +1,27 @@
 # certcheck — rq1-stack-cert/1 prototype checker (Python 3, stdlib only)
 
-Working dir: `D:\rq1-work\work-integrate2` (2026-12-29 round 8 integrated: merges round-7
-integrated 533 tests + red-team soundness fixes + checker21 bitwise/imul constprop,
-checker22 conservative decoder/backend forms and checker23 deterministic fuzz; 634 tests
-green, no skips). Round-8 pieces:
+Working dir: `D:\rq1-work\work-integrate3` (2026-12-29 round 9 integrated: current 659-test
+round-8 tree with red-team round-8 fixes + checker25 static ET_EXEC/E7 script + checker26
+legacy SSE decoder coverage; 690 tests green, no skips). Round-9 pieces:
+- checker25 static ET_EXEC + E7 script: `certcheck/elf.py` accepts strict static non-PIE
+  ET_EXEC only (no `PT_INTERP`, no `PT_DYNAMIC`, `e_entry` inside file-backed executable
+  `PT_LOAD` bytes) with ET_DYN policy unchanged; `scripts/e7_real_elf_prepare.sh` static-only
+  compile policy (`-fPIE -pie -static-pie` preferred, `-fno-pie -no-pie -static` fallback,
+  no dynamic PIE attempt; `E7_CFLAGS`/`E7_LDFLAGS`); `tests/test_elf_exec_static.py` 12 new
+  tests; ELF type policy/E7 script section below.
+- checker26 legacy SSE decoder coverage: legacy (non-VEX) packed ps/pd float arithmetic
+  (`0F 58/59/5C/5E/51` bare/66, read width 16), packed converts (`0F 5A` bare cvtps2pd
+  width 8, `66 0F 5A` cvtpd2ps width 16), packed bitwise logical (`0F 54/55/56/57` bare/66
+  and `66 0F DB/DF/EB/EF` pand/pandn/por/pxor, read width 16; bare `0F DB/DF/EB/EF` MMX
+  rejected), comiss/comisd (`0F 2F`/`66 0F 2F`, read width 4/8), rounded float-to-GPR
+  converts (`F2/F3 0F 2D` cvtsd2si/cvtss2si with existing 0F 2C destination classes);
+  `tests/test_round9_decoder.py` 19 new tests; fixtures and hashes unchanged.
+- red-team round-8 fixes (preserved from the 659-tree baseline): `0F A3/AB/BB` memory
+  bit-test with register offset rejects `unsupported_operand`; `_other_rbp_mem` preserves
+  memory access metadata on every OtherRbpWrite memory path (including new 0F 2D
+  destination-rbp); VEX `mulx` destination-rbp/rsp preserves `extra_writes`; checker/analyzer
+  OtherRbpWrite resolution/accounting; `tests/test_redteam_round8.py` 25 tests retained.
+Round-8 pieces (preserved):
 - checker21 constprop: `certcheck/decode.py` additive const_op metadata for and/or/xor
   (81/83 /1 /4 /6, accumulator 0D/25/35, reg-reg 09/21/23/31/33), not/neg (F7 /2 /3),
   imul r,r/m,imm (69/6B, `imul3`) and imul r,r/m (0F AF, `imul2`);
@@ -76,7 +94,9 @@ call dip + `0F AE` fences/clflush + expanded fixture; `work-checker10` widening/
 
 - `certcheck/errors.py` — frozen rejection codes (`CODES`), `Reject`, `Verdict`.
 - `certcheck/canonical.py` — strict JSON parser, typed schema (`StackCert` …), canonical writer.
-- `certcheck/elf.py` — ELF64 ET_DYN x86-64 reader, PT_LOAD / PT_DYNAMIC / RELA checks.
+- `certcheck/elf.py` — ELF64 x86-64 reader: ET_DYN static PIE plus strict static
+  non-PIE ET_EXEC (see "ELF type policy and E7 script" below), PT_LOAD / PT_DYNAMIC /
+  RELA checks.
 - `certcheck/decode.py` — bounded x86-64 decoder subset (classes of design §2.3).
 - `certcheck/checker.py` — `V(E, C)` (`check(elf_bytes, cert_bytes, probe_policy="claim"|"explicit")`).
 - `certcheck/analyzer.py` — untrusted reference analyzer for small ELF fixtures (`analyze(...)`).
@@ -262,10 +282,25 @@ call dip + `0F AE` fences/clflush + expanded fixture; `work-checker10` widening/
   `unsupported_instr`); arithmetic wrap/underflow and partial writes still kill; fixture
   mir 12 `const_prop_chain` (frame bound 72, access pc claims 56/56) and mir 20
   `wrap_const_index_probe` rejected `indexed_stack_access` at 0x1771.
-- `tests/test_constprop_round8.py` — 22 cases (2026-12-29 round 8): decode metadata,
+- `tests/test_constprop_round8.py` - 22 cases (2026-12-29 round 8): decode metadata,
   bitwise/not/neg/imul propagation, signed-overflow/min-int/unknown-source drops, partial
   and untracked killers, and combined-fixture mir 13 `bitwise_const_chain` (phi 72, access
   pc 0x16e2 claims 56/56) + probe mir 23 `imul_overflow_probe` @0x1800 -> 0x1811.
+- `tests/test_round9_decoder.py` — 19 cases (2026-12-29 round 9): decode metadata for
+  packed ps/pd arithmetic (`0F 58/59/5C/5E/51`), packed converts (`0F 5A` bare width 8,
+  `66 0F 5A` width 16), packed bitwise logical (`0F 54/55/56/57` bare/66 and 66
+  `0F DB/DF/EB/EF`), comiss/comisd (`0F 2F`/`66 0F 2F`), and cvtsd2si/cvtss2si
+  (`F2/F3 0F 2D`, GPR dest kills, rsp/rbp destination classes); exact frame-bound and
+  tampered-bound rejections for read width 16/8/4; indexed lea-provenance rejection,
+  stack base+index `unsupported_operand`, non-stack/provenance resolution; bare MMX
+  and prefix rejections. Fixtures and hashes unchanged.
+- `tests/test_elf_exec_static.py` — 12 cases (2026-12-29 checker25): strict static ET_EXEC
+  positive parse/analyze/check/emit (jump-table RELRO slot, Rattle-shaped bodies, no-sections
+  variant, non-zero 0x601000 base), ET_EXEC+PT_INTERP -> `interp`, ET_EXEC+PT_DYNAMIC
+  (empty/inert/DT_NEEDED) -> `elf_header`, entry rebased/out-of-exec -> `elf_header`, wrong
+  machine/type -> `elf_header`, writable text/overlap/out-of-file/misalignment rejections,
+  RELRO-loss jump-table -> `unsupported_indirect`, and E7 script static policy/host-guard
+  checks (no skips).
 - `tests/test_round8_decoder.py` — 21 cases (2026-12-29 round 8): cmovcc/setcc, bare bsf/bsr
   vs F3 lzcnt/tzcnt, 0F BA bt* imm8, prefetch read-class metadata, xadd/cmpxchg RMW + extra
   writes, adc/sbb and accumulator forms, imul-imm rbp StackOp, movd/movq and packed SSE,
@@ -367,21 +402,27 @@ call dip + `0F AE` fences/clflush + expanded fixture; `work-checker10` widening/
   `997f1ff1051f8f9dbd02997b18b655d21f56be7956184d849ad60dcd5296bd04`).
 - `scripts/e7_real_elf_prepare.sh` – Linux x86-64 host only real-ELF preparation script
   (refuses non-Linux/non-x86_64 with exit 2): checks `uname -s`/`uname -m`, `python3>=3.8`,
-  `gcc`/`clang`, `nm`; compiles a tiny C file (`-O2 -fPIE -fno-stack-protector
-  -fno-asynchronous-unwind-tables -fno-omit-frame-pointer`) preferring `-pie -static-pie`
-  then `-pie` then `-no-pie`; builds a deterministic strict `rq1-stack-cert-job/1` job with
-  explicit `functions` entries from `nm -n -S` (default regex `^(main|add3|sel|mix)$`,
-  override `E7_FUNC_REGEX`; `E7_CC`, `E7_POLICY` env); runs `python3 -m certcheck.emit_cli
-  emit <job>` twice into `run1/`/`run2/`; runs `verify` (requested policy) and
-  `verify-manifest --cert`; checks `cmp -s` byte equality of cert and manifest across the
-  two emits; prints sha256s. Usage: `scripts/e7_real_elf_prepare.sh [OUT_DIR]`. Exit 0
-  verified+deterministic, 1 verify/determinism failure, 2 host/prereq/compile/job failure,
-  3 emit non-verified. Not runnable on this Windows host; tested here only by static
-  assertions and python-level skips.
+  `gcc`/`clang`, `nm`; compiles a tiny C file with static-only policy: preferred
+  `-fPIE -pie -static-pie` (ET_DYN static PIE), fallback `-fno-pie -no-pie -static`
+  (strict static non-PIE ET_EXEC), **no dynamic PIE attempt** (PT_INTERP/DT_NEEDED cannot
+  pass certcheck); base flags default `-O2 -fno-stack-protector
+  -fno-asynchronous-unwind-tables -fno-omit-frame-pointer`, override with `E7_CFLAGS`,
+  extra linker flags with `E7_LDFLAGS`; builds a deterministic strict
+  `rq1-stack-cert-job/1` job with explicit `functions` entries from `nm -n -S` (default
+  regex `^(main|add3|sel|mix)$`, override `E7_FUNC_REGEX`; `E7_CC`, `E7_POLICY` env);
+  runs `python3 -m certcheck.emit_cli emit <job>` twice into `run1/`/`run2/`; runs
+  `verify` (requested policy) and `verify-manifest --cert`; checks `cmp -s` byte
+  equality of cert and manifest across the two emits; prints sha256s. Usage:
+  `scripts/e7_real_elf_prepare.sh [OUT_DIR]`. Exit 0 verified+deterministic,
+  1 verify/determinism failure, 2 host/prereq/compile/job failure (including both static
+  compile attempts failing, with a message that certcheck requires static-pie / strict
+  static non-PIE and rejects dynamic PIE), 3 emit non-verified. Not runnable on this
+  Windows host; tested here only by static assertions (no unittest skips).
 - `tests/last_run.txt` – exact verbose output of the last test run.
 
-Run: `python -m unittest discover -s tests` from `D:\rq1-work\work-integrate2`
-(634 tests, OK, no skips; ~70 s including subprocess CLI round trips).
+Run: `python -m unittest discover -s tests` from `D:\rq1-work\work-integrate3`
+(690 tests, OK, no skips; ~30 s including subprocess CLI round trips; baseline 659 +
+12 new in `tests/test_elf_exec_static.py` + 19 new in `tests/test_round9_decoder.py`).
 
 ## Round 7 ELF shape policy
 
@@ -446,6 +487,117 @@ Run: `python -m unittest discover -s tests` from `D:\rq1-work\work-integrate2`
   segments and existing `MAX_ADDR = 2^40` / no-writable-text / no-PT_INTERP checks
   are unchanged. `p_align` 0/1 still enforces 4096 congruence conservatively.
 
+## ELF type policy and E7 script (2026-12-29, checker25)
+
+### ELF type acceptance (`certcheck/elf.py`)
+
+- **ET_DYN (3)**: accepted with the existing static-PIE/shared-object policy
+  unchanged (PT_INTERP rejected `interp`; PT_DYNAMIC tag policy, RELA
+  validation and RELRO sections as in round 7). Link-time base is treated as 0,
+  i.e. all entries/symbols/slots are absolute link-time vaddrs and relative
+  relocations supply addends.
+- **ET_EXEC (2)**: now accepted **only as a strictly static non-PIE image**:
+  - no `PT_INTERP` (still rejected with code `interp`, explicit winning PT_INTERP
+    check comes first);
+  - no `PT_DYNAMIC` segment at all (rejected with code `elf_header`, detail
+    `ET_EXEC with PT_DYNAMIC is not supported (static non-PIE only)`). This
+    rejects ET_EXEC with `DT_NEEDED`, `DT_INIT`/`DT_FINI`/init arrays,
+    `DT_TEXTREL`, RELA/REL/RELR and even inert dynamic tags, so no dynamic
+    linking, init/fini code or load-time relocation processing can affect an
+    ET_EXEC certificate;
+  - `e_entry` must lie inside the file-backed bytes of an executable `PT_LOAD`
+    (`vaddr <= e_entry < vaddr + filesz`, rejected `elf_header` otherwise).
+    This rejects a base-0/rebased entry on a non-zero-base executable and an
+    entry pointing at headers, data or segment end.
+  - all existing structural checks still apply and reject first as before:
+    machine/version (`elf_header`), writable+exec text (`writable_text`),
+    PT_LOAD bounds/wrap/address-range/alignment/overlap (`elf_bounds`),
+    PT_DYNAMIC tag rules (`dynamic_needed`, `init_code`, etc.).
+- **Soundness rationale for ET_EXEC**: a non-PIE ET_EXEC is loaded at its fixed
+  link-time virtual addresses with no loader base. The parser, analyzer,
+  checker and tooling already use absolute vaddrs everywhere (`exec_bytes`,
+  `ro_bytes`, `load_file_range`, entry/`entry+size` maps, jump-table slot
+  values, symbol `st_value`); nothing subtracts a base or assumes the first
+  PT_LOAD starts at 0. Requiring no PT_INTERP and no PT_DYNAMIC removes the
+  only sources of unmodeled code/relocations; with those gone, link-time bytes
+  and addresses are the runtime ones. Non-zero first-PT_LOAD vaddr and
+  non-zero text bases are handled by the same absolute-address paths (tested at
+  0x401000 and 0x601000). `.data.rel.ro`/`.data.rel.ro.local` RELRO raw qword
+  slots work for ET_EXEC because `pointer_slot` falls back to the raw qword
+  when no RELA relocation covers the slot; without RELRO/section validation
+  they remain unreadable (`unsupported_indirect`).
+- **Baseline preservation**: existing rejection tests stay green unmodified.
+  Synthetic `build_base5_elf` patched to `e_type=2` has `e_entry=0` (not in
+  executable PT_LOAD), and `rattle_shapes_pie`/`realistic_pie_elf` patched to
+  `e_type=2` have `PT_DYNAMIC`; all still reject `elf_header`. No baseline
+  expectation was weakened; no test in `tests/test_certcheck.py` changed
+  (sha256 `1EA045D8B83CD208F405EE6C63D8CB1E26F129481FCCB3108FD19E7BEB486035`).
+  Fixture hashes unchanged: rattle ELF
+  `ba79a5bfb0ef703c637351cb36f24274d92d14252838296665ade42e17a243f8`, plan
+  `23e5cce3602afc9e82218a5e415d0ee0d6521354b4ceb05b45d2cb002857ca7d`;
+  `backend_forms_pie` ELF
+  `78adf329b12ab7a89755c8db3b4b332fa5e209b9c4657c81900e6c8d90922558`, plan
+  `997f1ff1051f8f9dbd02997b18b655d21f56be7956184d849ad60dcd5296bd04`.
+- **New tests**: `tests/test_elf_exec_static.py` (12 cases): strict static
+  ET_EXEC positive parse/analyze/check/emit with jump-table RELRO slot and
+  Rattle-shaped stack bodies, no-sections variant, non-zero fixed base
+  (0x601000) absolute addressing, ET_EXEC+PT_INTERP -> `interp`,
+  ET_EXEC+PT_DYNAMIC (empty/inert/DT_NEEDED) -> `elf_header`, e_entry
+  rebased/out-of-exec -> `elf_header`, wrong machine and other e_type ->
+  `elf_header`, writable text/overlap/out-of-file/misalignment -> existing
+  codes, RELRO-loss jump-table -> `unsupported_indirect`, and script static
+  policy/host-guard checks.
+
+### E7 prepare script policy (`scripts/e7_real_elf_prepare.sh`)
+
+- Compile order is explicit and static-only: (1) `-fPIE -pie -static-pie`
+  (ET_DYN static PIE, preferred); (2) fallback `-fno-pie -no-pie -static`
+  (strict static non-PIE ET_EXEC, accepted by the policy above); (3) otherwise
+  exit 2 with `certcheck requires a static ELF (preferred -static-pie ET_DYN,
+  fallback -static -no-pie ET_EXEC); dynamic PIE/PT_INTERP/DT_NEEDED binaries
+  are rejected by certcheck`. The old dynamic `-pie` and dynamic `-no-pie`
+  attempts are removed.
+- `E7_CFLAGS` overrides the base C flags (default `-O2 -fno-stack-protector
+  -fno-asynchronous-unwind-tables -fno-omit-frame-pointer`); mode flags are
+  appended after it. `E7_LDFLAGS` appends extra linker flags to each static
+  attempt. `E7_CC`, `E7_POLICY`, `E7_FUNC_REGEX` remain.
+- Deterministic `rq1-stack-cert-job/1` job generation from `LC_ALL=C nm -n -S`,
+  two emits, `verify`, `verify-manifest --cert`, and `cmp -s` cert/manifest
+  byte-determinism checks are unchanged; exit codes 0/1/2/3 unchanged.
+- Static source tests assert: static-pie before static non-PIE, exact
+  `-fno-pie -no-pie -static` fallback, no dynamic-pie attempt/log, override
+  variables, explicit failure text, and retained job/verify/determinism tokens.
+
+### Remaining real-ELF blockers and limits
+
+- This Windows host has no Linux host, no WSL distribution, no usable
+  gcc/clang/nm/bash (`bash.exe` is the WSL stub), so the E7 script was **not
+  executed end-to-end**, only statically checked. Real compiler output has not
+  been parsed; all fixtures remain deterministic synthetic byte-built ELFs.
+- Rattle/shared real-ELF assumptions still in force: ET_DYN static PIE's
+  PT_DYNAMIC must contain only the accepted inert tags plus RELA relative
+  relocations (no `DT_NEEDED`, nonzero init/fini, `DT_TEXTREL`, `DT_REL`/
+  `DT_RELR`, IRELATIVE or unknown tags); `PT_INTERP` and `PT_DYNAMIC`
+  `DT_NEEDED` binaries are rejected; jump-table pointer slots in writable
+  memory need exact `.data.rel.ro`/`.data.rel.ro.local` section names, section
+  bytes matching the PF_W PT_LOAD, and full page-granular `PT_GNU_RELRO`
+  coverage; symbol-derived jobs need valid `SHT_SYMTAB`/`SHT_DYNSYM` and strict
+  STT_FUNC layout; only the decoder subset above is certified; Rattle function
+  frame shapes and `nm` regex allowlist may still need adjustment on first
+  real Linux run.
+- ET_EXEC residual limit: section-header `SHT_RELA`/`IRELATIVE` relocations
+  (e.g. glibc static ifunc resolver slots in `.rela.plt`) are informational
+  and not parsed/modeled, same as section relocations for any image without
+  PT_DYNAMIC. Executable text bytes are never relocated by the model; GOT
+  slots named `.got`/`.got.plt` are not readable pointer slots, so an indirect
+  call/jump through such a slot conservatively rejects. Section-based text
+  relocations are not detected; a non-PIE static binary relying on them should
+  not be treated as certified by this prototype.
+- ET_EXEC static binaries with `.symtab` symbol discovery / non-zero first load
+  beyond the tested 0x401000/0x601000 layouts, PIE dynamic linkers, real
+  gcc/clang CRT/glibc startup code, and actual Linux `-static-pie` availability
+  remain to be exercised on a Linux x86-64 host.
+
 ## Supported instruction subset (decoder)
 
 Legacy prefixes are parsed before one optional REX prefix (`0x40–0x4F`). Supported prefix forms:
@@ -504,9 +656,13 @@ reject `unsupported_instr`.
 | `66 0F 6E/7E` | movd/movq xmm, r/m and r/m, xmm | Neutral / StackOp (read/write; width 4/8 by REX.W) / OtherRbpWrite / NonConstRsp / unsupported_operand; GPR dest (66 0F 7E) writes dest_reg kill (full 32/64 write); source rsp/rbp into xmm rejects unsupported_operand |
 | `F3 0F 7E` | movq xmm, xmm/m64 | Neutral (register) / StackOp read width 8 / Neutral memory read metadata width 8 (round 8) |
 | `66 0F D6` | movq xmm/m64, xmm | Neutral (register) / StackOp write width 8 / Neutral memory write metadata width 8 (round 8) |
-| `0F 2E` (+`66`) | ucomiss/ucomisd xmm, xmm/m | Neutral / StackOp (read; width 4/8) |
+| `0F 2E/2F` (+`66`) | ucomiss/comiss / ucomisd/comisd xmm, xmm/m | Neutral / StackOp (read; width 4/8) |
+| `0F 58/59/5C/5E/51` (bare / `66`) | addps/mulps/subps/divps/sqrtps (bare) and pd (`66`) | Neutral (register) / StackOp (read; width 16) / Neutral non-stack memory read width 16; XMM-only dest, no GPR write |
+| `0F 5A` (bare / `66`) | cvtps2pd (bare, m64) / cvtpd2ps (`66`, m128) | Neutral / StackOp (read; width 8 bare / 16 with `66`) |
 | `F2/F3 0F 58/59/5C/5E/51/5A` | scalar float arithmetic/converts | Neutral / StackOp (read; width 4/8) |
-| `F2/F3 0F 2A/2C` | int↔float converts | Neutral / StackOp (read; width 4/8) / OtherRbpWrite / NonConstRsp / unsupported_operand |
+| `0F 54/55/56/57` (bare / `66`) | andps/andnps/orps/xorps (bare) and pd (`66`) | Neutral / StackOp (read; width 16) / Neutral non-stack memory read width 16; XMM-only dest, no GPR write |
+| `66 0F DB/DF/EB/EF` | pand/pandn/por/pxor xmm, xmm/m128 | Neutral / StackOp (read; width 16) / Neutral non-stack memory read width 16; XMM-only dest, no GPR write; bare forms are MMX and reject `unsupported_instr` |
+| `F2/F3 0F 2A/2C/2D` | int↔float converts, including rounded cvtsd2si/cvtss2si (`0F 2D`) | Neutral / StackOp (read; width 4/8) / OtherRbpWrite / NonConstRsp / unsupported_operand; `0F 2C/2D` write the GPR destination (`dest_reg` kill) |
 | `F3 0F B8/BC/BD` | popcnt/lzcnt/tzcnt r, r/m | Neutral / StackOp / OtherRbpWrite / NonConstRsp / unsupported_operand |
 | `0F BC/BD` (no F2/F3) | bsf/bsr r, r/m (`66` 16-bit allowed) | Neutral (GPR dest write kill; 16-bit partial kill) / StackOp read dest kill / OtherRbpWrite / NonConstRsp / partial_rsp / source rsp/rbp → unsupported_operand; `F2`/`F0`/`66+B8` reject (round 8) |
 | `66 0F 70 /r ib` | pshufd xmm, xmm/m, imm8 | Neutral / StackOp (read; width 16) |
@@ -780,9 +936,13 @@ accepted loop shape beyond an exact fixpoint.
 Rejected as `unsupported_instr` (recognized x86 but outside the subset): `enter`, `ret imm16`,
 far call/jmp/ret, string ops (`A4–AF`), `xlat`, `syscall`, `int`, `int3`, `ud2`, `hlt`, `pushfq/popfq`,
 `loop*`, `jrcxz`, push/pop segment, `mov` to/from segment regs, `FF /3,/5,/7`
-handled as decode, x87/MMX, unknown SSE/AVX/VEX forms, rotations
-(`D0–D3 /0–/3`), LOCK on unsupported opcodes, and `66`/`F2`/`F3` on forms outside the table
-(including `F3` + REX + `90`, which is not treated as pause). For `0F AE`: only `0F AE E8/F0/F8`
+handled as decode, x87/MMX (including bare `0F DB/DF/EB/EF` MMX pand/pandn/por/pxor,
+all `0F 12/13` movlps/movhps/movhlps/movlpd forms, shuffles and packed-integer
+arithmetic outside the table), unknown SSE/AVX/VEX forms, rotations
+(`D0-D3 /0-/3`), LOCK on unsupported opcodes, and `66`/`F2`/`F3` on forms outside the table
+(including `F3` + REX + `90`, which is not treated as pause, `66` with `F2`/`F3` on
+`0F 5x`, and `F2`/`F3`/`LOCK` on `0F 54-57` or the `66 0F DB/DF/EB/EF` logical forms).
+For `0F AE`: only `0F AE E8/F0/F8`
 (lfence/mfence/sfence, exact bare encodings, no prefixes/REX) and `0F AE /7` clflush m8
 (`mod != 3`, `reg = 7`, `REX.R = 0`, `REX.W` rejected, `REX.B/X` allowed) are decoded; any other
 `0F AE` form (fxsave/fxrstor/ldmxcsr/stmxcsr/xsave/xrstor/xsaveopt `/0..6`, other mod=3 bytes)
@@ -987,6 +1147,46 @@ frame is not composed into the caller's `w_max`. Indirect calls still need resol
   `access_above_entry`, far-below accesses exceed `frame_bound` and reject); pre-existing
   limits unchanged (`enter`/`ret imm16` rejected, escape/provenance straight-line scope,
   per-function window, synthetic fixture).
+- Round-9 integrated notes and limits (2026-12-29, `work-integrate3`): 690/690 tests green
+  with no skips (current 659 round-8 tree incl. red-team round-8 fixes + 12
+  `test_elf_exec_static.py` + 19 `test_round9_decoder.py`; `tests/test_certcheck.py`
+  unchanged, sha256 `1EA045D8B83CD208F405EE6C63D8CB1E26F129481FCCB3108FD19E7BEB486035`;
+  rattle ELF/plan and backend ELF/plan hashes unchanged: rattle
+  `ba79a5bfb0ef703c637351cb36f24274d92d14252838296665ade42e17a243f8` /
+  `23e5cce3602afc9e82218a5e415d0ee0d6521354b4ceb05b45d2cb002857ca7d`, backend
+  `78adf329b12ab7a89755c8db3b4b332fa5e209b9c4657c81900e6c8d90922558` /
+  `997f1ff1051f8f9dbd02997b18b655d21f56be7956184d849ad60dcd5296bd04`). Round-9 decode
+  additions (applied onto the 659 `decode.py`, preserving red-team round-8 fixes): packed
+  ps/pd float arithmetic `0F 58/59/5C/5E/51` (bare ps / 66 pd, read width 16), `0F 5A`
+  (bare cvtps2pd width 8, 66 cvtpd2ps width 16), packed bitwise logical `0F 54/55/56/57`
+  and `66 0F DB/DF/EB/EF` (read width 16; bare MMX rejected), comiss/comisd `0F 2F`/`66`
+  (read width 4/8), rounded float-to-GPR `F2/F3 0F 2D` merged into the existing 0F 2C path
+  (GPR dest kill, rsp -> NonConstRsp, rbp -> OtherRbpWrite via `_other_rbp_mem` with read
+  metadata). Red-team round-8 fixes retained: register-offset memory bit-test
+  `0F A3/AB/BB` rejected `unsupported_operand`; `_other_rbp_mem` metadata on all
+  OtherRbpWrite memory paths; VEX `mulx` destination-rbp/rsp `extra_writes` (plus
+  `writes_rbp` on StackOp); checker/analyzer OtherRbpWrite access resolution/accounting;
+  `tests/test_redteam_round8.py` 25 cases. Round-9 limits: no XMM value/provenance
+  tracking (XMM registers ignored; only memory operands/stack bounds modeled);
+  cvtsd2si/cvtss2si value not propagated, only GPR destination kill; no store-side packed
+  forms (read-only memory); exact memory read widths 4/8/16 but no cache-line crossing;
+  stack-base+index operands still reject `unsupported_operand`; indexed lea-provenance
+  rejects `indexed_stack_access`; x87/MMX, `0F 12/13`, shuffles, packed-integer
+  arithmetic, most SSE3/SSSE3/SSE4, EVEX/unknown AVX remain rejected. ET_EXEC/E7 limits as
+  in the ELF type policy section below (no Linux host; E7 script statically checked only;
+  synthetic fixtures only; section SHT_RELA/IRELATIVE and `.got`/`.got.plt` not modeled for
+  ET_EXEC).
+- Red-team round-8 fixes (2026-12-29, preserved from 659 baseline): 659/659 tests green
+  (634 + 25 `tests/test_redteam_round8.py`). Fixes: `0F A3/AB/BB` memory bit-test with
+  register bit offset rejects `unsupported_operand` (imm8 `0F BA /4-/7` stays modeled);
+  `_other_rbp_mem` preserves base/disp/width/read/write/index metadata on all OtherRbpWrite
+  memory paths (mov/movzx/movsx/movsxd, ALU, imul, cmov, bsf/bsr, xchg/xadd, float-to-GPR
+  legacy/VEX, mulx) with checker `_resolve_lea_accesses` and analyzer accounting; VEX
+  `mulx` destination-rbp/rsp keeps `extra_writes=(high, low)` and `writes_rbp` on StackOp.
+  Remaining limits: `0F A3/AB/BB` memory forms conservatively rejected even with constant
+  bit-offset; broadened OtherRbpWrite metadata may reject code loading/storing through
+  lea-derived pointers into rbp (intentional); `mulx` rsp destination still
+  `NonConstRsp` (not modeled as dynamic stack change).
 - Round-8 integrated notes and limits (2026-12-29, `work-integrate2`): 634/634 tests green
   with no skips (533 round-7 integrated baseline + red-team fixes already in baseline
   (581) + 22 `test_constprop_round8.py` + 21 `test_round8_decoder.py` + 10

@@ -107,7 +107,9 @@ conservative rejections, never silent acceptance:
 4. Runtime-only / unsupported opcodes: `ud2`, `syscall`, `int`, `int3`, `hlt`,
    `rdtsc`, `cpuid`, `in/out`, string ops, x87/MMX, `enter`, `ret imm16`, far
    forms, `pushfq/popfq`, `loop`/`jrcxz`, segment moves, EVEX/unknown SSE/AVX
-   forms (incl. movddup/shuffle/packed-int forms not in the table), 0F AE forms
+   forms (incl. movddup/shuffle/packed-integer arithmetic not in the table; round 9
+   accepts packed ps/pd float arithmetic, 0F 54-57/66 DB/DF/EB/EF bitwise logical,
+   0F 5A converts, comiss/comisd and F2/F3 0F 2D cvtsd2si/cvtss2si), 0F AE forms
    other than E8/F0/F8 fences and `/7` clflush (e.g. fxsave/xsave/ldmxcsr,
    prefixed or REX.R fences), prefetch with a register operand (`0F 18` mod=3),
    `0F BA /0–/3`, and LOCK on non-supported opcodes reject

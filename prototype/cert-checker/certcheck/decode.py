@@ -82,6 +82,18 @@ r,r/m (0F AF, const_op="imul2", const_src, reads dest and source).
 rotate, shift-by-CL (D2/D3), xchg, F7 /4 /5 one-operand mul/imul, division
 and all memory or other ALU forms leave const_op=None and only kill the
 constant.  Opcode 0B (or r,r/m) remains outside the frozen one-byte table.
+Round 9 extends the legacy (non-VEX) SSE table with XMM-only packed forms:
+0F 58/59/5C/5E/51 bare (ps) and 66 (pd) are read-class width-16 memory
+operands (register forms Neutral); 0F 5A bare cvtps2pd reads width 8 and
+66 0F 5A cvtpd2ps reads width 16; 0F 54/55/56/57 (andps/andnps/orps/xorps,
+66 = pd variants) and 66 0F DB/DF/EB/EF (pand/pandn/por/pxor) are read-class
+width-16 memory operands or Neutral; bare 0F DB/DF/EB/EF stay rejected as
+MMX.  0F 2F / 66 0F 2F comiss/comisd read width 4/8 like ucomiss/ucomisd.
+F2/F3 0F 2D cvtsd2si/cvtss2si round the existing F2/F3 0F 2C path: GPR
+destination kill (dest_reg, rsp -> NonConstRsp, rbp -> OtherRbpWrite) with
+read-class width 8/4 memory metadata.  None of these new forms writes any
+GPR except the explicit 0F 2C/2D destination; memory operands are read-only
+and stack-relative operands use the normal StackOp read bounds.
 """
 
 from __future__ import annotations
@@ -2012,10 +2024,10 @@ def _two_byte(c: _Cur, pc: int, rex: _Rex, pos: int, fin, instr,
             return fin(_other_mem(pc, m, 8, is_read=False, is_write=True))
         raise DecodeError("unsupported_instr", "0F 6E/7E/D6 prefix not in subset")
 
-    # ucomiss/ucomisd (0F 2E / 66 0F 2E)
-    if op2 == 0x2E:
+    # ucomiss/ucomisd (0F 2E / 66 0F 2E) and comiss/comisd (0F 2F / 66 0F 2F)
+    if op2 in (0x2E, 0x2F):
         if pF0 or pF2 or pF3:
-            raise DecodeError("unsupported_instr", "0F 2E prefix not in subset")
+            raise DecodeError("unsupported_instr", "0F 2E/2F prefix not in subset")
         width = 8 if p66 else 4
         m = _modrm(c, rex)
         if m["mod"] == 3:
@@ -2024,17 +2036,46 @@ def _two_byte(c: _Cur, pc: int, rex: _Rex, pos: int, fin, instr,
             return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=width, is_read=True))
         return fin(_other_mem(pc, m, width, is_read=True, is_write=False))
 
-    # scalar float arithmetic/converts (F2/F3 0F 58/59/5C/5E/51/5A)
+    # float arithmetic/converts (0F 58/59/5C/5E/51/5A):
+    #   F2/F3 -> scalar sd/ss (mem width 8/4); 66 -> packed pd (16);
+    #   no prefix -> packed ps (16), except 0F 5A cvtps2pd reads m64 (8);
+    #   66 0F 5A cvtpd2ps reads m128 (16).  All write only an XMM destination.
     if op2 in (0x58, 0x59, 0x5C, 0x5E, 0x51, 0x5A):
-        if pF0 or p66 or (not pF2 and not pF3):
-            raise DecodeError("unsupported_instr", "0F 5x prefix not in subset")
-        width = 4 if pF3 else 8
+        if pF0:
+            raise DecodeError("unsupported_instr", "LOCK on 0F 5x")
+        if p66 and (pF2 or pF3):
+            raise DecodeError("unsupported_instr", "66 with F2/F3 on 0F 5x")
+        if pF3:
+            width = 4
+        elif pF2:
+            width = 8
+        elif op2 == 0x5A and not p66:
+            width = 8
+        else:
+            width = 16
         m = _modrm(c, rex)
         if m["mod"] == 3:
             return fin(instr("Neutral"))
         if m["base"] in ("rsp", "rbp"):
             return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=width, is_read=True))
         return fin(_other_mem(pc, m, width, is_read=True, is_write=False))
+
+    # packed single/double bitwise logical (0F 54/55/56/57, optional 66;
+    # 66 0F DB/DF/EB/EF = pand/pandn/por/pxor).  Bare DB/DF/EB/EF are MMX
+    # pand/pandn/por/pxor and stay outside the subset.
+    if op2 in (0x54, 0x55, 0x56, 0x57) or op2 in (0xDB, 0xDF, 0xEB, 0xEF):
+        if op2 in (0x54, 0x55, 0x56, 0x57):
+            if pF0 or pF2 or pF3:
+                raise DecodeError("unsupported_instr", "0F 54-57 prefix not in subset")
+        else:
+            if not p66 or pF0 or pF2 or pF3:
+                raise DecodeError("unsupported_instr", "0F DB/DF/EB/EF requires 66 prefix")
+        m = _modrm(c, rex)
+        if m["mod"] == 3:
+            return fin(instr("Neutral"))
+        if m["base"] in ("rsp", "rbp"):
+            return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=16, is_read=True))
+        return fin(_other_mem(pc, m, 16, is_read=True, is_write=False))
 
     # int->float (F2/F3 0F 2A): GPR/mem -> xmm
     if op2 == 0x2A:
@@ -2051,10 +2092,10 @@ def _two_byte(c: _Cur, pc: int, rex: _Rex, pos: int, fin, instr,
             return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=width, is_read=True))
         return fin(_other_mem(pc, m, width, is_read=True, is_write=False))
 
-    # float->int (F2/F3 0F 2C): xmm/mem -> GPR
-    if op2 == 0x2C:
+    # float->int (F2/F3 0F 2C truncating, F2/F3 0F 2D rounded): xmm/mem -> GPR
+    if op2 in (0x2C, 0x2D):
         if pF0 or p66 or (not pF2 and not pF3):
-            raise DecodeError("unsupported_instr", "0F 2C prefix not in subset")
+            raise DecodeError("unsupported_instr", "0F 2C/2D prefix not in subset")
         width = 4 if pF3 else 8
         m = _modrm(c, rex)
         dest = REGS[m["reg"]]

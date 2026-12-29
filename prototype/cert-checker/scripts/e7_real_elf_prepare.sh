@@ -3,8 +3,11 @@
 #
 # On an x86-64 Linux host this script:
 #   1. verifies host prereqs (Linux, uname -m == x86_64, gcc/clang, python3)
-#   2. compiles a tiny C program to a real x86-64 ELF (static-pie preferred,
-#      falls back to -no-pie when static-pie link is unavailable)
+#   2. compiles a tiny C program to a real x86-64 STATIC ELF.  Preferred:
+#      -static-pie (ET_DYN static PIE).  Fallback only: -static -no-pie
+#      (ET_EXEC, accepted by certcheck only in strict static shape: no
+#      PT_INTERP, no PT_DYNAMIC).  Dynamic PIE is never attempted: certcheck
+#      rejects PT_INTERP (interp) and DT_NEEDED (dynamic_needed).
 #   3. emits a deterministic rq1-stack-cert-job/1 job JSON with explicit
 #      function entries read from the ELF symbol table (nm)
 #   4. runs `python3 -m certcheck.emit_cli emit <job.json>` into two output
@@ -16,9 +19,11 @@
 #
 # Usage:  scripts/e7_real_elf_prepare.sh [OUT_DIR]
 # Env:    E7_FUNC_REGEX   regex of function names to put in the job
-#                         (default: ^(main|add3|sel)$)
+#                         (default: ^(main|add3|sel|mix)$)
 #         E7_CC           compiler override (default: gcc, else clang)
 #         E7_POLICY       claim | explicit (default: claim)
+#         E7_CFLAGS       base C compiler flags override (mode flags appended)
+#         E7_LDFLAGS      extra linker flags appended to each static attempt
 # Exit:   0 verified + deterministic; 1 verification/determinism failure;
 #         2 host/prereq/compile/job failure; 3 analyzer emitted non-verified.
 
@@ -78,17 +83,20 @@ int main(void) {
 }
 EOF
 
-CFLAGS="-O2 -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -fno-omit-frame-pointer"
+# Static-only compile policy: static-pie ET_DYN first; strict static non-PIE
+# ET_EXEC second.  Dynamic PIE (-pie without -static-pie) is intentionally not
+# attempted because certcheck rejects PT_INTERP/DT_NEEDED binaries.
+BASE_CFLAGS=${E7_CFLAGS:-"-O2 -fno-stack-protector -fno-asynchronous-unwind-tables -fno-omit-frame-pointer"}
+EXTRA_LDFLAGS=${E7_LDFLAGS:-}
 LINK_MODE=""
-if "$CC" $CFLAGS -pie -static-pie -o "$ELF" "$SRC" 2>"$OUT_ABS/compile-static-pie.log"; then
+if "$CC" $BASE_CFLAGS -fPIE -pie -static-pie $EXTRA_LDFLAGS -o "$ELF" "$SRC" 2>"$OUT_ABS/compile-static-pie.log"; then
   LINK_MODE="static-pie"
-elif "$CC" $CFLAGS -pie -fPIE -o "$ELF" "$SRC" 2>"$OUT_ABS/compile-pie.log"; then
-  LINK_MODE="pie"
-elif "$CC" $CFLAGS -no-pie -fno-pie -o "$ELF" "$SRC" 2>"$OUT_ABS/compile-nopie.log"; then
-  LINK_MODE="no-pie"
+elif "$CC" $BASE_CFLAGS -fno-pie -no-pie -static $EXTRA_LDFLAGS -o "$ELF" "$SRC" 2>"$OUT_ABS/compile-static-nopie.log"; then
+  LINK_MODE="static-nopie"
 else
   cat "$OUT_ABS/compile-static-pie.log" >&2 || true
-  die "compilation failed in all modes (static-pie / pie / no-pie)"
+  cat "$OUT_ABS/compile-static-nopie.log" >&2 || true
+  die "compilation failed: certcheck requires a static ELF (preferred -static-pie ET_DYN, fallback -static -no-pie ET_EXEC); dynamic PIE/PT_INTERP/DT_NEEDED binaries are rejected by certcheck"
 fi
 say "compiled: $ELF (mode=$LINK_MODE, size=$(wc -c < "$ELF") bytes)"
 file "$ELF" 2>/dev/null || true
