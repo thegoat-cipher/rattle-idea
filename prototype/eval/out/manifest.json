@@ -768,8 +768,8 @@
         "description": "cert-checker prototype full unittest suite (A1-A32 + positives + extra rejection codes + hardening)",
         "command": "python -m unittest discover -s tests",
         "inputs": "prototype/cert-checker/tests/test_certcheck.py (tests_sha256=1ea045d8b83c)",
-        "expected": "Ran 424 tests, OK (exit 0)",
-        "actual": "Ran 424 tests, OK (exit 0)",
+        "expected": "Ran 433 tests, OK (exit 0)",
+        "actual": "Ran 433 tests, OK (exit 0)",
         "status": "pass",
         "artifact_hash": "a11bed4894e9a9e6874503546f4c347818d41516d35a75b88d55cbe85966908e",
         "reason": null
@@ -1852,7 +1852,7 @@
         "MUT_SEED": "sha256(EVAL_SEED || program_id || config)"
       },
       "outputs_sha256": {
-        "out/results.json": "50f1b276739f54403a5611e27e263441d9c2eb5534a675099b54d76929762f54",
+        "out/results.json": "74a34b3274014c211a1f903ee4d5856964501672097dfd3b678b7719f792b274",
         "eval/artifacts/toy_check_753.txt": "395ea986cbc24194084d78ee7bddde1dd3062477678b64230fb40a1de6f7fc40",
         "eval/artifacts/toy_library": "08350dd43c879a3faf4958b5383a6944f38c6f3f7da32701d556ac9b3ed983ec",
         "eval/preregistration.tsv": "d02206a4b344dd55c2dcb5c4b0f0d4d2ff494f2b3c31344363a9f0ce4bc9af3d",

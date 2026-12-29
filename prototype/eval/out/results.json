@@ -709,8 +709,8 @@
       "description": "cert-checker prototype full unittest suite (A1-A32 + positives + extra rejection codes + hardening)",
       "command": "python -m unittest discover -s tests",
       "inputs": "prototype/cert-checker/tests/test_certcheck.py (tests_sha256=1ea045d8b83c)",
-      "expected": "Ran 424 tests, OK (exit 0)",
-      "actual": "Ran 424 tests, OK (exit 0)",
+      "expected": "Ran 433 tests, OK (exit 0)",
+      "actual": "Ran 433 tests, OK (exit 0)",
       "status": "pass",
       "artifact_hash": "a11bed4894e9a9e6874503546f4c347818d41516d35a75b88d55cbe85966908e",
       "reason": null

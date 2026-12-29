@@ -1,6 +1,14 @@
 # certcheck — rq1-stack-cert/1 prototype checker (Python 3, stdlib only)
 
-Working dir: `D:\rq1-work\work-checker16` (2026-12-27 round 6: sound intra-block constant
+Working dir: `D:\rq1-work\work-checker20` (2026-12-29 round 7 / E7: real-ELF Linux-host
+preparation script `scripts/e7_real_elf_prepare.sh`, separate deterministic backend-shaped
+fixture `tests/fixtures_elf/backend_forms_pie.elf` + `.plan.json` (builder
+`backend_forms_pie.py`, regeneration `build_backend_forms.py`, 7 certified functions + 3
+probes) and 9 new tests in `tests/test_e7_backend_forms.py` (433 total; existing 424
+unchanged, existing rattle fixture bytes/hashes unchanged; `certcheck/` untouched, no bug
+found). Linux-host status: no WSL distribution installed on this Windows host, no working
+bash/gcc/clang/nm; script syntax/execution tests skip here and are exercised on Linux
+x86-64 only. Earlier `work-checker16` round 6: sound intra-block constant
 propagation, +32 tests in `tests/test_index_constprop.py`, `certcheck/decode.py` additive
 `const_op`/`const_src`/`const_width`/`const_arg` metadata, `certcheck/checker.py` new
 `_const_result` shared helper in `_resolve_lea_accesses`, `certcheck/analyzer.py` docstring-only,
@@ -202,10 +210,44 @@ call dip + `0F AE` fences/clflush + expanded fixture; `work-checker10` widening/
   `bc978e60a4c5d200c402e09e1eaedabc23ccbbabfd5a4a776ffd2a5ee3818ea0`; strict
   `rq1-stack-cert-job/1` job, 12 functions, policy `claim`), `README.md` (layout, expected
   results, 12 remaining real-Rattle-ELF rejection points).
-- `tests/last_run.txt` — exact verbose output of the last test run.
+- `tests/test_e7_backend_forms.py` – 9 cases (2026-12-29 round 7 / E7): new fixture
+  byte/hash parity with builder (existing rattle ELF/plan hashes asserted unchanged),
+  decode coverage for rounds 1-6 forms in backend-shaped prologue/epilogue/SSE streams
+  (SSE movsd/movups/movaps/addsd, movbe load/store/reg, crc32 8/4/4 byte sources,
+  bswap/popcnt/lzcnt/tzcnt, lfence/mfence/sfence, clflush stack read, shld/shrd reg+memory,
+  stable loop with call dip plus consecutive call, 32-bit imm folded const-index `mov` and
+  folded `movbe` load, propagated `add`/`shl` const chain folded load, push/pop memory +
+  leave), analyzer/cert/manifest byte determinism, job-driven emit parity for `claim` and
+  `explicit`, two `emit_cli` subprocess emits byte-identical + `verify` under both policies
+  + `verify-manifest` + tampered manifest rejection, probe functions outside certified
+  regions rejecting `indexed_stack_access`/`unsupported_dynamic`/`unsupported_instr`, and
+  script static/host-guard checks (bash syntax/run tests skip unless a working bash exists;
+  end-to-end Linux x86-64 test skips elsewhere).
+- `tests/fixtures_elf/backend_forms_pie.py` – builder for the separate deterministic
+  backend_forms_pie fixture (own `tests/fixtures_elf/build_backend_forms.py` regeneration
+  script, does not touch rattle_shapes_pie files); `backend_forms_pie.elf` (16384 B, sha256
+  `78adf329b12ab7a89755c8db3b4b332fa5e209b9c4657c81900e6c8d90922558`; 7 certified functions
+  mir 0..6 phi `{0:72,1:72,2:56,3:32,4:96,5:72,6:72}` + 3 probe functions mir 7..9 at
+  0x1800/0x1820/0x1830), `backend_forms_pie.plan.json` (sha256
+  `997f1ff1051f8f9dbd02997b18b655d21f56be7956184d849ad60dcd5296bd04`).
+- `scripts/e7_real_elf_prepare.sh` – Linux x86-64 host only real-ELF preparation script
+  (refuses non-Linux/non-x86_64 with exit 2): checks `uname -s`/`uname -m`, `python3>=3.8`,
+  `gcc`/`clang`, `nm`; compiles a tiny C file (`-O2 -fPIE -fno-stack-protector
+  -fno-asynchronous-unwind-tables -fno-omit-frame-pointer`) preferring `-pie -static-pie`
+  then `-pie` then `-no-pie`; builds a deterministic strict `rq1-stack-cert-job/1` job with
+  explicit `functions` entries from `nm -n -S` (default regex `^(main|add3|sel|mix)$`,
+  override `E7_FUNC_REGEX`; `E7_CC`, `E7_POLICY` env); runs `python3 -m certcheck.emit_cli
+  emit <job>` twice into `run1/`/`run2/`; runs `verify` (requested policy) and
+  `verify-manifest --cert`; checks `cmp -s` byte equality of cert and manifest across the
+  two emits; prints sha256s. Usage: `scripts/e7_real_elf_prepare.sh [OUT_DIR]`. Exit 0
+  verified+deterministic, 1 verify/determinism failure, 2 host/prereq/compile/job failure,
+  3 emit non-verified. Not runnable on this Windows host; tested here only by static
+  assertions and python-level skips.
+- `tests/last_run.txt` – exact verbose output of the last test run.
 
-Run: `python -m unittest discover -s tests` from `D:\rq1-work\work-checker16\prototype\cert-checker`
-(424 tests, OK, ~10.3 s including subprocess CLI round trips).
+Run: `python -m unittest discover -s tests` from `D:\rq1-work\work-checker20`
+(433 tests, OK with 3 E7 bash/Linux skips on this Windows host; ~25 s including subprocess
+CLI round trips).
 
 ## Supported instruction subset (decoder)
 
@@ -690,6 +732,21 @@ frame is not composed into the caller's `w_max`. Indirect calls still need resol
   `access_above_entry`, far-below accesses exceed `frame_bound` and reject); pre-existing
   limits unchanged (`enter`/`ret imm16` rejected, escape/provenance straight-line scope,
   per-function window, synthetic fixture).
+- Round-7 / E7 notes and limits (unchanged behavior otherwise): 433/433 tests (424
+  existing unchanged + 9 new in `tests/test_e7_backend_forms.py`; 3 script tests skipped on
+  this host). Host probe (2026-12-29, Windows NT 10.0.26200.0, AMD64, Python 3.13.14):
+  `wsl -l -v` => "Windows Subsystem for Linux has no installed distributions. You can
+  resolve this by installing a distribution with the instructions below: Use 'wsl.exe
+  --list --online' to list available distributions and 'wsl.exe --install <Distro>' to
+  install." (exit -1); `gcc`/`clang`/`cc`/`ld`/`sh`/`py` NOT FOUND; `bash` resolves to
+  `C:\WINDOWS\system32\bash.exe` but `bash --version` prints the same "no installed
+  distributions" stub output (exit 1); `python3` resolves to the WindowsApps python
+  launcher alias. No real x86-64 ELF build can be attempted on this machine; the E7 script
+  was not executed on Linux. Remaining limits: `backend_forms_pie` is synthetic (byte-built,
+  not a compiler output), covers only the listed decoder forms; the E7 script's C target
+  (`{4,5,6}` compound literal, call alignment, CRT symbols) and its `nm` regex allowlist may
+  need adjustment once actually run on a Linux host; no real gcc/clang/CRT ELF has been
+  analyzed; `certcheck/` untouched in round 7 (no bug found).
 - Round-2 limits (unchanged behavior otherwise): the P2 window is per-function — the callee's
   frame is not composed into the caller's `w_max` (covered by `frame_bound`/call-stack budget/
   table agreement); indirect calls still need resolvable targets; `clflush` is modeled as a

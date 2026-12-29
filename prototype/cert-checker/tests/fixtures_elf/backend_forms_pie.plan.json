@@ -1,0 +1,51 @@
+{
+  "format": "rq1-stack-cert-job/1",
+  "elf": "backend_forms_pie.elf",
+  "root_id": 0,
+  "policy": "claim",
+  "functions": [
+    {
+      "mir_id": 0,
+      "name": "backend_leave_sse",
+      "entry": 4096,
+      "size": 58
+    },
+    {
+      "mir_id": 1,
+      "name": "movbe_crc32_fences",
+      "entry": 4416,
+      "size": 107
+    },
+    {
+      "mir_id": 2,
+      "name": "shld_shrd_stream",
+      "entry": 4736,
+      "size": 71
+    },
+    {
+      "mir_id": 3,
+      "name": "call_dip_loop",
+      "entry": 5024,
+      "size": 39
+    },
+    {
+      "mir_id": 4,
+      "name": "folded_const_index",
+      "entry": 5120,
+      "size": 39
+    },
+    {
+      "mir_id": 5,
+      "name": "const_prop_fold",
+      "entry": 5248,
+      "size": 40
+    },
+    {
+      "mir_id": 6,
+      "name": "push_pop_sse_leave",
+      "entry": 5376,
+      "size": 44
+    }
+  ],
+  "hints": []
+}
