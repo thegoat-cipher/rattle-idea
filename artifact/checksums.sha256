@@ -7,7 +7,7 @@ c37d59b4b29cbcfc9a84a157dd03db3ccf559538ade6c548f19dfe3aa19dd992  first-actions.
 052da8166958a26300520a953f2fcbac0bead8938046e92642b733e379d70cf4  m1-status.md
 d25005169ac82553da0c9ff4a66b2d5f687ba79c4d4d84e2d5c5f5dc7c6f7827  m1/rattle/logic/stack/antt-project.json
 3520228b9de7f70f19b5a9799050235afc527f95670f0d63f8c4288df6bd9b8b  m1/rattle/logic/stack/src/Allow.antt
-e7016933f4c91030ceed70eff13b4711ce80e9630d01e66966c3cb18fa10f9c1  m1/rattle/logic/stack/src/Check.antt
+c16a0731c11a681343b929b8357e5d74d17fbf9b3dc1109a3afb37ab109b1a23  m1/rattle/logic/stack/src/Check.antt
 c87ca8400d52f07f6e0dd9f5f2eda10370f10434ab384befe43c6a3034013188  m1/rattle/logic/stack/src/ConcreteT1.antt
 c1260139805422dc89bd0810151c1c07e7a6870ebb0fefc176433db3d4fb3d88  m1/rattle/logic/stack/src/H1Link.antt
 757b8413dc8debf90bf7ec0041449af601a2d507e87aaf2f2b42b7644235430a  m1/rattle/logic/stack/src/H1StepMatch.antt
@@ -16,7 +16,7 @@ bd28f46a6254e991d382a9083ff2ca7d76c41d5c9387ae800405f54f6aa9a4c6  m1/rattle/logi
 b276ca649c98af9200a5f5b01d202ce78a28c6358ddda67460463da5d5572c2d  m1/rattle/logic/stack/src/InToyFix.antt
 9f6735b8d5b6571f6db387fb7b2e2f9efc160c8cf52adf2faf76f5a3c2a7da06  m1/rattle/logic/stack/src/KeepBE.antt
 b8a4f0bf68e67965acb20ba902162508f42b6aea38320e92e5ec7275ac0149ca  m1/rattle/logic/stack/src/L2Sim.antt
-d5ac56967f6e96ce7b098fb38d249115d7f8808b15fa4804b403d34faf5a9494  m1/rattle/logic/stack/src/L2SimBridge.antt
+2c6a6ee589508a54a2c8535019879611bffc90b43e2b9dac966f0d1c44ff6146  m1/rattle/logic/stack/src/L2SimBridge.antt
 ef638498c1a064601f50c977569142f0d3221602bf75b81f2a237a972cf9edcc  m1/rattle/logic/stack/src/L2SimBudget.antt
 05ed833757bb562d365b8dbc6be8d580e174b70774dc3bb072c60cf19cc34ff4  m1/rattle/logic/stack/src/L2SimHalting.antt
 5c0874a0159fa928bde6d3312c2d9e1013cc1d0982c8d1efb462a9c0c1d15100  m1/rattle/logic/stack/src/L2SimInhabit.antt
@@ -27,17 +27,17 @@ a55a6a58d3597c31c46af5e982fb0b3303bcd721897bc803c6d03cf9ff9aff05  m1/rattle/logi
 b60e4237d2e34e826596a57bc4c2e7395ba573baac50705234b5d4d282cd940e  m1/rattle/logic/stack/src/LeafClose.antt
 fddd91692f51de4b13225c87a7e8b0c5a953ffa3c59fcf4706d6768a8129584d  m1/rattle/logic/stack/src/LeafK.antt
 52f6e278a26b2e425ce4da205fd86014a177af4e674fe312996464dfd3011938  m1/rattle/logic/stack/src/Lib.antt
-fb19709d09f5611e87309c505aa4e93386d4741384297d1be7a4b57eb8977306  m1/rattle/logic/stack/src/P03Concrete.antt
+a1bf7b1ec98185879afbfcdbea2825ccf1fade9ddfec5b7de1f961f85dfd6420  m1/rattle/logic/stack/src/P03Concrete.antt
 2fe937c31805a648e7d21584bcc46167210b86d6df2d85663305949dae68b39a  m1/rattle/logic/stack/src/PortR.antt
 823536aec82f70e3b515a1100ba945f55592ac75264969554e04f085c8120821  m1/rattle/logic/stack/src/PortR2.antt
-ce7405aa696ef4ca1efe7d5d1db5f51816c193d23882760be05bd2fb79fdebaa  m1/rattle/logic/stack/src/Replay.antt
+4c4c08d07f288544e4a58259825a3abdfd5bbd23400ab973a165e55482e851f0  m1/rattle/logic/stack/src/Replay.antt
 834f384781cb0c2fcd405d715ab7d99c0117bb6cd4bad0ccb814a8c481011f48  m1/rattle/logic/stack/src/ResJudge.antt
 3ed260ae48a54976490489f3f544d801cb70c6edfbf3506b7656b593bf141951  m1/rattle/logic/stack/src/ResK.antt
 44675b4fa704c3ff2da6fc481abffcc070c9903a379777fd85a09e37c1b69dff  m1/rattle/logic/stack/src/ResKLeaf.antt
 1198137e55caa475ff1d640bf075786cac30fd6947c308773b1fa57c009a117a  m1/rattle/logic/stack/src/ResKModel.antt
 8e9a92954bddefb2796292da6b63bbaa4ab1c92c906e015e13c0e1cf9bc0a082  m1/rattle/logic/stack/src/ResKReplay.antt
 a197d1970c89c792910454ae6e5cfb72962c8d6c58f39009230514607ec4a95d  m1/rattle/logic/stack/src/ResourcesInst.antt
-9fd7cea1f09d638921d090d37fbd4b438d05017a21801dabc725648a40d19948  m1/rattle/logic/stack/src/StackMachine.antt
+a0edbe74ff280ee9ba33fa77bc7b66c6dfafac08ceb8b32f4dcf4483a19b9532  m1/rattle/logic/stack/src/StackMachine.antt
 a031cf12105cf4dc2671b6df8ca31b9abee98d5ea9d980d02f69d36cff7ce46c  m1/rattle/logic/stack/src/TableWitness.antt
 bf5d513de423b654b9dc2498b3312bd678d373f290e1b408057280d9d0b36323  m1/rattle/logic/stack/src/Term.antt
 ab6d1ae39855636978af17806c82b27cddea5ad84cf44659ddbed41f3603e585  m1/rattle/logic/stack/src/Theorem1.antt
@@ -203,6 +203,7 @@ cd7bce8c4876a48ea11ed5845b6885c41213676d476c2fa678636a9aadf45228  research/keepb
 392f014524fee296dfe743c1a60570f1d9734745f63bb61165bb23de87d21fa3  research/l2sim-generic-2026-12-26.md
 69a68a4f29c42f75eeb7758beceb7627304a04f62ae67a34a7aa2ab3a191f8ed  research/l2sim-inhabit-2026-12-24.md
 8f42405fe25742ef77afbdae984e98910205f4767bb36d3845df72734272a09d  research/l2sim3-2026-12-27.md
+085f327b3fd77db5fcbc510396b24c1770314b86d280319d6470245b5f8dac36  research/l2sim4-2026-12-29.md
 2715ec30c8b9bd1ac02cfa826f17185b922ad2dff668259dda05f47b1e98f96d  research/l3-2026-12-24.md
 7c64ce5db4ed29a0516b2eac46f1f132586df8b9afc749f59a0fdb532c96ee3d  research/l3model-2026-12-25.md
 576a63ee2e1f71ea7c9219c89f7b9d924b0ee259fc575fa13482ac23c2ecaa16  research/leaf-close-2026-12-24.md
@@ -214,6 +215,7 @@ fa054845cbabea9b1bfb0e8fea60d849c59e9743094d717112aa3fd22c17c4b1  research/leafk
 559acacf1893332756cb8bb5229ad738e2b7f5442b1b20502f89c2c68add6074  research/no-residual-abort-design-2026-12-23.md
 349b9d892309f550725a41112549a3f87479882716781549dc7bce69861d6639  research/p0-budget-prototype-2026-12-23.md
 c8787cc39f564beff381bf00a9f6bf956a9040d31318ac3199650ff25e977f2e  research/p03-intoyr-2026-12-25.md
+86ad9943c3fe43bd2074780f169dca0b166d6530e4b1997e6c722df35d8265c2  research/p03-realizability-2026-12-29.md
 e7c7d64d597e5ef6a8925996b7432e038340963b0d515821c8f0ccfe6f5ab23a  research/port-intoyr-2026-12-24.md
 b1887306e8f3aed1c92e1e2497b29137673804a94a0328a7a7239bd86620ed57  research/portr2-2026-12-24.md
 142b6af4fd4a102109eb81395381e41ea81fb36126a78004b6eda23481dc8f60  research/proof-closures-2026-12-26.md

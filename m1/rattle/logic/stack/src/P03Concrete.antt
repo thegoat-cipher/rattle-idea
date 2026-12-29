@@ -27,10 +27,13 @@ from RattleAssertions.Assertion {0} use Resources
 from RattleAssertions.Ghost {0} use Table
 from RattleStack.ToyProgram {0} use leafDecls, leafFunction
 from RattleStack.Toy {0} use
-    callee_of, call_tree, frame, ret0, ret0v, u8c, ToyId, K_toy
+    callee_of, call_tree, frame, ret0, ret0v, u8c, ToyId, K_toy, node_tag, res_root,
+    res_root_eq, codeP1, codeP2, codeP3, p3_next
+from RattleIntegers.Integer use pos
 from RattleStack.InToyFix {0} use
     InToyR, ToyCodeA, tw_ret, ta_ret, ta_frame, ta_tables, ta_choose0, ta_choose1, ta_call, wrap
-from RattleStack.ResJudge {0} use CodeTable, ResProof, ResRow, d_ret
+from RattleStack.ResJudge {0} use
+    CodeTable, Res, ResProof, ResRow, d_ret, d_reserve, d_choose, d_call
 from RattleStack.PortR {0} use
     Keep_BR, RequiresToyR, HasResR, has_res, has_res_HasRes
 from native.Bool use ltb, ltb-eq-false_iff
@@ -466,7 +469,30 @@ p0SomeIs x none = ⊥
 abbrev p0_some_inj : {A : Type 0} {x y : A} → some x ≡ some y → x ≡ y
 p0_some_inj {x = x} p = subst (p0SomeIs x) p refl
 
-abbrev pc_no_toyA_at_call :
+abbrev pub toyA_call_const :
+    (Admitted : List Value → Type 0) {t : Tree (Op ⊕ Call) Value}
+    (tc : ToyCodeA Admitted t)
+    → (g : FunctionId) (args : List Value) (K : Value → Tree (Op ⊕ Call) Value)
+    → root t ≡ op (inr (call (callee_of g) args u8c)) K
+    → (v w : Value) → K v ≡ K w
+toyA_call_const Admitted ta_ret g args K h =
+  λ v w. absurd (omega (ap pcOpShape (sym (pcA_root_eq {Admitted = Admitted} ta_ret) ∙ h)))
+toyA_call_const Admitted (ta_frame {t = t0} tc0) g args K h =
+  λ v w. absurd (omega (ap pcOpShape (sym (pcA_root_eq {Admitted = Admitted} (ta_frame {t = t0} tc0)) ∙ h)))
+toyA_call_const Admitted (ta_tables {t = t0} tc0) g args K h =
+  λ v w. absurd (omega (ap pcOpShape (sym (pcA_root_eq {Admitted = Admitted} (ta_tables {t = t0} tc0)) ∙ h)))
+toyA_call_const Admitted (ta_choose0 {t = t0} tc0) g args K h =
+  λ v w. absurd (omega (ap pcOpShape (sym (pcA_root_eq {Admitted = Admitted} (ta_choose0 {t = t0} tc0)) ∙ h)))
+toyA_call_const Admitted (ta_choose1 {next = next} tcs) g args K h =
+  λ v w. absurd (omega (ap pcOpShape (sym (pcA_root_eq {Admitted = Admitted} (ta_choose1 {next = next} tcs)) ∙ h)))
+toyA_call_const Admitted (ta_call {g = g0} {args = args0} {t = t0} toyid hadm tc0) g args K h =
+  let he : pcA_root {Admitted = Admitted} (ta_call {g = g0} {args = args0} {t = t0} toyid hadm tc0)
+      ≡ op (inr (call (callee_of g) args u8c)) K =
+    sym (pcA_root_eq {Admitted = Admitted} (ta_call {g = g0} {args = args0} {t = t0} toyid hadm tc0)) ∙ h in
+  let hk : (λ (_ : Value). t0) ≡ K = ap pcCallNext he in
+  λ v w. sym (ap (λ f. f v) hk) ∙ ap (λ f. f w) hk
+
+abbrev pub pc_no_toyA_at_call :
     (Admitted : List Value → Type 0) {t : Tree (Op ⊕ Call) Value}
     (tc : ToyCodeA Admitted t)
     → root t ≡ op (inr (call (callee_of (suc zero)) [] u8c))
@@ -757,6 +783,57 @@ puInv = call (callee_of zero) (ret0v ∷ []) u8c
 abbrev puRequires : RequiresToyR OneU8 puInv
 puRequires = (refl, refl, refl, refl)
 
+abbrev pub codeP1_zero_shape :
+    (args : List Value) → codeP1 zero args ≡ frame (call_tree 2 [] (λ _. ret0))
+codeP1_zero_shape args = refl
+
+abbrev pub codeP2_zero_shape :
+    (args : List Value) → codeP2 zero args ≡ frame (call_tree 3 args (λ _. ret0))
+codeP2_zero_shape args = refl
+
+abbrev pub codeP2_base_shape :
+    codeP2 3 [ Value.int u8 (pos zero) ] ≡ frame ret0
+codeP2_base_shape = refl
+
+abbrev pub codeP2_rec_shape :
+    (k : ℕ) → codeP2 3 [ Value.int u8 (pos (suc k)) ]
+      ≡ frame (call_tree 3 [ Value.int u8 (pos k) ] (λ _. ret0))
+codeP2_rec_shape k = refl
+
+abbrev pub codeP3_zero_shape :
+    (args : List Value) → codeP3 zero args ≡ frame (node (choose (fin 1) p3_next))
+codeP3_zero_shape args = refl
+
+abbrev pub codeP1_enter_required :
+    {p : Program} {Admitted : List Value → Type 0}
+    → InToyR p codeP1 Admitted → Admitted []
+    → (f : Function) → p.functions zero ≡ some f
+    → enter p (call (callee_of zero) [] u8c)
+      ≡ wrap (builds_tables f) (frame (call_tree 2 [] (λ _. ret0)))
+codeP1_enter_required {p = p} hin h0 f hfun =
+  hin.enter_agree zero [] (inl refl) f hfun h0
+    ∙ ap (λ t. wrap (builds_tables f) t) (codeP1_zero_shape [])
+
+abbrev pub codeP2_enter_required :
+    {p : Program} {Admitted : List Value → Type 0}
+    → InToyR p codeP2 Admitted → Admitted []
+    → (f : Function) → p.functions zero ≡ some f
+    → enter p (call (callee_of zero) [] u8c)
+      ≡ wrap (builds_tables f) (frame (call_tree 3 [] (λ _. ret0)))
+codeP2_enter_required {p = p} hin h0 f hfun =
+  hin.enter_agree zero [] (inl refl) f hfun h0
+    ∙ ap (λ t. wrap (builds_tables f) t) (codeP2_zero_shape [])
+
+abbrev pub codeP3_enter_required :
+    {p : Program} {Admitted : List Value → Type 0}
+    → InToyR p codeP3 Admitted → Admitted []
+    → (f : Function) → p.functions zero ≡ some f
+    → enter p (call (callee_of zero) [] u8c)
+      ≡ wrap (builds_tables f) (frame (node (choose (fin 1) p3_next)))
+codeP3_enter_required {p = p} hin h0 f hfun =
+  hin.enter_agree zero [] (inl refl) f hfun h0
+    ∙ ap (λ t. wrap (builds_tables f) t) (codeP3_zero_shape [])
+
 mod _ ⦃R : Resources⦄ (T : Table ℕ) where
 
   abbrev pu_row : (args : List Value) (h : OneU8 args)
@@ -785,3 +862,49 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
   puHasRes B =
     has_res_HasRes T {p = puProgram} {w = pu_zero_w} {code = puBody}
       {Admitted = OneU8} {B = B}
+
+  abbrev res_root_not_fault :
+      {w : FunctionId → ℕ} {code : CodeTable} {g : FunctionId} {n : ℕ}
+      {t : Tree (Op ⊕ Call) Value}
+      → (r : Res T w code g n t) → res_root T r ≡ fault → ⊥
+  res_root_not_fault (d_ret m v) h = absurd (omega (ap (node_tag T) h))
+  res_root_not_fault (d_reserve m room next ok) h = absurd (omega (ap (node_tag T) h))
+  res_root_not_fault (d_choose m arity next branches) h = absurd (omega (ap (node_tag T) h))
+  res_root_not_fault (d_call m callee args result next le spend callee_ok then_ok) h =
+    absurd (omega (ap (node_tag T) h))
+
+  abbrev pub res_no_fault :
+      {w : FunctionId → ℕ} {code : CodeTable} {g : FunctionId} {n : ℕ}
+      → Res T w code g n (node fault) → ⊥
+  res_no_fault r =
+    res_root_not_fault r (sym (res_root_eq T r) ∙ root-node fault)
+
+  abbrev res_at_call_next :
+      {w : FunctionId → ℕ} {code : CodeTable} {g : FunctionId} {n : ℕ}
+      {t : Tree (Op ⊕ Call) Value}
+      {callee : Callee} {args : List Value} {result : Concrete}
+      {next : Value → Tree (Op ⊕ Call) Value}
+      → (r : Res T w code g n t)
+      → res_root T r ≡ op (inr (call callee args result)) next
+      → (v : Value) → Res T w code g n (next v)
+  res_at_call_next (d_ret m v0) h = absurd (omega (ap (node_tag T) h))
+  res_at_call_next (d_reserve m room next0 ok) h = absurd (omega (ap (node_tag T) h))
+  res_at_call_next (d_choose m arity next0 branches) h = absurd (omega (ap (node_tag T) h))
+  res_at_call_next {w = w} {code = code} {g = g} {next = next}
+      (d_call m callee0 args0 result0 next0 le spend callee_ok then_ok) h =
+    let hnext : next0 ≡ next = ap pcCallNext h in
+    λ v. subst (λ x. Res T w code g m x) (ap (λ f. f v) hnext) (then_ok v)
+
+  abbrev pub res_no_handled_call :
+      {w : FunctionId → ℕ} {code : CodeTable} {n : ℕ}
+      → Res T w code zero n
+          (node (op (inr (call (callee_of (suc zero)) [] u8c)) (λ v. pc_Cfinal v)))
+      → ⊥
+  res_no_handled_call {w = w} {code = code} {n = n} r =
+    let h : res_root T r
+        ≡ op (inr (call (callee_of (suc zero)) [] u8c)) (λ v. pc_Cfinal v) =
+      sym (res_root_eq T r) ∙
+        root-node (op (inr (call (callee_of (suc zero)) [] u8c)) (λ v. pc_Cfinal v)) in
+    let rb : Res T w code zero n (pc_Cfinal (bool true)) =
+      res_at_call_next r h (bool true) in
+    res_no_fault (subst (λ t. Res T w code zero n t) pc_Cfinal_bool rb)

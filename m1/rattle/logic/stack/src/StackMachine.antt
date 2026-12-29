@@ -158,7 +158,7 @@ transport {p = p} {a = a} {a' = a'} {b = b} {b' = b'} pa pb st =
   subst (λ x. Step p x b) (sym pa) (subst (λ y. Step p a' y) (sym pb) st)
 
 -- Projection of one decorated step to a trusted MIR step.
-project_step :
+pub project_step :
     {p : Program} {w : FunctionId → ℕ} {B : ℕ} {s s' : StackState}
     → StackStep p w B s s' → (a b : State)
     → erase s ≡ some a → erase s' ≡ some b
@@ -667,7 +667,7 @@ abbrev ErasedAt :
     → (r : RunB p w B inv) → NoStackFault r → (t : ℕ) → State
 ErasedAt r nf t = (erased_some (r.state t) (nf t)).0
 
-abbrev stepB_erased :
+abbrev pub stepB_erased :
     {p : Program} {w : FunctionId → ℕ} {B : ℕ} {s s' : StackState}
     → (sb : StepB p w B s s')
     → (nf_s : (st : StackThread) → s ≡ stack_fault st → ⊥)
@@ -686,7 +686,7 @@ pub record ErasedRun (p : Program) : Type 0 where
   pub state : ℕ → State
   pub step : (time : ℕ) → Step p (state time) (state (suc time))
 
-abbrev project_run :
+abbrev pub project_run :
     {p : Program} {w : FunctionId → ℕ} {B : ℕ} {inv : Invocation}
     → (r : RunB p w B inv) → NoStackFault r → ErasedRun p
 project_run r nf = record {

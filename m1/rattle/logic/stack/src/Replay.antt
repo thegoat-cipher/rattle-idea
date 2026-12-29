@@ -1326,7 +1326,7 @@ abbrev for_frame_exhaust_rejected :
     → NotStackExhaustStep (for_frame_step p world awake) → ⊥
 for_frame_exhaust_rejected awake nse = absurd nse
 
-abbrev call_over_budget_rejected :
+abbrev pub call_over_budget_rejected :
     {p : Program} {w : FunctionId → ℕ} {B : ℕ} {st : StackThread} {world : World}
     {callee : Callee} {args : List Value} {result : Concrete}
     {nextCaller : Caller} {callers : List Caller}

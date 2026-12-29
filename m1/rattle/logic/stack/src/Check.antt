@@ -322,7 +322,7 @@ abbrev pub toy_fn : ToyState → FunctionId
 toy_fn (toy_live f _ _ _ _) = f
 toy_fn (toy_fault f _ _ _ _) = f
 
-abbrev toy_pc : ToyState → ℕ
+abbrev pub toy_pc : ToyState → ℕ
 toy_pc (toy_live _ p _ _ _) = p
 toy_pc (toy_fault _ p _ _ _) = p
 
@@ -330,7 +330,7 @@ abbrev pub toy_depth : ToyState → ℕ
 toy_depth (toy_live _ _ d _ _) = d
 toy_depth (toy_fault _ _ d _ _) = d
 
-abbrev toy_used : ToyState → ℕ
+abbrev pub toy_used : ToyState → ℕ
 toy_used (toy_live _ _ _ u _) = u
 toy_used (toy_fault _ _ _ u _) = u
 
@@ -621,7 +621,7 @@ valid_depth :
 valid_depth {cert = cert} {B = B} v r t live =
   move_depth {cert = cert} {B = B} v (r.step t) (good_at v r t) live
 
-valid_used :
+pub valid_used :
     {code : FunctionId → List Instr} {table : List FunctionId}
     {cert : Cert} {B : ℕ}
     → Valid code table cert → (r : ToyRun code table cert B)

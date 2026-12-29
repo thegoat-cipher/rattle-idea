@@ -13,7 +13,7 @@
 -- scheduled move's `Unit`.
 
 mod L2SimBridge {𝓁} where
-from Prim.Native.Nat use zero, ℕ, ◌+◌, ◌≤◌
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌≤◌
 from RattleDenotation.Operations use call
 from RattleDenotation.Program use Program, enter
 from RattleLanguage.Syntax use FunctionId
@@ -23,7 +23,8 @@ from RattleMachine.Machine use Step, StepBy, is_asleep, running
 from RattleMachine.Thread use Caller, ThreadStep, at_node
 from RattleMachine.World use World
 from RattleStack.Check use
-    Cert, Instr, ToyCaller, ToyRun, Valid, call_direct, call_indirect, toy_live
+    Cert, Instr, ToyCaller, ToyLive, ToyRun, Valid, call_direct, call_indirect, toy_live,
+    toy_used, valid_used
 from RattleStack.L2Sim {𝓁} use PhiAgree
 from RattleStack.L2SimInhabit {𝓁} use flatCallFitsMir, phiCallBudget
 from RattleStack.Replay use CallFitsState, NotStackExhaustStep
@@ -58,6 +59,20 @@ FlatCallBudgetIndirect codeL table cert B rT =
     → get_elem? (codeL f) pc ≡ some (call_indirect site)
     → rT.resolved t ≡ some g
     → used + cert.φ g ≤ B
+
+-- The flat call budget at the successor state of a certified run.
+abbrev pub flatCallBudget_of_succ :
+    {codeL : FunctionId → List Instr} {table : List FunctionId} {cert : Cert} {B : ℕ}
+    → Valid codeL table cert → (rT : ToyRun codeL table cert B)
+    → (t : ℕ) (g : FunctionId) (used : ℕ) (cs' : List ToyCaller)
+    → rT.state (suc t) ≡ toy_live g zero zero (used + cert.φ g) cs'
+    → used + cert.φ g ≤ B
+flatCallBudget_of_succ {codeL = codeL} {table = table} {cert = cert} {B = B} v rT t g used cs' hsucc =
+  let hlive : ToyLive (toy_live g zero zero (used + cert.φ g) cs') = tt in
+  let bound : toy_used (rT.state (suc t)) ≤ B =
+    valid_used {code = codeL} {table = table} {cert = cert} {B = B} v rT (suc t)
+      (subst (λ s. ToyLive s) (sym hsucc) hlive) in
+  subst (λ s. toy_used s ≤ B) hsucc bound
 
 -- The canonical MIR call step corresponding to a flat `call_direct g` call.
 abbrev pub brMirCallsStep :

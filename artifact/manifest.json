@@ -1,10 +1,10 @@
 {
   "artifact_manifest_version": 1,
   "kind": "rq1-artifact-skeleton-manifest",
-  "stage": "M1-toy-partial-1891",
+  "stage": "M1-toy-partial-1905",
   "generated": true,
   "generated_by": "artifact/verify.py",
-  "note": "Skeleton verification manifest (non-AnTT). Manifest version 0 section11 fields are design-stage and NOT the generated P3.5 STACK-BOUNDED.json. All 1891/41 counts are static scan matching reported per-module AnTT counts; verify.py never runs antt. Evaluation rows are dry-run only and not paper results.",
+  "note": "Skeleton verification manifest (non-AnTT). Manifest version 0 section11 fields are design-stage and NOT the generated P3.5 STACK-BOUNDED.json. All 1905/41 counts are static scan matching reported per-module AnTT counts; verify.py never runs antt. Evaluation rows are dry-run only and not paper results.",
   "tools": {
     "python": {
       "version": "3.13.14",
@@ -44,16 +44,16 @@
     "toy_library": {
       "path": "m1/rattle/logic/stack/src",
       "modules": 41,
-      "declarations_static_total": 1891,
-      "declarations_expected": 1891
+      "declarations_static_total": 1905,
+      "declarations_expected": 1905
     }
   },
   "checks": [
     {
       "id": "library-static",
       "status": "pass",
-      "expected": "41 modules, 1891 declarations (static scan matches reported per-module counts)",
-      "actual": "41 modules, 1891 declarations",
+      "expected": "41 modules, 1905 declarations (static scan matches reported per-module counts)",
+      "actual": "41 modules, 1905 declarations",
       "detail": "Lib exports 40 modules; mismatches=none"
     },
     {
@@ -88,7 +88,7 @@
       "id": "manifest-generator",
       "status": "pass",
       "expected": "exit 0; modules_declared 40 (+Lib = 41); log_used False; residual_channels present",
-      "actual": "exit 0; modules_declared=40; log_used=False; source_scan_sum=1848 (heuristic; calibrated scan=1891)",
+      "actual": "exit 0; modules_declared=40; log_used=False; source_scan_sum=1862 (heuristic; calibrated scan=1905)",
       "detail": "stage label=M1-toy-L3 (stale 'M1-toy-L3' label from generator); stack_overflow=OPEN_PENDING_HAS_RES"
     },
     {
@@ -101,7 +101,7 @@
     {
       "id": "antt-check",
       "status": "info",
-      "expected": "manual only: 41 modules, 1891 declarations admitted, 0 rejected, 0 holes, zero warnings, peak 18431.8 MB at 18.0 GB cap (expected; NOT run here)",
+      "expected": "manual only: 41 modules, 1905 declarations admitted, 0 rejected, 0 holes, zero warnings, peak 18431.8 MB at 18.0 GB cap (expected; NOT run here)",
       "actual": "NOT RUN by verify.py (antt never invoked)",
       "detail": "manual wrapper: powershell -NoProfile -File D:\\rq1-work\\check-stack.ps1 -Tree D:\\rq1-work\\rattle-src\\rattle"
     },
@@ -170,7 +170,7 @@
       "InToyFix": 62,
       "KeepBE": 89,
       "L2Sim": 54,
-      "L2SimBridge": 5,
+      "L2SimBridge": 6,
       "L2SimBudget": 2,
       "L2SimHalting": 17,
       "L2SimInhabit": 47,
@@ -181,7 +181,7 @@
       "LeafClose": 80,
       "LeafK": 26,
       "Lib": 0,
-      "P03Concrete": 83,
+      "P03Concrete": 96,
       "PortR": 171,
       "PortR2": 124,
       "Replay": 85,
@@ -213,7 +213,7 @@
       "InToyFix": 62,
       "KeepBE": 89,
       "L2Sim": 54,
-      "L2SimBridge": 5,
+      "L2SimBridge": 6,
       "L2SimBudget": 2,
       "L2SimHalting": 17,
       "L2SimInhabit": 47,
@@ -224,7 +224,7 @@
       "LeafClose": 80,
       "LeafK": 26,
       "Lib": 0,
-      "P03Concrete": 83,
+      "P03Concrete": 96,
       "PortR": 171,
       "PortR2": 124,
       "Replay": 85,
@@ -245,8 +245,8 @@
       "Vacuity": 92,
       "Witness": 57
     },
-    "declarations_static_total": 1891,
-    "expected_declarations_total": 1891,
+    "declarations_static_total": 1905,
+    "expected_declarations_total": 1905,
     "mismatch": {},
     "extra_files": [],
     "static_ok": true,
@@ -1103,7 +1103,7 @@
     "log_used": false,
     "modules_declared": 40,
     "stage": "M1-toy-L3",
-    "gen_source_declarations_sum": 1848,
+    "gen_source_declarations_sum": 1862,
     "note": "generator regex undercounts Allow/Check/StackMachine; static scan above is calibrated",
     "residual_channels_present": true,
     "stack_overflow_status": "OPEN_PENDING_HAS_RES"
@@ -1924,6 +1924,11 @@
       "sha256": "8f42405fe25742ef77afbdae984e98910205f4767bb36d3845df72734272a09d",
       "bytes": 12639
     },
+    "research/l2sim4-2026-12-29.md": {
+      "category": "reports",
+      "sha256": "085f327b3fd77db5fcbc510396b24c1770314b86d280319d6470245b5f8dac36",
+      "bytes": 12425
+    },
     "research/l3-2026-12-24.md": {
       "category": "reports",
       "sha256": "2715ec30c8b9bd1ac02cfa826f17185b922ad2dff668259dda05f47b1e98f96d",
@@ -1978,6 +1983,11 @@
       "category": "reports",
       "sha256": "c8787cc39f564beff381bf00a9f6bf956a9040d31318ac3199650ff25e977f2e",
       "bytes": 26936
+    },
+    "research/p03-realizability-2026-12-29.md": {
+      "category": "reports",
+      "sha256": "86ad9943c3fe43bd2074780f169dca0b166d6530e4b1997e6c722df35d8265c2",
+      "bytes": 13994
     },
     "research/port-intoyr-2026-12-24.md": {
       "category": "reports",
@@ -2116,8 +2126,8 @@
     },
     "m1/rattle/logic/stack/src/Check.antt": {
       "category": "toy_library",
-      "sha256": "e7016933f4c91030ceed70eff13b4711ce80e9630d01e66966c3cb18fa10f9c1",
-      "bytes": 43652
+      "sha256": "c16a0731c11a681343b929b8357e5d74d17fbf9b3dc1109a3afb37ab109b1a23",
+      "bytes": 43664
     },
     "m1/rattle/logic/stack/src/ConcreteT1.antt": {
       "category": "toy_library",
@@ -2161,8 +2171,8 @@
     },
     "m1/rattle/logic/stack/src/L2SimBridge.antt": {
       "category": "toy_library",
-      "sha256": "d5ac56967f6e96ce7b098fb38d249115d7f8808b15fa4804b403d34faf5a9494",
-      "bytes": 7202
+      "sha256": "2c6a6ee589508a54a2c8535019879611bffc90b43e2b9dac966f0d1c44ff6146",
+      "bytes": 8087
     },
     "m1/rattle/logic/stack/src/L2SimBudget.antt": {
       "category": "toy_library",
@@ -2216,8 +2226,8 @@
     },
     "m1/rattle/logic/stack/src/P03Concrete.antt": {
       "category": "toy_library",
-      "sha256": "fb19709d09f5611e87309c505aa4e93386d4741384297d1be7a4b57eb8977306",
-      "bytes": 34053
+      "sha256": "a1bf7b1ec98185879afbfcdbea2825ccf1fade9ddfec5b7de1f961f85dfd6420",
+      "bytes": 40449
     },
     "m1/rattle/logic/stack/src/PortR.antt": {
       "category": "toy_library",
@@ -2231,8 +2241,8 @@
     },
     "m1/rattle/logic/stack/src/Replay.antt": {
       "category": "toy_library",
-      "sha256": "ce7405aa696ef4ca1efe7d5d1db5f51816c193d23882760be05bd2fb79fdebaa",
-      "bytes": 79520
+      "sha256": "4c4c08d07f288544e4a58259825a3abdfd5bbd23400ab973a165e55482e851f0",
+      "bytes": 79524
     },
     "m1/rattle/logic/stack/src/ResJudge.antt": {
       "category": "toy_library",
@@ -2266,8 +2276,8 @@
     },
     "m1/rattle/logic/stack/src/StackMachine.antt": {
       "category": "toy_library",
-      "sha256": "9fd7cea1f09d638921d090d37fbd4b438d05017a21801dabc725648a40d19948",
-      "bytes": 32623
+      "sha256": "a0edbe74ff280ee9ba33fa77bc7b66c6dfafac08ceb8b32f4dcf4483a19b9532",
+      "bytes": 32635
     },
     "m1/rattle/logic/stack/src/TableWitness.antt": {
       "category": "toy_library",
@@ -2319,7 +2329,7 @@
     {
       "id": "library-static",
       "status": "pass",
-      "note": "41 modules, 1891 declarations (static scan matches reported per-module AnTT counts; NOT a typecheck)"
+      "note": "41 modules, 1905 declarations (static scan matches reported per-module AnTT counts; NOT a typecheck)"
     },
     {
       "id": "library-hygiene",
@@ -2354,7 +2364,7 @@
     {
       "id": "file-hashes",
       "status": "pass",
-      "note": "241 files hashed into manifest.json and checksums.sha256"
+      "note": "243 files hashed into manifest.json and checksums.sha256"
     }
   ],
   "assumed": [
@@ -2392,7 +2402,7 @@
     },
     {
       "id": "L2Sim",
-      "note": "L2SimInhabit.l2simCall is the degenerate inhabitant; L2SimHalting (17) adds the non-degenerate halting l2simHalting over concrete leafRun/callRun with a phase-changing simEqR relation, Runs_B, all 8 L2Sim fields, l2simHaltingNoStackFault, root-call valid_phi_leaf_call_fits (Valid+PhiAgree -> CallFitsState + NotStackExhaustStep on the root call), and the 8-tuple haltingClosure; L2SimBridge (5) proves generic all-step flat_run_call_fits/flat_run_indirect_call_fits under the explicit FlatCallBudget/FlatCallBudgetIndirect guards (canonical brMirCallsStep, side premises st.used == used and callee.id == g; guard derivation from a run hit the 18 GiB cap and was reverted); L2SimValidR (1) proves valid_sound_to_no_stack_fault_R (InToyR B4 port) and L2SimValidRLeaf (1) its concrete leaf instance; remaining: actual-RunB step correspondence, all-time CallFitsRun, replay discharge, compiled flat/tree correspondence and legacy InToy B4 vacuity; L2SimBudget (2) adds callFitsState_brMirCallsStep (brMirCallsStep satisfies CallFitsState \u00d7 NotStackExhaustStep under the w-budget) and runB_step_match (single-step RunB MatchPossible -> StepBMatchPossible); L2SimBridge.brMirCallsStep is now pub; guard derivation / flatCallBudget routes and CallFitsRun remain blocked at the 18 GiB cap (misc2 merged after the l2sim3 snapshot: 41 modules / 1891 declarations)."
+      "note": "L2SimInhabit.l2simCall is the degenerate inhabitant; L2SimHalting (17) adds the non-degenerate halting l2simHalting over concrete leafRun/callRun with a phase-changing simEqR relation, Runs_B, all 8 L2Sim fields, l2simHaltingNoStackFault, root-call valid_phi_leaf_call_fits (Valid+PhiAgree -> CallFitsState + NotStackExhaustStep on the root call), and the 8-tuple haltingClosure; L2SimBridge (5) proves generic all-step flat_run_call_fits/flat_run_indirect_call_fits under the explicit FlatCallBudget/FlatCallBudgetIndirect guards (canonical brMirCallsStep, side premises st.used == used and callee.id == g; guard derivation from a run hit the 18 GiB cap and was reverted); L2SimValidR (1) proves valid_sound_to_no_stack_fault_R (InToyR B4 port) and L2SimValidRLeaf (1) its concrete leaf instance; remaining: actual-RunB step correspondence, all-time CallFitsRun, replay discharge, compiled flat/tree correspondence and legacy InToy B4 vacuity; L2SimBudget (2) adds callFitsState_brMirCallsStep (brMirCallsStep satisfies CallFitsState \u00d7 NotStackExhaustStep under the w-budget) and runB_step_match (single-step RunB MatchPossible -> StepBMatchPossible); L2SimBridge.brMirCallsStep is now pub; guard derivation / flatCallBudget routes and CallFitsRun remain blocked at the 18 GiB cap (misc2 merged after the l2sim3 snapshot: 41 modules / 1905 declarations)."
     },
     {
       "id": "Allow model",
@@ -2412,7 +2422,7 @@
     },
     {
       "id": "status docs",
-      "note": "status docs fully reconciled to the 41 modules / 1891 declarations state (zero warnings, peak 18431.8 MB) and cert-checker 424 at 64e5b2a on 4b4db4f on 01c2527 on 2f972ab on a1679d9 on aa661f6 on ca72f75 on 518c805 on f529373 on 7dedf3f on 522bc86 on 6bd11dd on 07276ef on 1737bfa on 0034605 (2026-12-27 sixteenth docs pass, research/docs-424-2026-12-27.md; reports research/checker-const-prop-2026-12-27.md, research/docs-424-2026-12-27.md, research/checker-const-index-2026-12-27.md, research/docs-392-2026-12-27.md, research/trim-imports-2026-12-27.md, research/checker-index-constfold-2026-12-27.md, research/docs-384-2026-12-27.md, research/l2sim3-2026-12-27.md, research/checker-hardening-round3-2026-12-27.md, research/docs-1891-2026-12-27.md, research/misc2-2026-12-27.md, research/checker-forms-round2-2026-12-27.md, research/docs-1885-2026-12-27.md, research/docs-1876-2026-12-27.md, research/leafk-2026-12-27.md and research/checker-widen-forms-2026-12-27.md; earlier docs 392 at 4b4db4f docs-392, 384 at 01c2527 docs-384, 348 at aa661f6 docs-1891, 335 at 518c805 docs-1885, 313 at 522bc86 docs-1876, 268 at 1737bfa docs-268, 248 at 66ca182 docs-248, 218 at 25465b6 docs-218); library: 41 modules / 1891 declarations (L2SimBudget 2 new module: callFitsState_brMirCallsStep, runB_step_match; L2SimBridge 5 with brMirCallsStep visibility-only pub; Lib.antt adds pub mod L2SimBudget between pub mod L2SimBridge and pub mod L2SimHalting, 40 pub mod exports + Lib = 41 modules; Term 75, L3Closure 52, H1Link 34; all other per-module counts unchanged from 40/1885); unused-import trim at 2f972ab removes 890 wrapper-reported unused import names across 29 logic/stack/src/*.antt files (header use lines only, 0 declaration changes, Lib.antt untouched); canonical wrapper check on rattle-src exit 0, 41 modules / 1891 declarations admitted, 0 rejected, 0 holes, 229 dependency modules, zero warnings, peak process/job 18431.8 MB at the 18.0 GB cap; no memory headroom recovered so the cap-blocked L2Sim call-budget route stays blocked: flatCallBudget_callRun (22528 B at 18431.6 MB), flatCallBudget_of_succ with Check pub marks (22528 B at 18431.7 MB), cdStepLeLive (1408 B at 18432.0 MB), cdStepLe/cdMoveLe and the 8-declaration helper subset (45056 B at 18431.7 MB); general FlatCallBudget/FlatCallBudgetIndirect derivation, CallFitsRun at RunB level and StackMachine.project_step pub mark remain open; cert-checker 424 tests at 64e5b2a (2026-12-27 round 6 sound intra-block constant propagation: decode.py additive defaulted Instr fields const_op/const_src/const_width/const_arg on pure register Neutral forms, non-rsp/rbp dest, 32/64-bit, no extra reads/writes: reg-reg mov 89/8B w=4/8 (mov copy; 64-bit src_reg provenance unchanged, 32-bit copies carry const_width=4), xor/sub same-reg zero idiom 28/29/30/31 mod=3 dest==src, add/sub imm 81/83 reg,imm and accumulator 05/2D w=4/8 with signed imm8/imm32 (64-bit keeps arith_op/arith_imm, 32-bit gets const_op only), inc/dec reg FF /0 /1, shl/shr imm8 C1 /4 /5 and by-1 D1 /4 /5 w=4/8 only (byte/word/by-CL/sar/sal/rotate kill only); checker.py _const_result single shared helper computed before the _written_gprs kill loop in _resolve_lea_accesses: exact unsigned 64-bit result, mov copy mask, zero 0, add/sub/inc/dec accepted only if 0 <= result <= mask, shl only if count < 8*width and no shifted-out bits, shr exact, counts >= width unknown, overflow/underflow/wrap drop to unknown; branch target/call/jump/ret/leave clears and partial/unknown write kills unchanged; analyzer.py docstring only; 32 new tests in tests/test_index_constprop.py (decode const_op metadata 3, copy propagation 5, zero idiom 3, arithmetic propagation 7, shift propagation 4, kills/partial writes 4, loop/control flow 3, propagation end-to-end 3) and 3 stale no-propagation expectations in tests/test_index_constfold.py updated to non-propagated killers 4883e201/4883ca01/48f7da (43 cases unchanged); no ELF fixture changes (12 certified functions mir 0..11 + probes mir 12..18, elf sha256 48819adfc4f1f268581d98e8407b5b5571491f8ca457bb02380e82442ef11f0c, plan sha256 bc978e60a4c5d200c402e09e1eaedabc23ccbbabfd5a4a776ffd2a5ee3818ea0); tests/test_certcheck.py sha256 1EA045D8B83CD208F405EE6C63D8CB1E26F129481FCCB3108FD19E7BEB486035 unchanged; limits: straight-line only, no memory/lea/multi-register (except same-reg zero idiom) propagation, wrap-exact add/sub and hardware shift-count masking conservatively unknown, no-base SIB never folded stack-relative, folded spilled-slot restores still unsupported_dynamic, far offsets >= 2^63 like directly encoded; earlier 392 at 4b4db4f round 5 32-bit/sign-extended const forms + no-base SIB note + fixture 12 certified mir 0..11 / probe 18, 384 at 01c2527 round 4 constant-index folding, 348 at aa661f6 hardening round 3, 335 at 7dedf3f round 2 P2 call dip/fences/clflush, 313 at 6bd11dd widening/forms, 268 at 0034605 tooling/ELF, 248 at 7a793f8 leave/ripmem, 218 at d5b4e30 rbp fallback/neutral codegen, 195 at 7826f32 pointer arith, 168 at 71713cc crossbase lea, 145 at d29e743 restore provenance, 125 at ff924d5 rattle frame, 97 at e36a3c4 hardening); eval refresh 424 matches (125 rows = 69 pass / 0 fail / 56 blocked, E7-SUITE expects Ran 424 tests, OK (exit 0), n == 424, tests_sha256=1ea045d8b83c, results.json sha256 50f1b276739f54403a5611e27e263441d9c2eb5534a675099b54d76929762f54, manifest.json sha256 8e819e1d1618c9b7fde77e40a2c700c944ddae589ecfc07de7e3d3a7aa13cf20, manifest.yaml sha256 6e66b924b46c521b9a7f2cd4f661e0dc9926f99090ba3158b131261c060be6b7); artifact stage M1-toy-partial-1891 with 227 checksum files (226 before research/docs-424-2026-12-27.md); gen_manifest.py modules_declared=40 (+Lib=41); reproduce.ps1 expected line 41 modules / 1891 declarations, zero warnings, peak 18431.8 MB, 533/533 cert tests."
+      "note": "status docs fully reconciled to the 41 modules / 1905 declarations state (zero warnings, peak 18431.8 MB) and cert-checker 424 at 64e5b2a on 4b4db4f on 01c2527 on 2f972ab on a1679d9 on aa661f6 on ca72f75 on 518c805 on f529373 on 7dedf3f on 522bc86 on 6bd11dd on 07276ef on 1737bfa on 0034605 (2026-12-27 sixteenth docs pass, research/docs-424-2026-12-27.md; reports research/checker-const-prop-2026-12-27.md, research/docs-424-2026-12-27.md, research/checker-const-index-2026-12-27.md, research/docs-392-2026-12-27.md, research/trim-imports-2026-12-27.md, research/checker-index-constfold-2026-12-27.md, research/docs-384-2026-12-27.md, research/l2sim3-2026-12-27.md, research/checker-hardening-round3-2026-12-27.md, research/docs-1905-2026-12-27.md, research/misc2-2026-12-27.md, research/checker-forms-round2-2026-12-27.md, research/docs-1885-2026-12-27.md, research/docs-1876-2026-12-27.md, research/leafk-2026-12-27.md and research/checker-widen-forms-2026-12-27.md; earlier docs 392 at 4b4db4f docs-392, 384 at 01c2527 docs-384, 348 at aa661f6 docs-1905, 335 at 518c805 docs-1885, 313 at 522bc86 docs-1876, 268 at 1737bfa docs-268, 248 at 66ca182 docs-248, 218 at 25465b6 docs-218); library: 41 modules / 1905 declarations (L2SimBudget 2 new module: callFitsState_brMirCallsStep, runB_step_match; L2SimBridge 5 with brMirCallsStep visibility-only pub; Lib.antt adds pub mod L2SimBudget between pub mod L2SimBridge and pub mod L2SimHalting, 40 pub mod exports + Lib = 41 modules; Term 75, L3Closure 52, H1Link 34; all other per-module counts unchanged from 40/1885); unused-import trim at 2f972ab removes 890 wrapper-reported unused import names across 29 logic/stack/src/*.antt files (header use lines only, 0 declaration changes, Lib.antt untouched); canonical wrapper check on rattle-src exit 0, 41 modules / 1905 declarations admitted, 0 rejected, 0 holes, 229 dependency modules, zero warnings, peak process/job 18431.8 MB at the 18.0 GB cap; no memory headroom recovered so the cap-blocked L2Sim call-budget route stays blocked: flatCallBudget_callRun (22528 B at 18431.6 MB), flatCallBudget_of_succ with Check pub marks (22528 B at 18431.7 MB), cdStepLeLive (1408 B at 18432.0 MB), cdStepLe/cdMoveLe and the 8-declaration helper subset (45056 B at 18431.7 MB); general FlatCallBudget/FlatCallBudgetIndirect derivation, CallFitsRun at RunB level and StackMachine.project_step pub mark remain open; cert-checker 424 tests at 64e5b2a (2026-12-27 round 6 sound intra-block constant propagation: decode.py additive defaulted Instr fields const_op/const_src/const_width/const_arg on pure register Neutral forms, non-rsp/rbp dest, 32/64-bit, no extra reads/writes: reg-reg mov 89/8B w=4/8 (mov copy; 64-bit src_reg provenance unchanged, 32-bit copies carry const_width=4), xor/sub same-reg zero idiom 28/29/30/31 mod=3 dest==src, add/sub imm 81/83 reg,imm and accumulator 05/2D w=4/8 with signed imm8/imm32 (64-bit keeps arith_op/arith_imm, 32-bit gets const_op only), inc/dec reg FF /0 /1, shl/shr imm8 C1 /4 /5 and by-1 D1 /4 /5 w=4/8 only (byte/word/by-CL/sar/sal/rotate kill only); checker.py _const_result single shared helper computed before the _written_gprs kill loop in _resolve_lea_accesses: exact unsigned 64-bit result, mov copy mask, zero 0, add/sub/inc/dec accepted only if 0 <= result <= mask, shl only if count < 8*width and no shifted-out bits, shr exact, counts >= width unknown, overflow/underflow/wrap drop to unknown; branch target/call/jump/ret/leave clears and partial/unknown write kills unchanged; analyzer.py docstring only; 32 new tests in tests/test_index_constprop.py (decode const_op metadata 3, copy propagation 5, zero idiom 3, arithmetic propagation 7, shift propagation 4, kills/partial writes 4, loop/control flow 3, propagation end-to-end 3) and 3 stale no-propagation expectations in tests/test_index_constfold.py updated to non-propagated killers 4883e201/4883ca01/48f7da (43 cases unchanged); no ELF fixture changes (12 certified functions mir 0..11 + probes mir 12..18, elf sha256 48819adfc4f1f268581d98e8407b5b5571491f8ca457bb02380e82442ef11f0c, plan sha256 bc978e60a4c5d200c402e09e1eaedabc23ccbbabfd5a4a776ffd2a5ee3818ea0); tests/test_certcheck.py sha256 1EA045D8B83CD208F405EE6C63D8CB1E26F129481FCCB3108FD19E7BEB486035 unchanged; limits: straight-line only, no memory/lea/multi-register (except same-reg zero idiom) propagation, wrap-exact add/sub and hardware shift-count masking conservatively unknown, no-base SIB never folded stack-relative, folded spilled-slot restores still unsupported_dynamic, far offsets >= 2^63 like directly encoded; earlier 392 at 4b4db4f round 5 32-bit/sign-extended const forms + no-base SIB note + fixture 12 certified mir 0..11 / probe 18, 384 at 01c2527 round 4 constant-index folding, 348 at aa661f6 hardening round 3, 335 at 7dedf3f round 2 P2 call dip/fences/clflush, 313 at 6bd11dd widening/forms, 268 at 0034605 tooling/ELF, 248 at 7a793f8 leave/ripmem, 218 at d5b4e30 rbp fallback/neutral codegen, 195 at 7826f32 pointer arith, 168 at 71713cc crossbase lea, 145 at d29e743 restore provenance, 125 at ff924d5 rattle frame, 97 at e36a3c4 hardening); eval refresh 424 matches (125 rows = 69 pass / 0 fail / 56 blocked, E7-SUITE expects Ran 424 tests, OK (exit 0), n == 424, tests_sha256=1ea045d8b83c, results.json sha256 50f1b276739f54403a5611e27e263441d9c2eb5534a675099b54d76929762f54, manifest.json sha256 8e819e1d1618c9b7fde77e40a2c700c944ddae589ecfc07de7e3d3a7aa13cf20, manifest.yaml sha256 6e66b924b46c521b9a7f2cd4f661e0dc9926f99090ba3158b131261c060be6b7); artifact stage M1-toy-partial-1905 with 227 checksum files (226 before research/docs-424-2026-12-27.md); gen_manifest.py modules_declared=40 (+Lib=41); reproduce.ps1 expected line 41 modules / 1905 declarations, zero warnings, peak 18431.8 MB, 533/533 cert tests."
     }
   ],
   "residual_channels": [
@@ -2508,21 +2518,21 @@
     },
     {
       "id": "eval-blocked-rows",
-      "note": "56/125 dry-run rows blocked (E1',E2',E3',E5',E7'-real,E8',E9',E10',E11' H-1..H-10, E12'); captured toy log is 753/15 (not the 1891/41 library count); no row is blocked solely on an ELF (real-elf-2026-12-26)."
+      "note": "56/125 dry-run rows blocked (E1',E2',E3',E5',E7'-real,E8',E9',E10',E11' H-1..H-10, E12'); captured toy log is 753/15 (not the 1905/41 library count); no row is blocked solely on an ELF (real-elf-2026-12-26)."
     },
     {
-      "id": "antt-1891-check-manual",
-      "note": "AnTT check of the 41-module/1891-declaration tree is expected but NOT run by verify.py; run the 8GiB wrapper manually (18 GiB Job Object cap; never 32GiB)."
+      "id": "antt-1905-check-manual",
+      "note": "AnTT check of the 41-module/1905-declaration tree is expected but NOT run by verify.py; run the 8GiB wrapper manually (18 GiB Job Object cap; never 32GiB)."
     },
     {
       "id": "status-doc-drift",
-      "note": "gen_manifest stage label is stale 'M1-toy-L3' and its regex undercounts Allow/Check/StackMachine/ResourcesInst/H1Link/ResK/H1StepMatch/L2SimHalting/H1StepSound/ResKModel/ResKReplay/ResKLeaf/L2SimBridge/L2SimValidR/L2SimValidRLeaf/TableWitness/LeafK (heuristic scan vs calibrated 1891; P03Concrete counted exactly)."
+      "note": "gen_manifest stage label is stale 'M1-toy-L3' and its regex undercounts Allow/Check/StackMachine/ResourcesInst/H1Link/ResK/H1StepMatch/L2SimHalting/H1StepSound/ResKModel/ResKReplay/ResKLeaf/L2SimBridge/L2SimValidR/L2SimValidRLeaf/TableWitness/LeafK (heuristic scan vs calibrated 1905; P03Concrete counted exactly)."
     }
   ],
   "section11": {
     "manifest_version": 0,
     "kind": "section11-shaped design-stage fields (NOT the P3.5 generated STACK-BOUNDED.json)",
-    "stage": "M1-toy-partial-1891",
+    "stage": "M1-toy-partial-1905",
     "reconciled": "2026-12-27",
     "generated": false,
     "rattle_commit": "3237c14",
@@ -2694,7 +2704,7 @@
       },
       {
         "id": "L2Sim",
-        "note": "L2SimInhabit.l2simCall is the degenerate inhabitant; L2SimHalting (17) adds the non-degenerate halting l2simHalting over concrete leafRun/callRun with a phase-changing simEqR relation, Runs_B, all 8 L2Sim fields, l2simHaltingNoStackFault, root-call valid_phi_leaf_call_fits (Valid+PhiAgree -> CallFitsState + NotStackExhaustStep on the root call), and the 8-tuple haltingClosure; L2SimBridge (5) proves generic all-step flat_run_call_fits/flat_run_indirect_call_fits under the explicit FlatCallBudget/FlatCallBudgetIndirect guards (canonical brMirCallsStep, side premises st.used == used and callee.id == g; guard derivation from a run hit the 18 GiB cap and was reverted); L2SimValidR (1) proves valid_sound_to_no_stack_fault_R (InToyR B4 port) and L2SimValidRLeaf (1) its concrete leaf instance; remaining: actual-RunB step correspondence, all-time CallFitsRun, replay discharge, compiled flat/tree correspondence and legacy InToy B4 vacuity; L2SimBudget (2) adds callFitsState_brMirCallsStep (brMirCallsStep satisfies CallFitsState \u00d7 NotStackExhaustStep under the w-budget) and runB_step_match (single-step RunB MatchPossible -> StepBMatchPossible); L2SimBridge.brMirCallsStep is now pub; guard derivation / flatCallBudget routes and CallFitsRun remain blocked at the 18 GiB cap (misc2 merged after the l2sim3 snapshot: 41 modules / 1891 declarations)."
+        "note": "L2SimInhabit.l2simCall is the degenerate inhabitant; L2SimHalting (17) adds the non-degenerate halting l2simHalting over concrete leafRun/callRun with a phase-changing simEqR relation, Runs_B, all 8 L2Sim fields, l2simHaltingNoStackFault, root-call valid_phi_leaf_call_fits (Valid+PhiAgree -> CallFitsState + NotStackExhaustStep on the root call), and the 8-tuple haltingClosure; L2SimBridge (5) proves generic all-step flat_run_call_fits/flat_run_indirect_call_fits under the explicit FlatCallBudget/FlatCallBudgetIndirect guards (canonical brMirCallsStep, side premises st.used == used and callee.id == g; guard derivation from a run hit the 18 GiB cap and was reverted); L2SimValidR (1) proves valid_sound_to_no_stack_fault_R (InToyR B4 port) and L2SimValidRLeaf (1) its concrete leaf instance; remaining: actual-RunB step correspondence, all-time CallFitsRun, replay discharge, compiled flat/tree correspondence and legacy InToy B4 vacuity; L2SimBudget (2) adds callFitsState_brMirCallsStep (brMirCallsStep satisfies CallFitsState \u00d7 NotStackExhaustStep under the w-budget) and runB_step_match (single-step RunB MatchPossible -> StepBMatchPossible); L2SimBridge.brMirCallsStep is now pub; guard derivation / flatCallBudget routes and CallFitsRun remain blocked at the 18 GiB cap (misc2 merged after the l2sim3 snapshot: 41 modules / 1905 declarations)."
       },
       {
         "id": "Allow model",
@@ -2714,7 +2724,7 @@
       },
       {
         "id": "status docs",
-        "note": "status docs fully reconciled to the 41 modules / 1891 declarations state (zero warnings, peak 18431.8 MB) and cert-checker 424 at 64e5b2a on 4b4db4f on 01c2527 on 2f972ab on a1679d9 on aa661f6 on ca72f75 on 518c805 on f529373 on 7dedf3f on 522bc86 on 6bd11dd on 07276ef on 1737bfa on 0034605 (2026-12-27 sixteenth docs pass, research/docs-424-2026-12-27.md; reports research/checker-const-prop-2026-12-27.md, research/docs-424-2026-12-27.md, research/checker-const-index-2026-12-27.md, research/docs-392-2026-12-27.md, research/trim-imports-2026-12-27.md, research/checker-index-constfold-2026-12-27.md, research/docs-384-2026-12-27.md, research/l2sim3-2026-12-27.md, research/checker-hardening-round3-2026-12-27.md, research/docs-1891-2026-12-27.md, research/misc2-2026-12-27.md, research/checker-forms-round2-2026-12-27.md, research/docs-1885-2026-12-27.md, research/docs-1876-2026-12-27.md, research/leafk-2026-12-27.md and research/checker-widen-forms-2026-12-27.md; earlier docs 392 at 4b4db4f docs-392, 384 at 01c2527 docs-384, 348 at aa661f6 docs-1891, 335 at 518c805 docs-1885, 313 at 522bc86 docs-1876, 268 at 1737bfa docs-268, 248 at 66ca182 docs-248, 218 at 25465b6 docs-218); library: 41 modules / 1891 declarations (L2SimBudget 2 new module: callFitsState_brMirCallsStep, runB_step_match; L2SimBridge 5 with brMirCallsStep visibility-only pub; Lib.antt adds pub mod L2SimBudget between pub mod L2SimBridge and pub mod L2SimHalting, 40 pub mod exports + Lib = 41 modules; Term 75, L3Closure 52, H1Link 34; all other per-module counts unchanged from 40/1885); unused-import trim at 2f972ab removes 890 wrapper-reported unused import names across 29 logic/stack/src/*.antt files (header use lines only, 0 declaration changes, Lib.antt untouched); canonical wrapper check on rattle-src exit 0, 41 modules / 1891 declarations admitted, 0 rejected, 0 holes, 229 dependency modules, zero warnings, peak process/job 18431.8 MB at the 18.0 GB cap; no memory headroom recovered so the cap-blocked L2Sim call-budget route stays blocked: flatCallBudget_callRun (22528 B at 18431.6 MB), flatCallBudget_of_succ with Check pub marks (22528 B at 18431.7 MB), cdStepLeLive (1408 B at 18432.0 MB), cdStepLe/cdMoveLe and the 8-declaration helper subset (45056 B at 18431.7 MB); general FlatCallBudget/FlatCallBudgetIndirect derivation, CallFitsRun at RunB level and StackMachine.project_step pub mark remain open; cert-checker 424 tests at 64e5b2a (2026-12-27 round 6 sound intra-block constant propagation: decode.py additive defaulted Instr fields const_op/const_src/const_width/const_arg on pure register Neutral forms, non-rsp/rbp dest, 32/64-bit, no extra reads/writes: reg-reg mov 89/8B w=4/8 (mov copy; 64-bit src_reg provenance unchanged, 32-bit copies carry const_width=4), xor/sub same-reg zero idiom 28/29/30/31 mod=3 dest==src, add/sub imm 81/83 reg,imm and accumulator 05/2D w=4/8 with signed imm8/imm32 (64-bit keeps arith_op/arith_imm, 32-bit gets const_op only), inc/dec reg FF /0 /1, shl/shr imm8 C1 /4 /5 and by-1 D1 /4 /5 w=4/8 only (byte/word/by-CL/sar/sal/rotate kill only); checker.py _const_result single shared helper computed before the _written_gprs kill loop in _resolve_lea_accesses: exact unsigned 64-bit result, mov copy mask, zero 0, add/sub/inc/dec accepted only if 0 <= result <= mask, shl only if count < 8*width and no shifted-out bits, shr exact, counts >= width unknown, overflow/underflow/wrap drop to unknown; branch target/call/jump/ret/leave clears and partial/unknown write kills unchanged; analyzer.py docstring only; 32 new tests in tests/test_index_constprop.py (decode const_op metadata 3, copy propagation 5, zero idiom 3, arithmetic propagation 7, shift propagation 4, kills/partial writes 4, loop/control flow 3, propagation end-to-end 3) and 3 stale no-propagation expectations in tests/test_index_constfold.py updated to non-propagated killers 4883e201/4883ca01/48f7da (43 cases unchanged); no ELF fixture changes (12 certified functions mir 0..11 + probes mir 12..18, elf sha256 48819adfc4f1f268581d98e8407b5b5571491f8ca457bb02380e82442ef11f0c, plan sha256 bc978e60a4c5d200c402e09e1eaedabc23ccbbabfd5a4a776ffd2a5ee3818ea0); tests/test_certcheck.py sha256 1EA045D8B83CD208F405EE6C63D8CB1E26F129481FCCB3108FD19E7BEB486035 unchanged; limits: straight-line only, no memory/lea/multi-register (except same-reg zero idiom) propagation, wrap-exact add/sub and hardware shift-count masking conservatively unknown, no-base SIB never folded stack-relative, folded spilled-slot restores still unsupported_dynamic, far offsets >= 2^63 like directly encoded; earlier 392 at 4b4db4f round 5 32-bit/sign-extended const forms + no-base SIB note + fixture 12 certified mir 0..11 / probe 18, 384 at 01c2527 round 4 constant-index folding, 348 at aa661f6 hardening round 3, 335 at 7dedf3f round 2 P2 call dip/fences/clflush, 313 at 6bd11dd widening/forms, 268 at 0034605 tooling/ELF, 248 at 7a793f8 leave/ripmem, 218 at d5b4e30 rbp fallback/neutral codegen, 195 at 7826f32 pointer arith, 168 at 71713cc crossbase lea, 145 at d29e743 restore provenance, 125 at ff924d5 rattle frame, 97 at e36a3c4 hardening); eval refresh 424 matches (125 rows = 69 pass / 0 fail / 56 blocked, E7-SUITE expects Ran 424 tests, OK (exit 0), n == 424, tests_sha256=1ea045d8b83c, results.json sha256 50f1b276739f54403a5611e27e263441d9c2eb5534a675099b54d76929762f54, manifest.json sha256 8e819e1d1618c9b7fde77e40a2c700c944ddae589ecfc07de7e3d3a7aa13cf20, manifest.yaml sha256 6e66b924b46c521b9a7f2cd4f661e0dc9926f99090ba3158b131261c060be6b7); artifact stage M1-toy-partial-1891 with 227 checksum files (226 before research/docs-424-2026-12-27.md); gen_manifest.py modules_declared=40 (+Lib=41); reproduce.ps1 expected line 41 modules / 1891 declarations, zero warnings, peak 18431.8 MB, 533/533 cert tests."
+        "note": "status docs fully reconciled to the 41 modules / 1905 declarations state (zero warnings, peak 18431.8 MB) and cert-checker 424 at 64e5b2a on 4b4db4f on 01c2527 on 2f972ab on a1679d9 on aa661f6 on ca72f75 on 518c805 on f529373 on 7dedf3f on 522bc86 on 6bd11dd on 07276ef on 1737bfa on 0034605 (2026-12-27 sixteenth docs pass, research/docs-424-2026-12-27.md; reports research/checker-const-prop-2026-12-27.md, research/docs-424-2026-12-27.md, research/checker-const-index-2026-12-27.md, research/docs-392-2026-12-27.md, research/trim-imports-2026-12-27.md, research/checker-index-constfold-2026-12-27.md, research/docs-384-2026-12-27.md, research/l2sim3-2026-12-27.md, research/checker-hardening-round3-2026-12-27.md, research/docs-1905-2026-12-27.md, research/misc2-2026-12-27.md, research/checker-forms-round2-2026-12-27.md, research/docs-1885-2026-12-27.md, research/docs-1876-2026-12-27.md, research/leafk-2026-12-27.md and research/checker-widen-forms-2026-12-27.md; earlier docs 392 at 4b4db4f docs-392, 384 at 01c2527 docs-384, 348 at aa661f6 docs-1905, 335 at 518c805 docs-1885, 313 at 522bc86 docs-1876, 268 at 1737bfa docs-268, 248 at 66ca182 docs-248, 218 at 25465b6 docs-218); library: 41 modules / 1905 declarations (L2SimBudget 2 new module: callFitsState_brMirCallsStep, runB_step_match; L2SimBridge 5 with brMirCallsStep visibility-only pub; Lib.antt adds pub mod L2SimBudget between pub mod L2SimBridge and pub mod L2SimHalting, 40 pub mod exports + Lib = 41 modules; Term 75, L3Closure 52, H1Link 34; all other per-module counts unchanged from 40/1885); unused-import trim at 2f972ab removes 890 wrapper-reported unused import names across 29 logic/stack/src/*.antt files (header use lines only, 0 declaration changes, Lib.antt untouched); canonical wrapper check on rattle-src exit 0, 41 modules / 1905 declarations admitted, 0 rejected, 0 holes, 229 dependency modules, zero warnings, peak process/job 18431.8 MB at the 18.0 GB cap; no memory headroom recovered so the cap-blocked L2Sim call-budget route stays blocked: flatCallBudget_callRun (22528 B at 18431.6 MB), flatCallBudget_of_succ with Check pub marks (22528 B at 18431.7 MB), cdStepLeLive (1408 B at 18432.0 MB), cdStepLe/cdMoveLe and the 8-declaration helper subset (45056 B at 18431.7 MB); general FlatCallBudget/FlatCallBudgetIndirect derivation, CallFitsRun at RunB level and StackMachine.project_step pub mark remain open; cert-checker 424 tests at 64e5b2a (2026-12-27 round 6 sound intra-block constant propagation: decode.py additive defaulted Instr fields const_op/const_src/const_width/const_arg on pure register Neutral forms, non-rsp/rbp dest, 32/64-bit, no extra reads/writes: reg-reg mov 89/8B w=4/8 (mov copy; 64-bit src_reg provenance unchanged, 32-bit copies carry const_width=4), xor/sub same-reg zero idiom 28/29/30/31 mod=3 dest==src, add/sub imm 81/83 reg,imm and accumulator 05/2D w=4/8 with signed imm8/imm32 (64-bit keeps arith_op/arith_imm, 32-bit gets const_op only), inc/dec reg FF /0 /1, shl/shr imm8 C1 /4 /5 and by-1 D1 /4 /5 w=4/8 only (byte/word/by-CL/sar/sal/rotate kill only); checker.py _const_result single shared helper computed before the _written_gprs kill loop in _resolve_lea_accesses: exact unsigned 64-bit result, mov copy mask, zero 0, add/sub/inc/dec accepted only if 0 <= result <= mask, shl only if count < 8*width and no shifted-out bits, shr exact, counts >= width unknown, overflow/underflow/wrap drop to unknown; branch target/call/jump/ret/leave clears and partial/unknown write kills unchanged; analyzer.py docstring only; 32 new tests in tests/test_index_constprop.py (decode const_op metadata 3, copy propagation 5, zero idiom 3, arithmetic propagation 7, shift propagation 4, kills/partial writes 4, loop/control flow 3, propagation end-to-end 3) and 3 stale no-propagation expectations in tests/test_index_constfold.py updated to non-propagated killers 4883e201/4883ca01/48f7da (43 cases unchanged); no ELF fixture changes (12 certified functions mir 0..11 + probes mir 12..18, elf sha256 48819adfc4f1f268581d98e8407b5b5571491f8ca457bb02380e82442ef11f0c, plan sha256 bc978e60a4c5d200c402e09e1eaedabc23ccbbabfd5a4a776ffd2a5ee3818ea0); tests/test_certcheck.py sha256 1EA045D8B83CD208F405EE6C63D8CB1E26F129481FCCB3108FD19E7BEB486035 unchanged; limits: straight-line only, no memory/lea/multi-register (except same-reg zero idiom) propagation, wrap-exact add/sub and hardware shift-count masking conservatively unknown, no-base SIB never folded stack-relative, folded spilled-slot restores still unsupported_dynamic, far offsets >= 2^63 like directly encoded; earlier 392 at 4b4db4f round 5 32-bit/sign-extended const forms + no-base SIB note + fixture 12 certified mir 0..11 / probe 18, 384 at 01c2527 round 4 constant-index folding, 348 at aa661f6 hardening round 3, 335 at 7dedf3f round 2 P2 call dip/fences/clflush, 313 at 6bd11dd widening/forms, 268 at 0034605 tooling/ELF, 248 at 7a793f8 leave/ripmem, 218 at d5b4e30 rbp fallback/neutral codegen, 195 at 7826f32 pointer arith, 168 at 71713cc crossbase lea, 145 at d29e743 restore provenance, 125 at ff924d5 rattle frame, 97 at e36a3c4 hardening); eval refresh 424 matches (125 rows = 69 pass / 0 fail / 56 blocked, E7-SUITE expects Ran 424 tests, OK (exit 0), n == 424, tests_sha256=1ea045d8b83c, results.json sha256 50f1b276739f54403a5611e27e263441d9c2eb5534a675099b54d76929762f54, manifest.json sha256 8e819e1d1618c9b7fde77e40a2c700c944ddae589ecfc07de7e3d3a7aa13cf20, manifest.yaml sha256 6e66b924b46c521b9a7f2cd4f661e0dc9926f99090ba3158b131261c060be6b7); artifact stage M1-toy-partial-1905 with 227 checksum files (226 before research/docs-424-2026-12-27.md); gen_manifest.py modules_declared=40 (+Lib=41); reproduce.ps1 expected line 41 modules / 1905 declarations, zero warnings, peak 18431.8 MB, 533/533 cert tests."
       }
     ],
     "residual_channels": [
