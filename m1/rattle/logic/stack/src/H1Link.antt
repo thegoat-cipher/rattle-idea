@@ -318,4 +318,17 @@ abbrev pub AllowSoundSt_of_credit : {B : ℕ} → {st : StackThread} → {n : �
 AllowSoundSt_of_credit {B = B} {st = st} {n = n} credit hp =
   (n, credit, hp)
 
+abbrev pub AllowSoundSt_calls_used : {B : ℕ} → {st st' : StackThread} → {w : ℕ}
+    → st.used + w ≡ st'.used
+    → st.used + w ≤ B
+    → AllowSoundSt B st
+    → AllowSoundSt B st'
+AllowSoundSt_calls_used {B = B} {st = st} {st' = st'} {w = w} e guard h =
+  let h' : AllowSoundSt B
+      (record { thread = st.thread; frames = st.frames; used = st.used + w }) =
+    AllowSoundSt_calls {B = B} {st = st} {w = w} guard h in
+  AllowSoundSt_used {B = B}
+    {st = record { thread = st.thread; frames = st.frames; used = st.used + w }}
+    {st' = st'} e h'
+
 

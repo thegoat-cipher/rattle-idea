@@ -9,7 +9,7 @@ d25005169ac82553da0c9ff4a66b2d5f687ba79c4d4d84e2d5c5f5dc7c6f7827  m1/rattle/logi
 3520228b9de7f70f19b5a9799050235afc527f95670f0d63f8c4288df6bd9b8b  m1/rattle/logic/stack/src/Allow.antt
 c16a0731c11a681343b929b8357e5d74d17fbf9b3dc1109a3afb37ab109b1a23  m1/rattle/logic/stack/src/Check.antt
 c87ca8400d52f07f6e0dd9f5f2eda10370f10434ab384befe43c6a3034013188  m1/rattle/logic/stack/src/ConcreteT1.antt
-c1260139805422dc89bd0810151c1c07e7a6870ebb0fefc176433db3d4fb3d88  m1/rattle/logic/stack/src/H1Link.antt
+1fe1f3ae47d151bbbd2653d4d4813e0ecd496a2db5b4f0201b01d96d1756dba8  m1/rattle/logic/stack/src/H1Link.antt
 757b8413dc8debf90bf7ec0041449af601a2d507e87aaf2f2b42b7644235430a  m1/rattle/logic/stack/src/H1StepMatch.antt
 bd28f46a6254e991d382a9083ff2ca7d76c41d5c9387ae800405f54f6aa9a4c6  m1/rattle/logic/stack/src/H1StepSound.antt
 4aebd92c07d8c80a9a3ebad4eca20015ed4206b6e5bd1c8d3bb335a20b1f15c3  m1/rattle/logic/stack/src/HasRes.antt
@@ -27,7 +27,7 @@ a55a6a58d3597c31c46af5e982fb0b3303bcd721897bc803c6d03cf9ff9aff05  m1/rattle/logi
 b60e4237d2e34e826596a57bc4c2e7395ba573baac50705234b5d4d282cd940e  m1/rattle/logic/stack/src/LeafClose.antt
 fddd91692f51de4b13225c87a7e8b0c5a953ffa3c59fcf4706d6768a8129584d  m1/rattle/logic/stack/src/LeafK.antt
 52f6e278a26b2e425ce4da205fd86014a177af4e674fe312996464dfd3011938  m1/rattle/logic/stack/src/Lib.antt
-a1bf7b1ec98185879afbfcdbea2825ccf1fade9ddfec5b7de1f961f85dfd6420  m1/rattle/logic/stack/src/P03Concrete.antt
+045c1ae7df366a8cc1da24ffec51f1363af7a0734c0a36266ab3a86b935ce4ba  m1/rattle/logic/stack/src/P03Concrete.antt
 2fe937c31805a648e7d21584bcc46167210b86d6df2d85663305949dae68b39a  m1/rattle/logic/stack/src/PortR.antt
 823536aec82f70e3b515a1100ba945f55592ac75264969554e04f085c8120821  m1/rattle/logic/stack/src/PortR2.antt
 4c4c08d07f288544e4a58259825a3abdfd5bbd23400ab973a165e55482e851f0  m1/rattle/logic/stack/src/Replay.antt
@@ -225,6 +225,7 @@ c8787cc39f564beff381bf00a9f6bf956a9040d31318ac3199650ff25e977f2e  research/p03-i
 e7c7d64d597e5ef6a8925996b7432e038340963b0d515821c8f0ccfe6f5ab23a  research/port-intoyr-2026-12-24.md
 b1887306e8f3aed1c92e1e2497b29137673804a94a0328a7a7239bd86620ed57  research/portr2-2026-12-24.md
 142b6af4fd4a102109eb81395381e41ea81fb36126a78004b6eda23481dc8f60  research/proof-closures-2026-12-26.md
+1c4d17c7cdf6bf357bac794ef01402643dc785868b19e927f3a726133ad01b97  research/proof6-2026-12-29.md
 bd4c2947e62e1eafa6bf56ed4155956826d33b82c1849a92ab541516b9f3910e  research/rattle-source-verification-2026-12-22.md
 3c2979b02149ac331c4d9801e3257bac0cb2280911d8eaf4d9673443f1358e72  research/real-elf-2026-12-26.md
 733b557fa6df8d9412bea3bcec6817ef5077554893c83adb9a8d84e8fd3d5429  research/redteam-constprop-2026-12-29.md

@@ -538,7 +538,7 @@ pc_no_toyA_at_call Admitted (ta_call {g = g} {args = args} {t = t0} toyid hadm t
   let ebad : node fault ≡ ret0 = sym hb ∙ hr in
   pc_fault_ne_ret0 ebad
 
-abbrev p0_not_intoy_nil :
+abbrev pub p0_not_intoy_nil :
     (code : CodeTable) (Admitted : List Value → Type 0)
     → (hnil : Admitted []) → InToyR p0Program code Admitted → ⊥
 p0_not_intoy_nil code Admitted hnil hin =
