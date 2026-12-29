@@ -311,4 +311,11 @@ AllowSoundSt_used {B = B} {st = st} {st' = st'} e h =
   let (n, credit, hp) = h in
   (n, subst (λ u. u + n ≡ B) e credit, hp)
 
+abbrev pub AllowSoundSt_of_credit : {B : ℕ} → {st : StackThread} → {n : ℕ}
+    → st.used + n ≡ B
+    → AllowPossible n
+    → AllowSoundSt B st
+AllowSoundSt_of_credit {B = B} {st = st} {n = n} credit hp =
+  (n, credit, hp)
+
 

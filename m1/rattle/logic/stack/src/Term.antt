@@ -888,7 +888,7 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
         (p2_rec_fd k (n - 32) (omega h))
         (λ v. fd_ret {g = 3} {n = n} {v = (ret0v {𝓁})}))
 
-  abbrev rootfuel_P2 :
+  abbrev pub rootfuel_P2 :
       (B : ℕ) (hB : 8256 ≤ B)
       → RootFuel (toy_w {𝓁}) ((codeP2 {𝓁})) (K_toy {𝓁}) B ToyArgs ((P2_universal {𝓁}) T B hB)
   rootfuel_P2 B hB [] h =
@@ -947,7 +947,7 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
   run_terminates_P1 hin B hB inv hinv r runs =
     run_terminates_toy hin (λ args h. h) ((P1 {𝓁}) T B hB) (rootfuel_P1 B hB) inv hinv r runs
 
-  abbrev run_terminates_P2 :
+  abbrev pub run_terminates_P2 :
       {p : Program}
       → InToy {𝓁} p ((codeP2 {𝓁})) → (B : ℕ) → 8256 ≤ B
       → (inv : Invocation) → RequiresToy inv
@@ -956,7 +956,7 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
   run_terminates_P2 hin B hB inv hinv r runs =
     run_terminates_toy hin (λ args h. h) ((P2_universal {𝓁}) T B hB) (rootfuel_P2 B hB) inv hinv r runs
 
-  abbrev ends_exists_P2 :
+  abbrev pub ends_exists_P2 :
       {p : Program}
       → InToy {𝓁} p ((codeP2 {𝓁})) → (B : ℕ) → 8256 ≤ B
       → (inv : Invocation) → RequiresToy inv

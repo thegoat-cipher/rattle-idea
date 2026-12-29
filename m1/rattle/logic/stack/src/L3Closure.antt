@@ -14,13 +14,13 @@ from Prim.Native.Nat use zero, ℕ
 from RattleAssertions.Assertion {0} use Resources
 from RattleAssertions.Ghost {0} use Table
 from RattleDenotation.Operations use for_frame, reserve
-from RattleDenotation.Platform use Event
+from RattleDenotation.Platform use Event, calls_in
 from RattleDenotation.Program use Program, enter
 from RattleGuarantees.Guarantee use Claim, MayEndAs, main_call, usual_assumptions
 from RattleLanguage.Syntax use FunctionId, stack_overflow
 from RattleMachine.Machine use
-    MayEnd, Outcome, State, Step, StepBy, Steps, Starts, aborted, halted, is_asleep, returned,
-    running, runs_out, start
+    MayEnd, MayHaveTrace, Outcome, State, Step, StepBy, Steps, Starts, aborted, halted, is_asleep,
+    returned, running, runs_out, start
 from RattleMachine.Statics use Placement, initial_memory
 from RattleMachine.Thread use Thread, ThreadStep, at_node, new_thread
 from RattleStack.ConcreteT1 use
@@ -42,6 +42,7 @@ from RattleStack.PortR2 use
     leafT1CoreR_from, leaf_keep_toyw_R,
     theorem1_leaf_toy_R_core, theorem1_l3_toy_R
 from RattleStack.ResJudge {0} use ResProof
+from RattleStack.ResK {0} use KZeroOK
 from RattleStack.StackMachine use no_none_some
 from RattleStack.Theorem1 {0} use ExecRun, L3Witness
 from RattleStack.Toy {0} use K_toy, ret0, ret0v, toy_w
@@ -245,6 +246,35 @@ l3cMeetsClaim_gen p main B exec hok hnr hshape = record {
     subst (λ x. MayEndAs K_toy x tr) (sym e.0)
       (subst (λ t0. MayEndAs K_toy (returned ret0v) t0) (sym e.1) base);
 }
+
+-- General constructor for an arbitrary claim: `KZeroOK` supplies the returning
+-- acceptance and `hAlways` / `hshape` discharge the trace and ending clauses.
+abbrev pub l3cMeetsClaim_gen_K :
+    (p : Program) (main : FunctionId) (K : Claim {0, 0}) (B : ℕ) (exec : Exec)
+    → Handshake_code exec B
+    → NoResidualAbort K p
+    → KZeroOK K
+    → ((tr : List Event) → MayHaveTrace p (main_call main) tr → K.always (calls_in tr))
+    → ((o : Outcome) (tr : List Event) → MayEnd p (main_call main) o tr
+        → (o ≡ returned ret0v) × (tr ≡ []))
+    → MeetsClaim_φ p main K B exec
+l3cMeetsClaim_gen_K p main K B exec hok hnr hK hAlways hshape = record {
+  handshake = hok;
+  no_residual = hnr;
+  always_ok = hAlways;
+  ends_well = λ o tr may.
+    let e = hshape o tr may in
+    let base : MayEndAs K (returned ret0v) [] = (zero, omega, refl, hK []) in
+    subst (λ x. MayEndAs K x tr) (sym e.0)
+      (subst (λ t0. MayEndAs K (returned ret0v) t0) (sym e.1) base);
+}
+
+abbrev pub l3cMeetsClaim_always :
+    {p : Program} {main : FunctionId} {K : Claim {0, 0}} {B : ℕ} {exec : Exec}
+    → MeetsClaim_φ p main K B exec
+    → (tr : List Event) → MayHaveTrace p (main_call main) tr
+    → K.always (calls_in tr)
+l3cMeetsClaim_always m tr h = m.always_ok tr h
 
 abbrev pub l3cMeetsClaim_no_residual :
     {p : Program} {main : FunctionId} {K : Claim {0, 0}} {B : ℕ} {exec : Exec}

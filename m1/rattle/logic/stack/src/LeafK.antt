@@ -116,6 +116,16 @@ mod _ ⦃R : Resources⦄ (T : Table ℕ) where
   theorem1_leaf_K_closed K A hK htot =
     theorem1_leaf_K_core K A hK htot (leafNoResidualK K)
 
+  abbrev pub theorem1_leaf_K_erun_ok :
+      (K : Claim {0, 0}) → (A : Assumptions)
+      → KZeroOK K
+      → K.total ≡ some A
+      → ¬ (leafErun.outcome ≡ aborted stack_overflow)
+        × ∥ MayEndAs K leafErun.outcome leafErun.trace ∥₁
+  theorem1_leaf_K_erun_ok K A hK htot =
+    ((theorem1_leaf_K_closed K A hK htot).guarantee.10,
+     (theorem1_leaf_K_closed K A hK htot).guarantee.11)
+
   -- ---- Table leaf: extended embedding of `twRun`.
 
   abbrev twToStepBE :
