@@ -279,7 +279,13 @@ def _const_result(ins: Instr, consts: Dict[str, int]) -> Optional[int]:
 
     Conservative: arithmetic overflowing/underflowing the operand width and
     shifts moving bits out of the width are dropped (unknown), as are copies
-    from non-constant sources.  32-bit results are zero-extended.
+    from non-constant sources.  32-bit results are zero-extended.  Round 8:
+    and/or/xor work on the low operand-width bits of both tracked operands
+    (immediate const_arg masked to width); not is the exact width-wise
+    complement; neg is exact modulo width except min-int (signed overflow),
+    which drops to unknown; imul2/imul3 compute the signed product and keep
+    it only when it fits the signed operand width (overflow/wrap drops), then
+    mask/zero-extend.
     """
     op = ins.const_op
     if op is None or ins.cls != "Neutral":
@@ -315,6 +321,54 @@ def _const_result(ins: Instr, consts: Dict[str, int]) -> Optional[int]:
         if 0 <= res <= mask:
             return res
         return None
+    if op in ("and", "or", "xor"):
+        a = consts[dest] & mask if dest in consts else None
+        if a is None:
+            return None
+        if ins.const_src is not None:
+            if ins.const_src in ("rsp", "rbp") or ins.const_src not in consts:
+                return None
+            b = consts[ins.const_src] & mask
+        else:
+            b = ins.const_arg & mask
+        if op == "and":
+            return a & b
+        if op == "or":
+            return a | b
+        return a ^ b
+    if op == "not":
+        if dest not in consts:
+            return None
+        return (~consts[dest]) & mask
+    if op == "neg":
+        if dest not in consts:
+            return None
+        a = consts[dest] & mask
+        if a == (1 << (8 * w - 1)):
+            return None
+        return (-a) & mask
+    if op in ("imul2", "imul3"):
+        bits = 8 * w
+        if op == "imul2":
+            if (ins.const_src is None or ins.const_src in ("rsp", "rbp")
+                    or ins.const_src not in consts or dest not in consts):
+                return None
+            x = consts[dest] & mask
+            y = consts[ins.const_src] & mask
+            if y >= (1 << (bits - 1)):
+                y -= 1 << bits
+        else:
+            if (ins.const_src is None or ins.const_src in ("rsp", "rbp")
+                    or ins.const_src not in consts):
+                return None
+            x = consts[ins.const_src] & mask
+            y = ins.const_arg
+        if x >= (1 << (bits - 1)):
+            x -= 1 << bits
+        prod = x * y
+        if prod < -(1 << (bits - 1)) or prod > (1 << (bits - 1)) - 1:
+            return None
+        return prod & mask
     if op in ("shl", "shr", "sal", "sar"):
         if dest not in consts:
             return None
@@ -397,7 +451,9 @@ def _resolve_lea_accesses(instrs: List[Instr],
     shl/shr/sal/sar reg,imm8 / D1 by-1 (sar only on non-negative bit patterns),
     constant-address lea over known GPR base/index constants, and
     movzx/movsx/movsxd from a register source (32-bit results zero-extend;
-    sign extension preserves the exact canonical width).  Arithmetic that
+    sign extension preserves the exact canonical width).  Round 8 adds
+    and/or/xor reg,imm and reg,reg, not/neg reg, and imul r,r/m,imm / imul
+    r,r/m (signed overflow and neg min-int drop to unknown).  Arithmetic that
     overflows/underflows the operand width, lea address sums outside the
     operand width, and shifts that move bits out of the width or mask the
     count (count >= width) are conservatively dropped to unknown.  The

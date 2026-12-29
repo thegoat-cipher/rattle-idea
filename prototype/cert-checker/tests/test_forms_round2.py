@@ -383,8 +383,8 @@ class TestLzcntTzcnt(Base):
         self.assertEqual(cert.functions[0].frame_bound, 32)
         self.assertAnalyzerFail(SUB20 + hx("f3480fbde0") + ADD20 + hx("c3"),
                                 "unsupported_dynamic", "lzcnt rsp")
-        # wrong prefixes stay rejected (no plain 0F BC/BD bsf/bsr)
-        for h in ("0fbcc1", "0fbdc1", "660f3b0fbcc1", "f2660fbcc1"):
+        # bare 0F BC/BD decode as bsf/bsr (round 8); wrong prefixes stay rejected
+        for h in ("f20fbcc1", "660f3b0fbcc1", "f2660fbcc1"):
             with self.assertRaises(DecodeError, msg=h) as cm:
                 decode_one(hx(h), 0, 0x1000)
             self.assertIn(cm.exception.code, ("unsupported_instr", "decode"), h)

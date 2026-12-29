@@ -180,9 +180,7 @@ class TestDecodeConstOpMeta(Base):
                   "c0e201",      # shl dl,1
                   "30d2",        # xor dl,dl
                   "6631d2",      # xor dx,dx
-                  "4883e201",    # and rdx,1
-                  "48f7da",      # neg rdx
-                  "48f7d2",      # not rdx
+                  "4801ca",      # add rdx,rcx (reg-reg add untracked)
                   "92"):         # xchg eax,edx
             ins = self.dec(h)
             self.assertIsNone(ins.const_op, h)
@@ -365,18 +363,14 @@ class TestKillsAndPartialWrites(Base):
             self.assert_indexed_reject(mov_edx_i32(3) + killer, killer.hex())
 
     def test_unknown_alu_and_other_writes_kill(self):
-        for killer in (hx("4883e201"),    # and rdx,1
-                       hx("4883ca01"),    # or rdx,1
-                       hx("48f7d2"),      # not rdx
-                       hx("48f7da"),      # neg rdx
-                       hx("4801ca"),      # add rdx,rcx
+        for killer in (hx("4801ca"),      # add rdx,rcx
                        hx("4829ca"),      # sub rdx,rcx
                        hx("4831ca"),      # xor rdx,rcx
                        hx("4887ca")):     # xchg rdx,rcx writes rdx
             self.assert_indexed_reject(mov_edx_i32(3) + killer, killer.hex())
 
     def test_copy_after_kill_stays_unknown(self):
-        seq = mov_edx_i32(3) + hx("4883e201") + hx("89d1") + hx("4889ca")
+        seq = mov_edx_i32(3) + hx("4801ca") + hx("89d1") + hx("4889ca")
         self.assert_indexed_reject(seq)
 
     def test_silent_kill_on_unknown_add_imm(self):

@@ -39,11 +39,12 @@ analyzer*, not a production one:
   with ``indexed_stack_access`` unless the SIB base holds provenance and the
   index register is an exact in-block constant (full-width mov reg,imm plus
   sound propagation through 64/32-bit mov copies, xor/sub zero idioms,
-  add/sub/inc/dec imm, shl/shr/sal/sar imm8/by-1, constant-address lea, and
-  movzx/movsx/movsxd from a register source, tracked intra-block; overflow,
-  wrapped lea address sums, out-of-width shifts and sign-bit-set sar drop to
-  unknown; killed by any other write, branch target, call, jump, ret or
-  leave):
+  add/sub/inc/dec imm, shl/shr/sal/sar imm8/by-1, constant-address lea,
+  movzx/movsx/movsxd from a register source, and (round 8) and/or/xor,
+  not/neg and imul r,r/m[,imm], tracked intra-block; overflow, wrapped lea
+  address sums, out-of-width shifts, sign-bit-set sar, neg min-int and
+  signed-overflow imul drop to unknown; killed by any other write, branch
+  target, call, jump, ret or leave):
   such constant-index accesses fold c*scale into the effective displacement
   and are checked like non-indexed provenance accesses (Neutral load/store,
   indexed push memory read, indexed pop memory write with post-pop rsp);

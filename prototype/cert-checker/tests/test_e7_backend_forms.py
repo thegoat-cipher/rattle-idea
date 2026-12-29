@@ -43,8 +43,8 @@ SCRIPT_PATH = os.path.join(ROOT, "scripts", "e7_real_elf_prepare.sh")
 
 ELF_SHA256 = "78adf329b12ab7a89755c8db3b4b332fa5e209b9c4657c81900e6c8d90922558"
 PLAN_SHA256 = "997f1ff1051f8f9dbd02997b18b655d21f56be7956184d849ad60dcd5296bd04"
-RATTLE_ELF_SHA256 = "d0f268a8c548dd8bdcce5255e52b4cabc1d09c09ab5d42ebba058b680066709f"
-RATTLE_PLAN_SHA256 = "3f3a148d80a1bdb23f94e2ae7efdbaffeb8a6f257b94758c13a44cf899d16463"
+RATTLE_ELF_SHA256 = "ba79a5bfb0ef703c637351cb36f24274d92d14252838296665ade42e17a243f8"
+RATTLE_PLAN_SHA256 = "23e5cce3602afc9e82218a5e415d0ee0d6521354b4ceb05b45d2cb002857ca7d"
 EXPECTED_PHI = {0: 72, 1: 72, 2: 56, 3: 32, 4: 96, 5: 72, 6: 72}
 
 
@@ -100,7 +100,7 @@ class TestBackendFormsFixture(Base):
             hashlib.sha256((json.dumps(bp.build_plan_obj(), indent=2) + "\n").encode()).hexdigest(),
             PLAN_SHA256)
 
-        # rattle fixture files match the round-7 (13-function) builder and hashes
+        # rattle fixture files match the round-8 integrated (15-function) builder and hashes
         self.assertEqual(
             hashlib.sha256(read_bytes(os.path.join(FIX_DIR, "rattle_shapes_pie.elf"))).hexdigest(),
             RATTLE_ELF_SHA256)

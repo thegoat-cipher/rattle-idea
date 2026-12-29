@@ -43,21 +43,31 @@ Functions (see FUNCS):
                              add rdx,1 (ALU); movzx eax,dl; lea rdx,[rax+1]
                              (const lea); lea rax,[rsp-0x20]; mov
                              rcx,[rax+rdx*8] (folded stack access); leave; ret
+  mir 13 bitwise_const_chain  Rattle prologue; mov ecx,6; imul edx,ecx,3;
+                             and edx,0x1f; or edx,5; xor edx,0x15; not edx;
+                             neg edx (index 3); lea rax,[rsp-0x20]; mov
+                             rcx,[rax+rdx*8] (folded stack access); leave; ret
+  mir 14 backend_ops_round8  Rattle prologue; movdqu/movq SSE stack moves,
+                             cmovne/setne, bsf, bt/bts, xadd, cmpxchg, adc,
+                             imul imm, not/neg, pause, prefetcht0, nop; leave; ret
 
 Extra non-certified functions placed in text for rejection probes:
-  mir 13 panic_ud2               ud2 (runtime-only instruction)
-  mir 14 unmatched_mov_rsp_reg   mov rsp,rax; ret
-  mir 15 above_entry_non_save    mov [rsp+8],rdi; ret
-  mir 16 misaligned_call         sub rsp,0x20; call leaf; add rsp,0x20; ret
-  mir 17 indexed_stack_access_probe  lea rax,[rsp-0x10]; mov rcx,[rax+rdx*8]
-  mir 18 stack_ptr_escape_probe      lea rax,[rsp-0x10]; mov [rip+slot],rax;
+  mir 15 panic_ud2               ud2 (runtime-only instruction)
+  mir 16 unmatched_mov_rsp_reg   mov rsp,rax; ret
+  mir 17 above_entry_non_save    mov [rsp+8],rdi; ret
+  mir 18 misaligned_call         sub rsp,0x20; call leaf; add rsp,0x20; ret
+  mir 19 indexed_stack_access_probe  lea rax,[rsp-0x10]; mov rcx,[rax+rdx*8]
+  mir 20 stack_ptr_escape_probe      lea rax,[rsp-0x10]; mov [rip+slot],rax;
                                      mov rdx,[rip+slot]; mov [rdx],rdi
-  mir 19 killed_const_index_probe    lea rax,[rsp-0x10]; mov edx,2;
+  mir 21 killed_const_index_probe    lea rax,[rsp-0x10]; mov edx,2;
                                      mov edx,ecx (kills constant); mov
                                      rcx,[rax+rdx*8]
-  mir 20 wrap_const_index_probe      lea rax,[rsp-0x10]; mov edx,0xffffffff;
+  mir 22 wrap_const_index_probe      lea rax,[rsp-0x10]; mov edx,0xffffffff;
                                      add edx,1 (32-bit wrap -> unknown); mov
                                      rcx,[rax+rdx*8]
+  mir 23 imul_overflow_probe         lea rax,[rsp-0x10]; mov edx,0x10000;
+                                     imul edx,edx (signed overflow -> unknown);
+                                     mov rcx,[rax+rdx*8]
 """
 
 from __future__ import annotations
@@ -88,7 +98,7 @@ R_X86_64_RELATIVE = 8
 TEXT_VA = 0x1000
 RODATA_VA = 0x2000
 DATA_VA = 0x3000
-TEXT_SPAN = 0x800
+TEXT_SPAN = 0xA00
 RODATA_SPAN = 0x200
 DATA_SPAN = 0x100
 
@@ -117,18 +127,21 @@ FUNCS: Tuple[Tuple[int, str, int], ...] = (
     (10, "call_loop", TEXT_VA + 0x600),
     (11, "const_index_fold", TEXT_VA + 0x640),
     (12, "const_prop_chain", TEXT_VA + 0x680),
+    (13, "bitwise_const_chain", TEXT_VA + 0x6C0),
+    (14, "backend_ops_round8", TEXT_VA + 0x780),
 )
 
 # extra, non-certified probe functions: (mir_id, name, entry)
 EXTRA_FUNCS: Tuple[Tuple[int, str, int], ...] = (
-    (13, "panic_ud2", TEXT_VA + 0x480),
-    (14, "unmatched_mov_rsp_reg", TEXT_VA + 0x490),
-    (15, "above_entry_non_save", TEXT_VA + 0x4A0),
-    (16, "misaligned_call", TEXT_VA + 0x4C0),
-    (17, "indexed_stack_access_probe", TEXT_VA + 0x700),
-    (18, "stack_ptr_escape_probe", TEXT_VA + 0x720),
-    (19, "killed_const_index_probe", TEXT_VA + 0x740),
-    (20, "wrap_const_index_probe", TEXT_VA + 0x760),
+    (15, "panic_ud2", TEXT_VA + 0x480),
+    (16, "unmatched_mov_rsp_reg", TEXT_VA + 0x490),
+    (17, "above_entry_non_save", TEXT_VA + 0x4A0),
+    (18, "misaligned_call", TEXT_VA + 0x4C0),
+    (19, "indexed_stack_access_probe", TEXT_VA + 0x700),
+    (20, "stack_ptr_escape_probe", TEXT_VA + 0x720),
+    (21, "killed_const_index_probe", TEXT_VA + 0x740),
+    (22, "wrap_const_index_probe", TEXT_VA + 0x760),
+    (23, "imul_overflow_probe", TEXT_VA + 0x800),
 )
 
 
@@ -376,6 +389,54 @@ def _const_prop_chain() -> bytes:
     return a.bytes()
 
 
+def _bitwise_const_chain() -> bytes:
+    a = Asm(TEXT_VA + 0x6C0)
+    a.emit("55")                    # push rbp
+    a.emit("4889e5")                # mov rbp,rsp
+    a.emit("4883ec30")              # sub rsp,0x30
+    a.emit("b906000000")            # mov ecx,6
+    a.emit("6bd103")                # imul edx,ecx,3 (-> 18)
+    a.emit("83e21f")                # and edx,0x1f (-> 18)
+    a.emit("83ca05")                # or edx,5 (-> 23)
+    a.emit("83f215")                # xor edx,0x15 (-> 2)
+    a.emit("f7d2")                  # not edx (-> 0xfffffffd)
+    a.emit("f7da")                  # neg edx (-> 3)
+    a.emit("488d4424e0")            # lea rax,[rsp-0x20]
+    a.emit("488b0cd0")              # mov rcx,[rax+rdx*8] (folded: -0x20+24)
+    a.emit("c9")                    # leave
+    a.emit("c3")                    # ret
+    return a.bytes()
+
+
+def _backend_ops_round8() -> bytes:
+    a = Asm(TEXT_VA + 0x780)
+    a.emit("55")                    # push rbp
+    a.emit("4889e5")                # mov rbp,rsp
+    a.emit("4883ec40")              # sub rsp,0x40
+    a.emit("48897c2410")            # mov [rsp+0x10],rdi
+    a.emit("f30f6f442410")          # movdqu xmm0,[rsp+0x10] (stack read 16)
+    a.emit("66480f6ec8")            # movq xmm1,rax
+    a.emit("660fd64c2418")          # movq [rsp+0x18],xmm1 (stack write 8)
+    a.emit("f30f7e542420")          # movq xmm2,[rsp+0x20] (stack read 8)
+    a.emit("480f45c1")              # cmovne rax,rcx
+    a.emit("0f95c0")                # setne al (partial write kill rax)
+    a.emit("4c0fbcc0")              # bsf r8,rax
+    a.emit("480fbae005")            # bt rax,5 (read-only)
+    a.emit("480fba6c242803")        # bts qword [rsp+0x28],3 (RMW)
+    a.emit("480fc1542430")          # xadd [rsp+0x30],rdx (RMW, kills rdx)
+    a.emit("480fb1742438")          # cmpxchg [rsp+0x38],rsi (RMW, kills rax)
+    a.emit("4d11ca")                # adc r9,r10
+    a.emit("486bde07")              # imul rbx,rsi,7
+    a.emit("48f7d2")                # not rdx
+    a.emit("48f7d9")                # neg rcx
+    a.emit("f390")                  # pause
+    a.emit("0f18442410")            # prefetcht0 [rsp+0x10] (read, width 1)
+    a.emit("0f1f440000")            # nop dword [rax+rax]
+    a.emit("c9")                    # leave
+    a.emit("c3")                    # ret
+    return a.bytes()
+
+
 def _indexed_probe() -> bytes:
     a = Asm(TEXT_VA + 0x700)
     a.emit("4883ec20")              # sub rsp,0x20
@@ -422,8 +483,20 @@ def _wrap_index_probe() -> bytes:
     return a.bytes()
 
 
+def _imul_overflow_probe() -> bytes:
+    a = Asm(TEXT_VA + 0x800)
+    a.emit("4883ec20")              # sub rsp,0x20
+    a.emit("488d4424f0")            # lea rax,[rsp-0x10]
+    a.emit("ba00000100")            # mov edx,0x10000 (constant)
+    a.emit("0fafd2")                # imul edx,edx (signed overflow -> unknown)
+    a.emit("488b0cd0")              # mov rcx,[rax+rdx*8] (indexed stack-derived)
+    a.emit("4883c420")              # add rsp,0x20
+    a.emit("c3")                    # ret
+    return a.bytes()
+
+
 def function_bodies() -> Dict[int, bytes]:
-    """All function bodies keyed by mir_id (certified 0-12, extras 13-20)."""
+    """All function bodies keyed by mir_id (certified 0-14, extras 15-23)."""
     jraw, t_raw = _jump_table(JRAW_SLOT)
     jrela, t_rela = _jump_table(JRELA_SLOT)
     # sanity: entries match FUNCS/EXTRA_FUNCS
@@ -444,14 +517,17 @@ def function_bodies() -> Dict[int, bytes]:
         10: _call_loop(),
         11: _const_index_fold(),            # 32-bit constant-index folded stack access
         12: _const_prop_chain(),            # copy/ALU/movzx/lea chain folded stack access
-        13: hx("0f0b"),                     # ud2
-        14: hx("4889c4") + hx("c3"),        # mov rsp,rax; ret
-        15: hx("48897c2408") + hx("c3"),    # mov [rsp+8],rdi; ret
-        16: mis,                            # sub rsp,0x20; call leaf (depth 32, misaligned); add; ret
-        17: _indexed_probe(),               # indexed stack-derived access probe
-        18: _escape_probe(),                # stack pointer escape probe
-        19: _killed_index_probe(),          # killed-constant indexed access probe
-        20: _wrap_index_probe(),            # wrap-to-unknown indexed access probe
+        13: _bitwise_const_chain(),         # imul/and/or/xor/not/neg folded chain
+        14: _backend_ops_round8(),          # round-8 integer/SSE backend forms
+        15: hx("0f0b"),                     # ud2
+        16: hx("4889c4") + hx("c3"),        # mov rsp,rax; ret
+        17: hx("48897c2408") + hx("c3"),    # mov [rsp+8],rdi; ret
+        18: mis,                            # sub rsp,0x20; call leaf (depth 32, misaligned); add; ret
+        19: _indexed_probe(),               # indexed stack-derived access probe
+        20: _escape_probe(),                # stack pointer escape probe
+        21: _killed_index_probe(),          # killed-constant indexed access probe
+        22: _wrap_index_probe(),            # wrap-to-unknown indexed access probe
+        23: _imul_overflow_probe(),         # overflowing imul drops constant to unknown
     }
     return bodies
 

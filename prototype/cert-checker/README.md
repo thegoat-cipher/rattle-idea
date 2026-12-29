@@ -1,8 +1,36 @@
 # certcheck — rq1-stack-cert/1 prototype checker (Python 3, stdlib only)
 
-Working dir: `D:\rq1-work\work-checker-integrate` (2026-12-29 round 7 integrated: merges
-checker17 constprop, checker18 ELF shape reader, checker19 hardening/manifest/CLI, plus
-checker20 E7 prep; 533 tests green, no skips). Round-7 pieces:
+Working dir: `D:\rq1-work\work-integrate2` (2026-12-29 round 8 integrated: merges round-7
+integrated 533 tests + red-team soundness fixes + checker21 bitwise/imul constprop,
+checker22 conservative decoder/backend forms and checker23 deterministic fuzz; 634 tests
+green, no skips). Round-8 pieces:
+- checker21 constprop: `certcheck/decode.py` additive const_op metadata for and/or/xor
+  (81/83 /1 /4 /6, accumulator 0D/25/35, reg-reg 09/21/23/31/33), not/neg (F7 /2 /3),
+  imul r,r/m,imm (69/6B, `imul3`) and imul r,r/m (0F AF, `imul2`);
+  `certcheck/checker.py` `_const_result` extended with exact width rules and
+  signed-overflow drops; `tests/test_constprop_round8.py` 22 new tests; fixture adds mir 13
+  `bitwise_const_chain` @0x16C0 (phi 72) and probe mir 23 `imul_overflow_probe` @0x1800;
+  stale round-6/7 kill expectations using now-propagated forms switched to still-killing
+  forms.
+- checker22 decoder/backend forms: bare 0F BC/BD bsf/bsr (32/64 and 66 16-bit partial
+  kill), 0F BA /4-/7 bt/bts/btr/btc imm8, accumulator-immediate ALU forms, F3 0F 7E /
+  66 0F D6 movq, prefetch 0F 18 /0-/3 read-class width-1 memory operand, imul-imm memory
+  dest rbp StackOp(writes_rbp); `tests/test_round8_decoder.py` 21 new tests; fixture adds
+  mir 14 `backend_ops_round8` @0x1780 (phi 72, 98 B); stale bsf/bsr rejection and prefetch
+  classification expectations updated.
+- checker23 fuzz: deterministic seeded structured fuzz + ELF/cert/manifest/job mutation
+  robustness + CLI garbage handling + generated probe/dynamic summary and manifest tamper
+  checks; `tests/test_fuzz_round8.py` 10 new tests; no `certcheck/` changes.
+- red-team fixes (preserved from integrated baseline): decode 32-bit stack-base `lea`
+  (`lea eax/esp/ebp,[rsp/rbp+disp]`) classified Neutral/NonConstRsp/OtherRbpWrite rather
+  than 64-bit stack provenance; high-byte byte-register canonicalization in 88/8A/ALU paths;
+  `elf.py` page-granular multi-RELRO/overlap rejection; `tests/test_redteam_constprop.py`
+  and `tests/test_redteam_elf_shapes.py` retained; `tests/test_round7_elf_shapes.py`
+  updated with newer page-granular RELRO expectations.
+Combined fixture: 15 certified functions mir 0..14 (phi 64,24,72,40,40,48,56,4104,40,40,32,
+80,72,72,72) + 9 probes mir 15..23; text span grown to 0xA00; rattle ELF sha256
+`ba79a5bfb0ef703c637351cb36f24274d92d14252838296665ade42e17a243f8`, plan (1681 B) sha256
+`23e5cce3602afc9e82218a5e415d0ee0d6521354b4ceb05b45d2cb002857ca7d`. Round-7 pieces:
 - checker17 constprop: sound constant propagation through `lea`, `movzx`/`movsx`/`movsxd`,
   `sar`/`sal`/`shl`/`shr`, +32 tests in `tests/test_constprop_round7.py`,
   `certcheck/decode.py` additive `const_index`/`const_scale` fields plus `lea`/`movzx`/
@@ -234,7 +262,29 @@ call dip + `0F AE` fences/clflush + expanded fixture; `work-checker10` widening/
   `unsupported_instr`); arithmetic wrap/underflow and partial writes still kill; fixture
   mir 12 `const_prop_chain` (frame bound 72, access pc claims 56/56) and mir 20
   `wrap_const_index_probe` rejected `indexed_stack_access` at 0x1771.
-- `tests/test_round7_elf_shapes.py` — 38 cases (2026-12-29 round 7): `TestRelroJumpTableSlots`
+- `tests/test_constprop_round8.py` — 22 cases (2026-12-29 round 8): decode metadata,
+  bitwise/not/neg/imul propagation, signed-overflow/min-int/unknown-source drops, partial
+  and untracked killers, and combined-fixture mir 13 `bitwise_const_chain` (phi 72, access
+  pc 0x16e2 claims 56/56) + probe mir 23 `imul_overflow_probe` @0x1800 -> 0x1811.
+- `tests/test_round8_decoder.py` — 21 cases (2026-12-29 round 8): cmovcc/setcc, bare bsf/bsr
+  vs F3 lzcnt/tzcnt, 0F BA bt* imm8, prefetch read-class metadata, xadd/cmpxchg RMW + extra
+  writes, adc/sbb and accumulator forms, imul-imm rbp StackOp, movd/movq and packed SSE,
+  constant-write kills/rejections and combined-fixture mir 14 `backend_ops_round8` (phi 72,
+  98 B decode metadata). Tests that previously expected now-propagated `not`/`neg` to kill
+  the constant were switched to still-killing unknown-source forms (`imul`/`movzx`).
+- `tests/test_fuzz_round8.py` — 10 cases (2026-12-29 round 8): 192 seeded structured random
+  programs (deterministic cert/manifest bytes, conservative frame-bound checks), 120 ELF +
+  40 Rattle mutation fuzz, cert/manifest/job mutation and malformed blobs, CLI garbage-input
+  subprocess checks, generated probe/dynamic summary consistency, 30-position manifest tamper
+  detection.
+- `tests/test_redteam_constprop.py` — 19 cases (red-team soundness): REX extension bits,
+  SIB/no-base, high-byte register exclusions, 32-bit stack-base `lea` not stack provenance
+  (Neutral/NonConstRsp/OtherRbpWrite), shifts/movsx/movsxd and const-kill interactions.
+- `tests/test_redteam_elf_shapes.py` — 29 cases (red-team ELF): page-granular PT_GNU_RELRO
+  (coverage, multiple RELROs, start rounding, overlaps), section/segment consistency and
+  symbol/job edge cases.
+- `tests/test_round7_elf_shapes.py` — 38+ cases (2026-12-29 round 7; page-granular RELRO
+  updates from red team): `TestRelroJumpTableSlots`
   12 (`.data.rel.ro` RELA and `.data.rel.ro.local` raw/RELA slots accepted by analyzer
   and checker; no/partial PT_GNU_RELRO, exec/read-only/non-alloc/NOBITS section flags,
   non-RELRO section names, mid/out-of-range targets, wrong/IRELATIVE reloc types,
@@ -270,30 +320,33 @@ call dip + `0F AE` fences/clflush + expanded fixture; `work-checker10` widening/
   `resource_limit`, checker/elf only frozen CODES, analyzer failures only frozen CODES or
   declared analyzer-only classes; runtime verdict/manifest/job reject codes in CODES).
 - `tests/fixtures_elf/` — deterministic byte-built x86-64 ELF64 static PIE fixture:
-  `rattle_pie.py` (builder, text span 0x800), `build_fixtures.py` (regeneration script),
+  `rattle_pie.py` (builder, text span 0xA00), `build_fixtures.py` (regeneration script),
   `rattle_shapes_pie.elf` (16384 B, sha256
-  `d0f268a8c548dd8bdcce5255e52b4cabc1d09c09ab5d42ebba058b680066709f`; 13 certified
-  functions mir 0..12: 0..7 Rattle prologue/`lea` stack accesses/`leave`/matched restore/
+  `ba79a5bfb0ef703c637351cb36f24274d92d14252838296665ade42e17a243f8`; 15 certified
+  functions mir 0..14: 0..7 Rattle prologue/`lea` stack accesses/`leave`/matched restore/
   spilled slot/push-pop r/m64/raw+RELA jump tables/P3 probe drop, 8 `shld_shrd_forms` phi 40,
   9 `movbe_crc32_forms` phi 40 incl. bswap/popcnt/lzcnt/tzcnt/fences/clflush, 10 `call_loop`
   phi 32, 11 `const_index_fold` @0x1640 phi 80 (`mov edx,2` + folded `mov rcx,[rax+rdx*8]`
   at disp `-0x10`, access depth 72, read bound 80), 12 `const_prop_chain` @0x1680 phi 72
   (`mov ecx,1`; `mov edx,ecx`; `add rdx,1`; `movzx eax,dl`; `lea rdx,[rax+1]`;
   `lea rax,[rsp-0x20]`; folded `mov rcx,[rax+rdx*8]` at disp `-8`, rsp depth 56, access
-  depth 64, read bound 72); plus 8 uncertified probe functions mir 13..20
-  (13 `panic_ud2` 0x1480, 14 `unmatched_mov_rsp_reg` 0x1490, 15
-  `above_entry_non_save` 0x14a0, 16 `misaligned_call` 0x14c0, 17
-  `indexed_stack_access_probe` 0x1700, 18 `stack_ptr_escape_probe` 0x1720, 19
-  `killed_const_index_probe` 0x1740 -> `indexed_stack_access` at 0x1750, 20
-  `wrap_const_index_probe` 0x1760 -> `indexed_stack_access` at 0x1771 after 32-bit
-  `add edx,1` wrap)),
-  `rattle_shapes_pie.plan.json` (1466 B, sha256
-  `3f3a148d80a1bdb23f94e2ae7efdbaffeb8a6f257b94758c13a44cf899d16463`; strict
-  `rq1-stack-cert-job/1` job, 13 functions, policy `claim`), `README.md` (layout, expected
+  depth 64, read bound 72), 13 `bitwise_const_chain` @0x16C0 phi 72 (`imul`/`and`/`or`/
+  `xor`/`not`/`neg` chain), 14 `backend_ops_round8` @0x1780 phi 72 (98 B integer/SSE forms);
+  plus 9 uncertified probe functions mir 15..23 (15 `panic_ud2` 0x1480, 16
+  `unmatched_mov_rsp_reg` 0x1490, 17 `above_entry_non_save` 0x14a0, 18
+  `misaligned_call` 0x14c0, 19 `indexed_stack_access_probe` 0x1700, 20
+  `stack_ptr_escape_probe` 0x1720, 21 `killed_const_index_probe` 0x1740 ->
+  `indexed_stack_access` at 0x1750, 22 `wrap_const_index_probe` 0x1760 ->
+  `indexed_stack_access` at 0x1771 after 32-bit `add edx,1` wrap, 23
+  `imul_overflow_probe` 0x1800 -> `indexed_stack_access` at 0x1811 after signed-overflow
+  `imul edx,edx` drops the constant)),
+  `rattle_shapes_pie.plan.json` (1681 B, sha256
+  `23e5cce3602afc9e82218a5e415d0ee0d6521354b4ceb05b45d2cb002857ca7d`; strict
+  `rq1-stack-cert-job/1` job, 15 functions mir 0..14, policy `claim`), `README.md` (layout, expected
   results, remaining real-Rattle-ELF rejection points).
 - `tests/test_e7_backend_forms.py` – 9 cases (2026-12-29 round 7 / E7): new fixture
-  byte/hash parity with builder (rattle ELF/plan hashes asserted to match the round-7
-  13-function fixture),
+  byte/hash parity with builder (rattle ELF/plan hashes asserted to match the round-8
+  15-function fixture),
   decode coverage for rounds 1-6 forms in backend-shaped prologue/epilogue/SSE streams
   (SSE movsd/movups/movaps/addsd, movbe load/store/reg, crc32 8/4/4 byte sources,
   bswap/popcnt/lzcnt/tzcnt, lfence/mfence/sfence, clflush stack read, shld/shrd reg+memory,
@@ -327,8 +380,8 @@ call dip + `0F AE` fences/clflush + expanded fixture; `work-checker10` widening/
   assertions and python-level skips.
 - `tests/last_run.txt` – exact verbose output of the last test run.
 
-Run: `python -m unittest discover -s tests` from `D:\rq1-work\work-checker-integrate`
-(533 tests, OK, no skips; ~40 s including subprocess CLI round trips).
+Run: `python -m unittest discover -s tests` from `D:\rq1-work\work-integrate2`
+(634 tests, OK, no skips; ~70 s including subprocess CLI round trips).
 
 ## Round 7 ELF shape policy
 
@@ -422,11 +475,11 @@ reject `unsupported_instr`.
 | `B0–B7` | mov r8, imm8 | Neutral (spl/bpl → NonConstRsp/OtherRbpWrite when REX) |
 | `B8–BF` | mov r32/r64, imm32/imm64 | Neutral / OtherRbpWrite / NonConstRsp; `B8+rd` records `const_imm` (REX.W imm64; otherwise imm32 zero-extended); rsp/rbp destinations leave `const_imm=None` |
 | `8D` | lea r, m | LeaRsp (`rsp←rsp+disp`), LeaRspRbp (`rsp←rbp+disp`), LeaRbp (`rbp←rsp+disp`), LeaStackAddr (GPR←`rsp/rbp+disp` stack-address computation), Neutral, OtherRbpWrite, NonConstRsp; 64-bit `lea reg,[reg+k]` is Neutral with exact self-adjustment metadata (`arith_op="lea"`, `arith_imm=k`); non-stack GPR-base and/or SIB-index Neutral lea forms carry additive `const_op="lea"`/`const_width` (4/8)/`const_arg=disp`/`const_src` (base GPR, or None)/`const_index` (index GPR, or None)/`const_scale` (1/2/4/8) (round 7); RIP-relative/absolute lea carry no const_op |
-| `69/6B` | imul r, r/m, imm32/imm8 | Neutral / StackOp / OtherRbpWrite / NonConstRsp / unsupported_operand |
-| `80/81/83` /0–/7 (+`66` 16-bit) | group-1 imm ALU (add,or,adc,sbb,and,sub,xor,cmp) | SubRspImm/AddRspImm for add/sub rsp with REX.W; Neutral/OtherRbpWrite/StackOp/NonConstRsp/partial_rsp otherwise; exact 64-bit `add/sub reg,imm` record `arith_op`/`arith_imm`; `81`/`83` reg,imm add/sub w=4/8 carry additive `const_op`/`const_width`/`const_arg` (round 6; 32-bit has `arith_op=None`) |
-| `05`, `2D` | add/sub rax/eax, imm32 | Neutral; REX.W records exact `arith_op`/`arith_imm` on `rax`, 32-bit only invalidates; both widths carry additive `const_op="add"/"sub"`/`const_width`/`const_arg` (round 6) |
-| `00–3D` (r/m forms), `84/85` (+`66` 16-bit) | add/or/adc/sbb/and/sub/xor/cmp, test | Neutral / StackOp / OtherRbpWrite / NonConstRsp / partial_rsp / Guard (`cmp r,r15` either order, REX.W, `39`/`3B`; `reg` records the compared GPR); same-register `28/29/30/31` mod=3 dest==src w=4/8 (`sub`/`xor`) carry additive `const_op="zero"`/`const_width` (round 6) |
-| `F6/F7` /0–/7 (+`66` 16-bit) | test/not/neg/mul/imul/div/idiv | Neutral / StackOp / OtherRbpWrite / NonConstRsp / partial_rsp |
+| `69/6B` | imul r, r/m, imm32/imm8 | Neutral / StackOp (read; dest rbp → `StackOp(..., writes_rbp=True)`) / OtherRbpWrite / NonConstRsp / unsupported_operand; mod=3 w=4/8 non-stack carries additive `const_op="imul3"`/`const_src`/`const_width`/signed imm in `const_arg` (round 8; 6B imm8 sign-extended) |
+| `80/81/83` /0–/7 (+`66` 16-bit) | group-1 imm ALU (add,or,adc,sbb,and,sub,xor,cmp) | SubRspImm/AddRspImm for add/sub rsp with REX.W; Neutral/OtherRbpWrite/StackOp/NonConstRsp/partial_rsp otherwise; exact 64-bit `add/sub reg,imm` record `arith_op`/`arith_imm`; `81`/`83` reg,imm add/sub w=4/8 carry additive `const_op`/`const_width`/`const_arg` (round 6; 32-bit has `arith_op=None`); w=4/8 or/and/xor `/1 /4 /6` carry `const_op="or"/"and"/"xor"`/`const_width`/signed `const_arg` (round 8; 80 byte forms untracked) |
+| `04/05 + grp`, `0C/0D`, `14/15`, `1C/1D`, `24/25`, `2C/2D`, `34/35`, `3C/3D` | ALU accumulator-immediate (al/ax/eax/rax; add/or/adc/sbb/and/sub/xor/cmp) | Neutral (`dest_reg="rax"` for non-cmp writes; byte/16-bit forms partial-write kill; cmp writes nothing); add/sub (`05`/`2D`) keep exact REX.W `arith_op`/`arith_imm` and additive `const_op="add"/"sub"`/`const_width`/`const_arg` (round 6); 0D/25/35 carry `const_op="or"/"and"/"xor"`/`const_width` 8 with REX.W else 4/`const_arg=signed imm32` (round 8); `adc`/`sbb` and other groups kill only |
+| `00–3D` (r/m forms), `84/85` (+`66` 16-bit) | add/or/adc/sbb/and/sub/xor/cmp, test | Neutral / StackOp (read-only for cmp/test; read+write for ALU memory incl. `adc`/`sbb`) / OtherRbpWrite / NonConstRsp / partial_rsp / Guard (`cmp r,r15` either order, REX.W, `39`/`3B`; `reg` records the compared GPR); same-register `28/29/30/31` mod=3 dest==src w=4/8 (`sub`/`xor`) carry additive `const_op="zero"`/`const_width` (round 6); mod=3 w=4/8 non-stack and/or/xor reg,reg (`09/21/23/31/33`) carry `const_op="and"/"or"/"xor"`/`const_src`/`const_width` (round 8; opcode `0B` stays outside the frozen table) |
+| `F6/F7` /0–/7 (+`66` 16-bit) | test/not/neg/mul/imul/div/idiv | Neutral / StackOp / OtherRbpWrite / NonConstRsp / partial_rsp; mod=3 w=4/8 non-stack `F7 /2` not and `F7 /3` neg carry additive `const_op="not"/"neg"`/`const_width` (round 8; byte/word /4 /5 untouched) |
 | `FE/FF` /0,/1 (+`66` 16-bit) | inc/dec r/m8 / r/m | Neutral / StackOp / OtherRbpWrite / NonConstRsp / partial_rsp; 64-bit register `inc/dec reg` record `arith_op`/`arith_imm`; `FF /0 /1` reg w=4/8 carry additive `const_op="inc"/"dec"`/`const_width`/`const_arg=1` (round 6) |
 | `FF /2`, `FF /4` | call/jmp r/m64 | CallInd / JmpInd (reg, [rip+disp], [rsp/rbp+disp], other-mem) |
 | `86/87` (+`F0` LOCK) | xchg r/m,r | Neutral / StackOp (read+write) / OtherRbpWrite / NonConstRsp (`xchg_rsp`, `partial_rsp`) |
@@ -435,23 +488,27 @@ reject `unsupported_instr`.
 | `0F 38 F0/F1` | movbe r, r/m / r/m, r | Neutral / StackOp / OtherRbpWrite / NonConstRsp (no flags); reg-form source rsp/rbp → unsupported_operand |
 | `F2 0F 38 F0/F1` (`66 F2 0F 38 F1` allowed) | crc32 r, r/m | Neutral / StackOp (read; width 1/2/4/8) / OtherRbpWrite / NonConstRsp; `66`+`F0` rejected; F3/F0 or other `0F 38` sub-opcodes → unsupported_instr |
 | `63` | movsxd r, r/m32 | Neutral / StackOp / OtherRbpWrite / NonConstRsp; REX.W mod=3 `movsxd r64,reg` carries additive `const_op="movsx"`/`const_src`/`const_width=8`/`const_arg=32` (round 7; non-REX.W and memory forms leave const_op absent) |
-| `0F B6/B7/BE/BF`, `0F AF` | movzx/movsx, imul r,r/m | Neutral / StackOp / OtherRbpWrite / NonConstRsp; mod=3 `movzx`/`movsx` r32/r64 from a register source carries additive `const_op="movzx"/"movsx"`/`const_src`/`const_width` (4 without REX.W, 8 with REX.W)/`const_arg` (source bits 8 or 16) (round 7; memory forms, high-byte `ah/ch/dh/bh` sources and rsp/rbp sources leave const_op absent) |
-| `0F 40–4F` | cmovcc r, r/m | Neutral / StackOp / OtherRbpWrite / NonConstRsp / unsupported_operand |
-| `0F 90–9F` | setcc r/m8 | Neutral / StackOp (write) / OtherRbpWrite / NonConstRsp (partial_rsp) |
+| `0F B6/B7/BE/BF`, `0F AF` | movzx/movsx, imul r,r/m | Neutral / StackOp / OtherRbpWrite / NonConstRsp; mod=3 `movzx`/`movsx` r32/r64 from a register source carries additive `const_op="movzx"/"movsx"`/`const_src`/`const_width` (4 without REX.W, 8 with REX.W)/`const_arg` (source bits 8 or 16) (round 7; memory forms, high-byte `ah/ch/dh/bh` sources and rsp/rbp sources leave const_op absent); mod=3 `0F AF` w=4/8 non-stack `imul r,r/m` carries additive `const_op="imul2"`/`const_src`/`const_width` (round 8) |
+| `0F 40–4F` | cmovcc r, r/m | Neutral / StackOp / OtherRbpWrite / NonConstRsp / unsupported_operand (conditional write: destination killed, never treated as unconditional copy) |
+| `0F 90–9F` | setcc r/m8 | Neutral / StackOp (write) / OtherRbpWrite / NonConstRsp (partial_rsp); byte write kills full canonical GPR |
 | `0F C8–CF` | bswap r32/r64 | Neutral / OtherRbpWrite / NonConstRsp |
 | `0F AE E8` / `0F AE F0` / `0F AE F8` | lfence / mfence / sfence (exact bare encodings only: no legacy or REX prefix) | Neutral (no GPR write, no memory operand, no stack access); any other mod=3 `0F AE` byte or prefixed fence rejects `unsupported_instr` |
 | `0F AE /7` (mod != 3, ModRM.reg = 7, REX.R = 0, REX.W rejected; REX.B/X allowed) | clflush m8 | read-class: `StackOp(base=rsp\|rbp, disp, width=1, is_read=True)` for stack bases, otherwise `_other_mem(..., width=1, is_read=True, is_write=False)` with base/`mem_rip`/`abs`/index metadata; provenance/`indexed_stack_access`/`stack_ptr_escape`/`fp_unknown`/`red_zone_call` rules apply; never writes a GPR or rsp; all other `0F AE` forms reject `unsupported_instr` |
-| `0F 18 /0–/3` | prefetch | Neutral |
+| `0F 18 /0–/3` (mod != 3) | prefetchnta/t0/t1/t2 m8 | read-class like clflush: `StackOp(base=rsp\|rbp, disp, width=1, is_read=True)` for stack bases, otherwise `_other_mem(..., width=1, is_read=True, is_write=False)` with base/`mem_rip`/`abs`/index metadata; provenance/`indexed_stack_access`/bounds/red-zone rules apply; never GPR write; mod=3 or prefixes reject `unsupported_instr` (round 8) |
 | `0F A3/AB/BB` | bt/bts/btc r/m,r | Neutral / StackOp (read or read+write) / OtherRbpWrite / NonConstRsp / partial_rsp |
-| `0F B0/B1`, `0F C0/C1` (+`F0` LOCK) | cmpxchg / xadd r/m,r | Neutral / StackOp (read+write) / OtherRbpWrite / NonConstRsp / partial_rsp |
+| `0F BA /4–/7` | bt/bts/btr/btc r/m, imm8 | Neutral (bt `/4` read-only) / dynamic-write dest kill for bts/btr/btc `/5 /6 /7`; StackOp read (bt) or read+write (bts/btr/btc) width 2/4/8; OtherRbpWrite / NonConstRsp / partial_rsp; `/0–/3` reject `decode` (round 8) |
+| `0F B0/B1`, `0F C0/C1` (+`F0` LOCK) | cmpxchg / xadd r/m,r | Neutral / StackOp (read+write) / OtherRbpWrite / NonConstRsp / partial_rsp; extra GPR write kills (xadd source, cmpxchg rax); LOCK on register forms rejects `decode` |
 | `0F 10/11` (+`66`/`F2`/`F3`) | movups/movupd/movss/movsd xmm, xmm/m | Neutral / StackOp (read/write; width 16/4/8) |
 | `0F 28/29` (+`66`) | non-VEX movaps/movapd xmm, xmm/m | Neutral / StackOp (read/write; width 16) |
 | `66/F3 0F 6F/7F` | movdqa/movdqu xmm, xmm/m | Neutral / StackOp (read/write; width 16) |
-| `66 0F 6E/7E` | movd/movq xmm, r/m and r/m, xmm | Neutral / StackOp (width 4/8) / OtherRbpWrite / NonConstRsp / unsupported_operand |
+| `66 0F 6E/7E` | movd/movq xmm, r/m and r/m, xmm | Neutral / StackOp (read/write; width 4/8 by REX.W) / OtherRbpWrite / NonConstRsp / unsupported_operand; GPR dest (66 0F 7E) writes dest_reg kill (full 32/64 write); source rsp/rbp into xmm rejects unsupported_operand |
+| `F3 0F 7E` | movq xmm, xmm/m64 | Neutral (register) / StackOp read width 8 / Neutral memory read metadata width 8 (round 8) |
+| `66 0F D6` | movq xmm/m64, xmm | Neutral (register) / StackOp write width 8 / Neutral memory write metadata width 8 (round 8) |
 | `0F 2E` (+`66`) | ucomiss/ucomisd xmm, xmm/m | Neutral / StackOp (read; width 4/8) |
 | `F2/F3 0F 58/59/5C/5E/51/5A` | scalar float arithmetic/converts | Neutral / StackOp (read; width 4/8) |
 | `F2/F3 0F 2A/2C` | int↔float converts | Neutral / StackOp (read; width 4/8) / OtherRbpWrite / NonConstRsp / unsupported_operand |
 | `F3 0F B8/BC/BD` | popcnt/lzcnt/tzcnt r, r/m | Neutral / StackOp / OtherRbpWrite / NonConstRsp / unsupported_operand |
+| `0F BC/BD` (no F2/F3) | bsf/bsr r, r/m (`66` 16-bit allowed) | Neutral (GPR dest write kill; 16-bit partial kill) / StackOp read dest kill / OtherRbpWrite / NonConstRsp / partial_rsp / source rsp/rbp → unsupported_operand; `F2`/`F0`/`66+B8` reject (round 8) |
 | `66 0F 70 /r ib` | pshufd xmm, xmm/m, imm8 | Neutral / StackOp (read; width 16) |
 | `66 0F 3A 0A/0B /r ib` | roundss/roundsd xmm, xmm/m, imm8 | Neutral / StackOp (read; width 4/8) |
 | `C5/C4` VEX (maps 0F/0F38/0F3A) | vzeroupper, vmovups/upd/ss/sd, vmovaps/apd, vmovdqa/dqu, vmovq, packed/scalar float arith/converts, vucomis*, vpmovmskb/vmovmsk*, vpcmpeqq, vfmadd*, vpbroadcast*, rorx, mulx | Neutral / StackOp (read/write with VEX.L width 16/32 or scalar 4/8) / OtherRbpWrite / NonConstRsp / unsupported_operand |
@@ -629,7 +686,21 @@ masking) stay unknown. Round 7 extends `_const_result` for lea, movx and sar. In
 every written canonical GPR, then existing `const_imm` or `new_const` sets `consts[dest_reg]`;
 branch-target/call/jump/ret/leave clears and partial/unknown write kills are unchanged.
 `certcheck/analyzer.py` consumes the shared resolver with no duplicated const logic (module
-docstring only). Round 7 `_const_result` rules: lea adds `base const + index const * scale +
+docstring only). Round 8 additions: `decode.py` adds `const_op="and"/"or"/"xor"` for
+group-1/accumulator immediates and reg-reg bitwise forms, `"not"`/`"neg"` for `F7 /2 /3`,
+`"imul3"` for `69/6B r,r/m,imm` (signed imm8/imm32) and `"imul2"` for `0F AF r,r/m`; all
+only on pure register `Neutral` w=4/8 non-rsp/rbp forms (mem/stack/byte/16-bit/by-CL/xchg/
+one-operand mul/div leave const_op absent and kill). `_const_result`:
+`and`/`or`/`xor` mask both tracked operands (or the signed immediate `const_arg`) to the
+operand width and return the bitwise result (32-bit zero-extends); `not` returns
+`~a & mask`; `neg` returns `(-a) & mask` except min-int (`1 << (8*w-1)`), which drops to
+unknown; `imul2`/`imul3` convert the masked operand(s)/immediate to signed values,
+multiply, and keep the result only when the product fits the signed `8*w`-bit range
+(overflow/wrap drops to unknown), then mask/zero-extend. Rejected/dropped ideas (round 8):
+8/16-bit `80`/`66` partial-write bitwise/not/neg/imul forms stay untracked; `D2/D3`
+shift-by-CL stays untracked; one-operand `F7 /4 /5` mul/imul and all division untouched;
+`xchg` reg-reg not swapped in the single-dest const model; `0B` or r,r/m remains outside
+the frozen decoder table. Round 7 `_const_result` rules: lea adds `base const + index const * scale +
 disp` and accepts only a result within `[0, mask]` with each base/index/product also within
 `[0, mask]` (64-bit exact; 32-bit requires the exact sum to fit 32 bits then zero-extends;
 wrap, underflow and index*scale overflow drop to unknown; lea requires base and/or index
@@ -916,6 +987,36 @@ frame is not composed into the caller's `w_max`. Indirect calls still need resol
   `access_above_entry`, far-below accesses exceed `frame_bound` and reject); pre-existing
   limits unchanged (`enter`/`ret imm16` rejected, escape/provenance straight-line scope,
   per-function window, synthetic fixture).
+- Round-8 integrated notes and limits (2026-12-29, `work-integrate2`): 634/634 tests green
+  with no skips (533 round-7 integrated baseline + red-team fixes already in baseline
+  (581) + 22 `test_constprop_round8.py` + 21 `test_round8_decoder.py` + 10
+  `test_fuzz_round8.py`; `tests/test_certcheck.py` unchanged, sha256
+  `1EA045D8B83CD208F405EE6C63D8CB1E26F129481FCCB3108FD19E7BEB486035`;
+  `backend_forms_pie.*` unchanged ELF sha256
+  `78adf329b12ab7a89755c8db3b4b332fa5e209b9c4657c81900e6c8d90922558`, plan sha256
+  `997f1ff1051f8f9dbd02997b18b655d21f56be7956184d849ad60dcd5296bd04`). Combined round-8
+  const/decoder additions: and/or/xor (81/83 /1 /4 /6, accumulator 0D/25/35, reg-reg
+  09/21/23/31/33), not/neg (F7 /2 /3), imul r,r/m,imm (69/6B signed imm8/imm32) and
+  imul r,r/m (0F AF), bare 0F BC/BD bsf/bsr, 0F BA /4-/7 bt*, accumulator ALU forms,
+  F3 0F 7E / 66 0F D6 movq, prefetch read-class width-1 metadata. Soundness: bitwise exact
+  modulo width (32-bit zero-extend); neg exact modulo width except min-int drops to unknown;
+  imul signed with overflow drops to unknown then masks/zero-extends; `not`/`neg`/`imul`
+  only track pure register w=4/8 forms, so unknown-source uses still kill constants;
+  conditional cmov/bsf/bsr/setcc only kill destinations; decoder write-kill semantics are
+  never weakened by const propagation (a `not`/`neg` of a known constant now propagates
+  exactly; tests asserting old kill behavior were switched to unknown-source killers).
+  Red-team fixes retained: 32-bit stack-base lea not stack provenance; high-byte
+  canonicalization; page-granular multi-RELRO rejection. Combined fixture: 15 certified
+  mir 0..14 (phi 64,24,72,40,40,48,56,4104,40,40,32,80,72,72,72) + 9 probes mir 15..23,
+  text span 0xA00, rattle ELF sha256
+  `ba79a5bfb0ef703c637351cb36f24274d92d14252838296665ade42e17a243f8`, plan (1681 B) sha256
+  `23e5cce3602afc9e82218a5e415d0ee0d6521354b4ceb05b45d2cb002857ca7d`. Limits: still
+  straight-line intra-block constants; 8/16-bit bitwise/not/neg/imul and all 66 forms
+  untracked; by-CL shifts, rotate, xchg, one-operand mul/imul, division untracked;
+  memory/spill constants never tracked; imul signed-overflow and neg min-int conservative
+  drops; opcode `0B` not added; no XMM state tracking; prefetch approximated 1 byte;
+  synthetic fixture only; fuzz is deterministic seeded sampling, not exhaustive; manifest
+  tamper sampling 30 positions.
 - Round-7 integrated notes and limits (unchanged behavior otherwise): 533/533 tests green
   with no skips (433 checker20 baseline + 32 constprop round 7 + 38 ELF shapes + 22 hardening
   round 7 + 8 tooling round 7; `tests/test_certcheck.py` unchanged, sha256

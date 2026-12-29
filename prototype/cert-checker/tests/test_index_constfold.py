@@ -251,8 +251,8 @@ class TestResolverConstFold(Base):
         for killer in (hx("4889ca"),    # mov rdx, rcx (rcx unknown)
                        hx("89ca"),      # mov edx, ecx (partial, rcx unknown)
                        hx("b203"),      # mov dl, 3 (partial)
-                       hx("4883e201"),  # and rdx, 1
-                       hx("48f7da")):   # neg rdx
+                       hx("4801ca"),    # add rdx, rcx (rcx unknown)
+                       hx("4829ca")):   # sub rdx, rcx (rcx unknown)
             body = LEA_RAX_RSP_M16 + mov_rdx_i32(3) + killer + LD_RCX + RET
             ins = decoded(body)
             acc_pc = MAIN + 12 + len(killer)
@@ -385,9 +385,9 @@ class TestConstKilledRejected(Base):
         for killer in (hx("89ca"),        # mov edx, ecx (32-bit, rcx unknown)
                        hx("66c7c20500"),  # mov dx, 5
                        hx("b205"),        # mov dl, 5
-                       hx("4883e201"),    # and rdx, 1
-                       hx("4883ca01"),    # or rdx, 1
-                       hx("48f7da")):     # neg rdx
+                       hx("0fafd1"),      # imul edx, ecx (rcx unknown)
+                       hx("4801ca"),      # add rdx, rcx (rcx unknown)
+                       hx("4829ca")):     # sub rdx, rcx (rcx unknown)
             body = (SUB20 + LEA_RAX_RSP_M16 + mov_rdx_i32(3) + killer
                     + LD_RCX + ADD20 + RET)
             self.assertAnalyzerFail(body, "indexed_stack_access", killer.hex())
@@ -630,7 +630,7 @@ class TestRound5ImmIndexAndNoBaseSib(Base):
         for killer in (hx("66c7c20500"),   # mov dx,5
                        hx("b205"),         # mov dl,5
                        hx("89ca"),         # mov edx,ecx (32-bit copy)
-                       hx("89d1") + hx("4883e201")):  # churn rcx/rdx, then and
+                       hx("89d1") + hx("4829ca")):  # churn rcx/rdx, then sub rdx,rcx
             body = (SUB20 + LEA_RAX_RSP_M16 + mov_edx_i32(3) + killer
                     + LD_RCX + ADD20 + RET)
             self.assertAnalyzerFail(body, "indexed_stack_access", killer.hex())

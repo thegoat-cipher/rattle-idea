@@ -49,9 +49,9 @@ from certcheck.tooling import (
 FIX_DIR = os.path.join(HERE, "fixtures_elf")
 ELF_PATH = os.path.join(FIX_DIR, "rattle_shapes_pie.elf")
 PLAN_PATH = os.path.join(FIX_DIR, "rattle_shapes_pie.plan.json")
-FIXTURE_SHA256 = "d0f268a8c548dd8bdcce5255e52b4cabc1d09c09ab5d42ebba058b680066709f"
+FIXTURE_SHA256 = "ba79a5bfb0ef703c637351cb36f24274d92d14252838296665ade42e17a243f8"
 EXPECTED_PHI = {0: 64, 1: 24, 2: 72, 3: 40, 4: 40, 5: 48, 6: 56, 7: 4104,
-                8: 40, 9: 40, 10: 32, 11: 80, 12: 72}
+                8: 40, 9: 40, 10: 32, 11: 80, 12: 72, 13: 72, 14: 72}
 PROBE_DROP_PC = rp.TEXT_VA + 0x408
 PROBE_TOUCH_PC = rp.TEXT_VA + 0x400
 JT_RAW_PC = rp.TEXT_VA + 0x20C
@@ -313,7 +313,7 @@ class TestRattlePieFixture(Base):
         csha = hashlib.sha256(res.cert_bytes).hexdigest()
         self.assertEqual(man["certificate"], {"sha256": csha, "size": len(res.cert_bytes)})
         self.assertEqual(man["analyzer"]["name"], "certcheck-analyzer")
-        self.assertEqual([f["mir_id"] for f in man["functions"]], list(range(13)))
+        self.assertEqual([f["mir_id"] for f in man["functions"]], list(range(15)))
         self.assertEqual({f["mir_id"]: f["frame_bound"] for f in man["functions"]},
                          EXPECTED_PHI)
         self.assertEqual(man["policy_report"]["claim"]["accepted"], True)
@@ -363,7 +363,8 @@ class TestRattlePieFixture(Base):
     def test_fixture_extra_functions_are_outside_certified_regions(self):
         elf = fixture_elf()
         extras = rp.extra_specs()
-        self.assertEqual([e[0] for e in extras], [13, 14, 15, 16, 17, 18, 19, 20])
+        self.assertEqual([e[0] for e in extras],
+                         [15, 16, 17, 18, 19, 20, 21, 22, 23])
         certified = fixture_specs()
         cert, cb = analyze(elf, certified, 0)
         self.assertAccept(check(elf, cb))
@@ -371,7 +372,7 @@ class TestRattlePieFixture(Base):
             for f in cert.functions:
                 self.assertFalse(f.entry <= entry < f.entry + f.size,
                                  f"extra {mid} overlaps certified function {f.mir_id}")
-        self.assertEqual(sorted(f.mir_id for f in cert.functions), list(range(13)))
+        self.assertEqual(sorted(f.mir_id for f in cert.functions), list(range(15)))
 
     def test_remaining_rejection_points_on_fixture(self):
         elf = fixture_elf()
@@ -379,44 +380,49 @@ class TestRattlePieFixture(Base):
         extra = {mid: (entry, size) for mid, entry, size in rp.extra_specs()}
 
         # ud2: runtime-only instruction excluded from the user-code subset
-        e = self.assertAnalyzerFail(elf, [FuncSpec(13, extra[13][0], extra[13][1])], 13,
+        e = self.assertAnalyzerFail(elf, [FuncSpec(15, extra[15][0], extra[15][1])], 15,
                                     "unsupported_instr", "ud2")
         self.assertIn("runtime-only", e.detail.lower())
 
         # unmatched mov rsp,rax (no stack-pointer provenance)
-        self.assertAnalyzerFail(elf, [FuncSpec(14, extra[14][0], extra[14][1])], 14,
+        self.assertAnalyzerFail(elf, [FuncSpec(16, extra[16][0], extra[16][1])], 16,
                                 "unsupported_dynamic", "mov rsp,rax")
 
         # above-entry non-save store (rdi not callee-saved)
-        self.assertAnalyzerFail(elf, [FuncSpec(15, extra[15][0], extra[15][1])], 15,
+        self.assertAnalyzerFail(elf, [FuncSpec(17, extra[17][0], extra[17][1])], 17,
                                 "access_above_entry", "mov [rsp+8],rdi")
 
         # call at depth 32 (not 8 mod 16): align
         leaf_entry = rp.FUNCS[1][2]
         leaf_size = len(bodies[1])
         mis_specs = [FuncSpec(1, leaf_entry, leaf_size),
-                     FuncSpec(16, extra[16][0], extra[16][1])]
-        self.assertAnalyzerFail(elf, mis_specs, 16, "align", "misaligned call")
+                     FuncSpec(18, extra[18][0], extra[18][1])]
+        self.assertAnalyzerFail(elf, mis_specs, 18, "align", "misaligned call")
 
         # indexed memory operand through a lea-derived stack pointer
-        e = self.assertAnalyzerFail(elf, [FuncSpec(17, extra[17][0], extra[17][1])], 17,
+        e = self.assertAnalyzerFail(elf, [FuncSpec(19, extra[19][0], extra[19][1])], 19,
                                     "indexed_stack_access", "indexed stack-derived access")
-        self.assertEqual(e.at, (17, extra[17][0] + 0x09))
+        self.assertEqual(e.at, (19, extra[19][0] + 0x09))
 
         # stack-derived pointer escaped to non-stack memory then reloaded
-        e = self.assertAnalyzerFail(elf, [FuncSpec(18, extra[18][0], extra[18][1])], 18,
+        e = self.assertAnalyzerFail(elf, [FuncSpec(20, extra[20][0], extra[20][1])], 20,
                                     "stack_ptr_escape", "stack pointer escape")
-        self.assertEqual(e.at, (18, extra[18][0] + 0x10))
+        self.assertEqual(e.at, (20, extra[20][0] + 0x10))
 
         # constant index killed by mov edx,ecx before the indexed access
-        e = self.assertAnalyzerFail(elf, [FuncSpec(19, extra[19][0], extra[19][1])], 19,
+        e = self.assertAnalyzerFail(elf, [FuncSpec(21, extra[21][0], extra[21][1])], 21,
                                     "indexed_stack_access", "killed-constant index")
-        self.assertEqual(e.at, (19, extra[19][0] + 0x10))
+        self.assertEqual(e.at, (21, extra[21][0] + 0x10))
 
         # 32-bit add wrap drops the constant to unknown before the access
-        e = self.assertAnalyzerFail(elf, [FuncSpec(20, extra[20][0], extra[20][1])], 20,
+        e = self.assertAnalyzerFail(elf, [FuncSpec(22, extra[22][0], extra[22][1])], 22,
                                      "indexed_stack_access", "wrap-to-unknown index")
-        self.assertEqual(e.at, (20, extra[20][0] + 0x11))
+        self.assertEqual(e.at, (22, extra[22][0] + 0x11))
+
+        # 32-bit imul signed overflow drops the constant to unknown
+        e = self.assertAnalyzerFail(elf, [FuncSpec(23, extra[23][0], extra[23][1])], 23,
+                                     "indexed_stack_access", "imul-overflow index")
+        self.assertEqual(e.at, (23, extra[23][0] + 0x11))
 
         # DT_NEEDED rejected by the ELF subset
         need_elf = rp.build_rattle_pie(dynamic_extra=[(rp.DT_NEEDED, 1)])
@@ -459,8 +465,8 @@ class TestJobDocument(Base):
         self.assertEqual(job.policy, "claim")
         self.assertEqual(job.hints, {})
         self.assertIsNone(job.budget)
-        self.assertEqual(len(job.functions), 13)
-        self.assertEqual([s.mir_id for s in job.functions], list(range(13)))
+        self.assertEqual(len(job.functions), 15)
+        self.assertEqual([s.mir_id for s in job.functions], list(range(15)))
         self.assertEqual(job.names[0], "std_leave")
         self.assertEqual(job.names[7], "probe_drop")
         self.assertEqual(job.names[8], "shld_shrd_forms")
@@ -468,12 +474,20 @@ class TestJobDocument(Base):
         self.assertEqual(job.names[10], "call_loop")
         self.assertEqual(job.names[11], "const_index_fold")
         self.assertEqual(job.names[12], "const_prop_chain")
+        self.assertEqual(job.names[13], "bitwise_const_chain")
+        self.assertEqual(job.names[14], "backend_ops_round8")
         self.assertEqual(job.functions[11],
                          FuncSpec(11, rp.TEXT_VA + 0x640,
                                   rp.build_plan_obj()["functions"][11]["size"]))
         self.assertEqual(job.functions[12],
                          FuncSpec(12, rp.TEXT_VA + 0x680,
                                   rp.build_plan_obj()["functions"][12]["size"]))
+        self.assertEqual(job.functions[13],
+                         FuncSpec(13, rp.TEXT_VA + 0x6C0,
+                                  rp.build_plan_obj()["functions"][13]["size"]))
+        self.assertEqual(job.functions[14],
+                         FuncSpec(14, rp.TEXT_VA + 0x780,
+                                  rp.build_plan_obj()["functions"][14]["size"]))
         self.assertEqual(job.functions[3], FuncSpec(3, rp.TEXT_VA + 0x200,
             rp.build_plan_obj()["functions"][3]["size"]))
 

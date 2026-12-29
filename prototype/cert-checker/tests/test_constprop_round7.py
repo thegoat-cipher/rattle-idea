@@ -380,7 +380,8 @@ class TestRound7Fixture(Base):
         v = check(elf, cb)
         self.assertAccept(v)
         self.assertEqual([f.frame_bound for f in cert.functions],
-                         [64, 24, 72, 40, 40, 48, 56, 4104, 40, 40, 32, 80, 72])
+                         [64, 24, 72, 40, 40, 48, 56, 4104, 40, 40, 32, 80, 72,
+                          72, 72])
         f = [f for f in cert.functions if f.mir_id == 12][0]
         entry = rp.FUNCS[12][2]
         self.assertEqual(len(f.pcs), 12)
@@ -404,11 +405,11 @@ class TestRound7Fixture(Base):
         elf = rp.build_rattle_pie()
         extra = {mid: (entry, len(rp.function_bodies()[mid]))
                  for mid, _name, entry in rp.EXTRA_FUNCS}
-        self.assertEqual(extra[20][0], rp.TEXT_VA + 0x760)
+        self.assertEqual(extra[22][0], rp.TEXT_VA + 0x760)
         with self.assertRaises(AnalyzerFailure) as cm:
-            analyze(elf, [FuncSpec(20, extra[20][0], extra[20][1])], 20)
+            analyze(elf, [FuncSpec(22, extra[22][0], extra[22][1])], 22)
         self.assertEqual(cm.exception.cls, "indexed_stack_access")
-        self.assertEqual(cm.exception.at, (20, rp.TEXT_VA + 0x760 + 0x11))
+        self.assertEqual(cm.exception.at, (22, rp.TEXT_VA + 0x760 + 0x11))
 
 
 if __name__ == "__main__":

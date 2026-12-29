@@ -81,6 +81,18 @@
       "name": "const_prop_chain",
       "entry": 5760,
       "size": 37
+    },
+    {
+      "mir_id": 13,
+      "name": "bitwise_const_chain",
+      "entry": 5824,
+      "size": 40
+    },
+    {
+      "mir_id": 14,
+      "name": "backend_ops_round8",
+      "entry": 6016,
+      "size": 98
     }
   ],
   "hints": []
