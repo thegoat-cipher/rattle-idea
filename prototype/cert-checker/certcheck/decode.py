@@ -154,6 +154,7 @@ class Instr:
                                        # movzx-movsx source width in bits
     const_index: Optional[str] = None  # lea index GPR (None when not indexed)
     const_scale: int = 1               # lea index scale factor (1/2/4/8)
+    raw_load: bool = False             # plain mov load: destination is raw memory qword
 
     @property
     def end(self) -> int:
@@ -373,7 +374,8 @@ def _gpr_read_into(pc: int, dest: str, src: str, form: str = "alu_rsp_reg", **kw
     return _mk(pc, "Neutral", dest_reg=dest, **kw)
 
 
-def _mem_load_to(pc: int, m: dict, width: int, dest: str, form: str = "mov_rsp_mem", **kw) -> Instr:
+def _mem_load_to(pc: int, m: dict, width: int, dest: str, form: str = "mov_rsp_mem",
+                 raw_load: bool = False, **kw) -> Instr:
     if m["base"] in ("rsp", "rbp"):
         if dest == "rsp":
             return _mk(pc, "NonConstRsp", form=form, base=m["base"], disp=m["disp"],
@@ -396,7 +398,7 @@ def _mem_load_to(pc: int, m: dict, width: int, dest: str, form: str = "mov_rsp_m
     if m["base"] == "rip":
         return _mk(pc, "Neutral", dest_reg=dest, mem_kind="mem_rip",
                    rip_disp=m["disp"], disp=m["disp"], width=width,
-                   is_read=True, is_write=False, **kw)
+                   is_read=True, is_write=False, raw_load=raw_load, **kw)
     if m.get("mem_kind") == "abs":
         return _mk(pc, "Neutral", dest_reg=dest, mem_kind="abs", disp=m["disp"],
                    width=width, is_read=True, is_write=False, **kw)
@@ -785,7 +787,7 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                                      is_read=True, dest_reg=canon))
                 return fin(_other_mem(pc, m, 1, is_read=True, is_write=False,
                                       dest_reg=canon))
-            return fin(_mem_load_to(pc, m, w, dest))
+            return fin(_mem_load_to(pc, m, w, dest, raw_load=True))
 
     if op in (0xC6, 0xC7):
         byte = op == 0xC6

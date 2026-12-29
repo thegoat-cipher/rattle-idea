@@ -26,7 +26,7 @@
     "certcheck_prototype": {
       "path": "prototype/cert-checker",
       "version": "0.1.0",
-      "tests_expected": 690
+      "tests_expected": 708
     },
     "eval_harness": {
       "path": "prototype/eval/eval",
@@ -80,8 +80,8 @@
     {
       "id": "cert-checker-prototype-tests",
       "status": "pass",
-      "expected": "690/690 OK",
-      "actual": "690/690 tests, exit 0",
+      "expected": "708/708 OK",
+      "actual": "708/708 tests, exit 0",
       "detail": "python -m unittest discover -s tests (cwd prototype/cert-checker)"
     },
     {
@@ -693,7 +693,7 @@
         "id": "E7-SUITE",
         "experiment": "E7'/E11'",
         "status": "pass",
-        "actual": "Ran 690 tests, OK (exit 0)"
+        "actual": "Ran 708 tests, OK (exit 0)"
       },
       {
         "id": "E7-A1",
@@ -1092,8 +1092,8 @@
         "actual": "2 generations byte-identical; manifest parses; residual_channels 8/8; stack_overflow=OPEN_PENDING_HAS_RES"
       }
     ],
-    "results_sha256": "8ac8f919ad35d1e956a85ae3866a95de70af0c8473ca790adedcfc39f4f1a185",
-    "manifest_sha256": "d578bd7e23bd7f21f4160b2de2df854d610fa3c7eff479024c07703dba4040c9",
+    "results_sha256": "33f7acf2acf86fa249cf8284943a7d4c88f534e2091478201017f91774afa55a",
+    "manifest_sha256": "660751a5db0174f60142061745fc34c66a31ac978224d3b22b50d2ce621c168b",
     "matches_repo_sample_results": true,
     "verify_line": "manifest OK: 125 rows (69 pass, 0 fail, 56 blocked); residual_channels=8; stack_overflow=OPEN_PENDING_HAS_RES"
   },
@@ -1211,27 +1211,27 @@
     },
     "prototype/eval/eval/run_eval.py": {
       "category": "eval_harness",
-      "sha256": "04abc52671a2f3d88b5355e04a63ddef92a2b793a9f64db5ec3831e0cb61b1bc",
+      "sha256": "bbc8245fd183c8a5c0a53a0fceb1dd146fb823b4b111064c48958c9570eb06ef",
       "bytes": 47235
     },
     "prototype/eval/out/manifest.json": {
       "category": "eval_sample_outputs",
-      "sha256": "d578bd7e23bd7f21f4160b2de2df854d610fa3c7eff479024c07703dba4040c9",
+      "sha256": "660751a5db0174f60142061745fc34c66a31ac978224d3b22b50d2ce621c168b",
       "bytes": 122353
     },
     "prototype/eval/out/manifest.yaml": {
       "category": "eval_sample_outputs",
-      "sha256": "158bfc00433ed2295a68d09f82af9f711dda264ec11866dee60cc486b73196e7",
+      "sha256": "b8121e3f17172a445eb3a31c60324b0da816b3ff7602e08c2dc7740168fa927c",
       "bytes": 113075
     },
     "prototype/eval/out/results.json": {
       "category": "eval_sample_outputs",
-      "sha256": "8ac8f919ad35d1e956a85ae3866a95de70af0c8473ca790adedcfc39f4f1a185",
+      "sha256": "33f7acf2acf86fa249cf8284943a7d4c88f534e2091478201017f91774afa55a",
       "bytes": 107349
     },
     "prototype/eval/out/run_eval.log": {
       "category": "eval_sample_outputs",
-      "sha256": "df326bd9368fe7bacbf45f342c8beef8632e002bc17b92e34480fbc2e7866edc",
+      "sha256": "6c5012c1161b1e502e107098fceab721a67303436ee0e7823ba8016c1a4b133d",
       "bytes": 62868
     },
     "prototype/budget/README.md": {
@@ -1306,8 +1306,8 @@
     },
     "prototype/cert-checker/certcheck/analyzer.py": {
       "category": "prototypes",
-      "sha256": "e6fe79ad14c757ec0745ad8dd69c4e3c9436ba32f359cc204534c22b82d80230",
-      "bytes": 42149
+      "sha256": "e3f1d556439b88fecca8274936be538818fbf2794b7e55dc53071218be9945b0",
+      "bytes": 42476
     },
     "prototype/cert-checker/certcheck/canonical.py": {
       "category": "prototypes",
@@ -1321,8 +1321,8 @@
     },
     "prototype/cert-checker/certcheck/decode.py": {
       "category": "prototypes",
-      "sha256": "23bffffb646bee9808c8b39cd611e4b3e3f2e746cddf2208dbeb709b34969787",
-      "bytes": 108507
+      "sha256": "c0400c26375cf0e73910945e8fc2aab4e22ccf1ffaf360ffc6f4a6f55ab93bc6",
+      "bytes": 108671
     },
     "prototype/cert-checker/certcheck/elf.py": {
       "category": "prototypes",
@@ -1528,6 +1528,11 @@
       "category": "prototypes",
       "sha256": "a0813f42b8f325affb0979c5040f5fec59133e69ca86807870f74ca08ac6c390",
       "bytes": 27483
+    },
+    "prototype/cert-checker/tests/test_redteam_round9.py": {
+      "category": "prototypes",
+      "sha256": "3b8ff0d77453f41ab97bee7313923337bbba66dbf9ff2bf8dea63e3a61e2c030",
+      "bytes": 23205
     },
     "prototype/cert-checker/tests/test_round7_elf_shapes.py": {
       "category": "prototypes",
@@ -2099,6 +2104,11 @@
       "sha256": "0ff6260e6db58261da4d55aedd7b6ffee47aa59f42ce942f887c45e2ef78accc",
       "bytes": 9747
     },
+    "research/redteam-round9-2026-12-29.md": {
+      "category": "reports",
+      "sha256": "4c6afac895cf1a6f46dc5a9d65e16cdd97e41e9e709e3bfe20b253649a9a20c4",
+      "bytes": 9047
+    },
     "research/related-work-expansion-2026-12-22.md": {
       "category": "reports",
       "sha256": "6a4ae73d2f07f14a9fc38b5db0bbd5fa4386dcf1c04926edc967a4884d8dc366",
@@ -2434,7 +2444,7 @@
     {
       "id": "cert-checker-prototype-tests",
       "status": "pass",
-      "note": "690/690 unittest OK (reference model, synthesized fixtures + deterministic byte-built ELF fixture; tooling/emit_cli + widening/forms + round 2 P2 call dip/fences/clflush + round 3 differential hardening + round 4 constant-index folding + round 5 32-bit consts/fixture + round 6 constant propagation 2026-12-27 + round 7 constprop/real-ELF shapes/hardening/E7 prep + red-team fixes + round 8 bitwise/not/neg/imul constprop/decoder forms/deterministic fuzz 2026-12-29)"
+      "note": "708/708 unittest OK (reference model, synthesized fixtures + deterministic byte-built ELF fixture; tooling/emit_cli + widening/forms + round 2 P2 call dip/fences/clflush + round 3 differential hardening + round 4 constant-index folding + round 5 32-bit consts/fixture + round 6 constant propagation 2026-12-27 + round 7 constprop/real-ELF shapes/hardening/E7 prep + red-team fixes + round 8 bitwise/not/neg/imul constprop/decoder forms/deterministic fuzz 2026-12-29)"
     },
     {
       "id": "manifest-generator",
@@ -2449,7 +2459,7 @@
     {
       "id": "file-hashes",
       "status": "pass",
-      "note": "260 files hashed into manifest.json and checksums.sha256"
+      "note": "262 files hashed into manifest.json and checksums.sha256"
     }
   ],
   "assumed": [
@@ -2714,7 +2724,7 @@
       "tls_sites": null,
       "dynamic_stack_sites": null,
       "probe_obligation": "in_span_plus_precheck_window (design; checker prototype Stage-C)",
-      "status": "toy Valid relation + valid_sound; Python rq1-stack-cert/1 reference checker passes 690/690 tests (hardened 2026-12-26; tooling + ELF fixtures + bounded widening/decoder forms + round 2 + hardening round 3 + constant-index folding round 4 + round 5 fixture/32-bit consts + round 6 constant propagation 2026-12-27 + round 7 E7 real-ELF preparation, red-team fixes, round 8 bitwise/not/neg/imul constprop + decoder forms + deterministic fuzz 2026-12-29); no proved executable checker"
+      "status": "toy Valid relation + valid_sound; Python rq1-stack-cert/1 reference checker passes 708/708 tests (hardened 2026-12-26; tooling + ELF fixtures + bounded widening/decoder forms + round 2 + hardening round 3 + constant-index folding round 4 + round 5 fixture/32-bit consts + round 6 constant propagation 2026-12-27 + round 7 E7 real-ELF preparation, red-team fixes, round 8 bitwise/not/neg/imul constprop + decoder forms + deterministic fuzz 2026-12-29); no proved executable checker"
     },
     "proof": {
       "stack_judgment": "toy_partial",

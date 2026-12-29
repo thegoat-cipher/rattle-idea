@@ -82,7 +82,7 @@ from .canonical import (
 from .checker import (
     MAX_PHI, RESERVE, _incoming_targets, _leave_drop_amount, _match_frame_restore,
     _match_rbp_lea_origin, _rbp_gap_map, _resolve_lea_accesses, _ro_pointer,
-    _static_drop_amount, _store_access_ok,
+    _static_drop_amount, _store_access_ok, _written_gprs,
 )
 from .decode import Instr, decode_region
 from .elf import ElfImage, parse_elf
@@ -466,6 +466,11 @@ def _analyze_function(elf: ElfImage, fs: FuncSpec, fmap: Dict[int, FuncSpec],
         lo, hi, rbp = claimed[pc]
         at = (mid, pc)
 
+        # Any GPR write invalidates a previously recorded pointer provenance
+        # for that register (the raw 64-bit mov load below re-establishes it).
+        for r in _written_gprs(ins):
+            prov.pop(r, None)
+
         if pc in indexed_stack:
             raise AnalyzerFailure("indexed_stack_access",
                                   "indexed memory operand through lea-derived stack address", at)
@@ -500,7 +505,8 @@ def _analyze_function(elf: ElfImage, fs: FuncSpec, fmap: Dict[int, FuncSpec],
                 if red_zone and has_call:
                     raise AnalyzerFailure("red_zone_call",
                                           "lea-derived rsp access negative displacement with call", at)
-            if ins.dest_reg and ins.rip_disp is not None:
+            if (ins.raw_load and ins.width == 8 and ins.mem_kind == "mem_rip"
+                    and ins.dest_reg and ins.rip_disp is not None):
                 slot = pc + ins.length + ins.rip_disp
                 val = _ro_pointer(elf, slot)
                 if val is not None and val in entries_map:
