@@ -2,7 +2,7 @@
 
 Status: **partial M1 kill-gate artifact; M1 is not green.** This directory holds the AnTT
 toy library that typechecks under the Rattle tree at commit `3237c14` (commit dated
-2026-12-17). The library admits **1906 declarations in 41 modules** at HEAD `4226ca9` (round 0: 180; round 1:
+2026-12-17). The library admits **1906 declarations in 41 modules** at HEAD `393189d` (round 0: 180; round 1:
 220; partial round-2 baseline: 239; round 2: 279; round 3: 457; then L3 507, L2Sim 561,
 Replay 640, HasRes 729, Theorem1 16 + Theorem1Closed 14 + Theorem1L3 7 → 753; then
 ToyProgram 35 + L2SimInhabit 47 → 835; InToyFix 60 → 895; KeepBE 89 + Replay +6 + HasRes +1 +
@@ -41,9 +41,9 @@ structurally impossible with concrete MIR `Program`, P0 still blocked by `p0_not
 18429.4 MB, reverted byte-for-byte) → **1906 at 41 modules** (`Lib.antt` still 40 `pub mod`
 exports + `Lib` = 41); unused imports trimmed at
 `2f972ab` (890 unused names in 29 files, `use` lines only, 0 declaration changes, 0 warnings);
-verified at HEAD `4226ca9` (library `2f972ab` on `a1679d9` on `aa661f6` on `ca72f75` on `518c805` on `f529373` on `7dedf3f` on `522bc86` on `6bd11dd` on
+verified at HEAD `393189d` (library `2f972ab` on `a1679d9` on `aa661f6` on `ca72f75` on `518c805` on `f529373` on `7dedf3f` on `522bc86` on `6bd11dd` on
 `07276ef` on `1737bfa` on `0034605` on `66ca182` on `7a793f8` on `25465b6` on `d5b4e30` on
-`ed3fd28` on `7826f32` on `a908441` on `71713cc` on `d29e743`), docs/artifact at `4226ca9`,
+`ed3fd28` on `7826f32` on `a908441` on `71713cc` on `d29e743`), docs/artifact at `393189d`,
 2026-12-29; **0 warnings**, peak process/job 18431.5 MB at
 the 18.0 GB cap; no memory headroom recovered). Round 3
 (2026-12-24, commit `5d4a10b`) merged `Term.antt` (70), `Witness.antt` (57) +
@@ -594,30 +594,30 @@ Reports: `../research/checker-const-prop-2026-12-27.md`,
 `../research/docs-424-2026-12-27.md`.
 
 The 2026-12-29 batch adds the `L3Closure`/`LeafK`/`H1Link`/`Term`/`P03Concrete`/`L2SimBridge`
-changes above, brings `prototype/cert-checker` to **634/634 tests, no skips** (round 7: +32
+changes above, brings `prototype/cert-checker` to **708/708 tests, no skips** (round 7: +32
 constprop `lea`/`movzx`/`movsx`/`movsxd`/`sal`/`sar` in `tests/test_constprop_round7.py`, +38
 real-ELF RELRO/dynamic/symbol shapes in `tests/test_round7_elf_shapes.py`, +30 hardening in
 `tests/test_hardening_round7.py`/`tests/test_tooling.py`, +19 red-team constprop in `tests/test_redteam_constprop.py`, +29 red-team ELF in `tests/test_redteam_elf_shapes.py`, +22 constprop round 8 in `tests/test_constprop_round8.py`, +21 decoder round 8 in `tests/test_round8_decoder.py`, +10 fuzz round 8 in `tests/test_fuzz_round8.py`, +9 E7 prep in
 `tests/test_e7_backend_forms.py` with `scripts/e7_real_elf_prepare.sh` and
 `backend_forms_pie.elf` sha256
 `78adf329b12ab7a89755c8db3b4b332fa5e209b9c4657c81900e6c8d90922558`; reports
-`research/checker-round7-2026-12-29.md`, `research/redteam-constprop-2026-12-29.md`, `research/redteam-elf-2026-12-29.md`, `research/checker-round8-2026-12-29.md`, `research/checker-e7-prep-2026-12-29.md`, `research/proof6-2026-12-29.md`; fixture
+`research/checker-round7-2026-12-29.md`, `research/redteam-constprop-2026-12-29.md`, `research/redteam-elf-2026-12-29.md`, `research/checker-round8-2026-12-29.md`,  `research/checker-e7-prep-2026-12-29.md`, `research/proof6-2026-12-29.md`; new since `docs-1906` at HEAD `393189d` (library unchanged 41/1906): red-team round 8 (`research/redteam-round8-2026-12-29.md`, +25 tests: register-offset memory BT/BTS/BTC rejected `unsupported_operand`, imm8 `0F BA` CPU-verified sound, OtherRbpWrite memory metadata preserved, VEX `mulx` rbp/rsp `extra_writes`), static non-PIE ET_EXEC + static-only E7 prepare script (`research/checker-elf-exec-2026-12-29.md`, +12 tests), round 9 legacy SSE decoder forms (`research/checker-round9-2026-12-29.md`, `research/checker-round9-decoder-2026-12-29.md`, +19 tests: packed float arithmetic/converts/logical, comiss/comisd, F2/F3 `0F 2D`; no XMM state tracking, MMX/x87 rejected), red-team round 9 (`research/redteam-round9-2026-12-29.md`, +18 tests, final 708: `Instr.raw_load` plain-64-bit-mov RIP provenance, `prov` popped via `_written_gprs`; checker-side register-indirect targets remain L2 obligation, section-header SHT_RELA/IRELATIVE on ET_EXEC documented residual, script untested on Linux); fixture
 `rattle_shapes_pie.elf` sha256
 `ba79a5bfb0ef703c637351cb36f24274d92d14252838296665ade42e17a243f8`, plan sha256
 `23e5cce3602afc9e82218a5e415d0ee0d6521354b4ceb05b45d2cb002857ca7d`), refreshes the eval
-outputs (125 rows = 69 pass / 0 fail / 56 blocked; E7-SUITE expects `Ran 634 tests, OK (exit 0)`,
-`n == 634`, `tests_sha256=1ea045d8b83c`; results sha256
-`1371b10c1079712ea5f5f3cb7d572d640b429be2dcac0c6070bc9cbdd44077d3`, manifest sha256
-`d7790db3e449dd763cbdf323972b60750314e5c229f5842036cb5eccbcd8fe23`, manifest.yaml sha256
-`58bc93c0e9de65320affafa778160d195fa713efb8bfbe4340237a0148b029d4`) and refreshes the
-artifact to `M1-toy-partial-1906` (41 modules / 1906 declarations, 634 cert tests, 253
-checksum entries after `research/docs-1906-2026-12-29.md`, `RESULT: PASS`). Reports:
+outputs (125 rows = 69 pass / 0 fail / 56 blocked; E7-SUITE expects `Ran 708 tests, OK (exit 0)`,
+`n == 708`, `tests_sha256=1ea045d8b83c`; results sha256
+`33f7acf2acf86fa249cf8284943a7d4c88f534e2091478201017f91774afa55a`, manifest sha256
+`660751a5db0174f60142061745fc34c66a31ac978224d3b22b50d2ce621c168b`, manifest.yaml sha256
+`b8121e3f17172a445eb3a31c60324b0da816b3ff7602e08c2dc7740168fa927c`) and refreshes the
+artifact to `M1-toy-partial-1906` (41 modules / 1906 declarations, 708 cert tests, 253
+checksum entries after `research/docs-1906-round9-2026-12-29.md`, `RESULT: PASS`). Reports:
 `research/leafk2-2026-12-29.md`, `research/h1link2-2026-12-29.md`,
 `research/aux-p2-2026-12-29.md`, `research/p03-realizability-2026-12-29.md`,
 `research/l2sim4-2026-12-29.md`, `research/proof6-2026-12-29.md`,
 `research/checker-round7-2026-12-29.md`, `research/redteam-constprop-2026-12-29.md`,
 `research/redteam-elf-2026-12-29.md`, `research/checker-round8-2026-12-29.md`,
-`research/checker-e7-prep-2026-12-29.md`, `research/docs-1906-2026-12-29.md`.
+`research/checker-e7-prep-2026-12-29.md`, `research/docs-1906-2026-12-29.md`, `research/redteam-round8-2026-12-29.md`, `research/checker-elf-exec-2026-12-29.md`, `research/checker-round9-2026-12-29.md`, `research/checker-round9-decoder-2026-12-29.md`, `research/redteam-round9-2026-12-29.md`, `research/docs-1906-round9-2026-12-29.md`.
 
 **Legacy `InToy` is uninhabited** (`intoy_uninhabited`), so legacy-`InToy` theorems
 are vacuous; the toy match/HasRes layer and the old-only replay/Theorem 1 wiring are ported
@@ -703,7 +703,7 @@ for round 2 (and [`../audit/implementation-round-1-2026-12-22.md`](../audit/impl
 for round 1), and [`../STACK-BOUNDED.md`](../STACK-BOUNDED.md) for the checked-versus-assumed
 manifest. The 2026-12-23 and 2026-12-24 batches are indexed in
 [`../research/README.md`](../research/README.md). The [`../artifact/`](../artifact/) package
-skeleton is refreshed to 1906/41 (`M1-toy-partial-1906`, 1906 declarations / 41 modules including `H1Link` 36, `L3Closure` 54, `LeafK` 26, `P03Concrete` 96, `L2SimBridge` 6, `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBudget` 2, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-29 pass, 634 cert tests, 253 checksum entries, `RESULT: PASS`)).
+skeleton is refreshed to 1906/41 (`M1-toy-partial-1906`, 1906 declarations / 41 modules including `H1Link` 36, `L3Closure` 54, `LeafK` 26, `P03Concrete` 96, `L2SimBridge` 6, `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBudget` 2, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-29 pass, 708 cert tests, 263 checksum entries, `RESULT: PASS`)).
 
 ## Contents
 
@@ -910,8 +910,8 @@ Counts:
 | `LeafK.antt` | `07276ef` | +25 (new module; `pub mod LeafK` in `Lib.antt`; visibility-only `pub` marks in `ResK` 2 and `TableWitness` 5) | 1876 | `../research/leafk-2026-12-27.md` |
 | `Term.antt`, `L3Closure.antt`, `H1Link.antt` | `f529373` | misc2 +9 (`Term` 70 → 75: `p2_fuel`/`p2_rec_fd`/`rootfuel_P2`/`run_terminates_P2`/`ends_exists_P2`; `L3Closure` 49 → 52: `l3cMeetsClaim_gen`/`l3cMeetsClaim_no_residual`/`l3cMeetsClaim_ends`; `H1Link` 33 → 34: `AllowSoundSt_used`; no new module; `Lib.antt` unchanged) | 1885 | `../research/misc2-2026-12-27.md` |
 | `L2SimBudget.antt` | `ca72f75` | +2 (new module; `pub mod L2SimBudget` in `Lib.antt`, 40 exports + `Lib` = 41 modules; visibility-only `pub` on `L2SimBridge.brMirCallsStep`) | 1887 | `../research/l2sim3-2026-12-27.md` |
-| 2026-12-29 batch | HEAD `4226ca9` | `L3Closure` +2 (52 → 54: `l3cMeetsClaim_gen_K`, `l3cMeetsClaim_always`), `LeafK` +1 (25 → 26: `theorem1_leaf_K_erun_ok`), `H1Link` +1 (34 → 35: `AllowSoundSt_of_credit`), then proof6 `AllowSoundSt_calls_used` (35 → 36; report `research/proof6-2026-12-29.md`), `Term` visibility-only `pub` `rootfuel_P2`/`run_terminates_P2`/`ends_exists_P2`, `P03Concrete` +13 (83 → 96 blocker package incl. `toyA_call_const`/`codeP1_zero_shape`/`codeP2_zero_shape`/`codeP2_base_shape`/`codeP2_rec_shape`/`codeP3_zero_shape`/`codeP1_enter_required`/`codeP2_enter_required`/`codeP3_enter_required`/`res_no_fault`/`res_no_handled_call`), `L2SimBridge` +1 (5 → 6: `flatCallBudget_of_succ`); visibility-only `pub` `StackMachine.project_step`/`stepB_erased`/`project_run`/`Replay.call_over_budget_rejected`/`Check.toy_pc`/`toy_used`/`valid_used`; `L2SimBudget.project_calls_callFits` reverted | **1906** | `../research/docs-1906-2026-12-29.md` |
-| **Final library** | HEAD `4226ca9` (library `2f972ab` on `a1679d9` on `aa661f6` on `ca72f75` on `518c805` on `f529373` on `7dedf3f` on `522bc86` on `6bd11dd` on `07276ef` on `1737bfa` on `0034605`) | — | **1906** | 41 modules, 229 dependency modules |
+| 2026-12-29 batch | HEAD `393189d` | `L3Closure` +2 (52 → 54: `l3cMeetsClaim_gen_K`, `l3cMeetsClaim_always`), `LeafK` +1 (25 → 26: `theorem1_leaf_K_erun_ok`), `H1Link` +1 (34 → 35: `AllowSoundSt_of_credit`), then proof6 `AllowSoundSt_calls_used` (35 → 36; report `research/proof6-2026-12-29.md`), `Term` visibility-only `pub` `rootfuel_P2`/`run_terminates_P2`/`ends_exists_P2`, `P03Concrete` +13 (83 → 96 blocker package incl. `toyA_call_const`/`codeP1_zero_shape`/`codeP2_zero_shape`/`codeP2_base_shape`/`codeP2_rec_shape`/`codeP3_zero_shape`/`codeP1_enter_required`/`codeP2_enter_required`/`codeP3_enter_required`/`res_no_fault`/`res_no_handled_call`), `L2SimBridge` +1 (5 → 6: `flatCallBudget_of_succ`); visibility-only `pub` `StackMachine.project_step`/`stepB_erased`/`project_run`/`Replay.call_over_budget_rejected`/`Check.toy_pc`/`toy_used`/`valid_used`; `L2SimBudget.project_calls_callFits` reverted | **1906** | `../research/docs-1906-2026-12-29.md` |
+| **Final library** | HEAD `393189d` (library `2f972ab` on `a1679d9` on `aa661f6` on `ca72f75` on `518c805` on `f529373` on `7dedf3f` on `522bc86` on `6bd11dd` on `07276ef` on `1737bfa` on `0034605`) | — | **1906** | 41 modules, 229 dependency modules |
 
 Final per-module: Allow 6, Check 111, ConcreteT1 87, H1Link 36, H1StepMatch 9, H1StepSound 2,
 HasRes 90, InToyFix 62, KeepBE 89, L2Sim 54, L2SimBridge 6, L2SimBudget 2, L2SimHalting 17, L2SimInhabit 47,
@@ -1007,7 +1007,7 @@ sample log/manifest, not the P3.5 output); `../prototype/eval/` (dry-run E1'–E
 `rq1-stack-cert/1` checker prototype: canonical JSON, ELF64 reader, x86-64 decoder subset,
 `V(E,C)` with corrected budget arithmetic `reserve == 4112`/`E_rt >= 16`/`threshold = B_root +
 E_rt + E_sig`, interval post-fixpoint, probe policies, 52 codes, reference analyzer for
-small fixtures; **634/634 tests pass, no skips** via `python -m unittest discover -s tests` (2026-12-29
+small fixtures; **708/708 tests pass, no skips** via `python -m unittest discover -s tests` (2026-12-29
 round 7 + red-team + round 8: constprop `lea`/`movzx`/`movsx`/`movsxd`/`sal`/`sar` +32, real-ELF RELRO/dynamic/symbol
 shapes +38, hardening folded const-index restore + component-wise rbp widening + manifest/CODES
 audit +30, red-team fixes +19+29, round 8 bitwise/not/neg/imul constprop + decoder forms +
@@ -1124,10 +1124,10 @@ AnTT. The copied files are byte-identical to the verified library (LF, no CR byt
 
 ## Check
 
-Fresh no-cache check on the build machine (exit 0; recorded for the 1906 state at HEAD `4226ca9` —
+Fresh no-cache check on the build machine (exit 0; recorded for the 1906 state at HEAD `393189d` —
 library commit `2f972ab` (trim imports, 0 warnings) on `a1679d9` on `aa661f6` on `ca72f75` on `518c805` on `f529373` on `7dedf3f` on `522bc86` on `6bd11dd` on
 `07276ef` on `1737bfa` on `0034605` on `66ca182` on `7a793f8` on `25465b6` on `d5b4e30` on
-`ed3fd28` on `7826f32` on `a908441` on `71713cc` on `d29e743`, docs/artifact at `4226ca9`,
+`ed3fd28` on `7826f32` on `a908441` on `71713cc` on `d29e743`, docs/artifact at `393189d`,
 on 2026-12-29;
 **0 warnings**, peak process/job 18431.5 MB at the 18.0 GB cap; the
 safe wrapper

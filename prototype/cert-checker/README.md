@@ -2,7 +2,8 @@
 
 Working dir: `D:\rq1-work\work-integrate3` (2026-12-29 round 9 integrated: current 659-test
 round-8 tree with red-team round-8 fixes + checker25 static ET_EXEC/E7 script + checker26
-legacy SSE decoder coverage; 690 tests green, no skips). Round-9 pieces:
+legacy SSE decoder coverage, then red-team round 9 analyzer/provenance fixes; **708 tests
+green, no skips**). Round-9 pieces:
 - checker25 static ET_EXEC + E7 script: `certcheck/elf.py` accepts strict static non-PIE
   ET_EXEC only (no `PT_INTERP`, no `PT_DYNAMIC`, `e_entry` inside file-backed executable
   `PT_LOAD` bytes) with ET_DYN policy unchanged; `scripts/e7_real_elf_prepare.sh` static-only
@@ -16,6 +17,18 @@ legacy SSE decoder coverage; 690 tests green, no skips). Round-9 pieces:
   rejected), comiss/comisd (`0F 2F`/`66 0F 2F`, read width 4/8), rounded float-to-GPR
   converts (`F2/F3 0F 2D` cvtsd2si/cvtss2si with existing 0F 2C destination classes);
   `tests/test_round9_decoder.py` 19 new tests; fixtures and hashes unchanged.
+- red-team round 9 (`research/redteam-round9-2026-12-29.md`, +18 `tests/test_redteam_round9.py`,
+  final 708): `certcheck/decode.py` adds `Instr.raw_load: bool = False` (only the plain 64-bit
+  `mov r64, [mem]` load call site sets it); `certcheck/analyzer.py` establishes RIP-relative
+  pointer provenance only when `ins.raw_load and ins.width == 8 and ins.mem_kind == "mem_rip"`
+  (transformed RIP loads F2/F3 `0F 2C/2D`, popcnt/lzcnt/tzcnt, crc32, movbe, narrower loads
+  kill provenance instead) and pops `prov` via shared `_written_gprs(ins)` at every instruction
+  so GPR destination writes (`cvtsd2si rax,xmm0`, `xor eax,eax`, ...) invalidate stale
+  provenance; ET_EXEC and SSE adversarial audit found no unsound accepts; open notes:
+  checker-side register-indirect targets remain an L2 obligation (a hand-written cert can
+  claim target lists; baseline contract), section-header `SHT_RELA`/`IRELATIVE` on ET_EXEC
+  unparsed/documented residual, ET_EXEC entry unaligned/last-byte policy allowed but analysis
+  requires decodable regions, E7 script untested on Linux; fixtures unchanged.
 - red-team round-8 fixes (preserved from the 659-tree baseline): `0F A3/AB/BB` memory
   bit-test with register offset rejects `unsupported_operand`; `_other_rbp_mem` preserves
   memory access metadata on every OtherRbpWrite memory path (including new 0F 2D
@@ -312,6 +325,12 @@ call dip + `0F AE` fences/clflush + expanded fixture; `work-checker10` widening/
   40 Rattle mutation fuzz, cert/manifest/job mutation and malformed blobs, CLI garbage-input
   subprocess checks, generated probe/dynamic summary consistency, 30-position manifest tamper
   detection.
+- `tests/test_redteam_round9.py` — 18 cases (2026-12-29 red-team round 9): `F2/F3 0F 2D` and
+  pre-existing transformed RIP-relative loads (F2/F3 0F 2C, popcnt/lzcnt/tzcnt, crc32, movbe,
+  narrower loads) no longer establish pointer provenance (RT9-1), GPR destination writes kill
+  stale `prov` (RT9-2), plus ET_EXEC adversarial cases (`e_entry` bounds/BSS/non-exec, PT_INTERP,
+  PT_DYNAMIC, non-x86 `e_machine`, RELRO/symbol/slot edges), all round-9 SSE decodings'
+  prefix/truncation/ModRM/SIB/width matrices, and ET_EXEC + `F2 48 0F 2D` exploit rejection.
 - `tests/test_redteam_constprop.py` — 19 cases (red-team soundness): REX extension bits,
   SIB/no-base, high-byte register exclusions, 32-bit stack-base `lea` not stack provenance
   (Neutral/NonConstRsp/OtherRbpWrite), shifts/movsx/movsxd and const-kill interactions.
@@ -421,8 +440,9 @@ call dip + `0F AE` fences/clflush + expanded fixture; `work-checker10` widening/
 - `tests/last_run.txt` – exact verbose output of the last test run.
 
 Run: `python -m unittest discover -s tests` from `D:\rq1-work\work-integrate3`
-(690 tests, OK, no skips; ~30 s including subprocess CLI round trips; baseline 659 +
-12 new in `tests/test_elf_exec_static.py` + 19 new in `tests/test_round9_decoder.py`).
+(708 tests, OK, no skips; ~30 s including subprocess CLI round trips; baseline 659 +
+12 new in `tests/test_elf_exec_static.py` + 19 new in `tests/test_round9_decoder.py` +
+18 new in `tests/test_redteam_round9.py`).
 
 ## Round 7 ELF shape policy
 
@@ -1147,9 +1167,20 @@ frame is not composed into the caller's `w_max`. Indirect calls still need resol
   `access_above_entry`, far-below accesses exceed `frame_bound` and reject); pre-existing
   limits unchanged (`enter`/`ret imm16` rejected, escape/provenance straight-line scope,
   per-function window, synthetic fixture).
-- Round-9 integrated notes and limits (2026-12-29, `work-integrate3`): 690/690 tests green
+- Red-team round 9 (2026-12-29, final 708/708 tests green, `work-redteam-round9` onto
+  round-9 690): two analyzer/provenance soundness bugs fixed — RT9-1: `F2/F3 0F 2D` (and
+  pre-existing transformed RIP loads `F2/F3 0F 2C`, popcnt/lzcnt/tzcnt, crc32, movbe, narrower)
+  no longer establish pointer provenance; `Instr.raw_load` restricts analyzer `prov` to plain
+  64-bit mov RIP loads; RT9-2: `prov` popped via shared `_written_gprs(ins)` every instruction
+  so GPR destination writes kill stale provenance; `tests/test_redteam_round9.py` 18 cases;
+  ET_EXEC/SSE adversarial audit found no unsound accepts; open: checker-side register-indirect
+  targets remain an L2 obligation (hand-written cert may claim targets; baseline contract),
+  section-header SHT_RELA/IRELATIVE on ET_EXEC unparsed/documented residual, ET_EXEC entry
+  unaligned/last-byte allowed but analysis requires decodable regions, script untested on
+  Linux; fixture hashes unchanged.
+- Round-9 integrated notes and limits (2026-12-29, `work-integrate3`): 708/708 tests green
   with no skips (current 659 round-8 tree incl. red-team round-8 fixes + 12
-  `test_elf_exec_static.py` + 19 `test_round9_decoder.py`; `tests/test_certcheck.py`
+  `test_elf_exec_static.py` + 19 `test_round9_decoder.py` + 18 `test_redteam_round9.py`; `tests/test_certcheck.py`
   unchanged, sha256 `1EA045D8B83CD208F405EE6C63D8CB1E26F129481FCCB3108FD19E7BEB486035`;
   rattle ELF/plan and backend ELF/plan hashes unchanged: rattle
   `ba79a5bfb0ef703c637351cb36f24274d92d14252838296665ade42e17a243f8` /
