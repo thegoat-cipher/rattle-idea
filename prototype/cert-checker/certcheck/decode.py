@@ -703,7 +703,8 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
         # memory form
         if mov_rm_dest:
             # store reg -> [mem]
-            return fin(_mem_store_from(pc, m, w, REGS[m["reg"]]))
+            src_name = (_byte_canon(m["reg"], rex) if byte else REGS[m["reg"]])
+            return fin(_mem_store_from(pc, m, w, src_name))
         else:
             # load [mem] -> reg
             dest = REGS[m["reg"]]
@@ -717,11 +718,12 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                         return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=1,
                                          is_read=True, writes_rbp=True))
                     return fin(instr("OtherRbpWrite"))
+                canon = _byte_canon(dest_i, rex)
                 if m["base"] in ("rsp", "rbp"):
                     return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=1,
-                                     is_read=True, dest_reg=dest))
+                                     is_read=True, dest_reg=canon))
                 return fin(_other_mem(pc, m, 1, is_read=True, is_write=False,
-                                      dest_reg=_byte_canon(dest_i, rex)))
+                                      dest_reg=canon))
             return fin(_mem_load_to(pc, m, w, dest))
 
     if op in (0xC6, 0xC7):
@@ -799,6 +801,15 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
         base = m["base"]
         disp = m["disp"]
         if base in ("rsp", "rbp"):
+            if not rex.W:
+                # 32-bit operand-size lea with a stack base computes the 64-bit
+                # EA then truncates to 32 bits and zero-extends: it is neither
+                # a valid stack pointer nor a stack-derived address.
+                if dest == "rsp":
+                    return fin(instr("NonConstRsp", form="lea_rsp_base"))
+                if dest == "rbp":
+                    return fin(instr("OtherRbpWrite"))
+                return fin(instr("Neutral", dest_reg=dest))
             if dest == "rsp":
                 if base == "rsp":
                     return fin(instr("LeaRsp", imm=disp))
@@ -1010,7 +1021,7 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                                  is_read=True, is_write=True))
             return fin(_other_mem(pc, m, w, is_read=True, is_write=not is_cmp))
         else:
-            dest = REGS[m["reg"]]
+            dest = _byte_canon(m["reg"], rex) if byte else REGS[m["reg"]]
             if stack:
                 if dest == "rsp":
                     return fin(instr("NonConstRsp", form="alu_rsp_reg", base=m["base"],

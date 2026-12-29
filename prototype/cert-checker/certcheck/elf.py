@@ -114,6 +114,7 @@ U64_MOD = 1 << 64
 MAX_ADDR = 1 << 40
 ADDR_HARD_LIMIT = 1 << 48
 MAX_SECTIONS = 65536
+ELF_PAGE_SIZE = 4096
 
 # Dynamic tags whose runtime effect is only bookkeeping / symbol naming and
 # which cannot redirect or add code when DT_NEEDED, DT_INIT*, DT_FINI*,
@@ -322,15 +323,31 @@ class ElfImage:
             return None
         if addr < sec.addr or addr + length > sec.addr + sec.size:
             return None
-        # Section must be fully covered by a PT_GNU_RELRO segment (made read-only
-        # after relocation) and must have file bytes in a PF_W PT_LOAD.
-        covered = False
-        for rel in self.relro_segments:
-            if rel.memsz and rel.vaddr <= sec.addr and sec.addr + sec.size <= rel.vaddr + rel.memsz:
-                covered = True
-                break
-        if not covered:
+        # Section must be fully covered at page granularity by the RELRO
+        # protection that loaders actually apply (mprotect works on whole
+        # pages).  glibc rounds the RELRO end DOWN to a page boundary and
+        # (pre multi-RELRO support) only honours the last PT_GNU_RELRO; newer
+        # glibc also rounds the start UP unless the segment starts a PT_LOAD.
+        # Require every PT_GNU_RELRO to cover the section's pages, which is
+        # sound for both single-segment and all-segments loader policies.
+        if not self.relro_segments:
             return None
+        page = ELF_PAGE_SIZE
+        sec_page = sec.addr & ~(page - 1)
+        sec_end_page = (sec.addr + sec.size + page - 1) & ~(page - 1)
+        for rel in self.relro_segments:
+            if not rel.memsz or rel.vaddr > sec.addr:
+                return None
+            if rel.vaddr + rel.memsz >= U64_MOD:
+                return None
+            rel_end_page = (rel.vaddr + rel.memsz) & ~(page - 1)
+            at_load_start = any(ld.vaddr == rel.vaddr for ld in self.load_segments)
+            if at_load_start or (rel.vaddr & (page - 1)) == 0:
+                rel_start_page = rel.vaddr & ~(page - 1)
+            else:
+                rel_start_page = (rel.vaddr + page - 1) & ~(page - 1)
+            if rel_start_page > sec_page or sec_end_page > rel_end_page:
+                return None
         # Authoritative runtime bytes come from the PF_W PT_LOAD mapping.
         load_bytes = None
         for s in self.load_segments:
@@ -567,6 +584,22 @@ def parse_elf(data: bytes) -> ElfImage:
     for s in loads:
         if s.is_exec and s.is_write:
             raise Reject("writable_text", "PF_X segment also has PF_W set")
+
+    # PT_LOAD segments must not overlap at page granularity.  Overlapping
+    # mappings make flags/file bytes at an address ambiguous (a PF_W alias of
+    # PF_R/PF_X text or of a read-only pointer slot makes it writable, and
+    # different offsets map different bytes depending on loader order).
+    page_ranges = []
+    for s in loads:
+        if s.memsz == 0:
+            continue
+        p_lo = s.vaddr & ~(ELF_PAGE_SIZE - 1)
+        p_hi = (s.vaddr + s.memsz + ELF_PAGE_SIZE - 1) & ~(ELF_PAGE_SIZE - 1)
+        page_ranges.append((p_lo, p_hi))
+    page_ranges.sort()
+    for (lo1, hi1), (lo2, hi2) in zip(page_ranges, page_ranges[1:]):
+        if lo2 < hi1:
+            raise Reject("elf_bounds", "overlapping PT_LOAD segments")
 
     # overlapping PF_X segments must agree on file contents
     execs = [s for s in loads if s.is_exec]

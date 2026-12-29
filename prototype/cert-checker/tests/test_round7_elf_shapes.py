@@ -282,7 +282,7 @@ def simple_text_elf(body: bytes, entry: int = TEXT_VA, text_va: int = TEXT_VA) -
 
 def jump_table_elf(*, section_name=".data.rel.ro", use_reloc=True,
                    reloc_type=R_X86_64_RELATIVE, reloc_addend=None,
-                   relro=True, relro_size=0x100,
+                   relro=True, relro_size=0x1000,
                    section_flags=SHF_ALLOC | SHF_WRITE,
                    section_type=SHT_PROGBITS,
                    slot_value=None, text_va=TEXT_VA):
