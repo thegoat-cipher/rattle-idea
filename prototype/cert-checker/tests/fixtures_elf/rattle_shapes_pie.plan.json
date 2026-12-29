@@ -75,6 +75,12 @@
       "name": "const_index_fold",
       "entry": 5696,
       "size": 24
+    },
+    {
+      "mir_id": 12,
+      "name": "const_prop_chain",
+      "entry": 5760,
+      "size": 37
     }
   ],
   "hints": []

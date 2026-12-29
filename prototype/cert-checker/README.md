@@ -1,14 +1,33 @@
 # certcheck — rq1-stack-cert/1 prototype checker (Python 3, stdlib only)
 
-Working dir: `D:\rq1-work\work-checker20` (2026-12-29 round 7 / E7: real-ELF Linux-host
-preparation script `scripts/e7_real_elf_prepare.sh`, separate deterministic backend-shaped
-fixture `tests/fixtures_elf/backend_forms_pie.elf` + `.plan.json` (builder
-`backend_forms_pie.py`, regeneration `build_backend_forms.py`, 7 certified functions + 3
-probes) and 9 new tests in `tests/test_e7_backend_forms.py` (433 total; existing 424
-unchanged, existing rattle fixture bytes/hashes unchanged; `certcheck/` untouched, no bug
-found). Linux-host status: no WSL distribution installed on this Windows host, no working
-bash/gcc/clang/nm; script syntax/execution tests skip here and are exercised on Linux
-x86-64 only. Earlier `work-checker16` round 6: sound intra-block constant
+Working dir: `D:\rq1-work\work-checker-integrate` (2026-12-29 round 7 integrated: merges
+checker17 constprop, checker18 ELF shape reader, checker19 hardening/manifest/CLI, plus
+checker20 E7 prep; 533 tests green, no skips). Round-7 pieces:
+- checker17 constprop: sound constant propagation through `lea`, `movzx`/`movsx`/`movsxd`,
+  `sar`/`sal`/`shl`/`shr`, +32 tests in `tests/test_constprop_round7.py`,
+  `certcheck/decode.py` additive `const_index`/`const_scale` fields plus `lea`/`movzx`/
+  `movsx`/`sal`/`sar` `const_op` forms, `certcheck/checker.py` `_const_result` extended,
+  `certcheck/analyzer.py` docstring-only, fixture 13th certified function mir 12 + wrap
+  probe mir 20 (extras shifted to 13..20), 2 stale no-propagation expectations in
+  `tests/test_index_constprop.py` updated.
+- checker18 ELF shapes: real-Rattle-ELF shape support in `certcheck/elf.py` (validated
+  `.data.rel.ro`/`.data.rel.ro.local` jump-table pointer slots, explicit dynamic-tag
+  policy, `.symtab`/`.dynsym` `STT_FUNC` discovery, PT_LOAD alignment validation),
+  `certcheck/checker.py` `_ro_pointer` delegates to `ElfImage.pointer_slot`,
+  `certcheck/tooling.py` `symbols` job form/`discover_functions`, +38 tests in
+  `tests/test_round7_elf_shapes.py`.
+- checker19 hardening: folded const-index spilled-slot restore matching, component-wise
+  rbp widening snapping, manifest key-order canonicality / functions-summary-vs-certificate
+  / verdict consistency / empty-functions / ascending-id strictness, +22 tests in
+  `tests/test_hardening_round7.py` + 8 in `tests/test_tooling.py`.
+- checker20 / E7: real-ELF Linux-host preparation script `scripts/e7_real_elf_prepare.sh`,
+  separate deterministic backend-shaped fixture `tests/fixtures_elf/backend_forms_pie.elf`
+  + `.plan.json` (builder `backend_forms_pie.py`, regeneration `build_backend_forms.py`, 7
+  certified functions + 3 probes) and 9 new tests in `tests/test_e7_backend_forms.py`
+  (existing backend fixture bytes/hashes untouched; E7 test updated to assert the round-7
+  rattle fixture hashes). Linux-host status: no WSL distribution installed on this Windows
+  host, no working bash/gcc/clang/nm; script syntax/execution tests skip here and are
+  exercised on Linux x86-64 only. Earlier `work-checker16` round 6: sound intra-block constant
 propagation, +32 tests in `tests/test_index_constprop.py`, `certcheck/decode.py` additive
 `const_op`/`const_src`/`const_width`/`const_arg` metadata, `certcheck/checker.py` new
 `_const_result` shared helper in `_resolve_lea_accesses`, `certcheck/analyzer.py` docstring-only,
@@ -88,18 +107,28 @@ call dip + `0F AE` fences/clflush + expanded fixture; `work-checker10` widening/
   unchanged), and push/pop r/m64 forms (register and memory operands, stack
   destination bounds/red-zone/fp_unknown, pop rsp, spilled-restore matcher
   conservatism for memory pop).
-- `tests/test_tooling.py` — 21 cases (2026-12-27): strict job document parse/roundtrip
-  and rejections, policy profiles/report, emit driver statuses (`verified`/`rejected`/
-  `analyzer_failed`), cross-policy direction, strict manifest parse/verify/tamper
-  detection, `emit_cli` subprocess exit codes, and the deterministic ELF fixture
-  (decode coverage, claim/explicit certificates, extra-function regions, remaining
-  rejection probes). Round 5 updates the fixture expectations to 12 certified functions
-  mir 0..11 (plan/function count 12, `names[11] == "const_index_fold"`, `EXPECTED_PHI[11] = 80`),
-  extras `[12,13,14,15,16,17,18]` (probe ids shifted +1; new extra 18
-  `killed_const_index_probe` rejects `indexed_stack_access` at 0x1750), and adds
-  `test_fixture_const_index_fold_function` (claim certificate verified, mir 11
-  `frame_bound == 80`, pcs claims `[(0,0),(8,8),(8,8),(56,56),(56,56),(56,56),(56,56),(0,0)]`,
-  accepted under `claim`).
+- `tests/test_tooling.py` — 29+ cases (2026-12-27, extended 2026-12-29 round 7 with
+  `TestRound7ManifestHardening` 5 and `TestRound7CliHardening` 3): strict job document
+  parse/roundtrip and rejections, policy profiles/report, emit driver statuses
+  (`verified`/`rejected`/`analyzer_failed`), cross-policy direction, strict manifest
+  parse/verify/tamper detection, `emit_cli` subprocess exit codes, and the deterministic
+  ELF fixture (decode coverage, claim/explicit certificates, extra-function regions,
+  remaining rejection probes). Round 7 adds manifest length/summary/analyzer-metadata
+  tamper, function ordering/duplicate/empty-functions, unknown nested fields, verdict
+  accepted/code consistency, non-canonical key order/whitespace/trailing newline,
+  duplicate nested keys, job parser missing/extra/wrong-type field edge cases,
+  job budget `E_rt < 16` -> checker `budget_mismatch` (rejected) and unknown root via
+  `emit_job`, two-emit byte determinism under both policies, `verify`/`verify-manifest`
+  nonzero on tampered cert/manifest with deterministic stdout, and missing-input /
+  argparse error exit codes. Round 7 (checker17) updates the fixture expectations to 13
+  certified functions mir 0..12 (plan/function count 13, `names[11] == "const_index_fold"`,
+  `names[12] == "const_prop_chain"`, `EXPECTED_PHI[11] = 80`, `EXPECTED_PHI[12] = 72`),
+  extras `[13,14,15,16,17,18,19,20]` (probe ids shifted +1; new extra 20
+  `wrap_const_index_probe` rejects `indexed_stack_access` at 0x1771), and keeps
+  `test_fixture_const_index_fold_function` plus decode assertions for mir 12.
+  Round 5 added mir 11 `const_index_fold` (`frame_bound == 80`, pcs claims
+  `[(0,0),(8,8),(8,8),(56,56),(56,56),(56,56),(56,56),(0,0)]`, accepted under
+  `claim`) and extra 19 `killed_const_index_probe` (was 18 at round 5).
 - `tests/test_widen_and_forms.py` — 45 cases (2026-12-27): bounded threshold widening
   (`WIDEN_AFTER = 64`, ladder `(64, 256, 1024, 4096, 16384, 65536, 1<<20, 1<<24, 1<<32,
   MAX_PHI)`, per-component snapping; stable-depth loops accepted, growing loops rejected),
@@ -135,7 +164,7 @@ call dip + `0F AE` fences/clflush + expanded fixture; `work-checker10` widening/
   DecodeError-only and runtime-asserted to reach analyzer failure/checker verdicts; pinned
   analyzer-only classes `elf`, `interval`, `probe`, `root`, `unsupported_dynamic`,
   `unsupported_indirect`), `TestCliRoundTripHardening` 2 (both policies: two CLI emits produce
-  byte-identical cert and manifest bytes, manifest strict-parsed with function ids 0..11 and
+  byte-identical cert and manifest bytes, manifest strict-parsed with function ids 0..12 and
   sha bindings, verify/verify-manifest pass; single-byte raw tamper of cert, manifest, ELF
   detected via `verify`/`verify-manifest`). 348 cases total (335 existing + 13 new;
   `tests/test_certcheck.py` unchanged, sha256
@@ -172,8 +201,9 @@ call dip + `0F AE` fences/clflush + expanded fixture; `work-checker10` widening/
   indexed write, pop post-pop red-zone boundary, pop above-entry rejected, provenance index
   and both-provenance rejected), `TestFoldEndToEnd` 4 (Rattle framed constant-index end-to-end,
   two-function call + constant index, manual cert claim containment, folded indexed slot
-  reload does not match spilled restore and stays `unsupported_dynamic`). 424 cases total (392
-  existing + 32 new in `tests/test_index_constprop.py`; `tests/test_certcheck.py` unchanged,
+  reload does not match spilled restore and stays `unsupported_dynamic`). 424 cases at round 6
+  (392 existing + 32 new in `tests/test_index_constprop.py`; round 7 adds 32 more in
+  `tests/test_constprop_round7.py` for 456 standalone; `tests/test_certcheck.py` unchanged,
   sha256 `1EA045D8B83CD208F405EE6C63D8CB1E26F129481FCCB3108FD19E7BEB486035`).
 - `tests/test_index_constprop.py` — 32 cases (2026-12-27 round 6 sound intra-block constant
   propagation): `TestDecodeConstOpMeta` 3 (const_op/const_src/const_width/const_arg shapes;
@@ -192,26 +222,78 @@ call dip + `0F AE` fences/clflush + expanded fixture; `work-checker10` widening/
   to end; checker rejects frame bound one short; two-function call copy chain end to end).
   Round 6 also updated 3 stale no-propagation expectations in `tests/test_index_constfold.py`
   to non-propagated killers (`4883e201` and rdx,1 / `48f7da` neg rdx / `4883ca01` or rdx,1;
-  case count unchanged at 43); all other 389 original tests pass unmodified;
+  case count unchanged at 43); all other 389 original tests pass unmodified.
+- `tests/test_constprop_round7.py` — 32 cases (2026-12-29 round 7): decode metadata for
+  `lea` constant forms (`const_src`/`const_index`/`const_scale`/`const_arg`), `movzx`/`movsx`
+  (`0F B6/B7/BE/BF`) and REX.W `movsxd` (63), `sar`/`sal`/`shl`/`shr`; accepted folds for
+  lea base/self/base+index*scale/no-base index and 32-bit zero-extension; movzx/movsx 8/16 to
+  32/64 and movsxd; sar on non-negative values; sal/shl exact shifts; rejects for lea
+  overflow/underflow/index*scale overflow/unknown source/32-bit wrap, movx unknown/high-byte/
+  memory/stack-pointer sources and non-REX.W 63, sar negative/sign-bit-set and count>=width,
+  sal shifted-out bits; 16-bit 66 forms decode without const metadata (shifts reject
+  `unsupported_instr`); arithmetic wrap/underflow and partial writes still kill; fixture
+  mir 12 `const_prop_chain` (frame bound 72, access pc claims 56/56) and mir 20
+  `wrap_const_index_probe` rejected `indexed_stack_access` at 0x1771.
+- `tests/test_round7_elf_shapes.py` — 38 cases (2026-12-29 round 7): `TestRelroJumpTableSlots`
+  12 (`.data.rel.ro` RELA and `.data.rel.ro.local` raw/RELA slots accepted by analyzer
+  and checker; no/partial PT_GNU_RELRO, exec/read-only/non-alloc/NOBITS section flags,
+  non-RELRO section names, mid/out-of-range targets, wrong/IRELATIVE reloc types,
+  overlapping relocations, invalid/missing section names or mismatched section bytes
+  rejected; `.data.rel.ro` does not widen `ro_bytes` dynamic-witness sources),
+  `TestDynamicTagPolicy` 11 (inert DT_STRTAB/SYMTAB/STRSZ/SYMENT/HASH/GNU_HASH/PLTGOT/
+  SONAME/RPATH/RUNPATH/FLAGS/FLAGS_1/DEBUG/BIND_NOW/RELACOUNT/SYMBOLIC/PLTREL/VERSYM/
+  VERDEF/VERNEED and zero DT_INIT/FINI/arrays accepted; DT_NEEDED still
+  `dynamic_needed`; nonzero DT_INIT/FINI and any pointer/size on INIT/FINI/PREINIT
+  arrays `init_code`; DT_TEXTREL and DT_FLAGS DF_TEXTREL `writable_text`; unknown,
+  duplicate, bad RELAENT/SYMENT/PLTREL, REL/RELR metadata, unpaired RELA/JMPREL tags
+  `elf_bounds`; nonzero JMPREL table still validated), `TestSymbolDerivedFunctions` 11
+  (sorted `.symtab`/`.dynsym` discovery, auto prefers symtab, `discover_functions`
+  names/specs, symbol-derived job parse/emit verified with root 0/1 and default auto,
+  undefined/zero-size/out-of-section/overlap/non-exec/special-shndx/bad-entsize/bad-link/
+  no-symbols/outside-PT_LOAD failures become analyzer_failed class `elf` manifests,
+  schema rejections for functions+symbols/bad source/unknown keys, fixture without
+  sections fails class `elf`), `TestLoadAlignment` 6 (p_align 0x200000 + nonzero first-load
+  vaddr 0x200000 accepted and analyzed/checked, congruence violation mod 0x200000
+  rejected, non-power-of-two rejected, p_align 0/1 uses 4096 congruence, frozen
+  0x1000 fixture/misalignment rejection unchanged, first-load vaddr 0x400000 and
+  p_align 0x2000 congruent offset accepted).
+- `tests/test_hardening_round7.py` — 22 cases (2026-12-29 round 7): `TestFoldedSpilledRestore`
+  12 (StackOp store + folded reload, folded store + folded reload, rbp-base folded slots,
+  intervening static rsp-drift folded reload, tampered one-short frame bound rejected
+  `interval_domain`, negatives: wrong depth, wrong base, rbp Top gap `fp_unknown`, clobbered
+  origin value, clobbered index constant `indexed_stack_access`, folded store wrong register,
+  overlapping folded store, StackOp/folded register mismatch), `TestWidenRound7` 5
+  (component-wise rbp snapping keeps the stable endpoint; sound over-approximation and
+  unchanged-component pins; fixed-point + 400 seeded random states; pinned ladder helpers;
+  stable loop exact and growing loop rejected), `TestRejectCodeConsistencyRound7` 5
+  (AST literal raise audit: tooling only `malformed`, canonical only `malformed`/
+  `resource_limit`, checker/elf only frozen CODES, analyzer failures only frozen CODES or
+  declared analyzer-only classes; runtime verdict/manifest/job reject codes in CODES).
 - `tests/fixtures_elf/` — deterministic byte-built x86-64 ELF64 static PIE fixture:
   `rattle_pie.py` (builder, text span 0x800), `build_fixtures.py` (regeneration script),
   `rattle_shapes_pie.elf` (16384 B, sha256
-  `48819adfc4f1f268581d98e8407b5b5571491f8ca457bb02380e82442ef11f0c`; 12 certified
-  functions mir 0..11: 0..7 Rattle prologue/`lea` stack accesses/`leave`/matched restore/
+  `d0f268a8c548dd8bdcce5255e52b4cabc1d09c09ab5d42ebba058b680066709f`; 13 certified
+  functions mir 0..12: 0..7 Rattle prologue/`lea` stack accesses/`leave`/matched restore/
   spilled slot/push-pop r/m64/raw+RELA jump tables/P3 probe drop, 8 `shld_shrd_forms` phi 40,
   9 `movbe_crc32_forms` phi 40 incl. bswap/popcnt/lzcnt/tzcnt/fences/clflush, 10 `call_loop`
   phi 32, 11 `const_index_fold` @0x1640 phi 80 (`mov edx,2` + folded `mov rcx,[rax+rdx*8]`
-  at disp `-0x10`, access depth 72, read bound 80); plus 7 uncertified probe functions
-  mir 12..18 (12 `panic_ud2` 0x1480, 13 `unmatched_mov_rsp_reg` 0x1490, 14
-  `above_entry_non_save` 0x14a0, 15 `misaligned_call` 0x14c0, 16
-  `indexed_stack_access_probe` 0x1700, 17 `stack_ptr_escape_probe` 0x1720, 18
-  `killed_const_index_probe` 0x1740 -> `indexed_stack_access` at 0x1750)),
-  `rattle_shapes_pie.plan.json` (1361 B, sha256
-  `bc978e60a4c5d200c402e09e1eaedabc23ccbbabfd5a4a776ffd2a5ee3818ea0`; strict
-  `rq1-stack-cert-job/1` job, 12 functions, policy `claim`), `README.md` (layout, expected
-  results, 12 remaining real-Rattle-ELF rejection points).
+  at disp `-0x10`, access depth 72, read bound 80), 12 `const_prop_chain` @0x1680 phi 72
+  (`mov ecx,1`; `mov edx,ecx`; `add rdx,1`; `movzx eax,dl`; `lea rdx,[rax+1]`;
+  `lea rax,[rsp-0x20]`; folded `mov rcx,[rax+rdx*8]` at disp `-8`, rsp depth 56, access
+  depth 64, read bound 72); plus 8 uncertified probe functions mir 13..20
+  (13 `panic_ud2` 0x1480, 14 `unmatched_mov_rsp_reg` 0x1490, 15
+  `above_entry_non_save` 0x14a0, 16 `misaligned_call` 0x14c0, 17
+  `indexed_stack_access_probe` 0x1700, 18 `stack_ptr_escape_probe` 0x1720, 19
+  `killed_const_index_probe` 0x1740 -> `indexed_stack_access` at 0x1750, 20
+  `wrap_const_index_probe` 0x1760 -> `indexed_stack_access` at 0x1771 after 32-bit
+  `add edx,1` wrap)),
+  `rattle_shapes_pie.plan.json` (1466 B, sha256
+  `3f3a148d80a1bdb23f94e2ae7efdbaffeb8a6f257b94758c13a44cf899d16463`; strict
+  `rq1-stack-cert-job/1` job, 13 functions, policy `claim`), `README.md` (layout, expected
+  results, remaining real-Rattle-ELF rejection points).
 - `tests/test_e7_backend_forms.py` – 9 cases (2026-12-29 round 7 / E7): new fixture
-  byte/hash parity with builder (existing rattle ELF/plan hashes asserted unchanged),
+  byte/hash parity with builder (rattle ELF/plan hashes asserted to match the round-7
+  13-function fixture),
   decode coverage for rounds 1-6 forms in backend-shaped prologue/epilogue/SSE streams
   (SSE movsd/movups/movaps/addsd, movbe load/store/reg, crc32 8/4/4 byte sources,
   bswap/popcnt/lzcnt/tzcnt, lfence/mfence/sfence, clflush stack read, shld/shrd reg+memory,
@@ -245,9 +327,71 @@ call dip + `0F AE` fences/clflush + expanded fixture; `work-checker10` widening/
   assertions and python-level skips.
 - `tests/last_run.txt` – exact verbose output of the last test run.
 
-Run: `python -m unittest discover -s tests` from `D:\rq1-work\work-checker20`
-(433 tests, OK with 3 E7 bash/Linux skips on this Windows host; ~25 s including subprocess
-CLI round trips).
+Run: `python -m unittest discover -s tests` from `D:\rq1-work\work-checker-integrate`
+(533 tests, OK, no skips; ~40 s including subprocess CLI round trips).
+
+## Round 7 ELF shape policy
+
+- **Section headers** remain optional: absent, truncated, zeroed or otherwise
+  structurally invalid section tables are ignored (frozen P11 behaviour: garbage
+  `e_shoff`/`e_shnum`/`e_shstrndx` still accepts). When a valid table with a valid
+  `SHT_STRTAB` `.shstrtab` is present, sections are used only for the two
+  conservative extensions below. Extended numbering (`e_shnum == 0` -> section 0
+  `sh_size`, `e_shstrndx == SHN_XINDEX` -> section 0 `sh_link`) and index/name bounds
+  are checked; malformed names become `None`.
+- **`.data.rel.ro` / `.data.rel.ro.local` pointer slots**: an 8-byte jump-table slot
+  in a PF_W PT_LOAD is readable (`ElfImage.pointer_slot`, `reloc_qword`,
+  `checker._ro_pointer`; shared by analyzer and checker) only when the slot lies
+  wholly inside a section with exact name `.data.rel.ro` or `.data.rel.ro.local`
+  that is `SHT_PROGBITS`, `SHF_ALLOC | SHF_WRITE`, **not** `SHF_EXECINSTR`, fully
+  covered by a `PT_GNU_RELRO` segment, mapped by PF_W PT_LOAD file bytes, and whose
+  section file bytes equal those PT_LOAD bytes. `R_X86_64_RELATIVE` addend is used
+  when a relocation covers the slot, otherwise the raw qword. `ro_bytes` (and thus
+  `DynEntry` `rodata_const` witness sources) stays PF_W-clear-only: `.data.rel.ro`
+  does not widen dynamic-witness reads. Sections not covered by RELRO, partial
+  coverage, wrong flags/type, non-RELRO names, missing/invalid names, mismatched
+  bytes, wrong relocation types, and overlapping relocations are not accepted
+  (analyzer `unsupported_indirect` / parser `elf_bounds` / `ifunc`); mid-instruction
+  or out-of-range targets stay `target_closure`.
+- **Dynamic tags** (`PT_DYNAMIC`; duplicate tags reject `elf_bounds`):
+  - reject `DT_NEEDED` (`dynamic_needed`); reject nonzero `DT_INIT`/`DT_FINI` and
+    any nonzero pointer **or** size tag for `DT_INIT_ARRAY`/`DT_FINI_ARRAY`/
+    `DT_PREINIT_ARRAY` (`init_code`); reject `DT_TEXTREL` and `DT_FLAGS` with
+    `DF_TEXTREL` bit `0x4` (`writable_text`); reject `DT_REL`/`DT_RELSZ`/`DT_RELENT`
+    and `DT_RELR`/`DT_RELRSZ`/`DT_RELRENT` (`elf_bounds`); reject unknown tags
+    (`elf_bounds`).
+  - accept inert tags that cannot add code or redirect certified text when the above
+    are absent: `DT_STRTAB`, `DT_SYMTAB`, `DT_STRSZ`, `DT_SYMENT` (must be 24 if
+    present), `DT_HASH`, `DT_GNU_HASH`, `DT_PLTGOT`, `DT_SONAME`, `DT_RPATH`,
+    `DT_RUNPATH`, `DT_SYMBOLIC`, `DT_DEBUG`, `DT_BIND_NOW`, `DT_FLAGS`,
+    `DT_FLAGS_1`, `DT_VERSYM`, `DT_RELACOUNT`, `DT_VERDEF(NUM)`, `DT_VERNEED(NUM)`,
+    zero-valued `DT_INIT`/`DT_FINI`/array pointer+size tags, and the RELA bookkeeping
+    tags. `DT_RELAENT` must be 24, `DT_PLTREL` must be `DT_RELA` (7), `DT_RELA`
+    requires `DT_RELASZ` and vice versa, `DT_JMPREL` requires `DT_PLTRELSZ` and vice
+    versa; a nonzero `DT_JMPREL` table is still parsed and validated. `DT_NEEDED`
+    (dynamically linked PIE) remains rejected.
+- **Symbol-derived functions**: `ElfImage.function_symbols(source)` and tooling
+  `discover_functions(elf_bytes, source)` read `SHT_SYMTAB` (`.symtab`) or
+  `SHT_DYNSYM` (`.dynsym`), `sh_entsize == 24`, `sh_size % 24 == 0`, linked
+  `SHT_STRTAB`; `auto` prefers `.symtab` when present else `.dynsym`. Only
+  `STT_FUNC` symbols are considered; each must be defined (`st_shndx != SHN_UNDEF`,
+  not `SHN_LORESERVE+`/ABS/COMMON), in a `SHT_PROGBITS` `SHF_ALLOC|SHF_EXECINSTR`
+  section with `st_value`/`st_size` inside that section, `st_size > 0`, fully inside
+  one executable PT_LOAD file range, with a valid NUL-terminated name. Discovered
+  symbols are sorted by `(entry, size, name, symbol index)` and assigned
+  `mir_id` 0..N-1; any overlap, out-of-range/out-of-section, zero-size, undefined,
+  or malformed symbol table rejects `elf_bounds`. Job schema `rq1-stack-cert-job/1`
+  adds optional `"symbols": {"source": "auto"|"symtab"|"dynsym"}` mutually exclusive
+  with `"functions"` (existing explicit jobs unchanged); `emit_job` discovers at
+  emit time and turns discovery `Reject`s into `analyzer_failed` manifests with
+  failure class `elf`. `root_id` indexes the sorted discovered list.
+- **PT_LOAD alignment**: `p_align` must be `0`, `1`, or a power of two (else
+  `elf_bounds`); file offset and vaddr must agree modulo `max(4096, p_align)`
+  (always at least the host page 4096, and the ELF `p_align` congruence for larger
+  alignments such as `0x200000`). First PT_LOAD may have a nonzero link-time vaddr
+  offset (e.g. `offset 0, vaddr 0x200000` with `p_align 0x200000`); non-overlapping
+  segments and existing `MAX_ADDR = 2^40` / no-writable-text / no-PT_INTERP checks
+  are unchanged. `p_align` 0/1 still enforces 4096 congruence conservatively.
 
 ## Supported instruction subset (decoder)
 
@@ -277,7 +421,7 @@ reject `unsupported_instr`.
 | `C6 /0`, `C7 /0` (+`66` imm16) | mov r/m, imm8/imm16/imm32 | Neutral / StackOp / OtherRbpWrite / NonConstRsp (mov rsp,imm) / partial_rsp; full-width `C7 /0` (mod=3) records `const_imm` (REX.W imm32 sign-extended; 32-bit imm32 zero-extended); 16-bit, rsp/rbp destinations and all other forms leave `const_imm=None` |
 | `B0–B7` | mov r8, imm8 | Neutral (spl/bpl → NonConstRsp/OtherRbpWrite when REX) |
 | `B8–BF` | mov r32/r64, imm32/imm64 | Neutral / OtherRbpWrite / NonConstRsp; `B8+rd` records `const_imm` (REX.W imm64; otherwise imm32 zero-extended); rsp/rbp destinations leave `const_imm=None` |
-| `8D` | lea r, m | LeaRsp (`rsp←rsp+disp`), LeaRspRbp (`rsp←rbp+disp`), LeaRbp (`rbp←rsp+disp`), LeaStackAddr (GPR←`rsp/rbp+disp` stack-address computation), Neutral, OtherRbpWrite, NonConstRsp; 64-bit `lea reg,[reg+k]` is Neutral with exact self-adjustment metadata (`arith_op="lea"`, `arith_imm=k`) |
+| `8D` | lea r, m | LeaRsp (`rsp←rsp+disp`), LeaRspRbp (`rsp←rbp+disp`), LeaRbp (`rbp←rsp+disp`), LeaStackAddr (GPR←`rsp/rbp+disp` stack-address computation), Neutral, OtherRbpWrite, NonConstRsp; 64-bit `lea reg,[reg+k]` is Neutral with exact self-adjustment metadata (`arith_op="lea"`, `arith_imm=k`); non-stack GPR-base and/or SIB-index Neutral lea forms carry additive `const_op="lea"`/`const_width` (4/8)/`const_arg=disp`/`const_src` (base GPR, or None)/`const_index` (index GPR, or None)/`const_scale` (1/2/4/8) (round 7); RIP-relative/absolute lea carry no const_op |
 | `69/6B` | imul r, r/m, imm32/imm8 | Neutral / StackOp / OtherRbpWrite / NonConstRsp / unsupported_operand |
 | `80/81/83` /0–/7 (+`66` 16-bit) | group-1 imm ALU (add,or,adc,sbb,and,sub,xor,cmp) | SubRspImm/AddRspImm for add/sub rsp with REX.W; Neutral/OtherRbpWrite/StackOp/NonConstRsp/partial_rsp otherwise; exact 64-bit `add/sub reg,imm` record `arith_op`/`arith_imm`; `81`/`83` reg,imm add/sub w=4/8 carry additive `const_op`/`const_width`/`const_arg` (round 6; 32-bit has `arith_op=None`) |
 | `05`, `2D` | add/sub rax/eax, imm32 | Neutral; REX.W records exact `arith_op`/`arith_imm` on `rax`, 32-bit only invalidates; both widths carry additive `const_op="add"/"sub"`/`const_width`/`const_arg` (round 6) |
@@ -286,12 +430,12 @@ reject `unsupported_instr`.
 | `FE/FF` /0,/1 (+`66` 16-bit) | inc/dec r/m8 / r/m | Neutral / StackOp / OtherRbpWrite / NonConstRsp / partial_rsp; 64-bit register `inc/dec reg` record `arith_op`/`arith_imm`; `FF /0 /1` reg w=4/8 carry additive `const_op="inc"/"dec"`/`const_width`/`const_arg=1` (round 6) |
 | `FF /2`, `FF /4` | call/jmp r/m64 | CallInd / JmpInd (reg, [rip+disp], [rsp/rbp+disp], other-mem) |
 | `86/87` (+`F0` LOCK) | xchg r/m,r | Neutral / StackOp (read+write) / OtherRbpWrite / NonConstRsp (`xchg_rsp`, `partial_rsp`) |
-| `C0/C1/D0–D3` /4–/7 | shl/shr/sar by imm8/1/CL | Neutral / StackOp / OtherRbpWrite / NonConstRsp; `C1 /4 /5` imm8 and `D1 /4 /5` by-1 w=4/8 carry additive `const_op="shl"/"shr"`/`const_width`/`const_arg` (round 6); byte/word, by-CL, sal/sar, rotate have no metadata (kill only) |
+| `C0/C1/D0–D3` /4–/7 | shl/shr/sal/sar by imm8/1/CL | Neutral / StackOp / OtherRbpWrite / NonConstRsp; `C1 /4 /5 /6 /7` imm8 and `D1 /4 /5 /6 /7` by-1 w=4/8 carry additive `const_op="shl"/"shr"/"sal"/"sar"`/`const_width`/`const_arg` (round 6 + round 7); byte forms, by-CL and rotate have no metadata (kill only); `66` shift encodings reject `unsupported_instr` |
 | `0F A4/A5/AC/AD` | shld/shrd r/m,r,imm8/CL | Neutral (dest read+write, source reg read) / StackOp (read+write) / OtherRbpWrite / NonConstRsp; source rsp/rbp → unsupported_operand; LOCK/F2/F3 → unsupported_instr |
 | `0F 38 F0/F1` | movbe r, r/m / r/m, r | Neutral / StackOp / OtherRbpWrite / NonConstRsp (no flags); reg-form source rsp/rbp → unsupported_operand |
 | `F2 0F 38 F0/F1` (`66 F2 0F 38 F1` allowed) | crc32 r, r/m | Neutral / StackOp (read; width 1/2/4/8) / OtherRbpWrite / NonConstRsp; `66`+`F0` rejected; F3/F0 or other `0F 38` sub-opcodes → unsupported_instr |
-| `63` | movsxd r, r/m32 | Neutral / StackOp / OtherRbpWrite / NonConstRsp |
-| `0F B6/B7/BE/BF`, `0F AF` | movzx/movsx, imul r,r/m | Neutral / StackOp / OtherRbpWrite / NonConstRsp |
+| `63` | movsxd r, r/m32 | Neutral / StackOp / OtherRbpWrite / NonConstRsp; REX.W mod=3 `movsxd r64,reg` carries additive `const_op="movsx"`/`const_src`/`const_width=8`/`const_arg=32` (round 7; non-REX.W and memory forms leave const_op absent) |
+| `0F B6/B7/BE/BF`, `0F AF` | movzx/movsx, imul r,r/m | Neutral / StackOp / OtherRbpWrite / NonConstRsp; mod=3 `movzx`/`movsx` r32/r64 from a register source carries additive `const_op="movzx"/"movsx"`/`const_src`/`const_width` (4 without REX.W, 8 with REX.W)/`const_arg` (source bits 8 or 16) (round 7; memory forms, high-byte `ah/ch/dh/bh` sources and rsp/rbp sources leave const_op absent) |
 | `0F 40–4F` | cmovcc r, r/m | Neutral / StackOp / OtherRbpWrite / NonConstRsp / unsupported_operand |
 | `0F 90–9F` | setcc r/m8 | Neutral / StackOp (write) / OtherRbpWrite / NonConstRsp (partial_rsp) |
 | `0F C8–CF` | bswap r32/r64 | Neutral / OtherRbpWrite / NonConstRsp |
@@ -389,6 +533,15 @@ partial `spl` writes, ALU/inc/shift/cmov/imul/xchg writing rsp. The checker reje
   tracked rbp interval at the mov plus `reg_adjustments` (rbp origin, no rbp writes in between).
   Unprovable alias/drift, missing rbp relation, wrong canonical displacement or base-independent
   mismatch rejects as unmatched. `reg == rbp` or `reg == rsp` spilled forms are not matched.
+  From round 7 the slot store and slot reload may each be a constant-index folded Neutral
+  access (`mov [folded],reg` / `mov reg,[folded]` whose lea-resolver `LeaAccess` has base
+  rsp/rbp, width 8, exact folded displacement); its canonical rsp-relative displacement is
+  `_slot_eff_disp(la.base, la.disp, gap)` exactly like a StackOp slot, with the same
+  width 8, pure write/read, `store_reg`/`dest_reg` == reg, provenance, rbp-gap and
+  incoming-target rules. Pure register Neutral instructions that touch no memory and write
+  none of `{reg, cur_reg, rsp, rbp}` (e.g. the constant-index setup `mov edx,0` or a
+  pure-reg copy of another register) may lie between the spill store and reload for both
+  `_match_spilled_origin` and `_match_slot_origin`; any other Neutral still aborts.
   Matched rsp-base restores type `rsp` as `[lo-disp, hi-disp]`; rbp-base restores use the tracked
   rbp interval, or when rbp is Top but the in-block rbp-rsp gap is known at the `mov rsp,reg` pc
   (from `_rbp_gap_map`) the effective rsp displacement `gap + disp` is used instead
@@ -444,22 +597,51 @@ unchanged, 32-bit copies carry `const_width=4`); same-register `xor`/`sub` zero 
 `28`/`29`/`30`/`31` mod=3 dest==src (`"zero"`, w=4/8); add/sub imm `81`/`83` reg,imm and
 accumulator `05`/`2D` (`"add"`/`"sub"` with decoded signed imm8/imm32; 64-bit keeps existing
 `arith_op`/`arith_imm`, 32-bit gets `const_op` only); `FF /0 /1` inc/dec reg (`"inc"`/`"dec"`,
-arg 1); `C1 /4 /5` shl/shr imm8 and `D1 /4 /5` by-1 (`"shl"`/`"shr"`, w=4/8 only; byte/word,
-by-CL `D2/D3`, sal/sar and rotate get no metadata and only kill). `certcheck/checker.py` adds
-the single shared helper `_const_result(ins, consts)` computing the exact unsigned 64-bit
-result from the pre-instruction map: `"mov"` copies `src & mask` (32-bit zero-extends),
-`"zero"` is 0, `"add"/"sub"/"inc"/"dec"` require the dest in `consts` and accept only
-`0 <= result <= mask` (overflow/underflow/wrap incl. negative drops to unknown; 32-bit results
-zero-extend), `"shl"` requires `0 <= count < 8*width` and no shifted-out bits, `"shr"` is exact,
-counts `>= width` (hardware masking) stay unknown. In `_resolve_lea_accesses`,
-`new_const = _const_result(ins, consts)` is computed before the `_written_gprs(ins)` kill loop
-(copies read the old source value), the kill loop still clears every written canonical GPR,
-then existing `const_imm` or `new_const` sets `consts[dest_reg]`; branch-target/call/jump/ret/
-leave clears and partial/unknown write kills are unchanged. `certcheck/analyzer.py` consumes
-the shared resolver with no duplicated const logic (module docstring only). Constants are
-still never tracked through memory/spills or `lea`, and multi-register arithmetic other than
-the same-register zero idiom kills. An indexed operand with `base_reg is None`, `sib_base_reg != index_reg`,
-`sib_base_reg` carrying active provenance and `index_reg` holding a tracked constant `c` folds
+arg 1); `C1 /4 /5 /6 /7` imm8 and `D1 /4 /5 /6 /7` by-1 (`"shl"`/`"shr"`/`"sal"`/`"sar"`,
+w=4/8 only; byte/word, by-CL `D2/D3` and rotate get no metadata and only kill; round 7 adds
+`sal`/`sar`; `66` on shift opcodes rejects `unsupported_instr`).
+Round 7 constant propagation extensions (2026-12-29): `Instr` gains two more additive defaulted
+fields `const_index`/`const_scale` (defaults None/1) for lea sources. Pure register `Neutral`
+forms add:
+  * `lea` `8D` over non-stack GPR base and/or SIB index: `const_op="lea"`, `const_width` 8
+    (REX.W) or 4, `const_arg=disp` signed, `const_src=base GPR or None`, `const_index=index
+    GPR or None`, `const_scale` 1/2/4/8; RIP-relative and absolute lea forms carry no const_op;
+    64-bit self `lea reg,[reg+k]` keeps existing `arith_op="lea"`/`arith_imm=k` alongside the
+    additive const metadata.
+  * `movzx`/`movsx` `0F B6/B7/BE/BF` mod=3 with a register source: `const_op="movzx"` or
+    `"movsx"`, `const_src`, `const_width` 4 (no REX.W) or 8 (REX.W), `const_arg` source bit
+    width 8 or 16. High-byte sources (`ah/ch/dh/bh`, i.e. no REX and rm 4..7), rsp/rbp sources
+    and memory forms carry no const_op.
+  * `63` REX.W mod=3 `movsxd r64,reg`: `const_op="movsx"`, `const_src`, `const_width=8`,
+    `const_arg=32`; non-REX.W and memory forms carry no const_op.
+  * `C1 /4 /5 /6 /7` imm8 and `D1 /4 /5 /6 /7` by-1 w=4/8: `const_op="shl"/"shr"/"sal"/"sar"`,
+    `const_width`, `const_arg` shift count; byte forms, by-CL and rotate keep no metadata.
+`certcheck/checker.py` adds the single shared helper `_const_result(ins, consts)` computing the
+exact unsigned 64-bit result from the pre-instruction map: `"mov"` copies `src & mask` (32-bit
+zero-extends), `"zero"` is 0, `"add"/"sub"/"inc"/"dec"` require the dest in `consts` and accept
+only `0 <= result <= mask` (overflow/underflow/wrap incl. negative drops to unknown; 32-bit
+results zero-extend); `"shl"`/`"sal"` require `0 <= count < 8*width` and no shifted-out bits;
+`"shr"` is exact; `"sar"` propagates only bit patterns whose top bit in the operand width is
+clear (non-negative) and drops sign-bit-set patterns to unknown; counts `>= width` (hardware
+masking) stay unknown. Round 7 extends `_const_result` for lea, movx and sar. In
+`_resolve_lea_accesses`, `new_const = _const_result(ins, consts)` is computed before the
+`_written_gprs(ins)` kill loop (copies read the old source value), the kill loop still clears
+every written canonical GPR, then existing `const_imm` or `new_const` sets `consts[dest_reg]`;
+branch-target/call/jump/ret/leave clears and partial/unknown write kills are unchanged.
+`certcheck/analyzer.py` consumes the shared resolver with no duplicated const logic (module
+docstring only). Round 7 `_const_result` rules: lea adds `base const + index const * scale +
+disp` and accepts only a result within `[0, mask]` with each base/index/product also within
+`[0, mask]` (64-bit exact; 32-bit requires the exact sum to fit 32 bits then zero-extends;
+wrap, underflow and index*scale overflow drop to unknown; lea requires base and/or index
+sources, both in `consts` and not rsp/rbp); `movzx` masks the source to 8/16 bits, `movsx`
+sign-extends 8/16/32 bits to `const_width` and masks (32-bit result zero-extends). 16-bit
+`66`-prefixed partial-write forms (mov/ALU/inc-dec) continue to decode with
+`const_imm=None`/`const_op=None` and only kill, because a 16-bit write preserves the upper 48
+bits of the canonical GPR and cannot be represented as a full exact 64-bit constant without
+tracking the prior upper bits. Constants are still never tracked through memory/spills,
+multi-register ALU, or RIP-relative/absolute lea. An indexed operand with `base_reg is None`,
+`sib_base_reg != index_reg`, `sib_base_reg` carrying active provenance and `index_reg` holding
+a tracked constant `c` folds
 `off = disp0 + (rsp delta) + disp + c * scale` via signed 64-bit `_s64(off)` and is checked
 like a non-indexed provenance access through `_check_access(depth_shift=...)` (folded `Push`
 read validated at the resolved base/disp and folded `Pop` write against post-pop rsp: `disp -
@@ -516,8 +698,10 @@ Bounded threshold widening (analyzer dataflow only; phase-2 completion pass stil
 post-fixpoint and the checker re-validates containment, so emitted certificates stay sound):
 `WIDEN_AFTER = 64` with `_WIDEN_THRESHOLDS = (64, 256, 1024, 4096, 16384, 65536, 1<<20, 1<<24,
 1<<32, MAX_PHI)`; `updates[s]` counts only real state changes and resets after each escalation;
-only the component that grew is snapped (rsp hi upward; rbp lo downward and rbp hi upward,
-component-wise). A loop with stable depth converges to exact claims (no widening needed); a
+only the component that grew is snapped (rsp hi upward; rbp lo downward only when lo
+decreased, rbp hi upward only when hi increased, component-wise — a stabilized endpoint
+keeps its exact value; round 7 replaced snapping both rbp endpoints on any change). A
+loop with stable depth converges to exact claims (no widening needed); a
 loop that grows depth per lap escalates to `MAX_PHI` and is rejected (`interval` for `sub rsp`
 growth, `rsp_not_exact` for `push` growth). Widening only accelerates dataflow; it adds no
 accepted loop shape beyond an exact fixpoint.
@@ -672,8 +856,8 @@ frame is not composed into the caller's `w_max`. Indirect calls still need resol
   audit is static (AST literal raise sites), not a runtime proof that every one of the 52
   codes is reachable from `check()` on some input (two DecodeError-only codes get a runtime
   reachability assertion, the rest are exercised by the existing suite); CLI round-trip tests
-  spawn subprocesses (~0.14 s each); the fixture remains synthetic (12 certified functions + 7
-  probes as of round 5); no real Rattle ELF is exercised in this round; `tests/last_run.txt`
+  spawn subprocesses (~0.14 s each); the fixture remains synthetic (13 certified functions + 8
+  probes as of round 7); no real Rattle ELF is exercised in this round; `tests/last_run.txt`
   and this README were not updated by the round-3 work-tree pass (README deltas applied in the
   docs pass).
 - Round-6 notes and limits (unchanged behavior otherwise): 424/424 tests (392 existing + 32 new
@@ -732,7 +916,39 @@ frame is not composed into the caller's `w_max`. Indirect calls still need resol
   `access_above_entry`, far-below accesses exceed `frame_bound` and reject); pre-existing
   limits unchanged (`enter`/`ret imm16` rejected, escape/provenance straight-line scope,
   per-function window, synthetic fixture).
-- Round-7 / E7 notes and limits (unchanged behavior otherwise): 433/433 tests (424
+- Round-7 integrated notes and limits (unchanged behavior otherwise): 533/533 tests green
+  with no skips (433 checker20 baseline + 32 constprop round 7 + 38 ELF shapes + 22 hardening
+  round 7 + 8 tooling round 7; `tests/test_certcheck.py` unchanged, sha256
+  `1EA045D8B83CD208F405EE6C63D8CB1E26F129481FCCB3108FD19E7BEB486035`).
+  Constprop additions: constant-address `lea` (`[base+disp]`, `[base+index*scale+disp]`,
+  no-base `[index*scale+disp]` over known GPR base/index constants; `const_index`/`const_scale`
+  fields), `movzx`/`movsx` (`0F B6/B7/BE/BF`) and REX.W `movsxd` (`63`) from register
+  constants, `sar` on non-negative bit patterns and `sal` (`C1/D1 /6`, `/7`) / `shl`/`shr`
+  with exact width rules; arithmetic-wrap/underflow/index*scale-overflow/shifted-out-bit
+  cases and unknown/high-byte/memory/stack-pointer movx sources drop to unknown. Fixture now
+  13 certified functions mir 0..12 + 8 probes mir 13..20: mir 12 `const_prop_chain` @0x1680
+  phi 72, probe mir 20 `wrap_const_index_probe` @0x1760 rejects `indexed_stack_access` at
+  0x1771; rattle ELF sha256 `d0f268a8c548dd8bdcce5255e52b4cabc1d09c09ab5d42ebba058b680066709f`,
+  plan (1466 B) sha256 `3f3a148d80a1bdb23f94e2ae7efdbaffeb8a6f257b94758c13a44cf899d16463`.
+  ELF shape additions: validated `.data.rel.ro`/`.data.rel.ro.local` jump-table slots, explicit
+  dynamic-tag policy, `.symtab`/`.dynsym` STT_FUNC symbol discovery (`symbols` job form /
+  `discover_functions`), PT_LOAD alignment validation; existing fixture hashes unchanged except
+  rattle (round 7 extension). Hardening additions: folded const-index spilled-slot restore
+  matching, component-wise rbp widening snapping, manifest canonical key-order and
+  functions/analyzer-vs-certificate verification, verdict accepted/code consistency,
+  non-empty/ascending-function manifest rules. Round-7 limits: constants only within a single
+  straight-line segment (cleared at incoming branch targets, calls/jumps/rets and `leave`); no
+  constant tracking through memory/spills or multi-register ALU; 16-bit `66`-prefixed
+  partial-write forms and 8-bit/by-CL/rotate shifts stay untracked and kill; `sar` on
+  sign-bit-set patterns unknown; lea RIP-relative/absolute not folded; hardware shift-count
+  masking unknown; folded spilled-slot restore matching now accepts constant-index folded
+  slot store/reload via shared lea resolver but still requires same straight-line constant
+  index, width 8, same register and in-block stack-pointer origin; `.data.rel.ro` not accepted
+  as a `ro_bytes` dynamic-witness source; dynamically linked PIE (`DT_NEEDED`), `PT_INTERP`,
+  writable+exec PT_LOAD, `DT_TEXTREL`, nonzero init/fini code/arrays remain rejected; symbol
+  discovery needs valid section headers and strict symtab/dynsym; `p_align` < 4096 still
+  requires 4096 congruence.
+- Round-7 / E7 notes and limits (checker20 standalone; integrated above): 433/433 tests (424
   existing unchanged + 9 new in `tests/test_e7_backend_forms.py`; 3 script tests skipped on
   this host). Host probe (2026-12-29, Windows NT 10.0.26200.0, AMD64, Python 3.13.14):
   `wsl -l -v` => "Windows Subsystem for Linux has no installed distributions. You can

@@ -26,8 +26,9 @@ analyzer*, not a production one:
   spilled-slot/frame-restore matching;
 * matched mov rsp,reg frame restores (lea reg,[rsp/rbp+disp] / mov copies,
   exact 64-bit self adjustments and reg-reg mov copies, spilled-slot
-  origins; shared checker matcher) are typed like LeaRsp / LeaRspRbp
-  without a DynEntry; unmatched NonConstRsp sites fail with
+  origins, including constant-index folded slot stores/reloads resolved by
+  the shared lea resolver; shared checker matcher) are typed like LeaRsp /
+  LeaRspRbp without a DynEntry; unmatched NonConstRsp sites fail with
   ``unsupported_dynamic``;
 * lea-derived stack accesses share the checker resolver, including exact
   64-bit add/sub/lea/inc/dec self adjustments and 64-bit reg-reg mov copies
@@ -38,9 +39,11 @@ analyzer*, not a production one:
   with ``indexed_stack_access`` unless the SIB base holds provenance and the
   index register is an exact in-block constant (full-width mov reg,imm plus
   sound propagation through 64/32-bit mov copies, xor/sub zero idioms,
-  add/sub/inc/dec imm, and shl/shr imm8/by-1, tracked intra-block; overflow or
-  out-of-width shift drops to unknown; killed by any other write, branch
-  target, call, jump, ret or leave):
+  add/sub/inc/dec imm, shl/shr/sal/sar imm8/by-1, constant-address lea, and
+  movzx/movsx/movsxd from a register source, tracked intra-block; overflow,
+  wrapped lea address sums, out-of-width shifts and sign-bit-set sar drop to
+  unknown; killed by any other write, branch target, call, jump, ret or
+  leave):
   such constant-index accesses fold c*scale into the effective displacement
   and are checked like non-indexed provenance accesses (Neutral load/store,
   indexed push memory read, indexed pop memory write with post-pop rsp);
@@ -148,13 +151,22 @@ def _widen_down(v: int) -> int:
 
 
 def _widen_state(cur, new):
-    """Threshold-widen a joined state that has changed too many times."""
+    """Threshold-widen a joined state that has changed too many times.
+
+    Only the component that moved is snapped: rsp hi upward; rbp lo downward
+    only when lo decreased and rbp hi upward only when hi increased.  A
+    component that already stabilized at its exact value keeps it (sound and
+    strictly tighter than snapping both rbp endpoints on any change).
+    """
     nlo, nhi, nr = new
     if nhi > cur[1]:
         nhi = _widen_up(nhi)
     if nr is not None and cur[2] is not None and nr != cur[2]:
-        rlo = _widen_down(min(nr[0], cur[2][0]))
-        rhi = _widen_up(max(nr[1], cur[2][1]))
+        rlo, rhi = nr
+        if rlo < cur[2][0]:
+            rlo = _widen_down(rlo)
+        if rhi > cur[2][1]:
+            rhi = _widen_up(rhi)
         nr = (rlo, rhi)
     return (nlo, nhi, nr)
 
@@ -376,7 +388,8 @@ def _analyze_function(elf: ElfImage, fs: FuncSpec, fmap: Dict[int, FuncSpec],
     restores: Dict[int, Tuple[str, int, int]] = {}
     for idx, ins in enumerate(instrs):
         if ins.cls == "NonConstRsp" and ins.form == "mov_rsp_reg":
-            m = _match_frame_restore(instrs, idx, fs.entry, fs.size, incoming, rbp_gaps)
+            m = _match_frame_restore(instrs, idx, fs.entry, fs.size, incoming, rbp_gaps,
+                                     lea_accesses)
             if m is not None:
                 restores[ins.pc] = m
     rbp_fallbacks: Dict[int, int] = {}

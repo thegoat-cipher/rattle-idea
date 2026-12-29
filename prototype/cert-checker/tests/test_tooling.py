@@ -35,7 +35,7 @@ for p in (ROOT, HERE):
 
 from fixtures_elf import rattle_pie as rp
 from certcheck.analyzer import AnalyzerFailure, FuncSpec, analyze
-from certcheck.canonical import Budget, serialize_cert
+from certcheck.canonical import Budget, parse_cert, serialize_cert
 from certcheck.checker import RESERVE, check
 from certcheck.decode import decode_region
 from certcheck.elf import PF_R, PF_W, PF_X, parse_elf
@@ -49,9 +49,9 @@ from certcheck.tooling import (
 FIX_DIR = os.path.join(HERE, "fixtures_elf")
 ELF_PATH = os.path.join(FIX_DIR, "rattle_shapes_pie.elf")
 PLAN_PATH = os.path.join(FIX_DIR, "rattle_shapes_pie.plan.json")
-FIXTURE_SHA256 = "48819adfc4f1f268581d98e8407b5b5571491f8ca457bb02380e82442ef11f0c"
+FIXTURE_SHA256 = "d0f268a8c548dd8bdcce5255e52b4cabc1d09c09ab5d42ebba058b680066709f"
 EXPECTED_PHI = {0: 64, 1: 24, 2: 72, 3: 40, 4: 40, 5: 48, 6: 56, 7: 4104,
-                8: 40, 9: 40, 10: 32, 11: 80}
+                8: 40, 9: 40, 10: 32, 11: 80, 12: 72}
 PROBE_DROP_PC = rp.TEXT_VA + 0x408
 PROBE_TOUCH_PC = rp.TEXT_VA + 0x400
 JT_RAW_PC = rp.TEXT_VA + 0x20C
@@ -255,6 +255,24 @@ class TestRattlePieFixture(Base):
                           cf[5].disp, cf[5].is_read),
                          ("rdx", 8, "rax", 0, True))
 
+        # const_prop_chain: copy/ALU/movzx/lea constant-propagated index
+        cp = decoded[12]
+        self.assertEqual([i.cls for i in cp],
+                         ["Push", "MovRbpRsp", "SubRspImm", "Neutral",
+                          "Neutral", "Neutral", "Neutral", "Neutral",
+                          "LeaStackAddr", "Neutral", "Leave", "Ret"])
+        self.assertEqual((cp[4].const_op, cp[4].const_src, cp[4].const_width),
+                         ("mov", "rcx", 4))
+        self.assertEqual((cp[5].const_op, cp[5].const_arg),
+                         ("add", 1))
+        self.assertEqual((cp[6].const_op, cp[6].const_src, cp[6].const_arg),
+                         ("movzx", "rdx", 8))
+        self.assertEqual((cp[7].const_op, cp[7].const_src, cp[7].const_arg),
+                         ("lea", "rax", 1))
+        self.assertEqual((cp[9].index_reg, cp[9].scale, cp[9].sib_base_reg,
+                          cp[9].disp, cp[9].is_read),
+                         ("rdx", 8, "rax", 0, True))
+
     def test_fixture_const_index_fold_function(self):
         elf = fixture_elf()
         res = emit_certificate(elf, fixture_specs(), 0, policy="claim")
@@ -295,7 +313,7 @@ class TestRattlePieFixture(Base):
         csha = hashlib.sha256(res.cert_bytes).hexdigest()
         self.assertEqual(man["certificate"], {"sha256": csha, "size": len(res.cert_bytes)})
         self.assertEqual(man["analyzer"]["name"], "certcheck-analyzer")
-        self.assertEqual([f["mir_id"] for f in man["functions"]], list(range(12)))
+        self.assertEqual([f["mir_id"] for f in man["functions"]], list(range(13)))
         self.assertEqual({f["mir_id"]: f["frame_bound"] for f in man["functions"]},
                          EXPECTED_PHI)
         self.assertEqual(man["policy_report"]["claim"]["accepted"], True)
@@ -345,7 +363,7 @@ class TestRattlePieFixture(Base):
     def test_fixture_extra_functions_are_outside_certified_regions(self):
         elf = fixture_elf()
         extras = rp.extra_specs()
-        self.assertEqual([e[0] for e in extras], [12, 13, 14, 15, 16, 17, 18])
+        self.assertEqual([e[0] for e in extras], [13, 14, 15, 16, 17, 18, 19, 20])
         certified = fixture_specs()
         cert, cb = analyze(elf, certified, 0)
         self.assertAccept(check(elf, cb))
@@ -353,7 +371,7 @@ class TestRattlePieFixture(Base):
             for f in cert.functions:
                 self.assertFalse(f.entry <= entry < f.entry + f.size,
                                  f"extra {mid} overlaps certified function {f.mir_id}")
-        self.assertEqual(sorted(f.mir_id for f in cert.functions), list(range(12)))
+        self.assertEqual(sorted(f.mir_id for f in cert.functions), list(range(13)))
 
     def test_remaining_rejection_points_on_fixture(self):
         elf = fixture_elf()
@@ -361,39 +379,44 @@ class TestRattlePieFixture(Base):
         extra = {mid: (entry, size) for mid, entry, size in rp.extra_specs()}
 
         # ud2: runtime-only instruction excluded from the user-code subset
-        e = self.assertAnalyzerFail(elf, [FuncSpec(12, extra[12][0], extra[12][1])], 12,
+        e = self.assertAnalyzerFail(elf, [FuncSpec(13, extra[13][0], extra[13][1])], 13,
                                     "unsupported_instr", "ud2")
         self.assertIn("runtime-only", e.detail.lower())
 
         # unmatched mov rsp,rax (no stack-pointer provenance)
-        self.assertAnalyzerFail(elf, [FuncSpec(13, extra[13][0], extra[13][1])], 13,
+        self.assertAnalyzerFail(elf, [FuncSpec(14, extra[14][0], extra[14][1])], 14,
                                 "unsupported_dynamic", "mov rsp,rax")
 
         # above-entry non-save store (rdi not callee-saved)
-        self.assertAnalyzerFail(elf, [FuncSpec(14, extra[14][0], extra[14][1])], 14,
+        self.assertAnalyzerFail(elf, [FuncSpec(15, extra[15][0], extra[15][1])], 15,
                                 "access_above_entry", "mov [rsp+8],rdi")
 
         # call at depth 32 (not 8 mod 16): align
         leaf_entry = rp.FUNCS[1][2]
         leaf_size = len(bodies[1])
         mis_specs = [FuncSpec(1, leaf_entry, leaf_size),
-                     FuncSpec(15, extra[15][0], extra[15][1])]
-        self.assertAnalyzerFail(elf, mis_specs, 15, "align", "misaligned call")
+                     FuncSpec(16, extra[16][0], extra[16][1])]
+        self.assertAnalyzerFail(elf, mis_specs, 16, "align", "misaligned call")
 
         # indexed memory operand through a lea-derived stack pointer
-        e = self.assertAnalyzerFail(elf, [FuncSpec(16, extra[16][0], extra[16][1])], 16,
+        e = self.assertAnalyzerFail(elf, [FuncSpec(17, extra[17][0], extra[17][1])], 17,
                                     "indexed_stack_access", "indexed stack-derived access")
-        self.assertEqual(e.at, (16, extra[16][0] + 0x09))
+        self.assertEqual(e.at, (17, extra[17][0] + 0x09))
 
         # stack-derived pointer escaped to non-stack memory then reloaded
-        e = self.assertAnalyzerFail(elf, [FuncSpec(17, extra[17][0], extra[17][1])], 17,
+        e = self.assertAnalyzerFail(elf, [FuncSpec(18, extra[18][0], extra[18][1])], 18,
                                     "stack_ptr_escape", "stack pointer escape")
-        self.assertEqual(e.at, (17, extra[17][0] + 0x10))
+        self.assertEqual(e.at, (18, extra[18][0] + 0x10))
 
         # constant index killed by mov edx,ecx before the indexed access
-        e = self.assertAnalyzerFail(elf, [FuncSpec(18, extra[18][0], extra[18][1])], 18,
+        e = self.assertAnalyzerFail(elf, [FuncSpec(19, extra[19][0], extra[19][1])], 19,
                                     "indexed_stack_access", "killed-constant index")
-        self.assertEqual(e.at, (18, extra[18][0] + 0x10))
+        self.assertEqual(e.at, (19, extra[19][0] + 0x10))
+
+        # 32-bit add wrap drops the constant to unknown before the access
+        e = self.assertAnalyzerFail(elf, [FuncSpec(20, extra[20][0], extra[20][1])], 20,
+                                     "indexed_stack_access", "wrap-to-unknown index")
+        self.assertEqual(e.at, (20, extra[20][0] + 0x11))
 
         # DT_NEEDED rejected by the ELF subset
         need_elf = rp.build_rattle_pie(dynamic_extra=[(rp.DT_NEEDED, 1)])
@@ -436,17 +459,21 @@ class TestJobDocument(Base):
         self.assertEqual(job.policy, "claim")
         self.assertEqual(job.hints, {})
         self.assertIsNone(job.budget)
-        self.assertEqual(len(job.functions), 12)
-        self.assertEqual([s.mir_id for s in job.functions], list(range(12)))
+        self.assertEqual(len(job.functions), 13)
+        self.assertEqual([s.mir_id for s in job.functions], list(range(13)))
         self.assertEqual(job.names[0], "std_leave")
         self.assertEqual(job.names[7], "probe_drop")
         self.assertEqual(job.names[8], "shld_shrd_forms")
         self.assertEqual(job.names[9], "movbe_crc32_forms")
         self.assertEqual(job.names[10], "call_loop")
         self.assertEqual(job.names[11], "const_index_fold")
+        self.assertEqual(job.names[12], "const_prop_chain")
         self.assertEqual(job.functions[11],
                          FuncSpec(11, rp.TEXT_VA + 0x640,
                                   rp.build_plan_obj()["functions"][11]["size"]))
+        self.assertEqual(job.functions[12],
+                         FuncSpec(12, rp.TEXT_VA + 0x680,
+                                  rp.build_plan_obj()["functions"][12]["size"]))
         self.assertEqual(job.functions[3], FuncSpec(3, rp.TEXT_VA + 0x200,
             rp.build_plan_obj()["functions"][3]["size"]))
 
@@ -925,6 +952,323 @@ class TestEmitCli(Base):
             # argparse rejects an unknown policy
             p = run_cli("verify", ELF_PATH, "x", "--policy", "P3")
             self.assertEqual(p.returncode, 2)
+
+
+# =========================================================================== round 7 hardening
+
+class TestRound7ManifestHardening(Base):
+    def _valid(self):
+        elf = fixture_elf()
+        res = emit_certificate(elf, fixture_specs(), 0, policy="claim")
+        return elf, res
+
+    def _tamper(self, res, mutate):
+        obj = copy.deepcopy(res.manifest)
+        mutate(obj)
+        return serialize_manifest(obj)
+
+    def test_manifest_length_and_summary_tamper(self):
+        elf, res = self._valid()
+        # certificate length tamper (manifest field length, canonical bytes)
+        bad = self._tamper(res, lambda o: o["certificate"].__setitem__(
+            "size", o["certificate"]["size"] + 1))
+        probs = verify_manifest_bytes(bad, elf, res.cert_bytes)
+        self.assertTrue(any("certificate sha256/size" in p for p in probs), probs)
+        # image length tamper
+        bad = self._tamper(res, lambda o: o["image"].__setitem__(
+            "size", o["image"]["size"] - 1))
+        probs = verify_manifest_bytes(bad, elf, res.cert_bytes)
+        self.assertTrue(any("image sha256/size" in p for p in probs), probs)
+        # functions summary length / bound / entry tamper: parse accepts the
+        # canonical manifest shape, verify recomputes against the certificate
+        for key, delta in (("size", 1), ("frame_bound", 1), ("entry", 8),
+                           ("probes", 1), ("dynamic", 1)):
+            bad = self._tamper(res, lambda o, k=key, d=delta:
+                               o["functions"][0].__setitem__(k, o["functions"][0][k] + d))
+            probs = verify_manifest_bytes(bad, elf, res.cert_bytes)
+            self.assertTrue(any("functions summary differs from certificate" in p for p in probs),
+                            f"{key}: {probs}")
+        # analyzer metadata tamper
+        bad = self._tamper(res, lambda o: o["analyzer"].__setitem__("version", "9.9.9"))
+        probs = verify_manifest_bytes(bad, elf, res.cert_bytes)
+        self.assertTrue(any("analyzer metadata differs from certificate" in p for p in probs), probs)
+        # status tamper to rejected while report says accepted is parse-malformed
+        bad = self._tamper(res, lambda o: o.__setitem__("status", "rejected"))
+        self.assertManifestRejectMalformed(bad, "status/report mismatch")
+
+    def test_manifest_ordering_duplicate_and_unknown_nested_fields(self):
+        elf, res = self._valid()
+
+        # function ordering swap and duplicate ids are parse-malformed
+        bad = self._tamper(res, lambda o: o.__setitem__(
+            "functions", [o["functions"][1], o["functions"][0]] + o["functions"][2:]))
+        self.assertManifestRejectMalformed(bad, "functions not ascending")
+        bad = self._tamper(res, lambda o: o["functions"][1].__setitem__("mir_id", 0))
+        self.assertManifestRejectMalformed(bad, "duplicate function id")
+        bad = self._tamper(res, lambda o: o.__setitem__("functions", []))
+        self.assertManifestRejectMalformed(bad, "verified manifest with empty functions")
+
+        # unknown fields at every nested object level
+        cases = [
+            (lambda o: o["image"].__setitem__("extra", 1), "image extra"),
+            (lambda o: o["certificate"].__setitem__("extra", 1), "certificate extra"),
+            (lambda o: o["analyzer"].__setitem__("extra", 1), "analyzer extra"),
+            (lambda o: o["functions"][0].__setitem__("extra", 1), "function extra"),
+            (lambda o: o["policy_report"].__setitem__("extra", 1), "report extra"),
+            (lambda o: o["policy_report"]["claim"].__setitem__("extra", 1), "verdict extra"),
+            (lambda o: o["policy_report"]["claim"]["meta"].__setitem__("extra", 1), "meta extra"),
+            (lambda o: o["policy_report"]["claim"]["meta"]["phi"].__setitem__("0", True),
+             "bool phi value"),
+            (lambda o: o["policy_report"]["claim"].__setitem__("code", "decode"),
+             "accepted with code"),
+            (lambda o: o["policy_report"]["explicit"].__setitem__("code", None),
+             "rejected with null code"),
+            (lambda o: o["policy_report"]["explicit"].__setitem__("code", "not_frozen"),
+             "rejected with unknown code"),
+            (lambda o: o["policy_report"]["claim"].__setitem__("detail", 3), "non-string detail"),
+            (lambda o: o["policy_report"]["claim"].__setitem__("at", [0, -1]), "negative at pc"),
+        ]
+        for mut, msg in cases:
+            self.assertManifestRejectMalformed(self._tamper(res, mut), msg)
+
+        # analyzer_failed manifest nested unknown fields and wrong presence
+        need_elf = rp.build_rattle_pie(dynamic_extra=[(rp.DT_NEEDED, 1)])
+        failed = emit_certificate(need_elf, fixture_specs(), 0)
+        for mut, msg in (
+            (lambda o: o["failure"].__setitem__("extra", 1), "failure extra"),
+            (lambda o: o["failure"].__setitem__("class", 1), "failure non-string class"),
+            (lambda o: o.__setitem__("certificate", {"sha256": "0" * 64, "size": 1}),
+             "analyzer_failed with cert"),
+            (lambda o: o.__setitem__("functions", [res.manifest["functions"][0]]),
+             "analyzer_failed with functions"),
+        ):
+            obj = copy.deepcopy(failed.manifest)
+            mut(obj)
+            self.assertManifestRejectMalformed(serialize_manifest(obj), msg)
+        self.assertEqual(verify_manifest_bytes(failed.manifest_bytes, need_elf), [])
+
+    def test_manifest_noncanonical_and_duplicate_nested_keys(self):
+        elf, res = self._valid()
+        # reordered top-level keys parse but serialize differently
+        reordered = dict(reversed(list(res.manifest.items())))
+        probs = verify_manifest_bytes(serialize_manifest(reordered), elf, res.cert_bytes)
+        self.assertTrue(any("not canonical" in p for p in probs), probs)
+        self.assertNotIn("manifest: malformed", " ".join(probs))
+        # whitespace variants
+        pretty = json.dumps(res.manifest, indent=2).encode("utf-8")
+        probs = verify_manifest_bytes(pretty, elf, res.cert_bytes)
+        self.assertTrue(any("not canonical" in p for p in probs), probs)
+        spaced = json.dumps(res.manifest, separators=(", ", ": ")).encode("utf-8")
+        probs = verify_manifest_bytes(spaced, elf, res.cert_bytes)
+        self.assertTrue(any("not canonical" in p for p in probs), probs)
+        # trailing newline is JSON-whitespace (parses) but non-canonical
+        probs = verify_manifest_bytes(res.manifest_bytes + b"\n", elf, res.cert_bytes)
+        self.assertTrue(any("not canonical" in p for p in probs), probs)
+        # duplicate keys in nested objects are malformed
+        dup_img = res.manifest_bytes.replace(b'"image":{', b'"image":{"size":0,', 1)
+        self.assertManifestRejectMalformed(dup_img, "duplicate nested key")
+        dup_meta = res.manifest_bytes.replace(b'"meta":{', b'"meta":{"w_max":0,', 1)
+        self.assertManifestRejectMalformed(dup_meta, "duplicate meta key")
+        # non-UTF-8 / trailing garbage / truncated bytes
+        for raw in (b"\xff", res.manifest_bytes + b"x", res.manifest_bytes[:-1]):
+            self.assertManifestRejectMalformed(raw, "raw manifest malformation")
+        probs = verify_manifest_bytes(b"\xff", elf, res.cert_bytes)
+        self.assertEqual(len(probs), 1)
+        self.assertTrue(probs[0].startswith("manifest: malformed"))
+
+    def test_job_parser_round7_edge_cases(self):
+        good = rp.build_plan_obj()
+
+        def clone():
+            return copy.deepcopy(good)
+
+        # missing required top-level keys
+        for key in ("format", "elf", "root_id", "functions"):
+            d = clone(); del d[key]
+            self.assertJobRejectMalformed(d, f"missing {key}")
+        # function item shape errors
+        for bad_item in ("x", [], None, 1):
+            d = clone(); d["functions"][0] = bad_item
+            self.assertJobRejectMalformed(d, "function not object")
+        for key in ("mir_id", "entry", "size"):
+            d = clone(); del d["functions"][0][key]
+            self.assertJobRejectMalformed(d, f"function missing {key}")
+        # hints item shape / range errors
+        for bad_hint in ({}, 1, "x", {"pc": 1}, {"targets": [0]}, {"pc": 1, "targets": "x"}):
+            d = clone(); d["hints"] = [bad_hint]
+            self.assertJobRejectMalformed(d, f"bad hint {bad_hint}")
+        d = clone(); d["hints"] = [{"pc": True, "targets": [0]}]
+        self.assertJobRejectMalformed(d, "bool hint pc")
+        d = clone(); d["hints"] = [{"pc": -1, "targets": [0]}]
+        self.assertJobRejectMalformed(d, "negative hint pc")
+        d = clone(); d["hints"] = [{"pc": 1, "targets": [1 << 32]}]
+        self.assertJobRejectMalformed(d, "hint target > u32")
+        d = clone(); d["hints"] = [{"pc": "0x", "targets": [0]}]
+        self.assertJobRejectMalformed(d, "empty hex hint pc")
+        # policy / budget shape errors
+        for bad_pol in (None, 3, ["claim"], {"claim": 1}):
+            d = clone(); d["policy"] = bad_pol
+            self.assertJobRejectMalformed(d, f"bad policy {bad_pol!r}")
+        for bad_budget in ([], 1, "x", None):
+            d = clone(); d["budget"] = bad_budget
+            self.assertJobRejectMalformed(d, f"bad budget {bad_budget!r}")
+        for k, bad_val in (("B_root", 1.5), ("E_rt", "16"), ("E_sig", -1),
+                           ("B_root", True), ("E_rt", 1 << 64)):
+            d = clone(); d["budget"] = {"B_root": 1024, "E_rt": 16, "E_sig": 0}
+            d["budget"][k] = bad_val
+            self.assertJobRejectMalformed(d, f"bad budget {k}")
+        # raw JSON duplicate nested keys / control chars / trailing comma
+        self.assertJobRejectMalformed(
+            b'{"format":"rq1-stack-cert-job/1","format":"rq1-stack-cert-job/1"}',
+            "duplicate top key")
+        self.assertJobRejectMalformed(
+            b'{"format":"rq1-stack-cert-job/1","budget":{"B_root":1,"B_root":2,'
+            b'"E_rt":16,"E_sig":0}}', "duplicate nested budget key")
+        self.assertJobRejectMalformed(b'{"format":"rq1-stack-cert-job/1",}', "trailing comma")
+        # uppercase 0X hex prefix and pretty-printed JSON are accepted
+        doc = {"format": JOB_FORMAT, "elf": "x.elf", "root_id": 0,
+               "functions": [{"mir_id": 0, "entry": "0X1400", "size": 8}]}
+        self.assertEqual(parse_job_bytes(json.dumps(doc, indent=2).encode()).functions[0].entry,
+                         0x1400)
+
+    def test_job_budget_and_root_rejection_via_emit(self):
+        elf = fixture_elf()
+        # E_rt below the frozen minimum is a checker budget_mismatch, not an
+        # analyzer failure: emit records status rejected with both policies
+        bad_budget = Budget(B_root=1 << 20, E_rt=8, E_sig=0, reserve=RESERVE,
+                            threshold=(1 << 20) + 8)
+        res = emit_certificate(elf, fixture_specs(), 0, budget=bad_budget)
+        self.assertEqual(res.status, "rejected")
+        self.assertEqual(res.manifest["policy_report"]["claim"]["code"], "budget_mismatch")
+        self.assertEqual(res.manifest["policy_report"]["explicit"]["code"], "budget_mismatch")
+        self.assertEqual(verify_manifest_bytes(res.manifest_bytes, elf, res.cert_bytes), [])
+        # unknown root id via job parse -> analyzer_failed root
+        plan = rp.build_plan_obj()
+        plan["root_id"] = 999
+        plan["elf"] = "rattle_shapes_pie.elf"
+        job = parse_job_bytes(json.dumps(plan).encode("utf-8"))
+        r = emit_job(job, elf)
+        self.assertEqual(r.status, "analyzer_failed")
+        self.assertEqual(r.failure["class"], "root")
+        self.assertEqual(verify_manifest_bytes(r.manifest_bytes, elf), [])
+
+
+class TestRound7CliHardening(Base):
+    def _emit(self, out_dir: str, policy: str):
+        p = run_cli("emit", PLAN_PATH, "--out-dir", out_dir, "--policy", policy)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        return json.loads(p.stdout)
+
+    def test_two_emit_byte_determinism_both_policies(self):
+        with tempfile.TemporaryDirectory() as td:
+            for policy in ("claim", "explicit"):
+                d1 = os.path.join(td, "a_" + policy)
+                d2 = os.path.join(td, "b_" + policy)
+                o1 = self._emit(d1, policy)
+                o2 = self._emit(d2, policy)
+                self.assertEqual(o1["status"], "verified")
+                self.assertEqual(o2["status"], "verified")
+                c1, c2 = read_bytes(o1["certificate"]), read_bytes(o2["certificate"])
+                m1, m2 = read_bytes(o1["manifest"]), read_bytes(o2["manifest"])
+                self.assertEqual(c1, c2, policy)
+                self.assertEqual(m1, m2, policy)
+                # canonical bytes round-trip
+                self.assertEqual(serialize_cert(parse_cert(c1)), c1)
+                self.assertEqual(serialize_manifest(parse_manifest_bytes(m1)), m1)
+                self.assertEqual(read_bytes(o1["certificate"]),
+                                 read_bytes(os.path.join(d1, "rattle_shapes_pie.plan.cert.json")))
+
+    def test_verify_and_verify_manifest_tamper_exit_codes_and_determinism(self):
+        with tempfile.TemporaryDirectory() as td:
+            for policy, other in (("claim", "explicit"), ("explicit", "claim")):
+                out = self._emit(os.path.join(td, policy), policy)
+                cert_bytes = read_bytes(out["certificate"])
+                man_bytes = read_bytes(out["manifest"])
+
+                # verify passes on authentic bytes for requested policy only
+                pv = run_cli("verify", ELF_PATH, out["certificate"], "--policy", policy)
+                self.assertEqual(pv.returncode, 0, pv.stderr)
+                pv2 = run_cli("verify", ELF_PATH, out["certificate"], "--policy", other)
+                self.assertEqual(pv2.returncode, 1, pv2.stderr)
+
+                # tampered certificate: wrong claim depth/frame bound -> nonzero
+                cert = parse_cert(cert_bytes)
+                bad_body = replace(cert, functions=[
+                    replace(cert.functions[0], frame_bound=8)] + cert.functions[1:])
+                bad_cert = serialize_cert(bad_body)
+                bad_cert_path = os.path.join(td, f"bad_{policy}.cert.json")
+                with open(bad_cert_path, "wb") as fh:
+                    fh.write(bad_cert)
+                for pol, expected_rc in ((policy, 1), (other, 1)):
+                    r1 = run_cli("verify", ELF_PATH, bad_cert_path, "--policy", pol)
+                    r2 = run_cli("verify", ELF_PATH, bad_cert_path, "--policy", pol)
+                    self.assertEqual(r1.returncode, expected_rc, r1.stderr)
+                    self.assertEqual(r1.stdout, r2.stdout, "verify output not deterministic")
+                    self.assertFalse(json.loads(r1.stdout)["accepted"])
+
+                # verify-manifest: tampered functions summary nonzero
+                obj = parse_manifest_bytes(man_bytes)
+                obj["functions"][0]["frame_bound"] += 1
+                sum_path = os.path.join(td, f"sum_{policy}.manifest.json")
+                with open(sum_path, "wb") as fh:
+                    fh.write(serialize_manifest(obj))
+                pm = run_cli("verify-manifest", ELF_PATH, sum_path, "--cert", out["certificate"])
+                self.assertEqual(pm.returncode, 1, pm.stderr)
+                pout = json.loads(pm.stdout)
+                self.assertFalse(pout["ok"])
+                self.assertTrue(any("functions summary differs" in p for p in pout["problems"]),
+                                pout["problems"])
+                pm2 = run_cli("verify-manifest", ELF_PATH, sum_path, "--cert", out["certificate"])
+                self.assertEqual(pm.stdout, pm2.stdout, "verify-manifest output not deterministic")
+
+                # verify-manifest: non-canonical manifest nonzero
+                nc_path = os.path.join(td, f"nc_{policy}.manifest.json")
+                with open(nc_path, "wb") as fh:
+                    fh.write(json.dumps(obj, indent=2).encode("utf-8"))
+                pn = run_cli("verify-manifest", ELF_PATH, nc_path, "--cert", out["certificate"])
+                self.assertEqual(pn.returncode, 1, pn.stderr)
+                self.assertFalse(json.loads(pn.stdout)["ok"])
+
+                # verify-manifest: unknown field parse-malformed nonzero
+                uf = parse_manifest_bytes(man_bytes)
+                uf["extra"] = 1
+                uf_path = os.path.join(td, f"uf_{policy}.manifest.json")
+                with open(uf_path, "wb") as fh:
+                    fh.write(serialize_manifest(uf))
+                pu = run_cli("verify-manifest", ELF_PATH, uf_path, "--cert", out["certificate"])
+                self.assertEqual(pu.returncode, 1, pu.stderr)
+                self.assertTrue(json.loads(pu.stdout)["problems"][0].startswith(
+                    "manifest: malformed"))
+
+    def test_cli_missing_inputs_and_bad_arguments(self):
+        with tempfile.TemporaryDirectory() as td:
+            missing = os.path.join(td, "nope")
+            # verify: missing elf or cert -> exit 2 io
+            p = run_cli("verify", missing, ELF_PATH)
+            self.assertEqual(p.returncode, 2, p.stderr)
+            self.assertEqual(json.loads(p.stderr)["error"], "io")
+            p = run_cli("verify", ELF_PATH, missing)
+            self.assertEqual(p.returncode, 2, p.stderr)
+            self.assertEqual(json.loads(p.stderr)["error"], "io")
+            # verify-manifest: missing elf / manifest / cert -> exit 2 io
+            for args in (("verify-manifest", missing, ELF_PATH),
+                         ("verify-manifest", ELF_PATH, missing),
+                         ("verify-manifest", ELF_PATH, missing, "--cert", missing)):
+                p = run_cli(*args)
+                self.assertEqual(p.returncode, 2, args)
+                self.assertEqual(json.loads(p.stderr)["error"], "io")
+            # emit with malformed job vs missing job vs missing elf
+            bad_job = os.path.join(td, "bad_job.json")
+            with open(bad_job, "wb") as fh:
+                fh.write(b'{"format":"rq1-stack-cert-job/2"}')
+            p = run_cli("emit", bad_job, "--out-dir", td)
+            self.assertEqual(p.returncode, 2, p.stderr)
+            self.assertEqual(json.loads(p.stderr)["error"], "malformed")
+            # argparse: bad subcommand / bad policy / missing positional
+            for args in (("nope",), ("verify", ELF_PATH, ELF_PATH, "--policy", "bogus"),
+                         ("emit",)):
+                p = run_cli(*args)
+                self.assertEqual(p.returncode, 2, args)
 
 
 if __name__ == "__main__":

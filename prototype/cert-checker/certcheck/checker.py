@@ -315,7 +315,7 @@ def _const_result(ins: Instr, consts: Dict[str, int]) -> Optional[int]:
         if 0 <= res <= mask:
             return res
         return None
-    if op in ("shl", "shr"):
+    if op in ("shl", "shr", "sal", "sar"):
         if dest not in consts:
             return None
         a = consts[dest]
@@ -324,10 +324,51 @@ def _const_result(ins: Instr, consts: Dict[str, int]) -> Optional[int]:
         count = ins.const_arg
         if count < 0 or count >= 8 * w:
             return None
-        if op == "shl":
+        if op in ("shl", "sal"):
             res = a << count
             return res if 0 <= res <= mask else None
+        if op == "shr":
+            return a >> count
+        # sar: keep only explicitly non-negative bit patterns (sign bit clear)
+        if a >= (1 << (8 * w - 1)):
+            return None
         return a >> count
+    if op in ("movzx", "movsx"):
+        if ins.const_src is None or ins.const_src in ("rsp", "rbp"):
+            return None
+        if ins.const_src not in consts:
+            return None
+        bits = ins.const_arg
+        if bits not in (8, 16, 32) or bits > 8 * w:
+            return None
+        x = consts[ins.const_src] & ((1 << bits) - 1)
+        if op == "movsx" and x >= (1 << (bits - 1)):
+            x -= 1 << bits
+        return x & mask
+    if op == "lea":
+        if (ins.const_src is None and ins.const_index is None):
+            return None
+        total = ins.const_arg
+        if ins.const_src is not None:
+            if ins.const_src in ("rsp", "rbp") or ins.const_src not in consts:
+                return None
+            b = consts[ins.const_src]
+            if b > mask:
+                return None
+            total += b
+        if ins.const_index is not None:
+            if ins.const_index in ("rsp", "rbp") or ins.const_index not in consts:
+                return None
+            c = consts[ins.const_index]
+            if c > mask:
+                return None
+            prod = c * ins.const_scale
+            if prod < 0 or prod > mask:
+                return None
+            total += prod
+        if 0 <= total <= mask:
+            return total
+        return None
     return None
 
 
@@ -351,15 +392,19 @@ def _resolve_lea_accesses(instrs: List[Instr],
     64-bit constant from a full-width mov reg,imm (decoder const_imm: imm64
     or sign-extended imm32 for 64-bit moves, zero-extended imm32 for 32-bit
     moves) is tracked on the same straight-line segment, and propagated
-    through decoder const_op operations (64/32-bit reg-reg mov copies, xor/sub
-    same-register zero idioms, add/sub/inc/dec reg with imm8/imm32, and
-    shl/shr reg,imm8 / D1 by-1; 32-bit results zero-extend).  Arithmetic that
-    overflows/underflows the operand width and shifts that move bits out of
-    the width are conservatively dropped to unknown.  The constant state is
-    cleared at incoming branch targets, calls/jumps/rets and leave; any other
-    write to the register (including partial-width writes, which write the
-    canonical GPR) kills it; constants are never tracked through memory, lea,
-    or multi-register operations.
+    through decoder const_op operations: 64/32-bit reg-reg mov copies, xor/sub
+    same-register zero idioms, add/sub/inc/dec reg with imm8/imm32,
+    shl/shr/sal/sar reg,imm8 / D1 by-1 (sar only on non-negative bit patterns),
+    constant-address lea over known GPR base/index constants, and
+    movzx/movsx/movsxd from a register source (32-bit results zero-extend;
+    sign extension preserves the exact canonical width).  Arithmetic that
+    overflows/underflows the operand width, lea address sums outside the
+    operand width, and shifts that move bits out of the width or mask the
+    count (count >= width) are conservatively dropped to unknown.  The
+    constant state is cleared at incoming branch targets, calls/jumps/rets
+    and leave; any other write to the register (including partial-width
+    writes, which write the canonical GPR) kills it; constants are never
+    tracked through memory or multi-register arithmetic.
 
     An indexed memory operand (index_reg/scale/sib_base_reg metadata,
     base_reg=None) whose SIB base register holds active provenance and whose
@@ -537,10 +582,39 @@ def _slot_overlaps(a_disp: int, a_width: int, b_disp: int, b_width: int) -> bool
     return not (a_disp + max(a_width, 1) <= b_disp or b_disp + max(b_width, 1) <= a_disp)
 
 
+def _folded_slot_access(ins: Instr, lea_accesses: Optional[Dict[int, LeaAccess]]
+                        ) -> Optional[Tuple[str, int, int, bool, bool, Optional[str], Optional[str]]]:
+    """(base, disp, width, is_write, is_read, dest_reg, store_reg) for a folded access.
+
+    Only constant-index folded Neutral stack accesses (resolved by the shared
+    lea resolver) qualify; their base is rsp/rbp and disp is exact relative to
+    that base at the access pc, exactly like a StackOp slot displacement.
+    """
+    if ins.cls != "Neutral" or lea_accesses is None:
+        return None
+    la = lea_accesses.get(ins.pc)
+    if la is None or la.base not in ("rsp", "rbp"):
+        return None
+    return la.base, la.disp, la.width, la.is_write, la.is_read, la.dest_reg, la.store_reg
+
+
+def _neutral_skippable(q: Instr, protected: Tuple[str, ...]) -> bool:
+    """True for a pure register Neutral that touches no memory and no protected GPR."""
+    if q.cls != "Neutral":
+        return False
+    if (q.is_read or q.is_write or q.base_reg is not None or q.index_reg is not None
+            or q.mem_kind is not None or q.width != 0):
+        return False
+    written = _written_gprs(q)
+    return not any(r in written for r in protected)
+
+
 def _match_slot_origin(instrs: List[Instr], store_idx: int, mov_idx: int, reg: str,
                        entry: int, end: int, incoming: Set[int],
                        rbp_written: bool, remaining: int,
-                       extra_delta: int = 0) -> Optional[Tuple[str, int, int]]:
+                       extra_delta: int = 0,
+                       lea_accesses: Optional[Dict[int, LeaAccess]] = None
+                       ) -> Optional[Tuple[str, int, int]]:
     """Find the stack-pointer origin of the value spilled to the slot at store_idx.
 
     Scanning backward allows only straight-line instructions that preserve the
@@ -604,6 +678,11 @@ def _match_slot_origin(instrs: List[Instr], store_idx: int, mov_idx: int, reg: s
             steps += 1
             c -= 1
             continue
+        if q.cls == "Neutral" and _folded_slot_access(q, lea_accesses) is None \
+                and _neutral_skippable(q, (cur_reg, reg, "rsp", "rbp")):
+            steps += 1
+            c -= 1
+            continue
         if q.cls == "StackOp":
             if not (q.is_write and not q.is_read):
                 return None
@@ -655,7 +734,9 @@ def _match_slot_origin(instrs: List[Instr], store_idx: int, mov_idx: int, reg: s
 def _match_spilled_origin(instrs: List[Instr], mov_idx: int, load_idx: int, reg: str,
                           entry: int, end: int, incoming: Set[int],
                           rbp_written: bool, remaining: int,
-                          rbp_gaps: List[Optional[int]]) -> Optional[Tuple[str, int, int]]:
+                          rbp_gaps: List[Optional[int]],
+                          lea_accesses: Optional[Dict[int, LeaAccess]] = None
+                          ) -> Optional[Tuple[str, int, int]]:
     """Match a stack-slot reload (load_idx) that feeds mov rsp,reg at mov_idx.
 
     The slot store and reload may use rsp or rbp independently: each slot
@@ -667,13 +748,33 @@ def _match_spilled_origin(instrs: List[Instr], mov_idx: int, load_idx: int, reg:
     overlapping slot store, call, branch or incoming target in between.  The
     store source must have a stack-pointer origin.  extra_delta (store->reload
     rsp drift) is folded into the rsp-based restore displacement.
+
+    Slot stores and reloads may be constant-index folded accesses (Neutral
+    instructions resolved to a concrete rsp/rbp slot by the shared lea
+    resolver); their effective displacement is the folded displacement exactly
+    as for a StackOp slot.  Pure register Neutral instructions that touch no
+    memory and write none of {reg, cur_reg, rsp, rbp} may sit between the
+    store and the reload (e.g. the constant-index setup), since they cannot
+    alter the slot or the spilled value.
     """
     ld = instrs[load_idx]
-    slot_base = ld.base
-    if slot_base not in ("rsp", "rbp") or ld.width != 8:
+    ldf = _folded_slot_access(ld, lea_accesses)
+    if ldf is not None:
+        if ld.cls == "Neutral" and ldf[0] in ("rsp", "rbp") and ldf[2] == 8 \
+                and ldf[3] is False and ldf[4] is True and ldf[5] == reg:
+            slot_base, ld_disp, ld_width = ldf[0], ldf[1], ldf[2]
+        else:
+            return None
+    elif ld.cls == "StackOp":
+        slot_base = ld.base
+        if slot_base not in ("rsp", "rbp") or ld.width != 8 \
+                or ld.is_write or not ld.is_read or ld.dest_reg != reg:
+            return None
+        ld_disp, ld_width = ld.disp, ld.width
+    else:
         return None
     gap_load = rbp_gaps[load_idx] if slot_base == "rbp" else None
-    eff_load = _slot_eff_disp(slot_base, ld.disp, gap_load)
+    eff_load = _slot_eff_disp(slot_base, ld_disp, gap_load)
     if eff_load is None:
         return None
     if slot_base == "rbp" and rbp_written:
@@ -688,31 +789,54 @@ def _match_spilled_origin(instrs: List[Instr], mov_idx: int, load_idx: int, reg:
             eff_q = _slot_eff_disp(q.base, q.disp, gap_q)
             if eff_q is None:
                 return None
-            if _slot_overlaps(eff_q, q.width, eff_load, ld.width):
+            if _slot_overlaps(eff_q, q.width, eff_load, ld_width):
+                return None
+        elif q.cls == "Neutral":
+            fq = _folded_slot_access(q, lea_accesses)
+            if fq is None:
+                if not _neutral_skippable(q, (reg, "rsp", "rbp")):
+                    return None
+                continue
+            if fq[3] and not fq[4] and fq[0] in ("rsp", "rbp"):
+                gap_q = rbp_gaps[k] if fq[0] == "rbp" else None
+                eff_q = _slot_eff_disp(fq[0], fq[1], gap_q)
+                if eff_q is None:
+                    return None
+                if _slot_overlaps(eff_q, fq[2], eff_load, ld_width):
+                    return None
+            if q.dest_reg == reg or "rbp" in _written_gprs(q) or "rsp" in _written_gprs(q):
                 return None
     c = load_idx - 1
     steps = 0
     drift_after = 0          # depth_load - depth_after_current_instruction
     while c >= 0 and steps < remaining:
         q = instrs[c]
-        if q.cls == "StackOp":
-            if q.is_read or not q.is_write:
-                return None
-            gap_q = rbp_gaps[c] if q.base == "rbp" else None
-            eff_q = _slot_eff_disp(q.base, q.disp, gap_q)
+        fq = _folded_slot_access(q, lea_accesses)
+        if q.cls == "StackOp" or fq is not None:
+            if fq is not None:
+                f_base, f_disp, f_width, f_write, f_read, f_dest, f_store = fq
+                if f_base not in ("rsp", "rbp") or f_read or not f_write:
+                    return None
+            else:
+                f_base, f_disp, f_width = q.base, q.disp, q.width
+                f_write, f_read, f_store = q.is_write, q.is_read, q.store_reg
+                if f_read or not f_write:
+                    return None
+            gap_q = rbp_gaps[c] if f_base == "rbp" else None
+            eff_q = _slot_eff_disp(f_base, f_disp, gap_q)
             if eff_q is None:
                 return None
             addr_q = drift_after + eff_q
-            if _slot_overlaps(addr_q, q.width, eff_load, ld.width):
-                if addr_q != eff_load or q.width != ld.width or q.width != 8:
+            if _slot_overlaps(addr_q, f_width, eff_load, ld_width):
+                if addr_q != eff_load or f_width != ld_width or f_width != 8:
                     return None
-                if q.store_reg != reg:
+                if f_store != reg:
                     return None
-                if (slot_base == "rbp" or q.base == "rbp") and rbp_written:
+                if (slot_base == "rbp" or f_base == "rbp") and rbp_written:
                     return None
                 return _match_slot_origin(
                     instrs, c, mov_idx, reg, entry, end, incoming,
-                    rbp_written, remaining - steps, drift_after)
+                    rbp_written, remaining - steps, drift_after, lea_accesses)
             steps += 1
             c -= 1
             continue
@@ -740,6 +864,10 @@ def _match_spilled_origin(instrs: List[Instr], mov_idx: int, load_idx: int, reg:
         if q.cls == "LeaStackAddr":
             if q.dest_reg == reg:
                 return None
+            steps += 1
+            c -= 1
+            continue
+        if q.cls == "Neutral" and _neutral_skippable(q, (reg, "rsp", "rbp")):
             steps += 1
             c -= 1
             continue
@@ -783,7 +911,8 @@ def _match_spilled_origin(instrs: List[Instr], mov_idx: int, load_idx: int, reg:
 
 def _match_frame_restore(instrs: List[Instr], idx: int, entry: int, size: int,
                          incoming: Set[int],
-                         rbp_gaps: Optional[List[Optional[int]]] = None
+                         rbp_gaps: Optional[List[Optional[int]]] = None,
+                         lea_accesses: Optional[Dict[int, LeaAccess]] = None
                          ) -> Optional[Tuple[str, int, int]]:
     """Match a mov rsp,reg to an earlier lea/copy of that reg from rsp/rbp,
     or to a stack-slot reload of a previously spilled stack-pointer value.
@@ -803,7 +932,12 @@ def _match_frame_restore(instrs: List[Instr], idx: int, entry: int, size: int,
         origin to store and from store to reload, no rbp writes when either
         slot base is rbp, and no unknown rsp write from store through the mov.
         Slot bases rsp and rbp are interchangeable when the canonical
-        rsp-relative displacement agrees.
+        rsp-relative displacement agrees.  From round 7 the slot load/store
+        may also be a constant-index folded Neutral access resolved by the
+        shared lea resolver to an exact rsp/rbp slot (same width/register/
+        provenance rules), with pure register Neutrals that touch no memory
+        and write neither the tracked registers nor rsp/rbp allowed between
+        store and reload.
 
     Conservative: unknown Neutral instructions and all other classes abort the
     match, lookback is bounded to 64 instructions, and any incoming
@@ -858,6 +992,7 @@ def _match_frame_restore(instrs: List[Instr], idx: int, entry: int, size: int,
                 if instrs[k].pc in incoming:
                     return None
             return ("rsp", reg_adj, q.pc)
+        fq = _folded_slot_access(q, lea_accesses)
         if q.cls == "StackOp":
             if (q.is_read and not q.is_write and q.width == 8
                     and q.dest_reg == cur_reg and q.base in ("rsp", "rbp")):
@@ -866,12 +1001,30 @@ def _match_frame_restore(instrs: List[Instr], idx: int, entry: int, size: int,
                     return None
                 m = _match_spilled_origin(
                     instrs, idx, c, cur_reg, entry, end, incoming, rbp_written, rem,
-                    rbp_gaps)
+                    rbp_gaps, lea_accesses)
                 if m is None:
                     return None
                 return (m[0], m[1] + reg_adj, m[2])
             if not (q.is_write and not q.is_read):
                 return None
+            steps += 1
+            c -= 1
+            continue
+        if fq is not None:
+            # constant-index folded Neutral slot load feeding the restore
+            if (fq[0] in ("rsp", "rbp") and fq[2] == 8 and fq[3] is False
+                    and fq[4] is True and fq[5] == cur_reg):
+                rem = FRAME_RESTORE_LOOKBACK - steps - 1
+                if rem <= 0:
+                    return None
+                m = _match_spilled_origin(
+                    instrs, idx, c, cur_reg, entry, end, incoming, rbp_written, rem,
+                    rbp_gaps, lea_accesses)
+                if m is None:
+                    return None
+                return (m[0], m[1] + reg_adj, m[2])
+            return None
+        if q.cls == "Neutral" and _neutral_skippable(q, (cur_reg, "rsp", "rbp")):
             steps += 1
             c -= 1
             continue
@@ -964,18 +1117,15 @@ def _match_rbp_lea_origin(instrs: List[Instr], idx: int, entry: int, size: int,
 
 
 def _ro_pointer(elf: ElfImage, slot_addr: int) -> Optional[int]:
-    """Read an 8-byte pointer slot at link time from a PF_W-clear PT_LOAD.
+    """Read an 8-byte pointer slot at link time from a read-only location.
 
-    R_X86_64_RELATIVE addend is used when it covers the slot; otherwise raw bytes.
-    None if the slot is not statically readable from read-only segments.
+    Accepted sources: a PF_W-clear PT_LOAD, or a validated RELRO section
+    (``.data.rel.ro`` / ``.data.rel.ro.local``: SHF_ALLOC|SHF_WRITE, not
+    executable, fully PT_GNU_RELRO-covered, PF_W PT_LOAD file bytes).
+    R_X86_64_RELATIVE addend is used when it covers the slot; otherwise raw
+    bytes. None if the slot is not statically readable.
     """
-    raw = elf.ro_bytes(slot_addr, 8)
-    if raw is None:
-        return None
-    rel = elf.relative_by_offset.get(slot_addr)
-    if rel is not None:
-        return rel.r_addend
-    return int.from_bytes(raw, "little")
+    return elf.pointer_slot(slot_addr)
 
 
 # ---- main entry --------------------------------------------------------------
@@ -1190,7 +1340,8 @@ def _check_function(f: FuncCert, cert: StackCert, ctx: _Ctx) -> _FuncState:
     restores: Dict[int, Tuple[str, int, int]] = {}
     for idx, i in enumerate(instrs):
         if i.cls == "NonConstRsp" and i.form == "mov_rsp_reg":
-            m = _match_frame_restore(instrs, idx, f.entry, f.size, incoming, rbp_gaps)
+            m = _match_frame_restore(instrs, idx, f.entry, f.size, incoming, rbp_gaps,
+                                     lea_accesses)
             if m is not None:
                 restores[i.pc] = m
     rbp_fallback: Dict[int, int] = {}

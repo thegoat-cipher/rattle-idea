@@ -14,10 +14,11 @@ python tests/fixtures_elf/build_fixtures.py
   `FUNCS`, `EXTRA_FUNCS`, `jump_table_targets()`).
 - `build_fixtures.py` — deterministic regeneration script.
 - `rattle_shapes_pie.elf` — 16384-byte ELF64 PIE fixture,
-  sha256 `48819adfc4f1f268581d98e8407b5b5571491f8ca457bb02380e82442ef11f0c`.
+  sha256 `d0f268a8c548dd8bdcce5255e52b4cabc1d09c09ab5d42ebba058b680066709f`.
 - `rattle_shapes_pie.plan.json` — strict `rq1-stack-cert-job/1` job document
-  for the twelve certified functions (consumed by `python -m certcheck.emit_cli`),
-  sha256 `bc978e60a4c5d200c402e09e1eaedabc23ccbbabfd5a4a776ffd2a5ee3818ea0`.
+  for the thirteen certified functions (consumed by `python -m certcheck.emit_cli`),
+  size 1466 B, sha256
+  `3f3a148d80a1bdb23f94e2ae7efdbaffeb8a6f257b94758c13a44cf899d16463`.
 
 ## ELF shape
 
@@ -26,7 +27,7 @@ All vaddrs are link-time PIE vaddrs (offset == vaddr):
 | phdr | flags | off/vaddr | contents |
 |---|---|---|---|
 | PT_LOAD | R | 0x0000 | ELF header, 7 phdrs, PT_NOTE bytes |
-| PT_LOAD | R E | 0x1000 | text (0x800 bytes): 12 certified + 7 probe functions |
+| PT_LOAD | R E | 0x1000 | text (0x800 bytes): 13 certified + 8 probe functions |
 | PT_LOAD | R | 0x2000 | rodata: raw slot 0x2000, RELA slot 0x2010, RELA table 0x2020 (2 x 24B) |
 | PT_LOAD | R W | 0x3000 | data: RELA-covered pointer 0x3000, escape-probe slot 0x3010, PT_DYNAMIC at 0x3080 |
 | PT_DYNAMIC | R W | 0x3080 | DT_RELA=0x2020, DT_RELASZ=48, DT_RELAENT=24, DT_NULL |
@@ -36,7 +37,7 @@ All vaddrs are link-time PIE vaddrs (offset == vaddr):
 RELA entries (`R_X86_64_RELATIVE`): `0x2010 -> jump_table_rela target`,
 `0x3000 -> 0x2000` (cross-segment data pointer).
 
-## Certified functions (`FUNCS`, mir 0..11)
+## Certified functions (`FUNCS`, mir 0..12)
 
 | mir | entry | form exercised |
 |---|---|---|
@@ -52,10 +53,11 @@ RELA entries (`R_X86_64_RELATIVE`): `0x2010 -> jump_table_rela target`,
 | 9 `movbe_crc32_forms` | 0x1580 | prologue; `movbe rax,[rsp+0x10]`; `movbe [rsp+0x18],rax`; `movbe rdx,rax`; `crc32 rax,[rsp+0x10]` (qword); `crc32 ecx,[rsp+0x14]` (dword); `crc32 r9d,[rsp+0x1c]` (dword); `crc32 r10,[rsp+0x10]` (qword); `bswap rax`; `popcnt r11,rax`; `lzcnt r12,r11`; `tzcnt r13,r12`; `lfence`; `mfence`; `sfence`; `clflush [rsp+0x10]`; `add rsp,0x20; pop rbp; ret` |
 | 10 `call_loop` | 0x1600 | prologue `sub rsp,0x10`; `xor ecx,ecx`; `L: call leaf` at depth 24 (8 mod 16) inside a stable-depth loop (`inc rcx; cmp rcx,4; jl L`); `add rsp,0x10; pop rbp; ret` (P2 window: call is a transient dip, no per-lap +8 growth) |
 | 11 `const_index_fold` | 0x1640 | prologue `push rbp; mov rbp,rsp; sub rsp,0x30`; `mov edx,2` (32-bit imm zero-extended); `lea rax,[rsp-0x20]`; `mov rcx,[rax+rdx*8]` (constant-index folded: disp `-0x20 + 2*8 = -0x10`, access depth 72, read bound 80); `leave`; `ret` |
+| 12 `const_prop_chain` | 0x1680 | prologue `push rbp; mov rbp,rsp; sub rsp,0x30`; `mov ecx,1`; `mov edx,ecx` (copy); `add rdx,1` (ALU → 2); `movzx eax,dl` (→ 2); `lea rdx,[rax+1]` (constant lea → 3); `lea rax,[rsp-0x20]`; `mov rcx,[rax+rdx*8]` (folded: disp `-0x20 + 3*8 = -8`, rsp depth 56, access depth 64, read bound 72); `leave`; `ret` |
 
 Expected analyzer/checker results (claim policy):
 
-- frame bounds: `{0:64, 1:24, 2:72, 3:40, 4:40, 5:48, 6:56, 7:4104, 8:40, 9:40, 10:32, 11:80}`
+- frame bounds: `{0:64, 1:24, 2:72, 3:40, 4:40, 5:48, 6:56, 7:4104, 8:40, 9:40, 10:32, 11:80, 12:72}`
 - `w_max = 4096` (from mir 7; mir 10 contributes 32 = 24 depth + 8 call peak);
   all `dynamic` lists empty; all `probes` lists empty under `claim`;
   `explicit` synthesizes one probe for mir 7
@@ -66,17 +68,18 @@ Expected analyzer/checker results (claim policy):
   `explicit` (`probe_missing`); `explicit`-emitted certificate: accepted under
   `explicit`, rejected under `claim` (`probe_unexpected`).
 
-## Extra probe functions (`EXTRA_FUNCS`, mir 12..18, not in the plan)
+## Extra probe functions (`EXTRA_FUNCS`, mir 13..20, not in the plan)
 
 | mir | entry | probe |
 |---|---|---|
-| 12 `panic_ud2` | 0x1480 | `ud2` -> analyzer `unsupported_instr` (runtime-only) |
-| 13 `unmatched_mov_rsp_reg` | 0x1490 | `mov rsp,rax; ret` -> `unsupported_dynamic` |
-| 14 `above_entry_non_save` | 0x14a0 | `mov [rsp+8],rdi; ret` -> `access_above_entry` |
-| 15 `misaligned_call` | 0x14c0 | `sub rsp,0x20; call leaf; add rsp,0x20; ret` at depth 32 -> `align` (with leaf mir 1 also listed) |
-| 16 `indexed_stack_access_probe` | 0x1700 | `sub rsp,0x20; lea rax,[rsp-0x10]; mov rcx,[rax+rdx*8]; add rsp,0x20; ret` -> `indexed_stack_access` at 0x1709 |
-| 17 `stack_ptr_escape_probe` | 0x1720 | `sub rsp,0x20; lea rax,[rsp-0x10]; mov [rip+0x3010],rax; mov rdx,[rip+0x3010]; mov [rdx],rdi; add rsp,0x20; ret` -> `stack_ptr_escape` at 0x1730 |
-| 18 `killed_const_index_probe` | 0x1740 | `sub rsp,0x20; lea rax,[rsp-0x10]; mov edx,2; mov edx,ecx` (write kills the tracked constant); `mov rcx,[rax+rdx*8]`; `add rsp,0x20; ret` -> `indexed_stack_access` at 0x1750 |
+| 13 `panic_ud2` | 0x1480 | `ud2` -> analyzer `unsupported_instr` (runtime-only) |
+| 14 `unmatched_mov_rsp_reg` | 0x1490 | `mov rsp,rax; ret` -> `unsupported_dynamic` |
+| 15 `above_entry_non_save` | 0x14a0 | `mov [rsp+8],rdi; ret` -> `access_above_entry` |
+| 16 `misaligned_call` | 0x14c0 | `sub rsp,0x20; call leaf; add rsp,0x20; ret` at depth 32 -> `align` (with leaf mir 1 also listed) |
+| 17 `indexed_stack_access_probe` | 0x1700 | `sub rsp,0x20; lea rax,[rsp-0x10]; mov rcx,[rax+rdx*8]; add rsp,0x20; ret` -> `indexed_stack_access` at 0x1709 |
+| 18 `stack_ptr_escape_probe` | 0x1720 | `sub rsp,0x20; lea rax,[rsp-0x10]; mov [rip+0x3010],rax; mov rdx,[rip+0x3010]; mov [rdx],rdi; add rsp,0x20; ret` -> `stack_ptr_escape` at 0x1730 |
+| 19 `killed_const_index_probe` | 0x1740 | `sub rsp,0x20; lea rax,[rsp-0x10]; mov edx,2; mov edx,ecx` (write kills the tracked constant); `mov rcx,[rax+rdx*8]`; `add rsp,0x20; ret` -> `indexed_stack_access` at 0x1750 |
+| 20 `wrap_const_index_probe` | 0x1760 | `sub rsp,0x20; lea rax,[rsp-0x10]; mov edx,0xffffffff; add edx,1` (32-bit wrap drops the constant to unknown); `mov rcx,[rax+rdx*8]`; `add rsp,0x20; ret` -> `indexed_stack_access` at 0x1771 |
 
 ## Remaining rejection points for a real Rattle ELF
 
@@ -85,14 +88,19 @@ conservative rejections, never silent acceptance:
 
 1. ELF container: only `ET_DYN` x86-64 LSB with `e_phentsize == 56`, no
    `PT_INTERP` (static PIE only), no writable+exec `PT_LOAD`, no `DT_TEXTREL`,
-   no `DT_NEEDED` (`dynamic_needed`), no `DT_INIT`/`DT_FINI`/non-empty
-   init/fini arrays (`init_code`), no `DT_REL`. Real dynamically linked or
-   non-PIE Rattle binaries reject at `parse_elf`.
+   no `DT_NEEDED` (`dynamic_needed`), no nonzero `DT_INIT`/`DT_FINI` or any
+   nonzero pointer/size on init/fini/preinit arrays (`init_code`), no
+   `DT_REL`/`DT_RELR` (`elf_bounds`). Inert dynamic table/flag tags are
+   accepted when they cannot affect certified text; unknown or duplicate
+   dynamic tags reject `elf_bounds`. Real dynamically linked or non-PIE Rattle
+   binaries reject at `parse_elf`.
 2. Relocations: only `R_X86_64_RELATIVE` is accepted. `R_X86_64_IRELATIVE`
    rejects `ifunc`; any other type (GLOB_DAT/JUMP_SLOT/64/PC-relative...) is
-   `elf_bounds`.
+   `elf_bounds`; overlapping RELATIVE relocations reject `elf_bounds`.
 3. Address/segment caps: vaddrs must stay within `MAX_ADDR = 2^40`; function
-   bytes must lie in one PF_X PT_LOAD with `p_offset ≡ p_vaddr (mod 4096)`.
+   bytes must lie in one PF_X PT_LOAD. `p_align` must be 0/1 or a power of two
+   and `p_offset ≡ p_vaddr (mod max(4096, p_align))` (so 0x1000 and 0x200000
+   aligned segments and nonzero first-load vaddr offsets are supported).
 4. Runtime-only / unsupported opcodes: `ud2`, `syscall`, `int`, `int3`, `hlt`,
    `rdtsc`, `cpuid`, `in/out`, string ops, x87/MMX, `enter`, `ret imm16`, far
    forms, `pushfq/popfq`, `loop`/`jrcxz`, segment moves, EVEX/unknown SSE/AVX
@@ -134,14 +142,18 @@ conservative rejections, never silent acceptance:
    exact depth `≡ 8 mod 16` (calls) / `0` (ret, tail jumps) (`rsp_not_exact`,
    `align`, `ret_offset`, `tail_call`). Branches that join different stack
    depths widen intervals; loops widen to `MAX_PHI` and fail exactness.
-9. Indirect control flow: `call/jmp [rip+slot]` needs a PF_W-clear readable
-   slot resolving at link time to a consumed entry (RELATIVE addend or raw
-   qword); register-indirect calls need linear `mov reg,[rip+slot]` provenance
-   or explicit hints (`unsupported_indirect`). A jump table in writable
-   `.data.rel.ro` / `.data`, relative-offset tables, computed tables
-   (`[base+index*8]`), or pointers into mid-instruction / out-of-range
-   (`target_closure`) reject; in-function jump-table targets must be decoded
-   instruction starts.
+9. Indirect control flow: `call/jmp [rip+slot]` needs a readable slot
+   resolving at link time to a consumed entry (RELATIVE addend or raw qword):
+   either a PF_W-clear PT_LOAD, or an 8-byte slot wholly inside a validated
+   `.data.rel.ro` / `.data.rel.ro.local` section (`SHT_PROGBITS`,
+   `SHF_ALLOC|SHF_WRITE`, no `SHF_EXECINSTR`, fully covered by `PT_GNU_RELRO`,
+   matching PF_W PT_LOAD file bytes). Register-indirect calls need linear
+   `mov reg,[rip+slot]` provenance or explicit hints (`unsupported_indirect`).
+   A jump table in a non-RELRO writable `.data`/`.data.rel.ro` (no or partial
+   `PT_GNU_RELRO`, wrong flags/type, bad section names/bytes), relative-offset
+   tables, computed tables (`[base+index*8]`), or pointers into mid-instruction
+   / out-of-range (`target_closure`) reject; in-function jump-table targets
+   must be decoded instruction starts.
 10. rbp/frame provenance: rbp-based accesses, `lea rsp,[rbp+disp]`, `leave`,
     memory `push/pop` with rbp operands and rbp-based restores need a known
     rbp interval or in-block rbp-rsp gap within 64 instructions; rbp writes,
@@ -152,15 +164,19 @@ conservative rejections, never silent acceptance:
     stores are only single 8-byte pure stores of `rbp/rbx/r12-r15` below depth
     0. Memory `pop` aborts spilled-slot/frame-restore matching.
 12. Function regions: sizes must match linear instruction decoding; padding /
-    embedded data / `int3` after `ret` inside the certified size reject;
-    analyzer requires explicit `FuncSpec`(mir_id, entry, size) metadata from
-    the job document (it does not discover function boundaries).
+    embedded data / `int3` after `ret` inside the certified size reject.
+    `analyze(...)` still takes explicit `FuncSpec`(mir_id, entry, size) values;
+    the tooling job layer can derive them from ELF `.symtab`/`.dynsym`
+    `STT_FUNC` symbols via `"symbols": {"source": ...}` / `discover_functions`
+    (strict: defined, non-overlapping, zero-size/out-of-range/out-of-section
+    reject). This checked-in fixture has no section/symbol tables, so its job
+    uses explicit `functions`.
 
 ## backend_forms_pie.elf (round 7 / E7, separate fixture)
 
 Byte-built synthetic backend-shaped static-PIE ELF64 (not compiler output), built by
 `backend_forms_pie.py` and regenerated by `python tests/fixtures_elf/build_backend_forms.py`.
-Existing `rattle_shapes_pie.*` files and hashes are untouched.
+Separate from `rattle_shapes_pie.*`; this builder does not touch those files.
 
 - `backend_forms_pie.elf`: 16384 B, sha256
   `78adf329b12ab7a89755c8db3b4b332fa5e209b9c4657c81900e6c8d90922558`

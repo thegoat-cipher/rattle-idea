@@ -174,7 +174,8 @@ class TestDecodeConstOpMeta(Base):
     def test_untracked_forms_have_no_const_op(self):
         for h in ("80c201",      # add dl,1
                   "6683c201",    # add dx,1
-                  "c1fa01",      # sar edx,1
+                  "d0e2",        # shl dl,1 (byte form)
+                  "d3fa",        # sar edx,cl (by-CL)
                   "d3e2",        # shl edx,cl
                   "c0e201",      # shl dl,1
                   "30d2",        # xor dl,dl
@@ -347,7 +348,7 @@ class TestShiftPropagation(Base):
             self.assert_indexed_reject(seq, seq.hex())
 
     def test_untracked_shifts_kill(self):
-        for sh in (hx("c1fa01"),   # sar edx,1
+        for sh in (hx("d3fa"),     # sar edx,cl (by-CL)
                    hx("d3e2"),     # shl edx,cl
                    hx("c0e201")):  # shl dl,1
             self.assert_indexed_reject(mov_edx_i32(8) + sh, sh.hex())

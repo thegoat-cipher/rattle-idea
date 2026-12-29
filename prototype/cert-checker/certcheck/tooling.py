@@ -9,7 +9,9 @@ Public surface:
   P1+P2, probe witnesses forbidden) and P3 ("explicit": P1+P2+P3, probe
   witnesses required for every static lowering >= 4096) policy definitions.
 * ``Job`` / ``parse_job_bytes`` -- strict job document for the analyzer driver
-  (ELF name, function specs, root id, optional indirect hints, policy, budget).
+  (ELF name, explicit function specs or symbol-derived discovery, root id,
+  optional indirect hints, policy, budget). ``discover_functions`` maps
+  validated ELF .symtab/.dynsym STT_FUNC symbols to deterministic FuncSpecs.
 * ``emit_certificate`` / ``emit_job`` -- run the untrusted analyzer with the
   requested policy, then run the checker under BOTH policies; emit a canonical
   manifest recording the certificate binding, per-function summary, both
@@ -28,13 +30,15 @@ from dataclasses import dataclass
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from .analyzer import AnalyzerFailure, FuncSpec, analyze
-from .canonical import Budget, StackCert, parse_json_bytes
+from .canonical import Budget, StackCert, parse_cert, parse_json_bytes
 from .checker import RESERVE, check
-from .errors import Reject, Verdict
+from .elf import parse_elf
+from .errors import CODES, Reject, Verdict
 
 MANIFEST_FORMAT = "rq1-stack-cert-manifest/1"
 JOB_FORMAT = "rq1-stack-cert-job/1"
 POLICIES = ("claim", "explicit")
+SYMBOL_SOURCES = ("auto", "symtab", "dynsym")
 
 POLICY_PROFILES = {
     "claim": {
@@ -81,6 +85,7 @@ class Job:
     hints: Dict[int, List[int]]
     policy: str
     budget: Optional[Budget]
+    symbol_source: Optional[str] = None
 
 
 def _is_uint(v: Any, limit: int) -> bool:
@@ -114,10 +119,16 @@ def _job_obj(v: Any, required: tuple, optional: tuple = (), what: str = "object"
 
 
 def parse_job_bytes(data: bytes) -> Job:
-    """Parse a strict rq1-stack-cert-job/1 document. Raises Reject('malformed')."""
+    """Parse a strict rq1-stack-cert-job/1 document. Raises Reject('malformed').
+
+    Function specs are either explicit (`functions` array) or derived from ELF
+    STT_FUNC symbols (`symbols`: {"source": "auto"|"symtab"|"dynsym"}); the two
+    forms are mutually exclusive. Symbol-derived function ids are assigned 0..N-1
+    in ascending entry-address order at emit time.
+    """
     obj = parse_json_bytes(data)
-    o = _job_obj(obj, ("format", "elf", "root_id", "functions"),
-                 ("hints", "policy", "budget"), "job")
+    o = _job_obj(obj, ("format", "elf", "root_id"),
+                 ("functions", "symbols", "hints", "policy", "budget"), "job")
     if o["format"] != JOB_FORMAT:
         raise Reject("malformed", f"job: format must be {JOB_FORMAT!r}")
     elf_name = o["elf"]
@@ -126,30 +137,44 @@ def parse_job_bytes(data: bytes) -> Job:
     root_id = o["root_id"]
     if not _is_uint(root_id, _U32_MAX):
         raise Reject("malformed", "job: root_id: expected u32")
-    fn_list = o["functions"]
-    if not isinstance(fn_list, list) or not fn_list:
-        raise Reject("malformed", "job: functions must be a non-empty array")
+    has_funcs = "functions" in o
+    has_syms = "symbols" in o
+    if has_funcs and has_syms:
+        raise Reject("malformed", "job: functions and symbols are mutually exclusive")
+    if not has_funcs and not has_syms:
+        raise Reject("malformed", "job: missing functions")
     specs: List[FuncSpec] = []
     names: Dict[int, str] = {}
-    seen_ids = set()
-    for i, item in enumerate(fn_list):
-        what = f"functions[{i}]"
-        fo = _job_obj(item, ("mir_id", "entry", "size"), ("name",), what)
-        mid = fo["mir_id"]
-        if not _is_uint(mid, _U32_MAX):
-            raise Reject("malformed", f"job: {what}.mir_id: expected u32")
-        if mid in seen_ids:
-            raise Reject("malformed", f"job: {what}.mir_id: duplicate {mid}")
-        seen_ids.add(mid)
-        entry = _job_addr(fo["entry"], f"{what}.entry")
-        size = fo["size"]
-        if not _is_uint(size, _U64_MAX) or size == 0:
-            raise Reject("malformed", f"job: {what}.size: expected positive u64")
-        if "name" in fo:
-            if not isinstance(fo["name"], str):
-                raise Reject("malformed", f"job: {what}.name: expected string")
-            names[mid] = fo["name"]
-        specs.append(FuncSpec(mid, entry, size))
+    symbol_source: Optional[str] = None
+    if has_syms:
+        so = _job_obj(o["symbols"], (), ("source",), "symbols")
+        src = so.get("source", "auto")
+        if src not in SYMBOL_SOURCES:
+            raise Reject("malformed", f"job: symbols.source must be one of {SYMBOL_SOURCES}")
+        symbol_source = src
+    else:
+        fn_list = o["functions"]
+        if not isinstance(fn_list, list) or not fn_list:
+            raise Reject("malformed", "job: functions must be a non-empty array")
+        seen_ids = set()
+        for i, item in enumerate(fn_list):
+            what = f"functions[{i}]"
+            fo = _job_obj(item, ("mir_id", "entry", "size"), ("name",), what)
+            mid = fo["mir_id"]
+            if not _is_uint(mid, _U32_MAX):
+                raise Reject("malformed", f"job: {what}.mir_id: expected u32")
+            if mid in seen_ids:
+                raise Reject("malformed", f"job: {what}.mir_id: duplicate {mid}")
+            seen_ids.add(mid)
+            entry = _job_addr(fo["entry"], f"{what}.entry")
+            size = fo["size"]
+            if not _is_uint(size, _U64_MAX) or size == 0:
+                raise Reject("malformed", f"job: {what}.size: expected positive u64")
+            if "name" in fo:
+                if not isinstance(fo["name"], str):
+                    raise Reject("malformed", f"job: {what}.name: expected string")
+                names[mid] = fo["name"]
+            specs.append(FuncSpec(mid, entry, size))
 
     hints: Dict[int, List[int]] = {}
     if "hints" in o:
@@ -187,7 +212,27 @@ def parse_job_bytes(data: bytes) -> Job:
                         reserve=RESERVE, threshold=threshold)
 
     return Job(elf_name=elf_name, functions=tuple(specs), names=names,
-               root_id=root_id, hints=hints, policy=policy, budget=budget)
+               root_id=root_id, hints=hints, policy=policy, budget=budget,
+               symbol_source=symbol_source)
+
+
+def discover_functions(elf_bytes: bytes, source: str = "auto") -> Tuple[List[FuncSpec], Dict[int, str]]:
+    """Discover deterministic FuncSpecs from ELF .symtab/.dynsym STT_FUNC symbols.
+
+    Returns (specs, names) with mir_id 0..N-1 assigned in ascending entry
+    address order. Raises Reject('elf_bounds') for malformed ELF/symbol tables,
+    undefined/zero-size/out-of-range/overlapping symbols.
+    """
+    if source not in SYMBOL_SOURCES:
+        raise ValueError(f"unknown symbol source {source!r}")
+    img = parse_elf(bytes(elf_bytes))
+    syms = img.function_symbols(source)
+    specs: List[FuncSpec] = []
+    names: Dict[int, str] = {}
+    for mid, sym in enumerate(syms):
+        specs.append(FuncSpec(mid, sym.entry, sym.size))
+        names[mid] = sym.name
+    return specs, names
 
 
 # --------------------------------------------------------------------------- policy wiring
@@ -276,6 +321,16 @@ def _function_summary(cert: StackCert) -> List[dict]:
     return out
 
 
+def _analyzer_failed_result(image_sha: str, image_size: int,
+                            policy: str, cls: str, detail: str, at) -> EmitResult:
+    failure = {"class": cls, "detail": detail, "at": _at_list(at)}
+    manifest = _manifest_obj(image_sha, image_size, policy, "analyzer_failed",
+                             None, None, None, [], None, failure)
+    return EmitResult(status="analyzer_failed", policy=policy, cert=None,
+                      cert_bytes=None, manifest=manifest,
+                      manifest_bytes=serialize_manifest(manifest), failure=failure)
+
+
 def emit_certificate(elf_bytes: bytes, functions: Iterable[FuncSpec], root_id: int,
                      *, policy: str = "claim", hints: Optional[Dict[int, List[int]]] = None,
                      budget: Optional[Budget] = None,
@@ -300,12 +355,8 @@ def emit_certificate(elf_bytes: bytes, functions: Iterable[FuncSpec], root_id: i
             analyzer_version=analyzer_version,
         )
     except AnalyzerFailure as exc:
-        failure = {"class": exc.cls, "detail": exc.detail, "at": _at_list(exc.at)}
-        manifest = _manifest_obj(image_sha, image_size, policy, "analyzer_failed",
-                                 None, None, None, [], None, failure)
-        return EmitResult(status="analyzer_failed", policy=policy, cert=None,
-                          cert_bytes=None, manifest=manifest,
-                          manifest_bytes=serialize_manifest(manifest), failure=failure)
+        return _analyzer_failed_result(image_sha, image_size, policy,
+                                       exc.cls, exc.detail, exc.at)
 
     report = policy_report(elf_bytes, cert_bytes)
     status = "verified" if report[policy]["accepted"] else "rejected"
@@ -320,9 +371,23 @@ def emit_certificate(elf_bytes: bytes, functions: Iterable[FuncSpec], root_id: i
 
 
 def emit_job(job: Job, elf_bytes: bytes, *, policy: Optional[str] = None) -> EmitResult:
-    """Emit for a parsed Job, optionally overriding its policy (e.g. CLI --policy)."""
+    """Emit for a parsed Job, optionally overriding its policy (e.g. CLI --policy).
+
+    Explicit-function jobs use `job.functions` unchanged. Symbol-derived jobs
+    discover validated STT_FUNC symbols from the ELF at emit time; a discovery
+    Reject becomes an "analyzer_failed" manifest with failure class "elf".
+    """
     pol = validate_policy(job.policy if policy is None else policy)
-    return emit_certificate(elf_bytes, job.functions, job.root_id, policy=pol,
+    elf_bytes = bytes(elf_bytes)
+    functions = job.functions
+    if job.symbol_source is not None:
+        try:
+            functions, _names = discover_functions(elf_bytes, job.symbol_source)
+        except Reject as exc:
+            image_sha = hashlib.sha256(elf_bytes).hexdigest()
+            return _analyzer_failed_result(image_sha, len(elf_bytes),
+                                           pol, "elf", f"{exc.code}: {exc.detail}", exc.at)
+    return emit_certificate(elf_bytes, functions, job.root_id, policy=pol,
                             hints=job.hints, budget=job.budget)
 
 
@@ -368,8 +433,11 @@ def _m_verdict(v: Any, what: str) -> Optional[dict]:
     o = _m_obj(v, _VERDICT_KEYS, (), what)
     if type(o["accepted"]) is not bool:
         raise Reject("malformed", f"manifest: {what}.accepted: expected boolean")
-    if o["code"] is not None and not isinstance(o["code"], str):
-        raise Reject("malformed", f"manifest: {what}.code: expected null or string")
+    if o["accepted"]:
+        if o["code"] is not None:
+            raise Reject("malformed", f"manifest: {what}.code: accepted verdict must have null code")
+    elif not isinstance(o["code"], str) or o["code"] not in CODES:
+        raise Reject("malformed", f"manifest: {what}.code: rejected verdict needs a frozen code")
     _m_at(o["at"], f"{what}.at")
     if not isinstance(o["detail"], str):
         raise Reject("malformed", f"manifest: {what}.detail: expected string")
@@ -424,10 +492,14 @@ def parse_manifest_bytes(data: bytes) -> dict:
     funcs = o["functions"]
     if not isinstance(funcs, list):
         raise Reject("malformed", "manifest: functions must be an array")
+    prev_mid = -1
     for i, f in enumerate(funcs):
         what = f"functions[{i}]"
         fo = _m_obj(f, ("mir_id", "entry", "size", "frame_bound", "probes", "dynamic"), (), what)
-        _m_uint(fo["mir_id"], 32, f"{what}.mir_id")
+        mid = _m_uint(fo["mir_id"], 32, f"{what}.mir_id")
+        if mid <= prev_mid:
+            raise Reject("malformed", f"manifest: {what}.mir_id: not strictly ascending")
+        prev_mid = mid
         _m_uint(fo["entry"], 64, f"{what}.entry")
         _m_uint(fo["size"], 64, f"{what}.size")
         _m_uint(fo["frame_bound"], 64, f"{what}.frame_bound")
@@ -454,6 +526,8 @@ def parse_manifest_bytes(data: bytes) -> dict:
     else:
         if cert is None or analyzer is None or report is None or failure is not None:
             raise Reject("malformed", f"manifest: {status} shape inconsistent")
+        if not funcs:
+            raise Reject("malformed", f"manifest: {status} shape has empty functions")
         pol_v = report[o["policy"]]
         if pol_v is None:
             raise Reject("malformed", "manifest: requested policy verdict missing")
@@ -464,6 +538,64 @@ def parse_manifest_bytes(data: bytes) -> dict:
     return o
 
 
+_META_ORDER = ("phi", "w_max", "E_sig", "threshold", "reserve")
+
+
+def _order_manifest(o: dict) -> dict:
+    """Re-key a parsed manifest into the canonical schema key order.
+
+    The parsed JSON object preserves input key order; comparing its canonical
+    re-serialization against the input bytes would otherwise accept any key
+    ordering.  This rebuild fixes object key order (top-level, nested objects,
+    verdict meta) so key-order tampering is detected as non-canonical.
+    """
+    def ordered_meta(meta: dict) -> dict:
+        out = {}
+        for k in _META_ORDER:
+            if k not in meta:
+                continue
+            val = meta[k]
+            if k == "phi":
+                out[k] = {str(m): val[str(m)] for m in sorted(val, key=lambda s: int(s))}
+            else:
+                out[k] = val
+        return out
+
+    out = {}
+    out["format"] = o["format"]
+    img = o["image"]
+    out["image"] = {"sha256": img["sha256"], "size": img["size"]}
+    out["policy"] = o["policy"]
+    out["status"] = o["status"]
+    cert = o["certificate"]
+    out["certificate"] = None if cert is None else {"sha256": cert["sha256"], "size": cert["size"]}
+    an = o["analyzer"]
+    out["analyzer"] = None if an is None else {"name": an["name"], "version": an["version"]}
+    out["functions"] = [
+        {"mir_id": f["mir_id"], "entry": f["entry"], "size": f["size"],
+         "frame_bound": f["frame_bound"], "probes": f["probes"], "dynamic": f["dynamic"]}
+        for f in o["functions"]]
+    rep = o["policy_report"]
+    if rep is None:
+        out["policy_report"] = None
+    else:
+        rr = {}
+        for pol in POLICIES:
+            v = rep[pol]
+            if v is None:
+                rr[pol] = None
+                continue
+            vv = {"accepted": v["accepted"], "code": v["code"], "at": v["at"],
+                  "detail": v["detail"]}
+            vv["meta"] = ordered_meta(v["meta"])
+            rr[pol] = vv
+        out["policy_report"] = rr
+    fl = o["failure"]
+    out["failure"] = None if fl is None else {"class": fl["class"], "detail": fl["detail"],
+                                              "at": fl["at"]}
+    return out
+
+
 def verify_manifest_bytes(manifest_bytes: bytes, elf_bytes: bytes,
                           cert_bytes: Optional[bytes] = None) -> List[str]:
     """Recompute bindings and both policy verdicts; return a list of problems ([] = ok)."""
@@ -472,7 +604,7 @@ def verify_manifest_bytes(manifest_bytes: bytes, elf_bytes: bytes,
     except Reject as r:
         return [f"manifest: {r.code}: {r.detail}"]
     problems: List[str] = []
-    if serialize_manifest(man) != manifest_bytes:
+    if serialize_manifest(_order_manifest(man)) != manifest_bytes:
         problems.append("manifest bytes are not canonical")
     if man["image"]["sha256"] != hashlib.sha256(elf_bytes).hexdigest() or man["image"]["size"] != len(elf_bytes):
         problems.append("image sha256/size differs from manifest")
@@ -486,6 +618,16 @@ def verify_manifest_bytes(manifest_bytes: bytes, elf_bytes: bytes,
     csha = hashlib.sha256(cert_bytes).hexdigest()
     if man["certificate"]["sha256"] != csha or man["certificate"]["size"] != len(cert_bytes):
         problems.append("certificate sha256/size differs from manifest")
+    try:
+        cert = parse_cert(cert_bytes)
+    except Reject as r:
+        problems.append(f"certificate: {r.code}: {r.detail}")
+    else:
+        if man["functions"] != _function_summary(cert):
+            problems.append("functions summary differs from certificate")
+        if man["analyzer"] != {"name": cert.analyzer.name,
+                               "version": cert.analyzer.version}:
+            problems.append("analyzer metadata differs from certificate")
     report = policy_report(elf_bytes, cert_bytes)
     if man["policy_report"] != report:
         problems.append("policy report differs from re-check")

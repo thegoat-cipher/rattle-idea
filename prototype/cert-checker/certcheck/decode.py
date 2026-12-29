@@ -53,13 +53,19 @@ REX.W C7 /0 imm32 sign-extended, and 32-bit B8+rd / C7 /0 imm32 zero-extended
 to 64 bits.  16-bit and 8-bit immediate moves, rsp/rbp destinations, and all
 other forms leave const_imm=None; the shared resolver tracks these constants
 only intra-block and folds constant-indexed stack-derived accesses.
-Additional additive const_op metadata (const_src/const_width/const_arg) marks
-exact constant-producing register operations for the resolver's propagation:
-64/32-bit reg-reg mov copies (89/8B), xor/sub same-register zero idioms
-(31/29 and REX.W), add/sub reg,imm8/imm32 (80/81/83 and accumulator 05/2D),
-inc/dec reg (FF /0 /1), and shl/shr reg,imm8 or by 1 (C1 /4 /5, D1 /4 /5,
-32/64-bit only).  16/8-bit forms, sar, rotate, shift-by-CL and all memory or
-other ALU forms leave const_op=None and only kill the constant.
+Additional additive const_op metadata (const_src/const_width/const_arg, plus
+const_index/const_scale for lea) marks exact constant-producing register
+operations for the resolver's propagation: 64/32-bit reg-reg mov copies
+(89/8B), xor/sub same-register zero idioms (31/29 and REX.W), add/sub
+reg,imm8/imm32 (80/81/83 and accumulator 05/2D), inc/dec reg (FF /0 /1),
+shl/shr/sal/sar reg,imm8 or by 1 (C1 /4 /5 /6 /7 and D1 /4 /5 /6 /7,
+32/64-bit only), 64/32-bit lea reg,[base(+index*scale)+disp] over known GPR
+base/index constants (8D), movzx/movsx from a register source (0F B6/B7/BE/BF)
+and REX.W movsxd reg,reg (63).  The shift count must be < width and shl/sal
+must not move bits out of the operand width; sar only propagates non-negative
+values.  16-bit 66-prefixed partial-write forms, 8-bit forms, rotate,
+shift-by-CL and all memory or other ALU forms leave const_op=None and only
+kill the constant.
 """
 
 from __future__ import annotations
@@ -111,10 +117,15 @@ class Instr:
                                        # (B8+rd / C7 /0 without REX.W); None otherwise
     const_op: Optional[str] = None     # constant-propagation op updating dest_reg:
                                        # "mov" (reg copy), "zero" (xor/sub same reg),
-                                       # "add"/"sub"/"inc"/"dec", "shl"/"shr"
-    const_src: Optional[str] = None    # source GPR for const_op == "mov"
+                                       # "add"/"sub"/"inc"/"dec", "shl"/"shr"/
+                                       # "sal"/"sar", "lea", "movzx"/"movsx"
+    const_src: Optional[str] = None    # source GPR for const_op == "mov",
+                                       # lea base GPR, or movzx/movsx source
     const_width: int = 0               # result width in bytes (4 or 8) for const_op
-    const_arg: int = 0                 # signed immediate / shift count for const_op
+    const_arg: int = 0                 # signed immediate / shift count / lea disp /
+                                       # movzx-movsx source width in bits
+    const_index: Optional[str] = None  # lea index GPR (None when not indexed)
+    const_scale: int = 1               # lea index scale factor (1/2/4/8)
 
     @property
     def end(self) -> int:
@@ -802,10 +813,25 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
             return fin(instr("NonConstRsp", form="lea_rsp_base"))
         if dest == "rbp":
             return fin(instr("OtherRbpWrite"))
+        w = 8 if rex.W else 4
+        kw = {}
+        base_src = m.get("base_reg")
+        index_src = m.get("index_reg")
+        if base_src is None and index_src is not None:
+            base_src = m.get("sib_base_reg")
+        if base_src is not None or index_src is not None:
+            # Constant-address lea forms (non-stack GPR base and/or SIB index);
+            # RIP-relative/absolute lea forms carry no GPR sources and are not
+            # folded here.
+            kw = dict(const_op="lea", const_width=w,
+                      const_src=base_src, const_arg=disp,
+                      const_index=index_src,
+                      const_scale=(m.get("scale") or 1))
         if rex.W and m.get("base_reg") == dest:
             # 64-bit lea reg,[reg+k]: exact additive self adjustment (flags untouched).
-            return fin(instr("Neutral", dest_reg=dest, arith_op="lea", arith_imm=disp))
-        return fin(instr("Neutral", dest_reg=dest))
+            return fin(instr("Neutral", dest_reg=dest, arith_op="lea",
+                             arith_imm=disp, **kw))
+        return fin(instr("Neutral", dest_reg=dest, **kw))
 
     # ---- imul r, r/m, imm (one-byte 69 / 6B) ----------------------------
 
@@ -1164,10 +1190,11 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                 return fin(instr("NonConstRsp", form="alu_rsp_reg"))
             if dest == "rbp":
                 return fin(instr("OtherRbpWrite"))
-            if op in (0xC1, 0xD1) and ext in (4, 5) and w in (4, 8):
-                # shl/shr reg, imm8 / 1: exact unsigned shift, width-aware
+            if op in (0xC1, 0xD1) and ext in (4, 5, 6, 7) and w in (4, 8):
+                # shl/shr/sal/sar reg, imm8 / 1: exact width-aware shift
+                cop = {4: "shl", 5: "shr", 6: "sal", 7: "sar"}[ext]
                 return fin(instr("Neutral", dest_reg=dest,
-                                 const_op=("shl" if ext == 4 else "shr"),
+                                 const_op=cop,
                                  const_width=w,
                                  const_arg=(shift_imm if op == 0xC1 else 1)))
             return fin(instr("Neutral", dest_reg=dest))
@@ -1186,6 +1213,12 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                 return fin(instr("NonConstRsp", form="alu_rsp_reg"))
             if dest == "rbp":
                 return fin(instr("OtherRbpWrite"))
+            src = REGS[m["rm"]]
+            if rex.W and src not in ("rsp", "rbp"):
+                # REX.W movsxd r64, r/m32: sign-extend low 32 bits
+                return fin(instr("Neutral", dest_reg=dest,
+                                 const_op="movsx", const_src=src,
+                                 const_width=8, const_arg=32))
             return fin(instr("Neutral", dest_reg=dest))
         if m["base"] in ("rsp", "rbp"):
             if dest == "rsp":
@@ -1533,7 +1566,24 @@ def _two_byte(c: _Cur, pc: int, rex: _Rex, pos: int, fin, instr,
         dest = REGS[m["reg"]]
         if m["mod"] == 3:
             dest = REGS[m["reg"]]
-            return fin(_gpr_write(pc, dest, form="movzx_rsp"))
+            if dest in ("rsp", "rbp"):
+                return fin(_gpr_write(pc, dest, form="movzx_rsp"))
+            meta = {}
+            if op2 in (0xB6, 0xBE):
+                rm_i = m["rm"]
+                # Without REX, rm 4..7 selects ah/ch/dh/bh (high byte), which
+                # has no canonical-GPR constant model.
+                if rex.present or (rm_i & 7) < 4:
+                    src = REGS[rm_i]
+                    if src not in ("rsp", "rbp"):
+                        meta = dict(const_op=("movzx" if op2 == 0xB6 else "movsx"),
+                                    const_src=src, const_width=size, const_arg=8)
+            else:
+                src = REGS[m["rm"]]
+                if src not in ("rsp", "rbp"):
+                    meta = dict(const_op=("movzx" if op2 == 0xB7 else "movsx"),
+                                const_src=src, const_width=size, const_arg=16)
+            return fin(_gpr_write(pc, dest, form="movzx_rsp", **meta))
         if m["base"] in ("rsp", "rbp"):
             if dest == "rsp":
                 return fin(instr("NonConstRsp", form="movzx_rsp", base=m["base"],
