@@ -503,8 +503,8 @@ def _resolve_lea_accesses(instrs: List[Instr],
             escaped = False
         cls = ins.cls
         resolved = False
-        if (cls == "Neutral" and ins.base_reg in active and ins.width > 0
-                and (ins.is_read or ins.is_write)):
+        if (cls in ("Neutral", "OtherRbpWrite") and ins.base_reg in active
+                and ins.width > 0 and (ins.is_read or ins.is_write)):
             kind, disp0, delta = active[ins.base_reg]
             if kind == "rsp":
                 lea_map[ins.pc] = LeaAccess("rsp", disp0 + delta + ins.disp,
@@ -515,7 +515,7 @@ def _resolve_lea_accesses(instrs: List[Instr],
                                             ins.width, ins.is_write, ins.is_read,
                                             ins.dest_reg, ins.store_reg)
             resolved = True
-        elif (cls in ("Neutral", "Push", "Pop")
+        elif (cls in ("Neutral", "OtherRbpWrite", "Push", "Pop")
               and ins.index_reg is not None and ins.sib_base_reg is not None
               and ins.base_reg is None and ins.width > 0
               and (ins.is_read or ins.is_write)
@@ -536,7 +536,7 @@ def _resolve_lea_accesses(instrs: List[Instr],
             ptr_regs = [r for r in (ins.sib_base_reg, ins.index_reg) if r]
             if ptr_regs and not resolved and any(r in active for r in ptr_regs):
                 extra.setdefault("indexed", set()).add(ins.pc)
-            if cls == "Neutral" and ins.width > 0 and not resolved:
+            if cls in ("Neutral", "OtherRbpWrite") and ins.width > 0 and not resolved:
                 if ins.is_read and escaped:
                     extra.setdefault("escaped_reads", set()).add(ins.pc)
                 if ins.is_write and active:
@@ -1649,6 +1649,16 @@ def _check_function(f: FuncCert, cert: StackCert, ctx: _Ctx) -> _FuncState:
             edges.append(starts[idx + 1])
 
         elif cls == "OtherRbpWrite":
+            la = st.lea_accesses.get(pc)
+            if la is not None:
+                _check_access(f, p, rbp, la.base, la.disp, la.width, la.is_write,
+                              la.is_read, False, has_call, at, store_reg=la.store_reg,
+                              rbp_gap=rbp_gaps[idx])
+            elif (ins.base in ("rsp", "rbp") and ins.width > 0
+                  and (ins.is_read or ins.is_write)):
+                _check_access(f, p, rbp, ins.base, ins.disp, ins.width, ins.is_write,
+                              ins.is_read, False, has_call, at,
+                              store_reg=ins.store_reg, rbp_gap=rbp_gaps[idx])
             out_rbp = None
             if not _child_instrs_next_exists(idx, len(instrs)):
                 raise Reject("decode_overrun", "falls off end of region", at=at)

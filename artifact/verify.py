@@ -4,7 +4,7 @@
 Runs the non-AnTT checks from the RQ1 working repository:
   * static toy-library scan (41 modules, 1906 declarations, LF/no BOM/no forbidden keywords)
   * prototype/budget unittest suite (expected 27/27)
-  * prototype/cert-checker unittest suite (expected 634/634; round 7 + E7 prep +
+  * prototype/cert-checker unittest suite (expected 659/659; round 7 + E7 prep +
     red-team fixes + round 8)
   * prototype/eval dry-run harness in a temporary staging tree (expected 125 rows:
     69 pass, 0 fail, 56 blocked) + make_manifest.py --verify
@@ -78,7 +78,7 @@ EXPECTED_MODULES = {
 EXPECTED_MODULE_COUNT = 41
 EXPECTED_DECL_TOTAL = 1906
 EXPECTED_BUDGET_TESTS = 27
-EXPECTED_CERT_TESTS = 634
+EXPECTED_CERT_TESTS = 659
 EXPECTED_EVAL_ROWS = (125, 69, 0, 56)
 
 DECL_KW = re.compile(
@@ -644,7 +644,7 @@ def main() -> int:
             "per_function_entries": None, "indirect_sites": None, "probe_sites": None,
             "tls_sites": None, "dynamic_stack_sites": None,
             "probe_obligation": "in_span_plus_precheck_window (design; checker prototype Stage-C)",
-            "status": "toy Valid relation + valid_sound; Python rq1-stack-cert/1 reference checker passes 634/634 tests (hardened 2026-12-26; tooling + ELF fixtures + bounded widening/decoder forms + round 2 + hardening round 3 + constant-index folding round 4 + round 5 fixture/32-bit consts + round 6 constant propagation 2026-12-27 + round 7 E7 real-ELF preparation, red-team fixes, round 8 bitwise/not/neg/imul constprop + decoder forms + deterministic fuzz 2026-12-29); no proved executable checker",
+            "status": "toy Valid relation + valid_sound; Python rq1-stack-cert/1 reference checker passes 659/659 tests (hardened 2026-12-26; tooling + ELF fixtures + bounded widening/decoder forms + round 2 + hardening round 3 + constant-index folding round 4 + round 5 fixture/32-bit consts + round 6 constant propagation 2026-12-27 + round 7 E7 real-ELF preparation, red-team fixes, round 8 bitwise/not/neg/imul constprop + decoder forms + deterministic fuzz 2026-12-29); no proved executable checker",
         },
         "proof": {
             "stack_judgment": "toy_partial", "proof_manifest_sha256": None,
@@ -716,7 +716,7 @@ def main() -> int:
         {"id": "rattle-tree-compare", "status": checks[2]["status"],
          "note": "INFO comparison to external rattle-src tree; external tree may advance concurrently"},
         {"id": "budget-prototype-tests", "status": checks[3]["status"], "note": "27/27 unittest OK"},
-        {"id": "cert-checker-prototype-tests", "status": checks[4]["status"], "note": "634/634 unittest OK (reference model, synthesized fixtures + deterministic byte-built ELF fixture; tooling/emit_cli + widening/forms + round 2 P2 call dip/fences/clflush + round 3 differential hardening + round 4 constant-index folding + round 5 32-bit consts/fixture + round 6 constant propagation 2026-12-27 + round 7 constprop/real-ELF shapes/hardening/E7 prep + red-team fixes + round 8 bitwise/not/neg/imul constprop/decoder forms/deterministic fuzz 2026-12-29)"},
+        {"id": "cert-checker-prototype-tests", "status": checks[4]["status"], "note": "659/659 unittest OK (reference model, synthesized fixtures + deterministic byte-built ELF fixture; tooling/emit_cli + widening/forms + round 2 P2 call dip/fences/clflush + round 3 differential hardening + round 4 constant-index folding + round 5 32-bit consts/fixture + round 6 constant propagation 2026-12-27 + round 7 constprop/real-ELF shapes/hardening/E7 prep + red-team fixes + round 8 bitwise/not/neg/imul constprop/decoder forms/deterministic fuzz 2026-12-29)"},
         {"id": "manifest-generator", "status": checks[5]["status"],
          "note": "gen_manifest.py exit 0; 40 declared modules + Lib; log_used False; residual ledger present"},
         {"id": "eval-harness-dry-run", "status": checks[6]["status"],

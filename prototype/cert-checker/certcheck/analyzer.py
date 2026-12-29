@@ -507,6 +507,57 @@ def _analyze_function(elf: ElfImage, fs: FuncSpec, fmap: Dict[int, FuncSpec],
                     prov[ins.dest_reg] = sorted(entries_map[val])
             continue
 
+        if ins.cls == "OtherRbpWrite":
+            la = lea_accesses.get(pc)
+            red_zone = False
+            has_access = False
+            if la is not None:
+                has_access = True
+                if la.base == "rbp":
+                    if rbp is None:
+                        gap = rbp_gaps[idx]
+                        if gap is None:
+                            raise AnalyzerFailure("fp_unknown",
+                                                  "lea-derived rbp-based stack access while rbp Top", at)
+                        eff = gap + la.disp
+                        loD, hiD = lo - eff, hi - eff
+                        red_zone = eff < 0
+                    else:
+                        loD, hiD = rbp[0] - la.disp, rbp[1] - la.disp
+                else:
+                    loD, hiD = lo - la.disp, hi - la.disp
+                    red_zone = la.disp < 0
+                access_w, access_r = la.is_write, la.is_read
+                access_wd, access_sr = la.width, la.store_reg
+            elif (ins.base in ("rsp", "rbp") and ins.width > 0
+                  and (ins.is_read or ins.is_write)):
+                has_access = True
+                if ins.base == "rbp":
+                    if rbp is None:
+                        gap = rbp_gaps[idx]
+                        if gap is None:
+                            raise AnalyzerFailure("fp_unknown", "rbp Top; rbp-based access unsupported", at)
+                        eff = gap + ins.disp
+                        loD, hiD = lo - eff, hi - eff
+                        red_zone = eff < 0
+                    else:
+                        loD, hiD = rbp[0] - ins.disp, rbp[1] - ins.disp
+                else:
+                    loD, hiD = lo - ins.disp, hi - ins.disp
+                    red_zone = ins.disp < 0
+                access_w, access_r = ins.is_write, ins.is_read
+                access_wd, access_sr = ins.width, ins.store_reg
+            if has_access:
+                if not _store_access_ok(access_w, access_r, access_wd, loD, hiD,
+                                        access_sr):
+                    raise AnalyzerFailure("access_above_entry",
+                                          "OtherRbpWrite memory access above entry_rsp", at)
+                req_bound.append(max(0, hiD + access_wd))
+                if red_zone and has_call:
+                    raise AnalyzerFailure("red_zone_call",
+                                          "OtherRbpWrite memory access negative displacement with call", at)
+            continue
+
         if ins.cls == "LeaStackAddr":
             continue
 
