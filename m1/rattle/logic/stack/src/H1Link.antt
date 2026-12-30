@@ -331,4 +331,10 @@ AllowSoundSt_calls_used {B = B} {st = st} {st' = st'} {w = w} e guard h =
     {st = record { thread = st.thread; frames = st.frames; used = st.used + w }}
     {st' = st'} e h'
 
+-- Project the stack-credit equation out of `AllowSoundSt`.
+abbrev pub AllowSoundSt_credit : {B : ℕ} → {st : StackThread}
+    → AllowSoundSt B st → (n : ℕ) × (st.used + n ≡ B)
+AllowSoundSt_credit h =
+  let (n, credit, hp) = h in (n, credit)
+
 

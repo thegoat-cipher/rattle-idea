@@ -149,3 +149,34 @@ flat_run_indirect_call_fits {p = p} {w = w} {B = B} {codeL = codeL} {table = tab
   let h2 : st.used + w g ≡ st.used + w callee.id = ap (λ z. st.used + w z) (sym hg) in
   let hw2 : st.used + w callee.id ≤ B = subst (λ k. k ≤ B) h2 hw1 in
   (hw2, tt)
+
+-- Elimination for `CallFitsState` at a canonical direct call step: the fit is
+-- exactly the stack-credit guard.
+abbrev pub callFitsState_calls :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {st : StackThread} {world : World}
+    {callee : Callee} {args : List Value} {result : Concrete}
+    {next : Caller} {callers : List Caller} (awake : is_asleep world zero ≡ false)
+    → CallFitsState w B (live st world) {p = p}
+        (Step.schedules
+          [ at_node (op (inr (call callee args result)) next) callers ]
+          world zero
+          (at_node (op (inr (call callee args result)) next) callers)
+          refl awake
+          (StepBy.moves (ThreadStep.calls (call callee args result) next callers)))
+    → st.used + w callee.id ≤ B
+callFitsState_calls awake cf = cf
+
+-- Introduction for `CallFitsState` at the same canonical direct call step.
+abbrev pub callFitsState_calls_of_le :
+    {p : Program} {w : FunctionId → ℕ} {B : ℕ} {st : StackThread} {world : World}
+    {callee : Callee} {args : List Value} {result : Concrete}
+    {next : Caller} {callers : List Caller} (awake : is_asleep world zero ≡ false)
+    → st.used + w callee.id ≤ B
+    → CallFitsState w B (live st world) {p = p}
+        (Step.schedules
+          [ at_node (op (inr (call callee args result)) next) callers ]
+          world zero
+          (at_node (op (inr (call callee args result)) next) callers)
+          refl awake
+          (StepBy.moves (ThreadStep.calls (call callee args result) next callers)))
+callFitsState_calls_of_le awake le = le
