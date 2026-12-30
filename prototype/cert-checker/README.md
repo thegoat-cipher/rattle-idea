@@ -1,8 +1,8 @@
 # certcheck — rq1-stack-cert/1 prototype checker (Python 3, stdlib only)
 
-Working dir: `D:\rq1-work\work-integrate4` (2026-12-30 round 10 + red-team round 10 integrated:
-708-test round-9 tree + round-10 rotate/one-operand mul-div/packed-integer decoder+constprop
-coverage + red-team round 10 soundness fixes; **773 tests green, no skips**). Round-10 pieces:
+Working dir: `D:\rq1-work\work-checker27` (2026-12-30 round 10 self red-team: current
+708-test integrated round-9 tree + round-10 rotate/one-operand mul-div/packed-integer
+decoder+constprop coverage; **751 tests green, no skips**). Round-10 pieces:
 - rotate decoder/constprop: `C0/C1/D0/D1/D2/D3 /0 /1` rol/ror (byte/16/32/64 incl. `66`
   prefix; `66` 16-bit shifts still reject; rcl/rcr `/2 /3` reject) with exact 32/64-bit
   const folding by imm8 / by 1 / by CL when `rcx` is a tracked constant via additive
@@ -23,15 +23,6 @@ coverage + red-team round 10 soundness fixes; **773 tests green, no skips**). Ro
   encoding bug and F7 `TEST` ext-0 over-rejection fixed during audit; byte `spl/bpl`
   mul/div source rejection added; regression tests cover aliasing of implicit rax/rdx,
   wide-operand low-32 reads, count masking, overflow drops and partial kills.
-- red-team round 10 integrated (`research/redteam-round10-2026-12-30.md`,
-  `research/integrate4-round10-2026-12-30.md`; +22 tests in `tests/test_redteam_round10.py`,
-  final 773/773): 9 soundness bug classes fixed — RT10-1 REX.B mod=0 rm=5 / SIB base=5 r13
-  memory; RT10-2 push/pop lea-derived bases; RT10-3 lea provenance propagation + dynamic-index
-  reject; RT10-4 OtherRbpWrite `extra_writes` in restore/spill matchers; RT10-5 direct/RMW
-  `stack_ptr_escape` stores; RT10-6 stack spill/reload + push/pop pointer taint; RT10-7
-  DynEntry rodata witness only plain mov rsp/esp RIP loads; RT10-8 P2 rbp window interval
-  fallback; RT10-9 P3 probe drop on rbp restore. `tests/test_certcheck.py` unchanged; fixtures
-  untouched.
 Round-9 pieces (preserved):
 - checker25 static ET_EXEC + E7 script: `certcheck/elf.py` accepts strict static non-PIE
   ET_EXEC only (no `PT_INTERP`, no `PT_DYNAMIC`, `e_entry` inside file-backed executable
@@ -480,9 +471,9 @@ call dip + `0F AE` fences/clflush + expanded fixture; `work-checker10` widening/
   Windows host; tested here only by static assertions (no unittest skips).
 - `tests/last_run.txt` – exact verbose output of the last test run.
 
-Run: `python -m unittest discover -s tests` from `D:\rq1-work\work-integrate4`
-(773 tests, OK, no skips; ~22 s; integrated baseline 708 + 43 new in
-`tests/test_round10_decoder.py` + 22 new in `tests/test_redteam_round10.py`).
+Run: `python -m unittest discover -s tests` from `D:\rq1-work\work-checker27`
+(751 tests, OK, no skips; ~22 s; integrated baseline 708 + 43 new in
+`tests/test_round10_decoder.py`).
 
 ## Round 7 ELF shape policy
 
@@ -1268,30 +1259,6 @@ frame is not composed into the caller's `w_max`. Indirect calls still need resol
   16/8-bit one-operand ops kill rax/rdx without folding; no XMM value/provenance tracking;
   packed-integer SSE forms outside `66 0F 60-6D/74-76/71-73` remain rejected; rotate/mul/div
   flag effects not modeled (flags are outside the stack-cert model as before).
-- Red-team round 10 integrated notes and limits (2026-12-30, `work-integrate4` onto round-10
-  751; red-team `work-redteam-round10` onto 708; final **773/773 tests green** with no skips;
-  `tests/test_certcheck.py` unchanged sha256
-  `1EA045D8B83CD208F405EE6C63D8CB1E26F129481FCCB3108FD19E7BEB486035`, fixtures byte-identical):
-  9 soundness bug classes fixed with 22 tests in `tests/test_redteam_round10.py` (RT10-1 REX.B
-  mod=0 rm=5 / SIB base=5 r13 memory in `certcheck/decode.py`; RT10-2 push/pop lea-derived
-  bases in checker/analyzer with deferred rbp Pop error precedence preserved; RT10-3 lea
-  provenance propagation + dynamic-index `indexed_stack_access` reject; RT10-4 OtherRbpWrite
-  `extra_writes` clobber in `_match_frame_restore`/`_match_slot_origin`; RT10-5 direct/RMW
-  `stack_ptr_escape` stores; RT10-6 stack spill/reload + push/pop pointer taint;
-  RT10-7 DynEntry rodata witness only plain mov rsp/esp RIP loads; RT10-8 P2 rbp window
-  interval fallback; RT10-9 P3 probe drop on rbp restore). On a pristine baseline 20 of 22 new
-  tests fail (2 positive controls). Remaining notes: `CallInd`/`JmpInd` non-stack memory operands
-  (`mem_other`) carry no `base_reg`/`disp`/`width` metadata; a hand-written cert can claim
-  targets for `call qword [rbx]` after `lea rbx,[rsp-0x100]` without stack-read accounting
-  (analyzer rejects `mem_other` as `unsupported_indirect`; checker accepts well-formed target
-  lists, L2 target-claim baseline; not fixed beyond the report); RT10-9 deliberately keeps the
-  legacy `-disp` drop value when `-disp >= 4096` (bypass closed only for undercounted <4096
-  old drops, not full gap-exact witness arithmetic); Pop rbp-based lea access failures are
-  deferred so existing `test_pop_memory_aborts_spilled_restore_match` precedence
-  (`unsupported_dynamic`/`unsupported_rsp`) is preserved (the deferred failure still raises if
-  no later error). Reports `research/checker-round10-2026-12-30.md`,
-  `research/redteam-round10-2026-12-30.md`, `research/integrate4-round10-2026-12-30.md`,
-  `research/docs-773-2026-12-30.md`.
 - Round-9 integrated notes and limits (2026-12-29, `work-integrate3`): 708/708 tests green
   with no skips (current 659 round-8 tree incl. red-team round-8 fixes + 12
   `test_elf_exec_static.py` + 19 `test_round9_decoder.py` + 18 `test_redteam_round9.py`; `tests/test_certcheck.py`

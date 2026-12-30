@@ -172,6 +172,10 @@ class Instr:
     const_index: Optional[str] = None  # lea index GPR (None when not indexed)
     const_scale: int = 1               # lea index scale factor (1/2/4/8)
     raw_load: bool = False             # plain mov load: destination is raw memory qword
+    raw_mov: bool = False              # plain mov 8-byte GPR/memory transfer (matcher-qualified)
+    xchg_regs: Tuple[str, ...] = ()    # 64-bit reg-reg xchg pair (provenance swap)
+    xmm_gpr: Optional[str] = None      # GPR bitwise-transferred to/from XMM (movd/movq reg)
+    cond_src: Optional[str] = None     # 64-bit cmovcc GPR source (conditional copy)
 
     @property
     def end(self) -> int:
@@ -334,7 +338,7 @@ def _index_kw(m: dict) -> dict:
 
 def _other_mem(pc: int, m: dict, width: int, *, is_read: bool, is_write: bool,
                dest_reg: Optional[str] = None, store_reg: Optional[str] = None,
-               extra_writes: Tuple[str, ...] = ()) -> Instr:
+               extra_writes: Tuple[str, ...] = (), raw_mov: bool = False) -> Instr:
     """Neutral memory access through a non-stack GPR (or other non-stack base).
 
     Carries the access metadata so checker/analyzer can resolve it to a stack
@@ -343,31 +347,35 @@ def _other_mem(pc: int, m: dict, width: int, *, is_read: bool, is_write: bool,
     index_reg/scale/sib_base_reg so provenance use of either GPR can be
     rejected conservatively.
     """
+    kwr = dict(raw_mov=raw_mov) if raw_mov else {}
     breg = m.get("base_reg")
     if breg is not None:
         return _mk(pc, "Neutral", base_reg=breg, disp=m["disp"], width=width,
                    is_read=is_read, is_write=is_write, dest_reg=dest_reg,
-                   store_reg=store_reg, extra_writes=tuple(extra_writes))
+                   store_reg=store_reg, extra_writes=tuple(extra_writes), **kwr)
     mk = m.get("mem_kind")
     if mk == "mem_rip":
         return _mk(pc, "Neutral", mem_kind="mem_rip", rip_disp=m["disp"],
                    disp=m["disp"], width=width, is_read=is_read, is_write=is_write,
                    dest_reg=dest_reg, store_reg=store_reg,
-                   extra_writes=tuple(extra_writes))
+                   extra_writes=tuple(extra_writes), **kwr)
     if mk == "abs":
         return _mk(pc, "Neutral", mem_kind="abs", disp=m["disp"], width=width,
                    is_read=is_read, is_write=is_write, dest_reg=dest_reg,
-                   store_reg=store_reg, extra_writes=tuple(extra_writes))
+                   store_reg=store_reg, extra_writes=tuple(extra_writes), **kwr)
     idx_kw = _index_kw(m)
     if idx_kw:
         return _mk(pc, "Neutral", base_reg=None, disp=m["disp"], width=width,
                    is_read=is_read, is_write=is_write, dest_reg=dest_reg,
-                   store_reg=store_reg, extra_writes=tuple(extra_writes), **idx_kw)
-    return _mk(pc, "Neutral", dest_reg=dest_reg, extra_writes=tuple(extra_writes))
+                   store_reg=store_reg, extra_writes=tuple(extra_writes), **kwr,
+                   **idx_kw)
+    return _mk(pc, "Neutral", dest_reg=dest_reg, extra_writes=tuple(extra_writes),
+               **kwr)
 
 
 def _other_rbp_mem(pc: int, m: dict, width: int, *, is_read: bool,
-                   is_write: bool, extra_writes: Tuple[str, ...] = ()) -> Instr:
+                   is_write: bool, extra_writes: Tuple[str, ...] = (),
+                   raw_mov: bool = False) -> Instr:
     """Non-stack memory access whose GPR destination is rbp (OtherRbpWrite).
 
     Carries the same access metadata as _other_mem so lea-provenance/indexed
@@ -375,7 +383,7 @@ def _other_rbp_mem(pc: int, m: dict, width: int, *, is_read: bool,
     though rbp itself becomes unknown.
     """
     ins = _other_mem(pc, m, width, is_read=is_read, is_write=is_write,
-                     extra_writes=extra_writes)
+                     extra_writes=extra_writes, raw_mov=raw_mov)
     return Instr(**{**ins.__dict__, "cls": "OtherRbpWrite"})
 
 
@@ -407,7 +415,7 @@ def _mem_load_to(pc: int, m: dict, width: int, dest: str, form: str = "mov_rsp_m
             return _mk(pc, "StackOp", base=m["base"], disp=m["disp"], width=width,
                        is_read=True, writes_rbp=True, **kw)
         return _mk(pc, "StackOp", base=m["base"], disp=m["disp"], width=width,
-                   is_read=True, dest_reg=dest, **kw)
+                   is_read=True, dest_reg=dest, raw_mov=raw_load, **kw)
     if dest == "rsp":
         if m["base"] == "rip":
             if raw_load and width in (4, 8):
@@ -416,32 +424,39 @@ def _mem_load_to(pc: int, m: dict, width: int, dest: str, form: str = "mov_rsp_m
             return _mk(pc, "NonConstRsp", form="alu_rsp_reg", width=width, **kw)
         return _mk(pc, "NonConstRsp", form="mov_rsp_mem_other", width=width, **kw)
     if dest == "rbp":
-        rbp_ins = _other_rbp_mem(pc, m, width, is_read=True, is_write=False)
+        rbp_ins = _other_rbp_mem(pc, m, width, is_read=True, is_write=False,
+                                 raw_mov=raw_load)
         if kw:
             rbp_ins = Instr(**{**rbp_ins.__dict__, **kw})
         return rbp_ins
     if m["base"] == "rip":
         return _mk(pc, "Neutral", dest_reg=dest, mem_kind="mem_rip",
                    rip_disp=m["disp"], disp=m["disp"], width=width,
-                   is_read=True, is_write=False, raw_load=raw_load, **kw)
+                   is_read=True, is_write=False, raw_load=raw_load,
+                   raw_mov=raw_load, **kw)
     if m.get("mem_kind") == "abs":
         return _mk(pc, "Neutral", dest_reg=dest, mem_kind="abs", disp=m["disp"],
-                   width=width, is_read=True, is_write=False, **kw)
+                   width=width, is_read=True, is_write=False,
+                   raw_mov=raw_load, **kw)
     if m.get("base_reg") is not None:
         return _mk(pc, "Neutral", base_reg=m["base_reg"], disp=m["disp"], width=width,
-                   is_read=True, is_write=False, dest_reg=dest, **kw)
+                   is_read=True, is_write=False, dest_reg=dest,
+                   raw_mov=raw_load, **kw)
     idx_kw = _index_kw(m)
     if idx_kw:
         return _mk(pc, "Neutral", dest_reg=dest, base_reg=None, disp=m["disp"],
-                   width=width, is_read=True, is_write=False, **kw, **idx_kw)
-    return _mk(pc, "Neutral", dest_reg=dest, **kw)
+                   width=width, is_read=True, is_write=False, raw_mov=raw_load,
+                   **kw, **idx_kw)
+    return _mk(pc, "Neutral", dest_reg=dest, raw_mov=raw_load, **kw)
 
 
-def _mem_store_from(pc: int, m: dict, width: int, src: str, **kw) -> Instr:
+def _mem_store_from(pc: int, m: dict, width: int, src: str,
+                    raw_mov: bool = False, **kw) -> Instr:
     if m["base"] in ("rsp", "rbp"):
         return _mk(pc, "StackOp", base=m["base"], disp=m["disp"], width=width,
-                   is_write=True, store_reg=src, **kw)
-    return _other_mem(pc, m, width, is_read=False, is_write=True, store_reg=src)
+                   is_write=True, store_reg=src, raw_mov=raw_mov, **kw)
+    return _other_mem(pc, m, width, is_read=False, is_write=True, store_reg=src,
+                      raw_mov=raw_mov)
 
 
 def _nonconst_rsp(form: str, **kw) -> Instr:
@@ -594,7 +609,9 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
             return fin(instr("NonConstRsp", form="xchg_rsp", extra_writes=("rax",)))
         if other == "rbp":
             return fin(instr("OtherRbpWrite", extra_writes=("rax",)))
-        return fin(instr("Neutral", dest_reg="rax", extra_writes=(other,)))
+        xp = ("rax", other) if (rex.W and other != "rax") else ()
+        return fin(instr("Neutral", dest_reg="rax", extra_writes=(other,),
+                         xchg_regs=xp))
 
     if 0x50 <= op <= 0x57:
         rd = (op - 0x50) | (8 if rex.B else 0)
@@ -701,8 +718,10 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                 other = reg_n if rm_n == "rbp" else rm_n
                 return fin(instr("OtherRbpWrite",
                                  extra_writes=(other,) if other != "rbp" else ()))
+            xp = (rm_n, reg_n) if (w == 8 and rm_n != reg_n) else ()
             return fin(instr("Neutral", dest_reg=rm_n,
-                             extra_writes=(reg_n,) if reg_n != rm_n else ()))
+                             extra_writes=(reg_n,) if reg_n != rm_n else (),
+                             xchg_regs=xp))
         reg_n = REGS[m["reg"]]
         if m["base"] in ("rsp", "rbp"):
             if reg_n in ("rsp", "rbp"):
@@ -794,7 +813,7 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
         if mov_rm_dest:
             # store reg -> [mem]
             src_name = (_byte_canon(m["reg"], rex) if byte else REGS[m["reg"]])
-            return fin(_mem_store_from(pc, m, w, src_name))
+            return fin(_mem_store_from(pc, m, w, src_name, raw_mov=True))
         else:
             # load [mem] -> reg
             dest = REGS[m["reg"]]
@@ -1491,7 +1510,7 @@ def _vex(c: _Cur, pc: int, pos: int, fin, instr, op: int) -> Instr:
         else:
             if m["mod"] == 3:
                 dest = REGS[m["rm"]]
-                return fin(_gpr_write(pc, dest, form="mov_rsp_reg"))
+                return fin(_gpr_write(pc, dest, form="mov_rsp_reg", xmm_gpr=dest))
             if m["base"] in ("rsp", "rbp"):
                 return fin(vex_instr("StackOp", base=m["base"], disp=m["disp"], width=width,
                                      is_write=True))
@@ -1795,7 +1814,8 @@ def _two_byte(c: _Cur, pc: int, rex: _Rex, pos: int, fin, instr,
         dest = REGS[m["reg"]]
         if m["mod"] == 3:
             src = REGS[m["rm"]]
-            return fin(_gpr_read_into(pc, dest, src, form="alu_rsp_reg"))
+            kwc = dict(cond_src=src) if (size == 8 and src not in ("rsp", "rbp")) else {}
+            return fin(_gpr_read_into(pc, dest, src, form="alu_rsp_reg", **kwc))
         if m["base"] in ("rsp", "rbp"):
             if dest == "rsp":
                 return fin(instr("NonConstRsp", form="alu_rsp_reg", base=m["base"],
@@ -2054,7 +2074,7 @@ def _two_byte(c: _Cur, pc: int, rex: _Rex, pos: int, fin, instr,
                 src = REGS[m["rm"]]
                 if src in ("rsp", "rbp"):
                     raise DecodeError("unsupported_operand", "stack pointer copied into xmm")
-                return fin(instr("Neutral"))
+                return fin(instr("Neutral", xmm_gpr=src))
             if m["base"] in ("rsp", "rbp"):
                 return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=width,
                                  is_read=True))
@@ -2073,7 +2093,7 @@ def _two_byte(c: _Cur, pc: int, rex: _Rex, pos: int, fin, instr,
             m = _modrm(c, rex)
             if m["mod"] == 3:
                 dest = REGS[m["rm"]]
-                return fin(_gpr_write(pc, dest, form="mov_rsp_reg"))
+                return fin(_gpr_write(pc, dest, form="mov_rsp_reg", xmm_gpr=dest))
             if m["base"] in ("rsp", "rbp"):
                 return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=width,
                                  is_write=True))

@@ -339,23 +339,28 @@ class TestNeutralProvenanceInvalidation(Base):
             self.analyze_ok(body, op)
 
     def test_xchg_writes_both_operands_invalidates_provenance(self):
-        # both rax and rcx have above-entry provenance; xchg writes both
+        # 64-bit xchg rax,rcx swaps the two provenance values: both stay
+        # tracked (soundness round 10b update; previously treated as kill).
         body = (SUB20 + hx("488d442420") + hx("488d4c2420") + hx("4891")
                 + STORE_RAX + ADD20 + hx("c3"))
-        self.analyze_ok(body)
-        # 32-bit xchg eax,ecx writes both canonical GPRs
+        self.assertAnalyzerReject(body, "access_above_entry")
+        # 32-bit xchg eax,ecx writes both canonical GPRs (zero-extended, not
+        # stack pointers): provenance is killed, store is unchecked.
         body32 = (SUB20 + hx("488d442420") + hx("488d4c2420") + hx("91")
                   + STORE_RAX + ADD20 + hx("c3"))
         self.analyze_ok(body32)
-        # only rax has provenance; xchg rax,rcx still invalidates rax
+        # only rax has provenance; 64-bit xchg moves it to rcx, so the store
+        # through rax is unchecked
         only_rax = (SUB20 + hx("488d442420") + hx("4891") + STORE_RAX
                     + ADD20 + hx("c3"))
         self.analyze_ok(only_rax)
-        # only rcx has provenance; xchg rax,rcx invalidates rcx
+        # only rcx has provenance; 64-bit xchg moves it to rax, so the store
+        # through rcx is unchecked
         only_rcx = (SUB20 + hx("488d4c2420") + hx("4891") + hx("488939")
                     + ADD20 + hx("c3"))
         self.analyze_ok(only_rcx)
-        # extended register form xchg rax,r8 (49 90)
+        # extended register form xchg rax,r8 (49 90): r8 holds the provenance,
+        # which moves to rax; the store through r8 is unchecked
         r8_body = (SUB20 + hx("4c8d442420") + hx("4990") + hx("498938")
                    + ADD20 + hx("c3"))
         self.analyze_ok(r8_body)
