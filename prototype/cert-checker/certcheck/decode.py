@@ -340,7 +340,8 @@ def _index_kw(m: dict) -> dict:
 
 def _other_mem(pc: int, m: dict, width: int, *, is_read: bool, is_write: bool,
                dest_reg: Optional[str] = None, store_reg: Optional[str] = None,
-               extra_writes: Tuple[str, ...] = (), raw_mov: bool = False) -> Instr:
+               extra_writes: Tuple[str, ...] = (), raw_mov: bool = False,
+               taint_src: Optional[str] = None) -> Instr:
     """Neutral memory access through a non-stack GPR (or other non-stack base).
 
     Carries the access metadata so checker/analyzer can resolve it to a stack
@@ -350,6 +351,8 @@ def _other_mem(pc: int, m: dict, width: int, *, is_read: bool, is_write: bool,
     rejected conservatively.
     """
     kwr = dict(raw_mov=raw_mov) if raw_mov else {}
+    if taint_src is not None:
+        kwr["taint_src"] = taint_src
     breg = m.get("base_reg")
     if breg is not None:
         return _mk(pc, "Neutral", base_reg=breg, disp=m["disp"], width=width,
@@ -377,7 +380,9 @@ def _other_mem(pc: int, m: dict, width: int, *, is_read: bool, is_write: bool,
 
 def _other_rbp_mem(pc: int, m: dict, width: int, *, is_read: bool,
                    is_write: bool, extra_writes: Tuple[str, ...] = (),
-                   raw_mov: bool = False) -> Instr:
+                   store_reg: Optional[str] = None,
+                   raw_mov: bool = False,
+                   taint_src: Optional[str] = None) -> Instr:
     """Non-stack memory access whose GPR destination is rbp (OtherRbpWrite).
 
     Carries the same access metadata as _other_mem so lea-provenance/indexed
@@ -385,7 +390,8 @@ def _other_rbp_mem(pc: int, m: dict, width: int, *, is_read: bool,
     though rbp itself becomes unknown.
     """
     ins = _other_mem(pc, m, width, is_read=is_read, is_write=is_write,
-                     extra_writes=extra_writes, raw_mov=raw_mov)
+                     store_reg=store_reg, extra_writes=extra_writes,
+                     raw_mov=raw_mov, taint_src=taint_src)
     return Instr(**{**ins.__dict__, "cls": "OtherRbpWrite"})
 
 
@@ -738,7 +744,8 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
         if reg_n == "rsp":
             return fin(instr("NonConstRsp", form="xchg_rsp"))
         if reg_n == "rbp":
-            return fin(_other_rbp_mem(pc, m, w, is_read=True, is_write=True))
+            return fin(_other_rbp_mem(pc, m, w, is_read=True, is_write=True,
+                                      store_reg=("rbp" if w == 8 else None)))
         return fin(_other_mem(pc, m, w, is_read=True, is_write=True,
                               extra_writes=(reg_n,)))
 
@@ -1141,7 +1148,7 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                 return fin(instr("Neutral", dest_reg=dest,
                                  const_op=bop, const_src=src,
                                  const_width=w))
-            if grp in (0x00, 0x28) and w in (4, 8):
+            if grp in (0x00, 0x28, 0x10, 0x18) and w in (4, 8):
                 return fin(instr("Neutral", dest_reg=dest,
                                  taint_src=src, const_width=w))
             return fin(instr("Neutral", dest_reg=dest))
@@ -1511,7 +1518,7 @@ def _vex(c: _Cur, pc: int, pos: int, fin, instr, op: int) -> Instr:
                 src = REGS[m["rm"]]
                 if src in ("rsp", "rbp"):
                     raise DecodeError("unsupported_operand", "stack pointer copied into xmm")
-                return fin(vex_instr("Neutral"))
+                return fin(vex_instr("Neutral", xmm_gpr=src))
             if m["base"] in ("rsp", "rbp"):
                 return fin(vex_instr("StackOp", base=m["base"], disp=m["disp"], width=width,
                                      is_read=True))
@@ -1564,7 +1571,7 @@ def _vex(c: _Cur, pc: int, pos: int, fin, instr, op: int) -> Instr:
             src = REGS[m["rm"]]
             if src in ("rsp", "rbp"):
                 raise DecodeError("unsupported_operand", "stack pointer copied into xmm")
-            return fin(vex_instr("Neutral"))
+            return fin(vex_instr("Neutral", xmm_gpr=src))
         if m["base"] in ("rsp", "rbp"):
             return fin(vex_instr("StackOp", base=m["base"], disp=m["disp"], width=width,
                                  is_read=True))
@@ -1646,7 +1653,8 @@ def _vex(c: _Cur, pc: int, pos: int, fin, instr, op: int) -> Instr:
         dest = REGS[m["reg"]]
         if m["mod"] == 3:
             src = REGS[m["rm"]]
-            return fin(_gpr_read_into(pc, dest, src, form="alu_rsp_reg"))
+            return fin(_gpr_read_into(pc, dest, src, form="alu_rsp_reg",
+                                      taint_src=src))
         if m["base"] in ("rsp", "rbp"):
             if dest == "rsp":
                 return fin(vex_instr("NonConstRsp", form="alu_rsp_reg", base=m["base"],
@@ -1672,31 +1680,35 @@ def _vex(c: _Cur, pc: int, pos: int, fin, instr, op: int) -> Instr:
             src = REGS[m["rm"]]
             if high == "rsp" or low == "rsp":
                 return fin(vex_instr("NonConstRsp", form="alu_rsp_reg",
-                                     extra_writes=(high, low)))
+                                     extra_writes=(high, low),
+                                     taint_src=src, const_src="rdx"))
             if high == "rbp" or low == "rbp":
-                return fin(vex_instr("OtherRbpWrite", extra_writes=(high, low)))
+                return fin(vex_instr("OtherRbpWrite", extra_writes=(high, low),
+                                     taint_src=src, const_src="rdx"))
             if src in ("rsp", "rbp"):
                 raise DecodeError("unsupported_operand", "stack pointer used in mulx into another GPR")
-            return fin(vex_instr("Neutral", extra_writes=(high, low)))
+            return fin(vex_instr("Neutral", extra_writes=(high, low),
+                                 taint_src=src, const_src="rdx"))
         if m["base"] in ("rsp", "rbp"):
             if high == "rsp" or low == "rsp":
                 return fin(vex_instr("NonConstRsp", form="alu_rsp_reg", base=m["base"],
                                      disp=m["disp"], width=width, is_read=True,
-                                     extra_writes=(high, low)))
+                                     extra_writes=(high, low), taint_src="rdx"))
             if high == "rbp" or low == "rbp":
                 return fin(vex_instr("OtherRbpWrite", base=m["base"], disp=m["disp"],
-                                     width=width, is_read=True, extra_writes=(high, low)))
+                                     width=width, is_read=True, extra_writes=(high, low),
+                                     taint_src="rdx"))
             return fin(vex_instr("StackOp", base=m["base"], disp=m["disp"], width=width,
-                                 is_read=True, extra_writes=(high, low),
+                                 is_read=True, extra_writes=(high, low), taint_src="rdx",
                                  writes_rbp=("rbp" in (high, low))))
         if high == "rsp" or low == "rsp":
             return fin(vex_instr("NonConstRsp", form="alu_rsp_reg",
-                                 extra_writes=(high, low)))
+                                 extra_writes=(high, low), taint_src="rdx"))
         if high == "rbp" or low == "rbp":
             return fin(_other_rbp_mem(pc, m, width, is_read=True, is_write=False,
-                                      extra_writes=(high, low)))
+                                      extra_writes=(high, low), taint_src="rdx"))
         return fin(_other_mem(pc, m, width, is_read=True, is_write=False,
-                              extra_writes=(high, low)))
+                              extra_writes=(high, low), taint_src="rdx"))
 
     raise DecodeError("unsupported_instr", f"VEX map {map_sel} opcode {opcode:#x} not in subset")
 
@@ -1862,7 +1874,8 @@ def _two_byte(c: _Cur, pc: int, rex: _Rex, pos: int, fin, instr,
         if p66 or pF2 or pF3 or pF0:
             raise DecodeError("unsupported_instr", "prefix on bswap not in subset")
         reg = (op2 - 0xC8) | (8 if rex.B else 0)
-        return fin(_gpr_write(pc, REGS[reg], form="alu_rsp_reg"))
+        return fin(_gpr_write(pc, REGS[reg], form="alu_rsp_reg",
+                              taint_src=REGS[reg]))
 
     # ---- fences (0F AE E8/F0/F8) and clflush (0F AE /7) -----------------
     # Fences are pure memory-ordering barriers: no GPR writes, no memory
@@ -1968,7 +1981,8 @@ def _two_byte(c: _Cur, pc: int, rex: _Rex, pos: int, fin, instr,
         m = _modrm(c, rex)
         if op2 in (0xA4, 0xAC):
             c.u8()
-        if REGS[m["reg"]] in ("rsp", "rbp"):
+        src = REGS[m["reg"]]
+        if src in ("rsp", "rbp"):
             raise DecodeError("unsupported_operand", "stack pointer used in shld/shrd source")
         if m["mod"] == 3:
             dest = REGS[m["rm"]]
@@ -1978,11 +1992,14 @@ def _two_byte(c: _Cur, pc: int, rex: _Rex, pos: int, fin, instr,
                 if dest == "rbp":
                     return fin(instr("OtherRbpWrite"))
                 return fin(instr("Neutral", dest_reg=dest))
-            return fin(_gpr_write(pc, dest, form="alu_rsp_reg"))
+            return fin(_gpr_write(pc, dest, form="alu_rsp_reg",
+                                  taint_src=(src if w in (4, 8) else None)))
         if m["base"] in ("rsp", "rbp"):
             return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=w,
-                             is_read=True, is_write=True))
-        return fin(_other_mem(pc, m, w, is_read=True, is_write=True))
+                             is_read=True, is_write=True,
+                             store_reg=(src if w in (4, 8) else None)))
+        return fin(_other_mem(pc, m, w, is_read=True, is_write=True,
+                              store_reg=(src if w in (4, 8) else None)))
 
     # ---- cmpxchg (0F B0/B1) and xadd (0F C0/C1), optional LOCK --------
     if op2 in (0xB0, 0xB1, 0xC0, 0xC1):
@@ -2016,8 +2033,11 @@ def _two_byte(c: _Cur, pc: int, rex: _Rex, pos: int, fin, instr,
             if rm_n == "rsp" or (is_xadd and reg_n == "rsp"):
                 return fin(instr("NonConstRsp", form="alu_rsp_reg", extra_writes=ex))
             if rm_n == "rbp" or (is_xadd and reg_n == "rbp"):
-                return fin(instr("OtherRbpWrite", extra_writes=ex))
-            return fin(instr("Neutral", dest_reg=rm_n, extra_writes=ex))
+                return fin(instr("OtherRbpWrite",
+                                 dest_reg=(rm_n if rm_n != "rbp" else None),
+                                 extra_writes=ex, taint_src="rbp"))
+            return fin(instr("Neutral", dest_reg=rm_n, extra_writes=ex,
+                             taint_src=reg_n))
         reg_n = REGS[m["reg"]]
         is_xadd = op2 in (0xC0, 0xC1)
         src_canon = _byte_canon(m["reg"], rex) if byte else reg_n
@@ -2033,7 +2053,8 @@ def _two_byte(c: _Cur, pc: int, rex: _Rex, pos: int, fin, instr,
         if is_xadd and reg_n == "rsp":
             return fin(instr("NonConstRsp", form="alu_rsp_reg"))
         if is_xadd and reg_n == "rbp":
-            return fin(_other_rbp_mem(pc, m, w, is_read=True, is_write=True))
+            return fin(_other_rbp_mem(pc, m, w, is_read=True, is_write=True,
+                                      store_reg=("rbp" if w == 8 else None)))
         return fin(_other_mem(pc, m, w, is_read=True, is_write=True,
                               extra_writes=ex, store_reg=cm_store))
 
@@ -2181,7 +2202,7 @@ def _two_byte(c: _Cur, pc: int, rex: _Rex, pos: int, fin, instr,
             src = REGS[m["rm"]]
             if src in ("rsp", "rbp"):
                 raise DecodeError("unsupported_operand", "stack pointer copied into xmm")
-            return fin(instr("Neutral"))
+            return fin(instr("Neutral", xmm_gpr=src))
         if m["base"] in ("rsp", "rbp"):
             return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=width, is_read=True))
         return fin(_other_mem(pc, m, width, is_read=True, is_write=False))
@@ -2340,10 +2361,12 @@ def _two_byte(c: _Cur, pc: int, rex: _Rex, pos: int, fin, instr,
                 if REGS[m["rm"]] in ("rsp", "rbp"):
                     raise DecodeError("unsupported_operand",
                                       "stack pointer used in movbe GPR source")
-                return fin(_gpr_write(pc, dest, form="alu_rsp_reg"))
+                return fin(_gpr_write(pc, dest, form="alu_rsp_reg",
+                                      taint_src=REGS[m["rm"]]))
             return fin(_mem_load_to(pc, m, w, dest))
         if m["mod"] == 3:                     # movbe reg, reg (store form)
-            return fin(_gpr_write(pc, REGS[m["rm"]], form="alu_rsp_reg"))
+            return fin(_gpr_write(pc, REGS[m["rm"]], form="alu_rsp_reg",
+                                  taint_src=REGS[m["reg"]]))
         return fin(_mem_store_from(pc, m, w, REGS[m["reg"]]))
 
     # non-VEX movaps/movapd (0F 28/29, optional 66)

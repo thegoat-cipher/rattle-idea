@@ -367,12 +367,12 @@ class TestRbpCopyProvenance(Base):
         self.assertReject(check(elf, cb), "unsupported_operand")
 
     def test_rbp_write_ends_mov_rbp_provenance(self):
-        # mov rax,rbp gives rbp-based provenance; mov rbp,rsp ends it, so the
-        # subsequent [rax+0x10] access is not checked as [rbp+0x10]
+        # mov rax,rbp gives rbp-based provenance; mov rbp,rsp leaves rax
+        # holding the old rbp pointer, so it becomes pointer-tainted and the
+        # subsequent [rax+0x10] access rejects stack_ptr_escape.
         body = (hx("488d6c24f0") + hx("4889e8") + hx("4889e5") + hx("48897810")
                 + hx("c3"))
-        elf, cert, cb = self.analyze_ok(body)
-        self.assertEqual(cert.functions[0].frame_bound, 16)
+        self.assertAnalyzerReject(body, "stack_ptr_escape")
 
     def test_mov_rbp_direct_restore_known_and_top(self):
         body = hx("4889e5") + hx("4889e8") + hx("4889c4") + hx("c3")

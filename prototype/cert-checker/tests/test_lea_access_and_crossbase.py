@@ -211,12 +211,12 @@ class TestLeaDerivedStackAccess(Base):
 
     def test_lea_rbp_write_ends_provenance(self):
         # lea rbp,[rsp-8]; lea rax,[rbp+8] (would be depth 0 store);
-        # mov rbp,rsp; mov [rax],rdi; ret -> rbp write ends provenance
+        # mov rbp,rsp leaves rax holding the old rbp pointer: it becomes
+        # pointer-tainted, so the store is rejected (not unchecked).
         body = (hx("488d6c24f8") + hx("488d4508") + hx("4889e5")
                 + hx("488938") + hx("c3"))
         elf, specs = single_elf(body)
-        cert, cb = analyze(elf, specs, 0)
-        self.assertAccept(check(elf, cb))
+        self.assertAnalyzerReject(elf, body, "stack_ptr_escape")
 
     def test_memory_through_non_lea_gpr_is_not_stack(self):
         # mov rax,rcx; mov [rax],rdi; ret (rax has no lea-derived provenance)

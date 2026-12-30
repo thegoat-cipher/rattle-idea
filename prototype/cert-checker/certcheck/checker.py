@@ -192,12 +192,33 @@ def _provenance_adjustment(ins: Instr) -> Optional[Tuple[str, int]]:
 
     Only pure register forms decoded as Neutral with arith metadata qualify:
     add/sub reg,imm32/imm8, lea reg,[reg+k], inc/dec reg (64-bit only).
+    Exact 64-bit identity operations (and -, or/xor 0, shift/rotate by a
+    masked-zero count, imul r,r,1) are zero adjustments as well.
     """
     if (ins.cls == "Neutral" and ins.arith_op in ("add", "sub", "inc", "dec", "lea")
             and ins.dest_reg and ins.dest_reg not in ("rsp", "rbp")
             and not ins.extra_writes and not ins.is_read and not ins.is_write
             and ins.base_reg is None):
         return ins.dest_reg, ins.arith_imm
+    if (ins.cls == "Neutral" and ins.dest_reg
+            and ins.dest_reg not in ("rsp", "rbp")
+            and not ins.extra_writes and not ins.is_read and not ins.is_write
+            and ins.base_reg is None and ins.const_width == 8
+            and ins.const_src is None):
+        op = ins.const_op
+        if op in ("or", "xor") and ins.const_arg == 0:
+            return ins.dest_reg, 0
+        if op == "and" and ins.const_arg == -1:
+            return ins.dest_reg, 0
+        if op in ("shl", "shr", "sal", "sar", "rol", "ror") \
+                and ins.const_arg is not None and (ins.const_arg & 0x3F) == 0:
+            return ins.dest_reg, 0
+    if (ins.cls == "Neutral" and ins.const_op == "imul3"
+            and ins.dest_reg and ins.dest_reg not in ("rsp", "rbp")
+            and not ins.extra_writes and not ins.is_read and not ins.is_write
+            and ins.base_reg is None and ins.const_width == 8
+            and ins.const_src == ins.dest_reg and ins.const_arg == 1):
+        return ins.dest_reg, 0
     return None
 
 
@@ -628,6 +649,8 @@ def _resolve_lea_accesses(instrs: List[Instr],
     def drop_kind(kind: str) -> None:
         for r in [r for r, v in active.items() if v[0] == kind]:
             del active[r]
+            if kind in ("rbp", "rsp") and r not in ("rsp", "rbp"):
+                tainted_regs.add(r)
 
     def known_sp(reg: Optional[str]) -> bool:
         if reg is None:
@@ -840,7 +863,8 @@ def _resolve_lea_accesses(instrs: List[Instr],
             if (cls in ("Neutral", "OtherRbpWrite", "Push", "Pop")
                     and ins.width > 0 and not resolved and ptr_regs
                     and (stack_tainted
-                         or any(r in tainted_regs for r in ptr_regs))):
+                         or any(r in tainted_regs for r in ptr_regs)
+                         or any(r in ("rbp", "rsp") for r in ptr_regs))):
                 extra.setdefault("escaped_reads", set()).add(ins.pc)
             if cls in ("Neutral", "OtherRbpWrite") and ins.width > 0 and not resolved:
                 if ins.is_read and escaped:
@@ -870,7 +894,12 @@ def _resolve_lea_accesses(instrs: List[Instr],
             tainted_regs.clear()
             continue
         if cls == "Leave":
-            # leave rewrites rsp from rbp and pops rbp: both bases lose provenance
+            # leave rewrites rsp from rbp and pops rbp: both bases lose
+            # provenance, but registers still holding pre-leave stack addresses
+            # stay pointer-tainted.
+            for r in list(active):
+                if r not in ("rsp", "rbp"):
+                    tainted_regs.add(r)
             active.clear()
             consts.clear()
             escaped = False
@@ -879,7 +908,6 @@ def _resolve_lea_accesses(instrs: List[Instr],
             depth = None
             rbp_depth = None
             slot_ranges.clear()
-            tainted_regs.clear()
             continue
         if cls == "Push":
             for r, (k, d0, dl) in list(active.items()):
@@ -916,8 +944,22 @@ def _resolve_lea_accesses(instrs: List[Instr],
             depth = (rbp_depth - (ins.imm or 0)
                      if rbp_sp and rbp_depth is not None else None)
         elif cls == "NonConstRsp":
+            restored = None
+            if ins.form == "mov_rsp_reg" and ins.reg:
+                if ins.reg in active:
+                    k, d0, dl = active[ins.reg]
+                    if k == "rsp":
+                        if depth is not None:
+                            restored = depth - (d0 + dl)
+                    elif rbp_sp and rbp_depth is not None:
+                        restored = rbp_depth - d0
+                elif ins.reg == "rbp":
+                    if rbp_sp and rbp_depth is not None:
+                        restored = rbp_depth
+                elif ins.reg == "rsp":
+                    restored = depth
             drop_kind("rsp")
-            depth = None
+            depth = restored
         if cls in ("MovRbpRsp", "LeaRbp", "OtherRbpWrite"):
             drop_kind("rbp")
         if cls == "StackOp" and ins.writes_rbp:
@@ -965,10 +1007,12 @@ def _resolve_lea_accesses(instrs: List[Instr],
             handled.add(xb)
         if (cls == "Neutral" and ins.const_op == "lea" and ins.const_width == 8
                 and ins.dest_reg
-                and (ins.const_src in tainted_regs or ins.const_index in tainted_regs)):
+                and any(r in tainted_regs or r in ("rbp", "rsp")
+                        for r in (ins.const_src, ins.const_index) if r)):
             new_tainted.add(ins.dest_reg)
         if (cls == "Neutral" and ins.cond_src is not None
-                and (ins.cond_src in tainted_regs or ins.dest_reg in tainted_regs)
+                and (ins.cond_src in tainted_regs or ins.cond_src in active
+                     or ins.dest_reg in tainted_regs or ins.dest_reg in active)
                 and ins.dest_reg):
             new_tainted.add(ins.dest_reg)
         if (cls == "Neutral" and ins.const_op == "lea" and ins.const_width == 8
@@ -1001,14 +1045,21 @@ def _resolve_lea_accesses(instrs: List[Instr],
                          "not", "neg", "imul2", "imul3", "mul1", "imul1",
                          "div", "idiv", "rol", "ror", "shl", "shr",
                          "sal", "sar")
-            arithmetic = (ins.cls == "Neutral" and (
-                (ins.const_op in arith_ops and ins.const_width in (4, 8))
-                or ins.taint_src is not None
-                or ins.const_cl in ("rol", "ror")))
+            arithmetic = (
+                ((ins.cls in ("Neutral", "OtherRbpWrite") and (
+                    (ins.const_op in arith_ops and ins.const_width in (4, 8))
+                    or ins.taint_src is not None
+                    or ins.const_cl in ("rol", "ror")
+                    or bool(ins.extra_writes))))
+                or (ins.cls == "StackOp" and bool(ins.extra_writes)))
             if arithmetic:
-                src_tainted = any(r in tainted_regs for r in
-                                  (ins.const_src, ins.const_index, ins.taint_src)
-                                  if r)
+                src_tainted = any(
+                    r in tainted_regs or r in ("rbp", "rsp")
+                    or (r in active and not (
+                        r == ins.dest_reg
+                        and ins.const_op in ("imul2", "imul3")))
+                    for r in (ins.const_src, ins.const_index, ins.taint_src)
+                    if r)
                 cand = [r for r in ([ins.dest_reg] if ins.dest_reg else [])
                         + list(ins.extra_writes) if r not in ("rsp", "rbp")]
                 if src_tainted or any(r in tainted_regs for r in cand):
@@ -1038,7 +1089,8 @@ def _resolve_lea_accesses(instrs: List[Instr],
         tainted_regs.update(new_tainted)
         if ins.xchg_rbp and ins.xchg_rbp not in ("rsp", "rbp"):
             active[ins.xchg_rbp] = ("rbp", 0, 0)
-        if ins.xmm_gpr and ins.xmm_gpr in tainted_regs:
+        if ins.xmm_gpr and (ins.xmm_gpr in tainted_regs
+                            or ins.xmm_gpr in active):
             stack_tainted = True
         if cls == "LeaStackAddr" and ins.dest_reg and ins.dest_reg not in ("rsp", "rbp"):
             active[ins.dest_reg] = (ins.base, ins.imm or 0, 0)

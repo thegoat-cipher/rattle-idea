@@ -274,16 +274,15 @@ class TestLeaveTransfer(Base):
         self.assertReject(check(elf, cb), "fp_unknown")
 
     def test_leave_invalidates_lea_provenance(self):
-        # rsp-based provenance: without leave invalidation the store would be
-        # above-entry (effective disp 0x28 at rsp depth 0x20)
+        # rsp-based provenance: after leave the old rsp copy in rax stays
+        # pointer-tainted, so the store is rejected, not unchecked.
         body = (SUB20 + LEA_RAX_RSP20 + hx("55") + hx("4889e5") + hx("c9")
                 + STORE_RAX + ADD20 + hx("c3"))
-        self.analyze_ok(body)
-        # rbp-based provenance: without leave invalidation the store would
-        # reject fp_unknown (rbp Top, gap reset at leave)
+        self.assertAnalyzerReject(body, "stack_ptr_escape")
+        # rbp-based provenance: old rbp copy in rax is tainted across leave
         body2 = (hx("488d6c24f8") + LEA_RAX_RBP8 + hx("c9") + STORE_RAX
                  + hx("c3"))
-        self.analyze_ok(body2)
+        self.assertAnalyzerReject(body2, "stack_ptr_escape")
 
     def test_leave_aborts_frame_restore_match(self):
         body = (hx("488d4424e0") + hx("55") + hx("4889e5") + hx("c9")
