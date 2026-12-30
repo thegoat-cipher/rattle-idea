@@ -522,6 +522,28 @@ test_symbol_name_offset_out_of_bounds_rejected (test_redteam_elf_shapes.TestSymb
 test_symbol_table_size_not_multiple_of_24_rejected (test_redteam_elf_shapes.TestSymbolEdges.test_symbol_table_size_not_multiple_of_24_rejected) ... ok
 test_symbol_wrapping_u64_rejected (test_redteam_elf_shapes.TestSymbolEdges.test_symbol_wrapping_u64_rejected) ... ok
 test_wrong_linked_string_table_section_rejected (test_redteam_elf_shapes.TestSymbolEdges.test_wrong_linked_string_table_section_rejected) ... ok
+test_plain_full_width_rsp_rip_load_still_witnessed (test_redteam_round10.TestDynamicWitnessShapes.test_plain_full_width_rsp_rip_load_still_witnessed) ... ok
+test_transformed_rsp_loads_not_witnessed (test_redteam_round10.TestDynamicWitnessShapes.test_transformed_rsp_loads_not_witnessed) ... ok
+test_lea_copy_from_provenance_tracked (test_redteam_round10.TestLeaProvenancePropagation.test_lea_copy_from_provenance_tracked) ... ok
+test_lea_with_constant_index_from_provenance_folds (test_redteam_round10.TestLeaProvenancePropagation.test_lea_with_constant_index_from_provenance_folds) ... ok
+test_lea_with_dynamic_index_from_provenance_rejected (test_redteam_round10.TestLeaProvenancePropagation.test_lea_with_dynamic_index_from_provenance_rejected) ... ok
+test_spilled_origin_clobbered_by_other_rbp_extra_write (test_redteam_round10.TestMatcherClobber.test_spilled_origin_clobbered_by_other_rbp_extra_write) ... ok
+test_xchg_other_rbp_extra_write_clobbers_restore (test_redteam_round10.TestMatcherClobber.test_xchg_other_rbp_extra_write_clobbers_restore) ... ok
+test_pop_lea_pointer_deep_counts_bound (test_redteam_round10.TestPushPopLeaBase.test_pop_lea_pointer_deep_counts_bound) ... ok
+test_pop_lea_pointer_to_return_slot_rejected (test_redteam_round10.TestPushPopLeaBase.test_pop_lea_pointer_to_return_slot_rejected) ... ok
+test_push_lea_pointer_deep_read_counts_bound (test_redteam_round10.TestPushPopLeaBase.test_push_lea_pointer_deep_read_counts_bound) ... ok
+test_mod0_rex_b_r13_not_rip_or_abs (test_redteam_round10.TestRexBR13NoBase.test_mod0_rex_b_r13_not_rip_or_abs) ... ok
+test_r13_lea_copy_propagates_provenance (test_redteam_round10.TestRexBR13NoBase.test_r13_lea_copy_propagates_provenance) ... ok
+test_r13_store_bounds_and_manual_cert (test_redteam_round10.TestRexBR13NoBase.test_r13_store_bounds_and_manual_cert) ... ok
+test_direct_store_rbp_after_mov_rbp_rsp (test_redteam_round10.TestStackPointerEscapes.test_direct_store_rbp_after_mov_rbp_rsp) ... ok
+test_direct_store_rsp_to_nonstack_memory (test_redteam_round10.TestStackPointerEscapes.test_direct_store_rsp_to_nonstack_memory) ... ok
+test_prologue_push_rbp_still_accepted (test_redteam_round10.TestStackPointerEscapes.test_prologue_push_rbp_still_accepted) ... ok
+test_push_pop_pointer_transfer (test_redteam_round10.TestStackPointerEscapes.test_push_pop_pointer_transfer) ... ok
+test_rmw_cmpxchg_and_xchg_store_stack_pointer (test_redteam_round10.TestStackPointerEscapes.test_rmw_cmpxchg_and_xchg_store_stack_pointer) ... ok
+test_stack_spill_reload_pointer (test_redteam_round10.TestStackPointerEscapes.test_stack_spill_reload_pointer) ... ok
+test_explicit_probe_missing_on_rbp_restore_positive_disp (test_redteam_round10.TestWindowAndProbePolicy.test_explicit_probe_missing_on_rbp_restore_positive_disp) ... ok
+test_window_bypass_rbp_matched_restore (test_redteam_round10.TestWindowAndProbePolicy.test_window_bypass_rbp_matched_restore) ... ok
+test_window_bypass_via_rbp_breaking_fallback (test_redteam_round10.TestWindowAndProbePolicy.test_window_bypass_via_rbp_breaking_fallback) ... ok
 test_imm8_bit_forms_still_modeled_and_bounds_checked (test_redteam_round8.TestBitTestRegisterOffsetMemory.test_imm8_bit_forms_still_modeled_and_bounds_checked) ... ok
 test_memory_forms_rejected_decode (test_redteam_round8.TestBitTestRegisterOffsetMemory.test_memory_forms_rejected_decode) ... ok
 test_register_forms_still_decode (test_redteam_round8.TestBitTestRegisterOffsetMemory.test_register_forms_still_decode) ... ok
@@ -762,6 +784,6 @@ test_rip_store_then_load_after_escape_rejected (test_widen_and_forms.TestStackPt
 test_stack_slot_store_is_not_escape (test_widen_and_forms.TestStackPtrEscape.test_stack_slot_store_is_not_escape) ... ok
 
 ----------------------------------------------------------------------
-Ran 751 tests in 20.846s
+Ran 773 tests in 22.426s
 
 OK

@@ -255,9 +255,12 @@ def _modrm(c: _Cur, rex: _Rex) -> dict:
         index = index_low | (8 if rex.X else 0)
         base = base_low | (8 if rex.B else 0)
         has_index = index != 4
+        base_name = None
         if base_low == 5 and mod == 0:
-            base_name = None  # no base, disp32 only
+            # SIB base 5 mod 0: disp32 with no base when REX.B=0, or
+            # [r13+disp32] when REX.B=1.
             disp = c.s32()
+            base_name = "other" if rex.B else None
         else:
             if base == 4:
                 base_name = "rsp"
@@ -276,7 +279,7 @@ def _modrm(c: _Cur, rex: _Rex) -> dict:
         info["base_reg"] = (REGS[base] if (base_name == "other" and not has_index) else None)
         info["sib_base_reg"] = (REGS[base] if base_name == "other" else None)
         info["mem_kind"] = ("abs" if (base_name is None and not has_index) else None)
-    elif rm_low == 5 and mod == 0:
+    elif rm_low == 5 and mod == 0 and not rex.B:
         disp = c.s32()
         info["base"] = "rip"
         info["disp"] = disp
@@ -289,7 +292,10 @@ def _modrm(c: _Cur, rex: _Rex) -> dict:
             base_name = "rbp"
         else:
             base_name = "other"
-        disp = 0 if mod == 0 else (c.s32() if mod == 2 else _s8(c.u8()))
+        if mod == 0 and rm_low == 5:
+            disp = c.s32()          # REX.B=1, rm=5 mod=0: [r13+disp32]
+        else:
+            disp = 0 if mod == 0 else (c.s32() if mod == 2 else _s8(c.u8()))
         info["base"] = base_name
         info["disp"] = disp
         info["index"] = False
@@ -404,8 +410,10 @@ def _mem_load_to(pc: int, m: dict, width: int, dest: str, form: str = "mov_rsp_m
                    is_read=True, dest_reg=dest, **kw)
     if dest == "rsp":
         if m["base"] == "rip":
-            return _mk(pc, "NonConstRsp", form="mov_rsp_mem_rip", rip_disp=m["disp"],
-                       width=width, **kw)
+            if raw_load and width in (4, 8):
+                return _mk(pc, "NonConstRsp", form="mov_rsp_mem_rip", rip_disp=m["disp"],
+                           width=width, **kw)
+            return _mk(pc, "NonConstRsp", form="alu_rsp_reg", width=width, **kw)
         return _mk(pc, "NonConstRsp", form="mov_rsp_mem_other", width=width, **kw)
     if dest == "rbp":
         rbp_ins = _other_rbp_mem(pc, m, width, is_read=True, is_write=False)
@@ -589,7 +597,8 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
         return fin(instr("Neutral", dest_reg="rax", extra_writes=(other,)))
 
     if 0x50 <= op <= 0x57:
-        return fin(instr("Push"))
+        rd = (op - 0x50) | (8 if rex.B else 0)
+        return fin(instr("Push", reg=REGS[rd]))
     if 0x58 <= op <= 0x5F:
         rd = (op - 0x58) | (8 if rex.B else 0)
         if rd == 4:
@@ -1111,12 +1120,14 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
         # memory operand
         stack = m["base"] in ("rsp", "rbp")
         if rm_dest:
+            rm_src = REGS[m["reg"]] if (not byte and w == 8) else None
             if stack:
                 if is_cmp:
                     return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=w, is_read=True))
                 return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=w,
-                                 is_read=True, is_write=True))
-            return fin(_other_mem(pc, m, w, is_read=True, is_write=not is_cmp))
+                                 is_read=True, is_write=True, store_reg=rm_src))
+            return fin(_other_mem(pc, m, w, is_read=True, is_write=not is_cmp,
+                                  store_reg=rm_src))
         else:
             dest = _byte_canon(m["reg"], rex) if byte else REGS[m["reg"]]
             if stack:
@@ -1245,7 +1256,7 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                     return fin(instr("Push", mem_kind="mem_other",
                                      base_reg=m.get("base_reg"), disp=m["disp"],
                                      width=8, is_read=True, **_index_kw(m)))
-                return fin(instr("Push"))
+                return fin(instr("Push", reg=REGS[m["rm"]]))
             if ext in (2, 4):
                 cls = "CallInd" if ext == 2 else "JmpInd"
                 if not is_mem:
@@ -1982,17 +1993,20 @@ def _two_byte(c: _Cur, pc: int, rex: _Rex, pos: int, fin, instr,
         is_xadd = op2 in (0xC0, 0xC1)
         src_canon = _byte_canon(m["reg"], rex) if byte else reg_n
         ex = (src_canon,) if is_xadd else ("rax",)
+        cm_store = (src_canon if (not is_xadd and w == 8) else None)
         if m["base"] in ("rsp", "rbp"):
             if is_xadd and reg_n in ("rsp", "rbp"):
                 raise DecodeError("unsupported_operand",
                                   "xadd stack memory with stack pointer register")
             return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=w,
-                             is_read=True, is_write=True, extra_writes=ex))
+                             is_read=True, is_write=True, extra_writes=ex,
+                             store_reg=cm_store))
         if is_xadd and reg_n == "rsp":
             return fin(instr("NonConstRsp", form="alu_rsp_reg"))
         if is_xadd and reg_n == "rbp":
             return fin(_other_rbp_mem(pc, m, w, is_read=True, is_write=True))
-        return fin(_other_mem(pc, m, w, is_read=True, is_write=True, extra_writes=ex))
+        return fin(_other_mem(pc, m, w, is_read=True, is_write=True,
+                              extra_writes=ex, store_reg=cm_store))
 
     # ---- SSE/SSE2 moves and scalar float ops ----------------------------
 

@@ -460,6 +460,7 @@ def _analyze_function(elf: ElfImage, fs: FuncSpec, fmap: Dict[int, FuncSpec],
 
     # simple linear provenance for register-indirect targets
     prov: Dict[str, List[int]] = {}
+    pending_failure: Optional[AnalyzerFailure] = None
 
     for idx, ins in enumerate(instrs):
         pc = ins.pc
@@ -675,33 +676,42 @@ def _analyze_function(elf: ElfImage, fs: FuncSpec, fmap: Dict[int, FuncSpec],
                 raise AnalyzerFailure("rsp_underflow", "pop at depth < 8", at)
             la = lea_accesses.get(pc)
             if la is not None:
-                # constant-index folded [base+index*scale] memory destination:
-                # pop computes the destination EA after rsp += 8.
-                red_zone = False
-                if la.base == "rsp":
-                    disp = la.disp - 8
-                    loD = (lo - 8) - disp
-                    hiD = (hi - 8) - disp
-                    red_zone = disp < 0
-                else:
-                    if rbp is None:
-                        gap = rbp_gaps[idx]
-                        if gap is None:
-                            raise AnalyzerFailure("fp_unknown",
-                                                  "lea-derived rbp-based stack access while rbp Top", at)
-                        eff = (gap - 8) + la.disp
-                        loD, hiD = (lo - 8) - eff, (hi - 8) - eff
-                        red_zone = eff < 0
+                # lea-derived / constant-index folded memory destination:
+                # pop computes the destination EA after rsp += 8.  Defer a
+                # failure to the end of the pass so existing later restore /
+                # dynamic failures keep precedence; it is still raised if the
+                # function has no earlier failure.
+                try:
+                    red_zone = False
+                    if la.base == "rsp":
+                        disp = la.disp - 8
+                        loD = (lo - 8) - disp
+                        hiD = (hi - 8) - disp
+                        red_zone = disp < 0
                     else:
-                        loD, hiD = rbp[0] - la.disp, rbp[1] - la.disp
-                if not _store_access_ok(la.is_write, la.is_read, la.width, loD, hiD,
-                                        la.store_reg):
-                    raise AnalyzerFailure("access_above_entry",
-                                          "lea-derived stack store above entry_rsp", at)
-                req_bound.append(max(0, hiD + la.width))
-                if red_zone and has_call:
-                    raise AnalyzerFailure("red_zone_call",
-                                          "pop memory store negative displacement with call", at)
+                        if rbp is None:
+                            gap = rbp_gaps[idx]
+                            if gap is None:
+                                raise AnalyzerFailure("fp_unknown",
+                                                      "lea-derived rbp-based stack access while rbp Top", at)
+                            eff = (gap - 8) + la.disp
+                            loD, hiD = (lo - 8) - eff, (hi - 8) - eff
+                            red_zone = eff < 0
+                        else:
+                            loD, hiD = rbp[0] - la.disp, rbp[1] - la.disp
+                    if not _store_access_ok(la.is_write, la.is_read, la.width, loD, hiD,
+                                            la.store_reg):
+                        raise AnalyzerFailure("access_above_entry",
+                                              "lea-derived stack store above entry_rsp", at)
+                    req_bound.append(max(0, hiD + la.width))
+                    if red_zone and has_call:
+                        raise AnalyzerFailure("red_zone_call",
+                                              "pop memory store negative displacement with call", at)
+                except AnalyzerFailure as exc:
+                    if la.base != "rbp":
+                        raise
+                    if pending_failure is None:
+                        pending_failure = exc
             elif ins.base in ("rsp", "rbp"):
                 red_zone = False
                 if ins.base == "rsp":
@@ -849,6 +859,9 @@ def _analyze_function(elf: ElfImage, fs: FuncSpec, fmap: Dict[int, FuncSpec],
                 raise AnalyzerFailure("ret_offset", f"ret at depth {lo}", at)
             continue
 
+    if pending_failure is not None:
+        raise pending_failure
+
     # frame bound: max of claimed rsp/rbp upper bounds and all requirements
     rbp_his = [claimed[pc][2][1] for pc in starts if claimed[pc][2] is not None]
     phi = max([8] + [claimed[pc][1] for pc in starts] + rbp_his + req_bound)
@@ -868,14 +881,17 @@ def _analyze_function(elf: ElfImage, fs: FuncSpec, fmap: Dict[int, FuncSpec],
     probes: List[ProbeWitness] = []
     if probe_policy == "explicit":
         for idx, ins in enumerate(instrs):
+            lo, hi, rbp = claimed[ins.pc]
             if ins.cls == "Leave":
-                lo, hi, rbp = claimed[ins.pc]
                 drop_amt = _leave_drop_amount(
                     idx, rbp_gaps, lo, hi,
                     rbp[0] if rbp is not None else None,
                     rbp[1] if rbp is not None else None)
             else:
-                drop_amt = _static_drop_amount(ins, restores)
+                drop_amt = _static_drop_amount(
+                    ins, restores, None, rbp_gaps, idx, lo,
+                    rbp[0] if rbp is not None else None,
+                    rbp[1] if rbp is not None else None)
             if drop_amt < 4096:
                 continue
             # collect maximal consecutive preceding rsp-based stores

@@ -618,19 +618,46 @@ def _resolve_lea_accesses(instrs: List[Instr],
     active: Dict[str, Tuple[str, int, int]] = {}   # reg -> (kind, disp0, rsp_delta)
     consts: Dict[str, int] = {}                    # reg -> exact unsigned 64-bit value
     escaped = False
+    rbp_sp = False                                 # rbp statically points into the stack
+    stack_tainted = False                          # stack memory may hold a stack pointer
 
     def drop_kind(kind: str) -> None:
         for r in [r for r, v in active.items() if v[0] == kind]:
             del active[r]
+
+    def known_sp(reg: Optional[str]) -> bool:
+        if reg is None:
+            return False
+        if reg == "rsp":
+            return True
+        if reg == "rbp":
+            return rbp_sp
+        return reg in active
+
+    def store_value_regs(q: Instr, la: Optional[LeaAccess] = None) -> Tuple[str, ...]:
+        regs: List[str] = []
+        if la is not None:
+            if la.store_reg:
+                regs.append(la.store_reg)
+        elif q.store_reg:
+            regs.append(q.store_reg)
+        regs.extend(q.extra_writes)
+        return tuple(regs)
+
+    def store_carries_sp(q: Instr, la: Optional[LeaAccess] = None) -> bool:
+        return any(known_sp(r) for r in store_value_regs(q, la))
 
     for ins in instrs:
         if ins.pc in incoming:
             active.clear()
             consts.clear()
             escaped = False
+            rbp_sp = False
+            stack_tainted = False
         cls = ins.cls
         resolved = False
-        if (cls in ("Neutral", "OtherRbpWrite") and ins.base_reg in active
+        if (cls in ("Neutral", "OtherRbpWrite", "Push", "Pop")
+                and ins.base_reg in active
                 and ins.width > 0 and (ins.is_read or ins.is_write)):
             kind, disp0, delta = active[ins.base_reg]
             if kind == "rsp":
@@ -659,31 +686,51 @@ def _resolve_lea_accesses(instrs: List[Instr],
                                             ins.is_write, ins.is_read,
                                             ins.dest_reg, ins.store_reg)
                 resolved = True
+        la_here = lea_map.get(ins.pc) if resolved else None
+        if cls == "Push" and not resolved and not ins.is_read and ins.reg:
+            if known_sp(ins.reg):
+                stack_tainted = True
+        if resolved and la_here is not None and la_here.is_write:
+            if store_carries_sp(ins, la_here):
+                stack_tainted = True
+        elif cls == "StackOp" and ins.is_write:
+            if store_carries_sp(ins):
+                stack_tainted = True
         if extra is not None:
-            ptr_regs = [r for r in (ins.sib_base_reg, ins.index_reg) if r]
+            ptr_regs = [r for r in (ins.sib_base_reg, ins.index_reg, ins.base_reg) if r]
             if ptr_regs and not resolved and any(r in active for r in ptr_regs):
                 extra.setdefault("indexed", set()).add(ins.pc)
+            if (cls in ("Neutral", "OtherRbpWrite", "Push", "Pop")
+                    and ins.width > 0 and not resolved and ptr_regs
+                    and stack_tainted):
+                extra.setdefault("escaped_reads", set()).add(ins.pc)
             if cls in ("Neutral", "OtherRbpWrite") and ins.width > 0 and not resolved:
                 if ins.is_read and escaped:
                     extra.setdefault("escaped_reads", set()).add(ins.pc)
-                if ins.is_write and active:
+                if ins.is_write and (active or store_carries_sp(ins)
+                                     or (cls == "OtherRbpWrite" and rbp_sp)):
                     escaped = True
             elif (cls == "Push" and ins.is_read and not resolved
                   and ins.mem_kind in ("mem_rip", "abs", "mem_other") and escaped):
                 extra.setdefault("escaped_reads", set()).add(ins.pc)
             elif (cls == "Pop" and ins.is_write and not resolved
-                  and ins.mem_kind in ("mem_rip", "abs", "mem_other") and active):
+                  and ins.mem_kind in ("mem_rip", "abs", "mem_other")
+                  and (active or rbp_sp)):
                 escaped = True
         if cls in ("Ret", "JmpRel", "JmpInd", "CallRel", "CallInd"):
             active.clear()
             consts.clear()
             escaped = False
+            rbp_sp = False
+            stack_tainted = False
             continue
         if cls == "Leave":
             # leave rewrites rsp from rbp and pops rbp: both bases lose provenance
             active.clear()
             consts.clear()
             escaped = False
+            rbp_sp = False
+            stack_tainted = False
             continue
         if cls == "Push":
             for r, (k, d0, dl) in list(active.items()):
@@ -730,6 +777,29 @@ def _resolve_lea_accesses(instrs: List[Instr],
                 else:
                     active.pop(dest, None)
             handled.add(dest)
+        if (cls == "Neutral" and ins.const_op == "lea" and ins.const_width == 8
+                and ins.arith_op != "lea" and ins.dest_reg
+                and ins.dest_reg not in ("rsp", "rbp")):
+            src_act = ins.const_src in active
+            idx_act = ins.const_index in active
+            if src_act or idx_act:
+                if src_act and ins.const_index is None:
+                    kind, d0, dl = active[ins.const_src]
+                    active[ins.dest_reg] = (kind, d0 + ins.const_arg, dl)
+                    handled.add(ins.dest_reg)
+                elif (src_act and ins.const_index is not None
+                      and ins.const_index in consts
+                      and ins.const_index not in active
+                      and ins.const_scale in (1, 2, 4, 8)
+                      and 0 <= consts[ins.const_index] < (1 << 64)):
+                    c = consts[ins.const_index]
+                    kind, d0, dl = active[ins.const_src]
+                    active[ins.dest_reg] = (kind, d0 + ins.const_arg + c * ins.const_scale, dl)
+                    handled.add(ins.dest_reg)
+                else:
+                    if extra is not None:
+                        extra.setdefault("indexed", set()).add(ins.pc)
+                    active.pop(ins.dest_reg, None)
         new_consts = _const_updates(ins, consts)
         for r in _written_gprs(ins):
             consts.pop(r, None)
@@ -749,6 +819,10 @@ def _resolve_lea_accesses(instrs: List[Instr],
             for r in sorted(new_consts):
                 if r not in ("rsp", "rbp") and 0 <= new_consts[r] < (1 << 64):
                     consts[r] = new_consts[r]
+        if cls in ("MovRbpRsp", "LeaRbp"):
+            rbp_sp = True
+        elif "rbp" in _written_gprs(ins):
+            rbp_sp = False
     return lea_map
 
 
@@ -875,7 +949,9 @@ def _match_slot_origin(instrs: List[Instr], store_idx: int, mov_idx: int, reg: s
             c -= 1
             continue
         if q.cls in ("LeaRbp", "MovRbpRsp", "OtherRbpWrite"):
-            if reg == "rbp":
+            if reg == "rbp" or cur_reg == "rbp":
+                return None
+            if cur_reg in _written_gprs(q):
                 return None
             rbp_written = True
             steps += 1
@@ -1230,6 +1306,8 @@ def _match_frame_restore(instrs: List[Instr], idx: int, entry: int, size: int,
         if q.cls in ("LeaRbp", "MovRbpRsp", "OtherRbpWrite"):
             if reg == "rbp" or cur_reg == "rbp":
                 return None
+            if cur_reg in _written_gprs(q):
+                return None
             rbp_written = True
             steps += 1
             c -= 1
@@ -1542,6 +1620,7 @@ def _check_function(f: FuncCert, cert: StackCert, ctx: _Ctx) -> _FuncState:
                     rbp_gaps=rbp_gaps)
 
     # ---- per-PC ascending: domain, targets, transfer, edge containment ----
+    pending_reject: Optional[Reject] = None
     for idx, (p, ins) in enumerate(zip(f.pcs, instrs)):
         pc = ins.pc
         at = (mid, pc)
@@ -1658,20 +1737,29 @@ def _check_function(f: FuncCert, cert: StackCert, ctx: _Ctx) -> _FuncState:
                                  "pop memory store rsp-relative negative displacement in a function with a call", at=at)
             la = st.lea_accesses.get(pc)
             if la is not None:
-                # constant-index folded [base+index*scale] memory destination:
+                # lea-derived / constant-index folded memory destination:
                 # pop computes the destination EA after rsp += 8, so check
                 # against the post-pop depth (-8) and the post-pop displacement.
-                if la.base == "rsp":
-                    _check_access(f, p, rbp, "rsp", la.disp - 8, la.width,
-                                  la.is_write, la.is_read, False, has_call, at,
-                                  store_reg=la.store_reg, depth_shift=-8)
-                else:
-                    gap = rbp_gaps[idx]
-                    _check_access(f, p, rbp, "rbp", la.disp, la.width,
-                                  la.is_write, la.is_read, False, has_call, at,
-                                  store_reg=la.store_reg,
-                                  rbp_gap=(gap - 8 if gap is not None else None),
-                                  depth_shift=-8)
+                # Defer a failure so the existing later restore/error precedence
+                # is preserved; it is raised after the per-pc pass if nothing
+                # else rejects the function first.
+                try:
+                    if la.base == "rsp":
+                        _check_access(f, p, rbp, "rsp", la.disp - 8, la.width,
+                                      la.is_write, la.is_read, False, has_call, at,
+                                      store_reg=la.store_reg, depth_shift=-8)
+                    else:
+                        gap = rbp_gaps[idx]
+                        _check_access(f, p, rbp, "rbp", la.disp, la.width,
+                                      la.is_write, la.is_read, False, has_call, at,
+                                      store_reg=la.store_reg,
+                                      rbp_gap=(gap - 8 if gap is not None else None),
+                                      depth_shift=-8)
+                except Reject as r:
+                    if la.base != "rbp":
+                        raise
+                    if pending_reject is None:
+                        pending_reject = r
             if not _child_instrs_next_exists(idx, len(instrs)):
                 raise Reject("decode_overrun", "pop falls off end of region", at=at)
             edges.append(starts[idx + 1])
@@ -2003,6 +2091,8 @@ def _check_function(f: FuncCert, cert: StackCert, ctx: _Ctx) -> _FuncState:
                              f"out state not contained at {tgt:#x}", at=at)
 
     # ---- move-first window (P2) pass ----
+    if pending_reject is not None:
+        raise pending_reject
     st.w_max = _check_window(f, st, ctx)
     return st
 
@@ -2215,7 +2305,11 @@ def _check_window(f: FuncCert, st: _FuncState, ctx: _Ctx) -> int:
                 if pc in st.rbp_fallback:
                     delta = -st.rbp_fallback[pc]
                 else:
-                    delta = -(ins.imm or 0)
+                    p = f.pcs[idx]
+                    if p.rbp_lo is not None:
+                        delta = (p.rbp_hi - (ins.imm or 0)) - p.lo
+                    else:
+                        delta = -(ins.imm or 0)
             elif ins.cls in ("CallRel", "CallInd"):
                 # transient return-slot push: peak only, no post-call lowering
                 call_peak = s + 8
@@ -2236,7 +2330,14 @@ def _check_window(f: FuncCert, st: _FuncState, ctx: _Ctx) -> int:
                         delta = -(rest[1])
                     else:
                         gap = st.rbp_gaps[idx] if idx < len(st.rbp_gaps) else None
-                        delta = -(gap + rest[1]) if gap is not None else 0
+                        if gap is not None:
+                            delta = -(gap + rest[1])
+                        else:
+                            p = f.pcs[idx]
+                            if p.rbp_lo is not None:
+                                delta = (p.rbp_hi - rest[1]) - p.lo
+                            else:
+                                delta = 0
             elif ins.cls == "Leave":
                 gap = st.rbp_gaps[idx] if idx < len(st.rbp_gaps) else None
                 if gap is not None:
@@ -2294,14 +2395,42 @@ def _leave_drop_amount(idx: int, rbp_gaps: List[Optional[int]],
     return 0
 
 
+def _restore_drop_amount(rest: Tuple[str, int, int], idx: Optional[int],
+                         rbp_gaps: Optional[List[Optional[int]]],
+                         lo: Optional[int], rbp_lo: Optional[int],
+                         rbp_hi: Optional[int]) -> int:
+    base, disp, _lea_pc = rest
+    old = -disp
+    if base == "rsp":
+        return old
+    if old >= 4096:
+        return old
+    gap = (rbp_gaps[idx] if (rbp_gaps is not None and idx is not None
+                             and idx < len(rbp_gaps)) else None)
+    actual = None
+    if gap is not None:
+        actual = -(gap + disp)
+    elif lo is not None and rbp_lo is not None and rbp_hi is not None:
+        actual = (rbp_hi - disp) - lo
+    if actual is not None and old < 4096 <= actual:
+        return actual
+    return old
+
+
 def _static_drop_amount(ins: Instr, restores: Dict[int, Tuple[str, int, int]],
-                        dyn_map: Optional[Dict[int, DynEntry]] = None) -> int:
+                        dyn_map: Optional[Dict[int, DynEntry]] = None,
+                        rbp_gaps: Optional[List[Optional[int]]] = None,
+                        idx: Optional[int] = None,
+                        lo: Optional[int] = None,
+                        rbp_lo: Optional[int] = None,
+                        rbp_hi: Optional[int] = None) -> int:
     """Static rsp-lowering amount of an instruction for P3 probe rules.
 
-    SubRspImm: imm; LeaRsp: -imm; matched mov rsp,reg frame restore: -disp
-    (the shared matcher delta, same as the P2 window pass).  A DynEntry on the
-    pc takes precedence over a matched restore (dynamic lowering, not static).
-    Leave is handled separately by _leave_drop_amount (needs rbp gap/state).
+    SubRspImm: imm; LeaRsp: -imm; matched mov rsp,reg frame restore: effective
+    lowering (-disp for rsp-based; -(gap+disp) or claimed-rbp-interval bound
+    for rbp-based; the same accounting as the P2 window pass).  A DynEntry on
+    the pc takes precedence over a matched restore (dynamic lowering, not
+    static).  Leave is handled separately by _leave_drop_amount.
     """
     if ins.cls == "SubRspImm":
         return ins.imm or 0
@@ -2312,7 +2441,7 @@ def _static_drop_amount(ins: Instr, restores: Dict[int, Tuple[str, int, int]],
             return 0
         rest = restores.get(ins.pc)
         if rest is not None:
-            return -(rest[1])
+            return _restore_drop_amount(rest, idx, rbp_gaps, lo, rbp_lo, rbp_hi)
     return 0
 
 
@@ -2345,7 +2474,9 @@ def _check_probes(cert: StackCert, ctx: _Ctx, states: Dict[int, _FuncState], pol
                 drop = _leave_drop_amount(idx, st.rbp_gaps, p.lo, p.hi,
                                           p.rbp_lo, p.rbp_hi)
             else:
-                drop = _static_drop_amount(ins, st.restores, st.dyn_map)
+                p = f.pcs[idx]
+                drop = _static_drop_amount(ins, st.restores, st.dyn_map,
+                                           st.rbp_gaps, idx, p.lo, p.rbp_lo, p.rbp_hi)
             if drop >= 4096 and ins.pc not in wmap:
                 raise Reject("probe_missing", f"no ProbeWitness for drop at {ins.pc:#x}",
                              at=(mid, ins.pc))
@@ -2371,7 +2502,9 @@ def _check_probe_witness(f: FuncCert, st: _FuncState, w: ProbeWitness, ctx: _Ctx
         if rest is None or w.drop_pc in st.dyn_map:
             raise Reject("probe_unexpected",
                          "drop_pc is not a SubRspImm/LeaRsp/leave/matched-restore lowering", at=at)
-        drop_amt = -(rest[1])
+        p = f.pcs[drop_idx]
+        drop_amt = _restore_drop_amount(rest, drop_idx, st.rbp_gaps,
+                                        p.lo, p.rbp_lo, p.rbp_hi)
     else:
         raise Reject("probe_unexpected",
                      "drop_pc is not a SubRspImm/LeaRsp/leave/matched-restore lowering", at=at)
