@@ -2,7 +2,7 @@
 
 Status: **partial M1 kill-gate artifact; M1 is not green.** This directory holds the AnTT
 toy library that typechecks under the Rattle tree at commit `3237c14` (commit dated
-2026-12-17). The library admits **1912 declarations in 41 modules** at HEAD `4fec834` (library commit `942249a`; round 0: 180; round 1:
+2026-12-17). The library admits **1912 declarations in 41 modules** at HEAD `4d9d880` (library commit `942249a`; round 0: 180; round 1:
 220; partial round-2 baseline: 239; round 2: 279; round 3: 457; then L3 507, L2Sim 561,
 Replay 640, HasRes 729, Theorem1 16 + Theorem1Closed 14 + Theorem1L3 7 → 753; then
 ToyProgram 35 + L2SimInhabit 47 → 835; InToyFix 60 → 895; KeepBE 89 + Replay +6 + HasRes +1 +
@@ -43,11 +43,15 @@ exports + `Lib` = 41); then 2026-12-30 `sw-lemmas` adds 3 public lemmas (`L2SimB
 `callFitsState_calls`/`callFitsState_calls_of_le`, canonical direct call-step `CallFitsState`
 iff the stack-credit guard `st.used + w callee.id ≤ B`; `H1Link` 36 → 37: `AllowSoundSt_credit`
 projecting `(n : ℕ) × (st.used + n ≡ B)` from `AllowSoundSt`; report
-`research/sw-lemmas-2026-12-30.md`) → **1912 at 41 modules**; unused imports trimmed at
+`research/sw-lemmas-2026-12-30.md`) → **1909 at 41 modules**; then 2026-12-30 `sw-lemmas2` adds
+3 public lemmas (`H1Link` 37 → 38: `AllowSoundSt_used_credit` transporting the credit equation
+along `st.used ≡ st'.used`; `H1StepSound` 2 → 4: `stepMatch_AllowSoundSt_credit`/
+`stepBMatch_AllowSoundSt_credit` projecting `(n : ℕ) × (st'.used + n ≡ B)` from the post-step
+match-soundness results; report `research/sw-lemmas2-2026-12-30.md`) → **1912 at 41 modules**; unused imports trimmed at
 `2f972ab` (890 unused names in 29 files, `use` lines only, 0 declaration changes, 0 warnings);
-verified at HEAD `4fec834` (library `942249a` sw-lemmas on `0773c1c` docs on `393189d` on `2f972ab` on `a1679d9` on `aa661f6` on `ca72f75` on `518c805` on `f529373` on `7dedf3f` on `522bc86` on `6bd11dd` on
+verified at HEAD `4d9d880` (library `942249a` sw-lemmas + sw-lemmas2 on `0773c1c` docs on `393189d` on `2f972ab` on `a1679d9` on `aa661f6` on `ca72f75` on `518c805` on `f529373` on `7dedf3f` on `522bc86` on `6bd11dd` on
 `07276ef` on `1737bfa` on `0034605` on `66ca182` on `7a793f8` on `25465b6` on `d5b4e30` on
-`ed3fd28` on `7826f32` on `a908441` on `71713cc` on `d29e743`), docs/artifact at `4fec834`,
+`ed3fd28` on `7826f32` on `a908441` on `71713cc` on `d29e743`), docs/artifact at `4d9d880`,
 2026-12-30; **0 warnings**, peak process/job 18431.7 MB at
 the 18.0 GB cap; no memory headroom recovered). Round 3
 (2026-12-24, commit `5d4a10b`) merged `Term.antt` (70), `Witness.antt` (57) +
@@ -621,7 +625,7 @@ checksum entries after `research/docs-1906-round9-2026-12-29.md`, `RESULT: PASS`
 `research/l2sim4-2026-12-29.md`, `research/proof6-2026-12-29.md`,
 `research/checker-round7-2026-12-29.md`, `research/redteam-constprop-2026-12-29.md`,
 `research/redteam-elf-2026-12-29.md`, `research/checker-round8-2026-12-29.md`,
-`research/checker-e7-prep-2026-12-29.md`, `research/docs-1906-2026-12-29.md`, `research/redteam-round8-2026-12-29.md`, `research/checker-elf-exec-2026-12-29.md`, `research/checker-round9-2026-12-29.md`, `research/checker-round9-decoder-2026-12-29.md`, `research/redteam-round9-2026-12-29.md`, `research/docs-1906-round9-2026-12-29.md`. The 2026-12-30 `sw-lemmas` batch adds `L2SimBridge` 6 → 8 (`callFitsState_calls`, `callFitsState_calls_of_le`) and `H1Link` 36 → 37 (`AllowSoundSt_credit`) → **1912 declarations in 41 modules** at HEAD `4fec834` (library commit `942249a`; 0 warnings, peak 18431.7 MB at the 18.0 GB cap). The 2026-12-30 cert-checker round 10 adds rol/ror constprop incl. by-CL, F7 /4-/7 one-operand mul/imul/div/idiv rax/rdx folding, packed integer SSE2 `66 0F 60-6D/74-76` read-only decode + `66 0F 71-73` imm8 shift groups (+43 tests in `tests/test_round10_decoder.py` → 751); red-team round 10 + integration fixes 9 soundness bug classes RT10-1..RT10-9 (+22 tests in `tests/test_redteam_round10.py` → **773/773**); eval 125 rows = 69 pass / 0 fail / 56 blocked, E7-SUITE 773, tests_sha256=d204f969f79f, results.json sha256 `ab7f4f299cfca08e999124e17a30af2a6e3b088afc9946b714a806a889c68379`, manifest.json `811d708cbb9be749b82e4364b6ec089c870e542f7300ed7f901aa822eb720ca3`, manifest.yaml `b901cc201a2fcb789a0ca2e45eeaa04b8423e645aa2a808f4373bf1920aa6760`; artifact `M1-toy-partial-1912`, 773 cert tests, 272 checksum entries before `research/docs-773-2026-12-30.md`, **272 after**, `RESULT: PASS`; budget 27/27; reports `research/sw-lemmas-2026-12-30.md`, `research/checker-round10-2026-12-30.md`, `research/redteam-round10-2026-12-30.md`, `research/integrate4-round10-2026-12-30.md`, `research/docs-773-2026-12-30.md`, `research/docs-1909-2026-12-30.md`; Linux host unavailable, runtime/real-ELF/E11-TABLETOP stay blocked).
+`research/checker-e7-prep-2026-12-29.md`, `research/docs-1906-2026-12-29.md`, `research/redteam-round8-2026-12-29.md`, `research/checker-elf-exec-2026-12-29.md`, `research/checker-round9-2026-12-29.md`, `research/checker-round9-decoder-2026-12-29.md`, `research/redteam-round9-2026-12-29.md`, `research/docs-1906-round9-2026-12-29.md`. The 2026-12-30 `sw-lemmas` batch adds `L2SimBridge` 6 → 8 (`callFitsState_calls`, `callFitsState_calls_of_le`) and `H1Link` 36 → 37 (`AllowSoundSt_credit`) → 1909 declarations; the 2026-12-30 `sw-lemmas2` batch adds `H1Link` 37 → 38 (`AllowSoundSt_used_credit`) and `H1StepSound` 2 → 4 (`stepMatch_AllowSoundSt_credit`, `stepBMatch_AllowSoundSt_credit`) → **1912 declarations in 41 modules** at HEAD `4d9d880` (library commit `942249a`; `H1Link` 38, `H1StepSound` 4, `L2SimBridge` 8; 0 warnings, peak 18431.7 MB at the 18.0 GB cap). The 2026-12-30 cert-checker round 10 adds rol/ror constprop incl. by-CL, F7 /4-/7 one-operand mul/imul/div/idiv rax/rdx folding, packed integer SSE2 `66 0F 60-6D/74-76` read-only decode + `66 0F 71-73` imm8 shift groups (+43 tests in `tests/test_round10_decoder.py` → 751); red-team round 10 + integration fixes 9 soundness bug classes RT10-1..RT10-9 (+22 tests in `tests/test_redteam_round10.py` → **773/773**); eval 125 rows = 69 pass / 0 fail / 56 blocked, E7-SUITE 773, tests_sha256=d204f969f79f, results.json sha256 `ab7f4f299cfca08e999124e17a30af2a6e3b088afc9946b714a806a889c68379`, manifest.json `811d708cbb9be749b82e4364b6ec089c870e542f7300ed7f901aa822eb720ca3`, manifest.yaml `b901cc201a2fcb789a0ca2e45eeaa04b8423e645aa2a808f4373bf1920aa6760`; artifact `M1-toy-partial-1912`, 773 cert tests, **272 checksum entries now, including `research/docs-773-2026-12-30.md`; 273 after `research/docs-1912-2026-12-30.md`**, `RESULT: PASS`; budget 27/27; reports `research/sw-lemmas-2026-12-30.md`, `research/sw-lemmas2-2026-12-30.md`, `research/checker-round10-2026-12-30.md`, `research/redteam-round10-2026-12-30.md`, `research/integrate4-round10-2026-12-30.md`, `research/docs-773-2026-12-30.md`, `research/docs-1912-2026-12-30.md`, `research/docs-1909-2026-12-30.md`; Linux host unavailable, runtime/real-ELF/E11-TABLETOP stay blocked).
 
 **Legacy `InToy` is uninhabited** (`intoy_uninhabited`), so legacy-`InToy` theorems
 are vacuous; the toy match/HasRes layer and the old-only replay/Theorem 1 wiring are ported
@@ -707,7 +711,7 @@ for round 2 (and [`../audit/implementation-round-1-2026-12-22.md`](../audit/impl
 for round 1), and [`../STACK-BOUNDED.md`](../STACK-BOUNDED.md) for the checked-versus-assumed
 manifest. The 2026-12-23 and 2026-12-24 batches are indexed in
 [`../research/README.md`](../research/README.md). The [`../artifact/`](../artifact/) package
-skeleton is refreshed to 1912/41 (`M1-toy-partial-1912`, 1912 declarations / 41 modules including `H1Link` 38, `L3Closure` 54, `LeafK` 26, `P03Concrete` 96, `L2SimBridge` 8, `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 4, `L2SimBudget` 2, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-30 pass, 773 cert tests, 272 checksum entries, `RESULT: PASS`)).
+skeleton is refreshed to 1912/41 (`M1-toy-partial-1912`, 1912 declarations / 41 modules including `H1Link` 38, `L3Closure` 54, `LeafK` 26, `P03Concrete` 96, `L2SimBridge` 8, `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 4, `L2SimBudget` 2, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-30 pass, 773 cert tests, 272 checksum entries now including `docs-773`, 273 after `docs-1912`, `RESULT: PASS`)).
 
 ## Contents
 
@@ -915,9 +919,10 @@ Counts:
 | `Term.antt`, `L3Closure.antt`, `H1Link.antt` | `f529373` | misc2 +9 (`Term` 70 → 75: `p2_fuel`/`p2_rec_fd`/`rootfuel_P2`/`run_terminates_P2`/`ends_exists_P2`; `L3Closure` 49 → 52: `l3cMeetsClaim_gen`/`l3cMeetsClaim_no_residual`/`l3cMeetsClaim_ends`; `H1Link` 33 → 34: `AllowSoundSt_used`; no new module; `Lib.antt` unchanged) | 1885 | `../research/misc2-2026-12-27.md` |
 | `L2SimBudget.antt` | `ca72f75` | +2 (new module; `pub mod L2SimBudget` in `Lib.antt`, 40 exports + `Lib` = 41 modules; visibility-only `pub` on `L2SimBridge.brMirCallsStep`) | 1887 | `../research/l2sim3-2026-12-27.md` |
 | 2026-12-29 batch | HEAD `393189d` | `L3Closure` +2 (52 → 54: `l3cMeetsClaim_gen_K`, `l3cMeetsClaim_always`), `LeafK` +1 (25 → 26: `theorem1_leaf_K_erun_ok`), `H1Link` +1 (34 → 35: `AllowSoundSt_of_credit`), then proof6 `AllowSoundSt_calls_used` (35 → 36; report `research/proof6-2026-12-29.md`), `Term` visibility-only `pub` `rootfuel_P2`/`run_terminates_P2`/`ends_exists_P2`, `P03Concrete` +13 (83 → 96 blocker package incl. `toyA_call_const`/`codeP1_zero_shape`/`codeP2_zero_shape`/`codeP2_base_shape`/`codeP2_rec_shape`/`codeP3_zero_shape`/`codeP1_enter_required`/`codeP2_enter_required`/`codeP3_enter_required`/`res_no_fault`/`res_no_handled_call`), `L2SimBridge` +1 (5 → 6: `flatCallBudget_of_succ`); visibility-only `pub` `StackMachine.project_step`/`stepB_erased`/`project_run`/`Replay.call_over_budget_rejected`/`Check.toy_pc`/`toy_used`/`valid_used`; `L2SimBudget.project_calls_callFits` reverted | 1906 | `../research/docs-1906-2026-12-29.md` |
-| 2026-12-30 `sw-lemmas` batch | HEAD `942249a` | `L2SimBridge` +2 (6 → 8: `callFitsState_calls`, `callFitsState_calls_of_le`), `H1Link` +1 (36 → 37: `AllowSoundSt_credit`); no `Lib.antt` change, no new module, no trusted edit | **1912** | `../research/sw-lemmas-2026-12-30.md`, `../research/docs-1909-2026-12-30.md`, `../research/docs-773-2026-12-30.md` |
-| 2026-12-30 cert-checker round 10 + red-team round 10 | HEAD `4fec834` | library unchanged 1912/41; cert-checker +43 `tests/test_round10_decoder.py` + 22 `tests/test_redteam_round10.py` (9 soundness bug classes fixed) → 773/773; eval refresh 773; artifact 270→272 checksums | **1912** | `../research/checker-round10-2026-12-30.md`, `../research/redteam-round10-2026-12-30.md`, `../research/integrate4-round10-2026-12-30.md` |
-| **Final library** | HEAD `4fec834` (library `942249a` sw-lemmas on `0773c1c` docs on `393189d` on `2f972ab` on `a1679d9` on `aa661f6` on `ca72f75` on `518c805` on `f529373` on `7dedf3f` on `522bc86` on `6bd11dd` on `07276ef` on `1737bfa` on `0034605`) | — | **1912** | 41 modules, 229 dependency modules |
+| 2026-12-30 `sw-lemmas` batch | HEAD `942249a` | `L2SimBridge` +2 (6 → 8: `callFitsState_calls`, `callFitsState_calls_of_le`), `H1Link` +1 (36 → 37: `AllowSoundSt_credit`) → 1909; no `Lib.antt` change, no new module, no trusted edit | **1909** | `../research/sw-lemmas-2026-12-30.md`, `../research/docs-1909-2026-12-30.md`, `../research/docs-773-2026-12-30.md` |
+| 2026-12-30 `sw-lemmas2` batch | HEAD `4d9d880` | `H1Link` +1 (37 → 38: `AllowSoundSt_used_credit`), `H1StepSound` +2 (2 → 4: `stepMatch_AllowSoundSt_credit`, `stepBMatch_AllowSoundSt_credit`) → 1912; `L2SimBridge` stays 8; no `Lib.antt` change, no new module, no trusted edit | **1912** | `../research/sw-lemmas2-2026-12-30.md` |
+| 2026-12-30 cert-checker round 10 + red-team round 10 | HEAD `4d9d880` (docs-1912) | library unchanged 1912/41; cert-checker +43 `tests/test_round10_decoder.py` + 22 `tests/test_redteam_round10.py` (9 soundness bug classes fixed) → 773/773; eval refresh 773; artifact 272 checksums now (273 after docs-1912) | **1912** | `../research/checker-round10-2026-12-30.md`, `../research/redteam-round10-2026-12-30.md`, `../research/integrate4-round10-2026-12-30.md`, `../research/docs-1912-2026-12-30.md` |
+| **Final library** | HEAD `4d9d880` (library `942249a` sw-lemmas + sw-lemmas2 on `0773c1c` docs on `393189d` on `2f972ab` on `a1679d9` on `aa661f6` on `ca72f75` on `518c805` on `f529373` on `7dedf3f` on `522bc86` on `6bd11dd` on `07276ef` on `1737bfa` on `0034605`) | — | **1912** | 41 modules, 229 dependency modules |
 
 Final per-module: Allow 6, Check 111, ConcreteT1 87, H1Link 38, H1StepMatch 9, H1StepSound 4,
 HasRes 90, InToyFix 62, KeepBE 89, L2Sim 54, L2SimBridge 8, L2SimBudget 2, L2SimHalting 17, L2SimInhabit 47,
@@ -1130,10 +1135,10 @@ AnTT. The copied files are byte-identical to the verified library (LF, no CR byt
 
 ## Check
 
-Fresh no-cache check on the build machine (exit 0; recorded for the 1912 state at HEAD `4fec834` —
-library commit `942249a` sw-lemmas (`H1Link` 38, `L2SimBridge` 8) on `0773c1c` docs on `393189d` on `2f972ab` (trim imports, 0 warnings) on `a1679d9` on `aa661f6` on `ca72f75` on `518c805` on `f529373` on `7dedf3f` on `522bc86` on `6bd11dd` on
+Fresh no-cache check on the build machine (exit 0; recorded for the 1912 state at HEAD `4d9d880` —
+library commit `942249a` sw-lemmas + sw-lemmas2 (`H1Link` 38, `H1StepSound` 4, `L2SimBridge` 8) on `0773c1c` docs on `393189d` on `2f972ab` (trim imports, 0 warnings) on `a1679d9` on `aa661f6` on `ca72f75` on `518c805` on `f529373` on `7dedf3f` on `522bc86` on `6bd11dd` on
 `07276ef` on `1737bfa` on `0034605` on `66ca182` on `7a793f8` on `25465b6` on `d5b4e30` on
-`ed3fd28` on `7826f32` on `a908441` on `71713cc` on `d29e743`, docs/artifact at `4fec834`,
+`ed3fd28` on `7826f32` on `a908441` on `71713cc` on `d29e743`, docs/artifact at `4d9d880`,
 on 2026-12-30;
 **0 warnings**, peak process/job 18431.7 MB at the 18.0 GB cap; the
 safe wrapper
