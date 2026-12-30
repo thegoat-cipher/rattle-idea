@@ -6,7 +6,7 @@
 -- yields `AllowSoundSt` for the resulting stack thread.
 
 mod H1StepSound {𝓁} where
-from Prim.Native.Nat use ℕ, ◌+◌
+from Prim.Native.Nat use ℕ, ◌+◌, ◌≤◌
 from RattleDenotation.Operations use call
 from RattleDenotation.Program use Program, enter
 from RattleLanguage.Syntax use FunctionId
@@ -80,3 +80,31 @@ abbrev pub stepBMatch_AllowSoundSt_credit :
 stepBMatch_AllowSoundSt_credit {p = p} {w = w} {B = B} henter {st' = st'} step ms hp =
   AllowSoundSt_credit {B = B} {st = st'}
     (stepBMatch_AllowSoundSt {p = p} {w = w} henter step ms hp)
+
+-- Post-step live credit stays within `B` through the single `StackStep` result.
+abbrev pub stepMatch_used_le :
+    {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+    → (henter : (callee : Callee) (args : List Value) (result : Concrete)
+        → enter p (call callee args result) ≡ code callee.id args)
+    → {st st' : StackThread} {world world' : World}
+    → (step : StackStep p w B (live st world) (live st' world'))
+    → (ms : MatchState ⦃R = modelR⦄ modelT w code B (live st world))
+    → MatchPossible ⦃R = modelR⦄ modelT w code B (live st world) ms
+    → st'.used ≤ B
+stepMatch_used_le {p = p} {w = w} {B = B} henter {st' = st'} step ms hp =
+  let (n, credit) = stepMatch_AllowSoundSt_credit {p = p} {w = w} {B = B} henter {st' = st'} step ms hp in
+  omega (credit)
+
+-- Post-step live credit stays within `B` through the `StepB` result.
+abbrev pub stepBMatch_used_le :
+    {p : Program} {w : FunctionId → ℕ} {code : CodeTable} {B : ℕ}
+    → (henter : (callee : Callee) (args : List Value) (result : Concrete)
+        → enter p (call callee args result) ≡ code callee.id args)
+    → {st st' : StackThread} {world world' : World}
+    → (step : StepB p w B (live st world) (live st' world'))
+    → (ms : MatchState ⦃R = modelR⦄ modelT w code B (live st world))
+    → MatchPossible ⦃R = modelR⦄ modelT w code B (live st world) ms
+    → st'.used ≤ B
+stepBMatch_used_le {p = p} {w = w} {B = B} henter {st' = st'} step ms hp =
+  let (n, credit) = stepBMatch_AllowSoundSt_credit {p = p} {w = w} {B = B} henter {st' = st'} step ms hp in
+  omega (credit)

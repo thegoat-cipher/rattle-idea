@@ -346,4 +346,14 @@ AllowSoundSt_used_credit {B = B} {st = st} {st' = st'} e h =
   let (n, credit) = AllowSoundSt_credit {B = B} {st = st} h in
   (n, subst (λ u. u + n ≡ B) e credit)
 
+-- Project the credit equation after a guarded spend out of `AllowSoundSt`.
+abbrev pub AllowSoundSt_calls_credit : {B : ℕ} → {st : StackThread} → {w : ℕ}
+    → (guard : st.used + w ≤ B)
+    → AllowSoundSt B st
+    → (n : ℕ) × ((st.used + w) + n ≡ B)
+AllowSoundSt_calls_credit {B = B} {st = st} {w = w} guard h =
+  AllowSoundSt_credit {B = B}
+    {st = record { thread = st.thread; frames = st.frames; used = st.used + w }}
+    (AllowSoundSt_calls {B = B} {st = st} {w = w} guard h)
+
 
