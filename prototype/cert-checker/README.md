@@ -1,8 +1,10 @@
 # certcheck — rq1-stack-cert/1 prototype checker (Python 3, stdlib only)
 
-Working dir: `D:\rq1-work\work-checker27` (2026-12-30 round 10 self red-team: current
-708-test integrated round-9 tree + round-10 rotate/one-operand mul-div/packed-integer
-decoder+constprop coverage; **751 tests green, no skips**). Round-10 pieces:
+Integrated working tree: round 10 + red-team round 10 + round 10b + round 10c + round 10d
+(2026-12-30, HEAD `e54370b`; **838 tests green, no skips**; 806 tree + 32 new in
+`tests/test_redteam_round10d.py`, `tests/test_certcheck.py` unchanged sha256
+`1EA045D8B83CD208F405EE6C63D8CB1E26F129481FCCB3108FD19E7BEB486035`; fixtures/plans
+byte-identical). Round-10 pieces:
 - rotate decoder/constprop: `C0/C1/D0/D1/D2/D3 /0 /1` rol/ror (byte/16/32/64 incl. `66`
   prefix; `66` 16-bit shifts still reject; rcl/rcr `/2 /3` reject) with exact 32/64-bit
   const folding by imm8 / by 1 / by CL when `rcx` is a tracked constant via additive
@@ -23,6 +25,32 @@ decoder+constprop coverage; **751 tests green, no skips**). Round-10 pieces:
   encoding bug and F7 `TEST` ext-0 over-rejection fixed during audit; byte `spl/bpl`
   mul/div source rejection added; regression tests cover aliasing of implicit rax/rdx,
   wide-operand low-32 reads, count masking, overflow drops and partial kills.
+Round-10b/10c/10d integrated pieces (2026-12-30):
+- red-team round 10 (`research/redteam-round10-2026-12-30.md`, +22 `tests/test_redteam_round10.py`,
+  9 soundness bug classes fixed RT10-1..RT10-9: REX.B mod=0 rm=5 r13 memory; push/pop lea-derived
+  bases; lea provenance propagation + dynamic-index reject; OtherRbpWrite extra_writes in
+  restore/spill matchers; direct/RMW stack_ptr_escape stores; stack spill/reload + push/pop
+  pointer taint; DynEntry rodata witness only plain mov rsp/esp RIP loads; P2 rbp window
+  interval fallback; P3 probe drop on rbp restore).
+- red-team round 10b (`research/redteam-round10b-2026-12-30.md`, +15
+  `tests/test_redteam_round10b.py`, 4 bug classes fixed: xchg r64 provenance swap; transformed
+  slot loads/stores not raw pointer spills via `raw_mov`; P3 probe drop on `lea rsp,[rbp+disp]`;
+  rbp spill/push-pop/XMM/cmov laundering taint; one stale unsound expectation updated in
+  `tests/test_rbp_fallback_ops.py`).
+- red-team round 10c (`research/redteam-round10c-2026-12-30.md`, +18
+  `tests/test_redteam_round10c.py`, 4 bug classes fixed: xchg r64 with rbp provenance;
+  rbp-relative slot taint incl. resolved rbp-provenance and push [rbp+disp]; lea rsp,[rbp+disp]
+  depth preservation; tainted-pointer arithmetic/cmov-dest taint preservation).
+- red-team round 10d (`research/redteam-round10d-2026-12-30.md`, +32
+  `tests/test_redteam_round10d.py`, 8 finding groups fixed: (1) ADC/SBB/XADD/CMPXCHG source
+  taint metadata + rbp operands (`taint_src`, `store_reg`); (2) RORX/MOVBE/BSWAP/SHLD/SHRD/MULX/
+  F7-memory taint holes; (3) GPR<->XMM and float-convert taint laundering; (4) matched
+  `mov rsp,reg` restore depth restore; (5) dropped rbp/rsp pointer copies tainted via
+  `drop_kind`; (6) LEAVE preserves active/tainted registers; (7) literal rbp as SIB index / LEA
+  index flagged; (8) identity ALU/rotate/bswap on active provenance (and-1, or/xor 0, shift/
+  rotate by 0, imul r,r,1) zero adjustment; 3 stale expectations updated in
+  `tests/test_pointer_arith.py`, `tests/test_lea_access_and_crossbase.py`,
+  `tests/test_leave_ripmem.py`).
 Round-9 pieces (preserved):
 - checker25 static ET_EXEC + E7 script: `certcheck/elf.py` accepts strict static non-PIE
   ET_EXEC only (no `PT_INTERP`, no `PT_DYNAMIC`, `e_entry` inside file-backed executable
@@ -471,9 +499,9 @@ call dip + `0F AE` fences/clflush + expanded fixture; `work-checker10` widening/
   Windows host; tested here only by static assertions (no unittest skips).
 - `tests/last_run.txt` – exact verbose output of the last test run.
 
-Run: `python -m unittest discover -s tests` from `D:\rq1-work\work-checker27`
-(751 tests, OK, no skips; ~22 s; integrated baseline 708 + 43 new in
-`tests/test_round10_decoder.py`).
+Run: `python -m unittest discover -s tests` from the repo `prototype/cert-checker`
+(838 tests, OK, no skips; baseline 806 (round 10 + red-team round 10 + round 10b + round 10c)
++ 32 new in `tests/test_redteam_round10d.py`).
 
 ## Round 7 ELF shape policy
 
@@ -1259,6 +1287,29 @@ frame is not composed into the caller's `w_max`. Indirect calls still need resol
   16/8-bit one-operand ops kill rax/rdx without folding; no XMM value/provenance tracking;
   packed-integer SSE forms outside `66 0F 60-6D/74-76/71-73` remain rejected; rotate/mul/div
   flag effects not modeled (flags are outside the stack-cert model as before).
+- Round-10b/10c/10d integrated notes and limits (2026-12-30, HEAD `e54370b`): **838/838 tests
+  green** with no skips (806 tree incl. round 10 + red-team round 10 + red-team round 10b +
+  red-team round 10c + 32 new in `tests/test_redteam_round10d.py`; `tests/test_certcheck.py`
+  unchanged sha256 `1EA045D8B83CD208F405EE6C63D8CB1E26F129481FCCB3108FD19E7BEB486035`;
+  fixtures/plans byte-identical). Round-10d fixes: atomic ADC/SBB/XADD/CMPXCHG source taint and
+  rbp operands; RORX/MOVBE/BSWAP/SHLD/SHRD/MULX/F7-memory taint propagation; GPR<->XMM and
+  float-convert taint laundering (resolver `stack_tainted` guard); matched `mov rsp,reg`
+  restore depth from source provenance; dropped rbp/rsp pointer copies kept tainted;
+  LEAVE preserves active/tainted registers; literal rbp SIB/LEA index flagged; identity
+  ALU/rotate/bswap operations on active provenance treated as zero adjustments. Three stale
+  unsound expectations updated (`tests/test_pointer_arith.py`,
+  `tests/test_lea_access_and_crossbase.py`, `tests/test_leave_ripmem.py`). Remaining limits:
+  baseline non-identity arithmetic on an active-provenance destination still ends provenance
+  with the result treated as non-stack (`test_pointer_arith.py` documented expectation);
+  calls, jumps/rets and incoming branch targets clear active/tainted/slot state;
+  matched restores through a spilled slot still leave resolver `depth=None` (protected by
+  store-time `stack_tainted`); `xchg`/`xadd`/`cmpxchg` with active-provenance destination and
+  clean source remain under the same baseline policy; taint preservation is conservative
+  (may false-reject clean shapes); `movzx`/`movsx`/`movsxd`/32-bit overwrites drop taint;
+  `slot_ranges` grows monotonically within a straight-line segment; `rbp_depth` cleared on
+  rbp writes/targets/calls/jumps/rets/Leave; RT10 `CallInd`/`JmpInd` `mem_other` L2 baseline;
+  RT10-9 legacy `-disp >= 4096` probe drop; 32-bit `lea dest,[active+index]` policy;
+  cap-blocked L2Sim routes; no Linux host.
 - Round-9 integrated notes and limits (2026-12-29, `work-integrate3`): 708/708 tests green
   with no skips (current 659 round-8 tree incl. red-team round-8 fixes + 12
   `test_elf_exec_static.py` + 19 `test_round9_decoder.py` + 18 `test_redteam_round9.py`; `tests/test_certcheck.py`
