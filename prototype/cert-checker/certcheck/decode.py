@@ -174,6 +174,8 @@ class Instr:
     raw_load: bool = False             # plain mov load: destination is raw memory qword
     raw_mov: bool = False              # plain mov 8-byte GPR/memory transfer (matcher-qualified)
     xchg_regs: Tuple[str, ...] = ()    # 64-bit reg-reg xchg pair (provenance swap)
+    xchg_rbp: Optional[str] = None     # 64-bit xchg with rbp: GPR receiving old rbp
+    taint_src: Optional[str] = None    # source GPR of an unmodeled arithmetic form
     xmm_gpr: Optional[str] = None      # GPR bitwise-transferred to/from XMM (movd/movq reg)
     cond_src: Optional[str] = None     # 64-bit cmovcc GPR source (conditional copy)
 
@@ -608,7 +610,8 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
         if other == "rsp":
             return fin(instr("NonConstRsp", form="xchg_rsp", extra_writes=("rax",)))
         if other == "rbp":
-            return fin(instr("OtherRbpWrite", extra_writes=("rax",)))
+            return fin(instr("OtherRbpWrite", extra_writes=("rax",),
+                             xchg_rbp=("rax" if rex.W else None)))
         xp = ("rax", other) if (rex.W and other != "rax") else ()
         return fin(instr("Neutral", dest_reg="rax", extra_writes=(other,),
                          xchg_regs=xp))
@@ -716,8 +719,11 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                                  extra_writes=(other,) if other != "rsp" else ()))
             if "rbp" in (rm_n, reg_n):
                 other = reg_n if rm_n == "rbp" else rm_n
+                if other == "rbp":
+                    return fin(instr("OtherRbpWrite"))
                 return fin(instr("OtherRbpWrite",
-                                 extra_writes=(other,) if other != "rbp" else ()))
+                                 extra_writes=(other,),
+                                 xchg_rbp=(other if w == 8 else None)))
             xp = (rm_n, reg_n) if (w == 8 and rm_n != reg_n) else ()
             return fin(instr("Neutral", dest_reg=rm_n,
                              extra_writes=(reg_n,) if reg_n != rm_n else (),
@@ -1135,6 +1141,9 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                 return fin(instr("Neutral", dest_reg=dest,
                                  const_op=bop, const_src=src,
                                  const_width=w))
+            if grp in (0x00, 0x28) and w in (4, 8):
+                return fin(instr("Neutral", dest_reg=dest,
+                                 taint_src=src, const_width=w))
             return fin(instr("Neutral", dest_reg=dest))
         # memory operand
         stack = m["base"] in ("rsp", "rbp")

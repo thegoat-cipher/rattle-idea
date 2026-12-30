@@ -621,6 +621,7 @@ def _resolve_lea_accesses(instrs: List[Instr],
     rbp_sp = False                                 # rbp statically points into the stack
     stack_tainted = False                          # stack memory may hold a stack pointer
     depth: Optional[int] = 0                       # static rsp depth relative to entry (straight-line)
+    rbp_depth: Optional[int] = None                # static stack depth rbp points into (when rbp_sp)
     slot_ranges: List[Tuple[int, int]] = []        # stack depth ranges possibly holding a pointer
     tainted_regs: Set[str] = set()                 # GPRs loaded from possibly pointer-holding stack memory
 
@@ -658,6 +659,7 @@ def _resolve_lea_accesses(instrs: List[Instr],
             rbp_sp = False
             stack_tainted = False
             depth = None
+            rbp_depth = None
             slot_ranges.clear()
             tainted_regs.clear()
         cls = ins.cls
@@ -716,6 +718,11 @@ def _resolve_lea_accesses(instrs: List[Instr],
                     lo = depth - ins.disp
                     if _slot_depths(lo, lo + max(ins.width or 8, 1)):
                         slot_ranges.append((d_after, d_after + 8))
+                elif (ins.is_read and ins.base == "rbp" and rbp_sp
+                      and rbp_depth is not None):
+                    lo = rbp_depth - ins.disp
+                    if _slot_depths(lo, lo + max(ins.width or 8, 1)):
+                        slot_ranges.append((d_after, d_after + 8))
             elif cls == "Pop":
                 popped_tainted = _slot_depths(depth, depth + 8)
                 if ins.reg and ins.reg not in ("rbp", "rsp") and not ins.base:
@@ -746,9 +753,21 @@ def _resolve_lea_accesses(instrs: List[Instr],
                         _slot_read(lo, hi, ins.dest_reg)
                     elif _slot_depths(lo, hi):
                         stack_tainted = True
-            elif cls == "StackOp" and ins.base == "rbp" and ins.is_write \
-                    and "rbp" in store_value_regs(ins):
-                stack_tainted = True
+            elif cls == "StackOp" and ins.base == "rbp":
+                if rbp_sp and rbp_depth is not None:
+                    lo = rbp_depth - ins.disp
+                    hi = lo + max(ins.width, 1)
+                    if ins.is_write:
+                        _slot_written(lo, hi, store_value_regs(ins))
+                    if ins.is_read:
+                        if ins.dest_reg:
+                            _slot_read(lo, hi, ins.dest_reg)
+                        elif _slot_depths(lo, hi):
+                            stack_tainted = True
+                elif ins.is_write and any(r == "rbp" or known_sp(r)
+                                          or r in tainted_regs
+                                          for r in store_value_regs(ins)):
+                    stack_tainted = True
             elif resolved and la_here is not None and la_here.base == "rsp":
                 lo = depth - la_here.disp
                 hi = lo + max(la_here.width, 1)
@@ -759,9 +778,52 @@ def _resolve_lea_accesses(instrs: List[Instr],
                         _slot_read(lo, hi, la_here.dest_reg)
                     elif _slot_depths(lo, hi):
                         stack_tainted = True
-            elif resolved and la_here is not None and la_here.base == "rbp" \
-                    and la_here.is_write and "rbp" in store_value_regs(ins, la_here):
-                stack_tainted = True
+            elif resolved and la_here is not None and la_here.base == "rbp":
+                if rbp_sp and rbp_depth is not None:
+                    lo = rbp_depth - la_here.disp
+                    hi = lo + max(la_here.width, 1)
+                    if la_here.is_write:
+                        _slot_written(lo, hi, store_value_regs(ins, la_here))
+                    if la_here.is_read:
+                        if la_here.dest_reg:
+                            _slot_read(lo, hi, la_here.dest_reg)
+                        elif _slot_depths(lo, hi):
+                            stack_tainted = True
+                elif la_here.is_write and any(
+                        r == "rbp" or known_sp(r) or r in tainted_regs
+                        for r in store_value_regs(ins, la_here)):
+                    stack_tainted = True
+        if depth is None and rbp_sp and rbp_depth is not None:
+            tracked_rbp = None
+            if cls == "StackOp" and ins.base == "rbp":
+                tracked_rbp = (ins.disp, max(ins.width, 1), ins.is_read,
+                               ins.is_write, ins.dest_reg,
+                               store_value_regs(ins))
+            elif resolved and la_here is not None and la_here.base == "rbp":
+                tracked_rbp = (la_here.disp, max(la_here.width, 1),
+                               la_here.is_read, la_here.is_write,
+                               la_here.dest_reg,
+                               store_value_regs(ins, la_here))
+            elif cls == "Push" and ins.is_read and ins.base == "rbp":
+                lo = rbp_depth - ins.disp
+                hi = lo + max(ins.width or 8, 1)
+                if any(lo < h2 and l2 < hi for (l2, h2) in slot_ranges):
+                    stack_tainted = True
+            if tracked_rbp is not None:
+                disp, width, is_read, is_write, dest, regs = tracked_rbp
+                lo = rbp_depth - disp
+                hi = lo + width
+                if is_write and any(r == "rbp" or known_sp(r)
+                                    or r in tainted_regs for r in regs):
+                    slot_ranges.append((lo, hi))
+                if is_read:
+                    if (dest and dest not in ("rsp", "rbp")
+                            and any(lo < h2 and l2 < hi
+                                    for (l2, h2) in slot_ranges)):
+                        new_tainted.add(dest)
+                    elif (not dest and any(lo < h2 and l2 < hi
+                                           for (l2, h2) in slot_ranges)):
+                        stack_tainted = True
         if cls == "Push" and not resolved and not ins.is_read and ins.reg:
             if known_sp(ins.reg):
                 stack_tainted = True
@@ -803,6 +865,7 @@ def _resolve_lea_accesses(instrs: List[Instr],
             rbp_sp = False
             stack_tainted = False
             depth = None
+            rbp_depth = None
             slot_ranges.clear()
             tainted_regs.clear()
             continue
@@ -814,6 +877,7 @@ def _resolve_lea_accesses(instrs: List[Instr],
             rbp_sp = False
             stack_tainted = False
             depth = None
+            rbp_depth = None
             slot_ranges.clear()
             tainted_regs.clear()
             continue
@@ -849,7 +913,8 @@ def _resolve_lea_accesses(instrs: List[Instr],
                 depth -= ins.imm or 0
         elif cls == "LeaRspRbp":
             drop_kind("rsp")
-            depth = None
+            depth = (rbp_depth - (ins.imm or 0)
+                     if rbp_sp and rbp_depth is not None else None)
         elif cls == "NonConstRsp":
             drop_kind("rsp")
             depth = None
@@ -902,7 +967,9 @@ def _resolve_lea_accesses(instrs: List[Instr],
                 and ins.dest_reg
                 and (ins.const_src in tainted_regs or ins.const_index in tainted_regs)):
             new_tainted.add(ins.dest_reg)
-        if cls == "Neutral" and ins.cond_src in tainted_regs and ins.dest_reg:
+        if (cls == "Neutral" and ins.cond_src is not None
+                and (ins.cond_src in tainted_regs or ins.dest_reg in tainted_regs)
+                and ins.dest_reg):
             new_tainted.add(ins.dest_reg)
         if (cls == "Neutral" and ins.const_op == "lea" and ins.const_width == 8
                 and ins.arith_op != "lea" and ins.dest_reg
@@ -928,7 +995,38 @@ def _resolve_lea_accesses(instrs: List[Instr],
                         extra.setdefault("indexed", set()).add(ins.pc)
                     active.pop(ins.dest_reg, None)
         new_consts = _const_updates(ins, consts)
-        for r in _written_gprs(ins):
+        written = _written_gprs(ins)
+        if not ins.xchg_regs and not ins.xchg_rbp:
+            arith_ops = ("add", "sub", "inc", "dec", "and", "or", "xor",
+                         "not", "neg", "imul2", "imul3", "mul1", "imul1",
+                         "div", "idiv", "rol", "ror", "shl", "shr",
+                         "sal", "sar")
+            arithmetic = (ins.cls == "Neutral" and (
+                (ins.const_op in arith_ops and ins.const_width in (4, 8))
+                or ins.taint_src is not None
+                or ins.const_cl in ("rol", "ror")))
+            if arithmetic:
+                src_tainted = any(r in tainted_regs for r in
+                                  (ins.const_src, ins.const_index, ins.taint_src)
+                                  if r)
+                cand = [r for r in ([ins.dest_reg] if ins.dest_reg else [])
+                        + list(ins.extra_writes) if r not in ("rsp", "rbp")]
+                if src_tainted or any(r in tainted_regs for r in cand):
+                    for r in cand:
+                        if r not in new_consts:
+                            new_tainted.add(r)
+            for r in written:
+                if r in ("rsp", "rbp") or r not in tainted_regs:
+                    continue
+                if (ins.const_imm is not None
+                        or ins.const_op in ("zero", "mov", "lea", "movzx", "movsx")
+                        or (ins.is_read and ins.dest_reg == r)
+                        or (ins.cls == "Pop" and ins.reg == r)
+                        or ins.xmm_gpr == r
+                        or r in new_consts):
+                    continue
+                new_tainted.add(r)
+        for r in written:
             consts.pop(r, None)
             if r == "rbp":
                 drop_kind("rbp")
@@ -936,8 +1034,10 @@ def _resolve_lea_accesses(instrs: List[Instr],
                 if r in handled:
                     continue
                 active.pop(r, None)
-        tainted_regs.difference_update(_written_gprs(ins))
+        tainted_regs.difference_update(written)
         tainted_regs.update(new_tainted)
+        if ins.xchg_rbp and ins.xchg_rbp not in ("rsp", "rbp"):
+            active[ins.xchg_rbp] = ("rbp", 0, 0)
         if ins.xmm_gpr and ins.xmm_gpr in tainted_regs:
             stack_tainted = True
         if cls == "LeaStackAddr" and ins.dest_reg and ins.dest_reg not in ("rsp", "rbp"):
@@ -950,10 +1050,15 @@ def _resolve_lea_accesses(instrs: List[Instr],
             for r in sorted(new_consts):
                 if r not in ("rsp", "rbp") and 0 <= new_consts[r] < (1 << 64):
                     consts[r] = new_consts[r]
-        if cls in ("MovRbpRsp", "LeaRbp"):
+        if cls == "MovRbpRsp":
             rbp_sp = True
+            rbp_depth = depth
+        elif cls == "LeaRbp":
+            rbp_sp = True
+            rbp_depth = None if depth is None else depth - (ins.imm or 0)
         elif "rbp" in _written_gprs(ins):
             rbp_sp = False
+            rbp_depth = None
     return lea_map
 
 
