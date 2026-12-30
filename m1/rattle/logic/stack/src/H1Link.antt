@@ -337,4 +337,13 @@ abbrev pub AllowSoundSt_credit : {B : ℕ} → {st : StackThread}
 AllowSoundSt_credit h =
   let (n, credit, hp) = h in (n, credit)
 
+-- `AllowSoundSt_credit` transported along an equality of the used credit.
+abbrev pub AllowSoundSt_used_credit : {B : ℕ} → {st st' : StackThread}
+    → st.used ≡ st'.used
+    → AllowSoundSt B st
+    → (n : ℕ) × (st'.used + n ≡ B)
+AllowSoundSt_used_credit {B = B} {st = st} {st' = st'} e h =
+  let (n, credit) = AllowSoundSt_credit {B = B} {st = st} h in
+  (n, subst (λ u. u + n ≡ B) e credit)
+
 

@@ -1,16 +1,16 @@
-[PASS] library-static: 41 modules, 1909 declarations | Lib exports 40 modules; mismatches=none
+[PASS] library-static: 41 modules, 1912 declarations | Lib exports 40 modules; mismatches=none
 [PASS] library-hygiene: bad_bytes=0, forbidden=0 | m1 tree bytes only; external rattle-src comparison is recorded separately (INFO)
 [INFO] rattle-tree-compare: identical=True, mismatched=[], extra_in_tree=[] | INFO only: external rattle-src may advance concurrently; repo m1 tree remains the artifact source
 [PASS] budget-prototype-tests: 27/27 tests, exit 0 | python -m unittest discover -s tests (cwd prototype/budget)
 [PASS] cert-checker-prototype-tests: 773/773 tests, exit 0 | python -m unittest discover -s tests (cwd prototype/cert-checker)
-[PASS] manifest-generator: exit 0; modules_declared=40; log_used=False; source_scan_sum=1866 (heuristic; calibrated scan=1909) | stage label=M1-toy-L3 (stale 'M1-toy-L3' label from generator); stack_overflow=OPEN_PENDING_HAS_RES
+[PASS] manifest-generator: exit 0; modules_declared=40; log_used=False; source_scan_sum=1869 (heuristic; calibrated scan=1912) | stage label=M1-toy-L3 (stale 'M1-toy-L3' label from generator); stack_overflow=OPEN_PENDING_HAS_RES
 [PASS] eval-harness-dry-run: 125 rows (69 pass, 0 fail, 56 blocked) | staged from prototype/eval/eval + prototype/budget + prototype/cert-checker; results matches repo sample=True; manifest_verify=manifest OK: 125 rows (69 pass, 0 fail, 56 blocked); residual_channels=8; stack_overflow=OPEN_PENDING_HAS_RES
 [INFO] antt-check: NOT RUN by verify.py (antt never invoked) | manual wrapper: powershell -NoProfile -File D:\rq1-work\check-stack.ps1 -Tree D:\rq1-work\rattle-src\rattle
 [INFO] antt-binary: exists=True, sha256=6ad7d881ea40696f...
 [INFO] antt command (manual only): powershell -NoProfile -File D:\rq1-work\check-stack.ps1 -Tree D:\rq1-work\rattle-src\rattle
 [INFO] antt raw command: Set-Location D:\rq1-work\rattle-src\rattle; D:\rq1-work\target\debug\antt.exe check --arena-nodes 33554432 --memory-limit 8GiB --no-cache -j 1 logic\stack\src
 [INFO] memory cap: 18 GiB Job Object via check-stack.ps1 (default -CapGb 18); antt --memory-limit 8GiB; never 32GiB
-[INFO] manifest: C:\Users\Avi\Documents\Default Project\artifact\manifest.json (179869 bytes)
-[INFO] checksums: C:\Users\Avi\Documents\Default Project\artifact\checksums.sha256 (270 files)
+[INFO] manifest: C:\Users\Avi\Documents\Default Project\artifact\manifest.json (180538 bytes)
+[INFO] checksums: C:\Users\Avi\Documents\Default Project\artifact\checksums.sha256 (271 files)
 [INFO] eval results sha256=ab7f4f299cfca08e999124e17a30af2a6e3b088afc9946b714a806a889c68379 manifest sha256=811d708cbb9be749b82e4364b6ec089c870e542f7300ed7f901aa822eb720ca3 matches_repo_sample=True
 RESULT: PASS
