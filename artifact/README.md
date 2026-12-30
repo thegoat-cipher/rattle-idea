@@ -1,7 +1,7 @@
 # RQ1 artifact package skeleton — stack-bounded totality (M1 toy state)
 
 Status: **artifact skeleton, not the P3.5 build output; the toy library is reported green
-at 1912 declarations / 41 modules at HEAD `4d9d880` (library commit `942249a`; manual AnTT check not run by this
+at 1912 declarations / 41 modules at HEAD `35842f9` (library commit `942249a`; manual AnTT check not run by this
 verifier; canonical wrapper check on `rattle-src` exit 0, 0 warnings, peak process/job
 18431.7 MB at the 18.0 GB cap); full M1 is not green.** Stage `M1-toy-partial-1912`
 (2026-12-30; 1912 declarations / 41 modules, 0 rejected, 0 holes, 229 dependency modules
@@ -43,12 +43,12 @@ AllowSoundSt B st'`, transfer across call credit via `AllowSoundSt_calls` +
 `AllowSoundSt_used`) and visibility-only pub on `P03Concrete.p0_not_intoy_nil` (0 new
 declarations).
 
-The cert-checker prototype is at **773/773 tests, OK, no skips** (pure Python reference
+The cert-checker prototype is at **788/788 tests, OK, no skips** (pure Python reference
 model; `tests/test_certcheck.py` unchanged sha256
 `1EA045D8B83CD208F405EE6C63D8CB1E26F129481FCCB3108FD19E7BEB486035`; report
 `research/checker-round7-2026-12-29.md`, `research/redteam-constprop-2026-12-29.md`,
 `research/redteam-elf-2026-12-29.md`, `research/checker-round8-2026-12-29.md`,
-`research/checker-e7-prep-2026-12-29.md`, `research/redteam-round8-2026-12-29.md`, `research/checker-elf-exec-2026-12-29.md`, `research/checker-round9-2026-12-29.md`, `research/checker-round9-decoder-2026-12-29.md`, `research/redteam-round9-2026-12-29.md`, `research/docs-1906-round9-2026-12-29.md`, `research/sw-lemmas-2026-12-30.md`, `research/sw-lemmas2-2026-12-30.md`, `research/docs-1909-2026-12-30.md`, `research/checker-round10-2026-12-30.md`, `research/redteam-round10-2026-12-30.md`, `research/integrate4-round10-2026-12-30.md`, `research/docs-773-2026-12-30.md`, `research/docs-1912-2026-12-30.md`): 424 baseline + 9 E7 (`tests/test_e7_backend_forms.py`,
+`research/checker-e7-prep-2026-12-29.md`, `research/redteam-round8-2026-12-29.md`, `research/checker-elf-exec-2026-12-29.md`, `research/checker-round9-2026-12-29.md`, `research/checker-round9-decoder-2026-12-29.md`, `research/redteam-round9-2026-12-29.md`, `research/docs-1906-round9-2026-12-29.md`, `research/sw-lemmas-2026-12-30.md`, `research/sw-lemmas2-2026-12-30.md`, `research/docs-1909-2026-12-30.md`, `research/checker-round10-2026-12-30.md`, `research/redteam-round10-2026-12-30.md`, `research/integrate4-round10-2026-12-30.md`, `research/docs-773-2026-12-30.md`, `research/docs-1912-2026-12-30.md`, `research/redteam-round10b-2026-12-30.md`, `research/docs-788-2026-12-30.md`): 424 baseline + 9 E7 (`tests/test_e7_backend_forms.py`,
 433) + 32 constprop round 7 (`tests/test_constprop_round7.py`: decoder `const_op` metadata for
 `lea`, `movzx`/`movsx`, REX.W `movsxd`, `sal`/`sar`; checker `_const_result` exact `lea`
 folding, movx mask/sign-extend, `sar` non-negative only, `shl`/`sal` no shifted-out bits; 16-bit
@@ -61,7 +61,7 @@ widening snapping, manifest canonical key-order/cross-checks/verdict consistency
 AST audit) = 533; + 19 red-team constprop (`tests/test_redteam_constprop.py`) + 29 red-team ELF
 (`tests/test_redteam_elf_shapes.py`) = 581; + 22 constprop round 8
 (`tests/test_constprop_round8.py`) + 21 decoder round 8 (`tests/test_round8_decoder.py`) + 10
-fuzz round 8 (`tests/test_fuzz_round8.py`) = 708; + 25 red-team round 8 (`tests/test_redteam_round8.py`) = 659; + 12 ET_EXEC (`tests/test_elf_exec_static.py`) + 19 decoder round 9 (`tests/test_round9_decoder.py`) = 690; + 18 red-team round 9 (`tests/test_redteam_round9.py`) = 708; + 43 round 10 (`tests/test_round10_decoder.py`) = 751; + 22 red-team round 10 (`tests/test_redteam_round10.py`) = 773. Round 10 (2026-12-30, `research/checker-round10-2026-12-30.md`): rol/ror constprop (imm8/by-1/by-CL masked counts), F7 /4-/7 32/64-bit one-operand mul/imul/div/idiv exact rax/rdx folding with overflow/divide-zero drops, packed integer SSE2 `66 0F 60-6D/74-76` read-only decode + `66 0F 71-73` imm8 shift groups (43 tests in `tests/test_round10_decoder.py`). Red-team round 10 + integration (2026-12-30, `research/redteam-round10-2026-12-30.md`, `research/integrate4-round10-2026-12-30.md`): 9 soundness bug classes fixed RT10-1..RT10-9 (REX.B mod=0 rm=5 r13 memory; push/pop lea-derived bases; lea provenance propagation + dynamic-index reject; OtherRbpWrite extra_writes in restore/spill matchers; direct/RMW stack_ptr_escape stores; stack spill/reload + push/pop pointer taint; DynEntry rodata witness only plain mov rsp/esp RIP loads; P2 rbp window interval fallback; P3 probe drop on rbp restore), 22 tests in `tests/test_redteam_round10.py`, final 773/773. New since `docs-1906` (HEAD `393189d`, library unchanged 41/1906): red-team round 8 (`research/redteam-round8-2026-12-29.md`, +25 tests: register-offset memory BT/BTS/BTC rejected `unsupported_operand`, imm8 `0F BA` CPU-verified sound, OtherRbpWrite memory metadata preserved in decoder/checker/analyzer, VEX `mulx` rbp/rsp `extra_writes`); static non-PIE ET_EXEC + static-only E7 prepare script (`research/checker-elf-exec-2026-12-29.md`, +12 tests; no PT_INTERP/PT_DYNAMIC, `e_entry` in executable PT_LOAD file bytes; static-pie preferred, `-fno-pie -no-pie -static` fallback, script static-tested only); round 9 legacy SSE decoder forms (`research/checker-round9-2026-12-29.md`, `research/checker-round9-decoder-2026-12-29.md`, +19 tests: packed float arithmetic/converts/logical, comiss/comisd, F2/F3 0F 2D merged with 0F 2C; no XMM state tracking, MMX/x87 rejected); red-team round 9 (`research/redteam-round9-2026-12-29.md`, +18 tests, final 708: `Instr.raw_load` restricts RIP provenance to plain 64-bit mov loads, `prov` popped via `_written_gprs` per instruction; checker-side register-indirect targets remain L2 obligation, section-header SHT_RELA/IRELATIVE on ET_EXEC unparsed/documented residual, ET_EXEC entry unaligned/last-byte allowed but analysis requires decodable regions, script untested on Linux); fixtures unchanged (rattle ELF `ba79a5bf...`/plan `23e5cce3...`, backend ELF `78adf329...`/plan `997f1ff1...`). Red-team fixes: 32-bit stack-base
+fuzz round 8 (`tests/test_fuzz_round8.py`) = 708; + 25 red-team round 8 (`tests/test_redteam_round8.py`) = 659; + 12 ET_EXEC (`tests/test_elf_exec_static.py`) + 19 decoder round 9 (`tests/test_round9_decoder.py`) = 690; + 18 red-team round 9 (`tests/test_redteam_round9.py`) = 708; + 43 round 10 (`tests/test_round10_decoder.py`) = 751; + 22 red-team round 10 (`tests/test_redteam_round10.py`) = 773; + 15 red-team round 10b (`tests/test_redteam_round10b.py`) = 788. Round 10 (2026-12-30, `research/checker-round10-2026-12-30.md`): rol/ror constprop (imm8/by-1/by-CL masked counts), F7 /4-/7 32/64-bit one-operand mul/imul/div/idiv exact rax/rdx folding with overflow/divide-zero drops, packed integer SSE2 `66 0F 60-6D/74-76` read-only decode + `66 0F 71-73` imm8 shift groups (43 tests in `tests/test_round10_decoder.py`). Red-team round 10 + integration (2026-12-30, `research/redteam-round10-2026-12-30.md`, `research/integrate4-round10-2026-12-30.md`): 9 soundness bug classes fixed RT10-1..RT10-9 (REX.B mod=0 rm=5 r13 memory; push/pop lea-derived bases; lea provenance propagation + dynamic-index reject; OtherRbpWrite extra_writes in restore/spill matchers; direct/RMW stack_ptr_escape stores; stack spill/reload + push/pop pointer taint; DynEntry rodata witness only plain mov rsp/esp RIP loads; P2 rbp window interval fallback; P3 probe drop on rbp restore), 22 tests in `tests/test_redteam_round10.py`; red-team round 10b (2026-12-30, `research/redteam-round10b-2026-12-30.md`): 4 soundness bug classes fixed (xchg r64 provenance swap; transformed slot loads/stores not raw pointer spills via `raw_mov`; P3 probe drop on `lea rsp,[rbp+disp]`; rbp spill/push-pop/XMM/cmov laundering taint), 15 tests in `tests/test_redteam_round10b.py`, one stale unsound expectation updated in `tests/test_rbp_fallback_ops.py`, final 788/788. New since `docs-1906` (HEAD `393189d`, library unchanged 41/1906): red-team round 8 (`research/redteam-round8-2026-12-29.md`, +25 tests: register-offset memory BT/BTS/BTC rejected `unsupported_operand`, imm8 `0F BA` CPU-verified sound, OtherRbpWrite memory metadata preserved in decoder/checker/analyzer, VEX `mulx` rbp/rsp `extra_writes`); static non-PIE ET_EXEC + static-only E7 prepare script (`research/checker-elf-exec-2026-12-29.md`, +12 tests; no PT_INTERP/PT_DYNAMIC, `e_entry` in executable PT_LOAD file bytes; static-pie preferred, `-fno-pie -no-pie -static` fallback, script static-tested only); round 9 legacy SSE decoder forms (`research/checker-round9-2026-12-29.md`, `research/checker-round9-decoder-2026-12-29.md`, +19 tests: packed float arithmetic/converts/logical, comiss/comisd, F2/F3 0F 2D merged with 0F 2C; no XMM state tracking, MMX/x87 rejected); red-team round 9 (`research/redteam-round9-2026-12-29.md`, +18 tests, final 708: `Instr.raw_load` restricts RIP provenance to plain 64-bit mov loads, `prov` popped via `_written_gprs` per instruction; checker-side register-indirect targets remain L2 obligation, section-header SHT_RELA/IRELATIVE on ET_EXEC unparsed/documented residual, ET_EXEC entry unaligned/last-byte allowed but analysis requires decodable regions, script untested on Linux); fixtures unchanged (rattle ELF `ba79a5bf...`/plan `23e5cce3...`, backend ELF `78adf329...`/plan `997f1ff1...`). Red-team fixes: 32-bit stack-base
 `lea eax/esp/ebp,[rsp/rbp+...]` no longer modeled as 64-bit stack address/provenance; high-byte
 `ah/ch/dh/bh` canonicalized for 8A loads, 88/8A stores and byte ALU memory-source; ELF
 `PT_GNU_RELRO` page-granular multi-RELRO coverage (glibc `ALIGN_DOWN` end, last-RELRO semantics)
@@ -87,16 +87,16 @@ untracked; memory/spill constants never tracked; imul signed-overflow and neg mi
 opcode 0B not in decoder; no XMM state/provenance/const tracking; prefetch approximated 1-byte
 read; cmov/bsf/bsr/setcc only kill destinations; fixture synthetic; fuzz deterministic sampling;
 real-ELF Linux host still unavailable. Eval refresh: 125 rows = 69 pass / 0 fail / 56 blocked;
-`run_eval.py` E7-SUITE expects `Ran 773 tests, OK (exit 0)` and `n == 773`, inputs
-`tests_sha256=d204f969f79f`; results sha256
-`ab7f4f299cfca08e999124e17a30af2a6e3b088afc9946b714a806a889c68379`, manifest sha256
-`811d708cbb9be749b82e4364b6ec089c870e542f7300ed7f901aa822eb720ca3`, manifest.yaml sha256
-`b901cc201a2fcb789a0ca2e45eeaa04b8423e645aa2a808f4373bf1920aa6760`; budget 27/27.
-Artifact stage `M1-toy-partial-1912`, 41/1912, 773 cert tests, **272 checksum entries now,
-including `research/docs-773-2026-12-30.md`; 273 after `research/docs-1912-2026-12-30.md`**,
-`RESULT: PASS`; `verify.py` expected values: 41 modules, 1912 declarations, 773 cert tests,
+`run_eval.py` E7-SUITE expects `Ran 788 tests, OK (exit 0)` and `n == 788`, inputs
+`tests_sha256=4ad79a218f88`; results sha256
+`c45f64ac47fb8de61c7425d0410f663d331a539fc5e8e539d4492f5e9d640e36`, manifest sha256
+`1591373608248b96521eb30df60433ab249aa1fb57d7f3b8f74fa0d1631a5c47`, manifest.yaml sha256
+`29770f3f18de120cd377fb2d03459ac57ff42f6297384aca826b20219f2d91ca`; budget 27/27.
+Artifact stage `M1-toy-partial-1912`, 41/1912, 788 cert tests, **275 checksum entries now,
+including `research/docs-1912-2026-12-30.md` and `research/redteam-round10b-2026-12-30.md`; 276 after `research/docs-788-2026-12-30.md`**,
+`RESULT: PASS`; `verify.py` expected values: 41 modules, 1912 declarations, 788 cert tests,
 0 warnings, peak 18431.7 MB at the 18.0 GB Job Object cap; `reproduce.ps1` prints the same
-expectations and 272 checksums now (273 after `docs-1912`).
+expectations and 275 checksums now (276 after `docs-788`).
 Linux host: unavailable (runtime/real-ELF stay blocked; `E11-TABLETOP` stays blocked).
 The E11' tabletop statement map is documentary-only (`research/e11-tabletop-2026-12-26.md`):
 not execution evidence, not a pass row, and `E11-TABLETOP` stays blocked. This
@@ -117,7 +117,7 @@ for manual execution.
 
 The files it hashes and tests live in the working repository, not copied here:
 
-- `m1/rattle/logic/stack/src/*.antt` — 41 modules, **1912 declarations** at HEAD `4d9d880` (library commit `942249a` `sw-lemmas` + `sw-lemmas2`; byte-identical to
+- `m1/rattle/logic/stack/src/*.antt` — 41 modules, **1912 declarations** at HEAD `35842f9` (library commit `942249a` `sw-lemmas` + `sw-lemmas2`; byte-identical to
   `D:\rq1-work\rattle-src\rattle\logic\stack\src`; `Lib.antt` re-exports 40 modules and is
   itself module 41; `H1Link.antt` 38, `L3Closure.antt` 54, `LeafK.antt` 26, `P03Concrete.antt` 96, `L2SimBridge.antt` 8, `TableWitness.antt` 18, `ResK.antt` 43, `ResKModel.antt` 14,
   `ResKReplay.antt` 5, `ResKLeaf.antt` 1, `H1StepMatch.antt` 9, `H1StepSound.antt` 4,
@@ -136,7 +136,7 @@ The files it hashes and tests live in the working repository, not copied here:
   marks; failed/reverted `L2SimBudget.project_calls_callFits` (`memory allocation of 4718592
   bytes failed`, peak 18429.4 MB);
 - `prototype/budget/` — P0 canonical budget prototype (27 tests);
-- `prototype/cert-checker/` — `rq1-stack-cert/1` Python reference checker (**773 tests, no skips**; includes round 10 (2026-12-30: rol/ror constprop incl. by-CL, F7 /4-/7 one-operand mul/imul/div/idiv rax/rdx folding, packed integer SSE2 `66 0F 60-6D/74-76` read-only decode + `66 0F 71-73` imm8 shift groups, +43 in `tests/test_round10_decoder.py`) + red-team round 10 (+22 in `tests/test_redteam_round10.py`, 9 soundness bug classes fixed) and the 2026-12-29 round 7 + red-team + round 8: constprop `lea`/`movzx`/`movsx`/`movsxd`/`sal`/`sar` +32 in `tests/test_constprop_round7.py`, real-ELF shapes +38 in `tests/test_round7_elf_shapes.py`, hardening +30 in `tests/test_hardening_round7.py`/`tests/test_tooling.py`, red-team fixes +19 `tests/test_redteam_constprop.py` +29 `tests/test_redteam_elf_shapes.py`, round 8 +22 `tests/test_constprop_round8.py` +21 `tests/test_round8_decoder.py` +10 `tests/test_fuzz_round8.py`, E7 prep `scripts/e7_real_elf_prepare.sh` + `tests/fixtures_elf/backend_forms_pie.elf` sha256 `78adf329...`/plan `997f1ff1...` +9 in `tests/test_e7_backend_forms.py`; fixture `tests/fixtures_elf/rattle_shapes_pie.elf` sha256 `ba79a5bf...`, plan `23e5cce3...` (1681 B), 15 certified functions mir 0..14 + probes 15..23, TEXT_SPAN 0xA00; earlier 2026-12-27 tooling layer `certcheck/tooling.py`/`certcheck/emit_cli.py`, bounded-widening/decoder-forms round `tests/test_widen_and_forms.py`, round-2 `tests/test_forms_round2.py`, round-3 `tests/test_hardening_round3.py`, round-4 `tests/test_index_constfold.py` (36 cases), round-5 additions in `tests/test_index_constfold.py` (7 cases, 43 total) and `tests/test_tooling.py` (1 case), round-6 `tests/test_index_constprop.py` (32 cases; 3 stale no-propagation expectations updated); `tests/test_certcheck.py` unchanged sha256 `1EA045D8B83CD208F405EE6C63D8CB1E26F129481FCCB3108FD19E7BEB486035`; reports `research/checker-round7-2026-12-29.md`, `research/checker-e7-prep-2026-12-29.md`);
+- `prototype/cert-checker/` — `rq1-stack-cert/1` Python reference checker (**788 tests, no skips**; includes round 10 (2026-12-30: rol/ror constprop incl. by-CL, F7 /4-/7 one-operand mul/imul/div/idiv rax/rdx folding, packed integer SSE2 `66 0F 60-6D/74-76` read-only decode + `66 0F 71-73` imm8 shift groups, +43 in `tests/test_round10_decoder.py`) + red-team round 10 (+22 in `tests/test_redteam_round10.py`, 9 soundness bug classes fixed) and the 2026-12-29 round 7 + red-team + round 8: constprop `lea`/`movzx`/`movsx`/`movsxd`/`sal`/`sar` +32 in `tests/test_constprop_round7.py`, real-ELF shapes +38 in `tests/test_round7_elf_shapes.py`, hardening +30 in `tests/test_hardening_round7.py`/`tests/test_tooling.py`, red-team fixes +19 `tests/test_redteam_constprop.py` +29 `tests/test_redteam_elf_shapes.py`, round 8 +22 `tests/test_constprop_round8.py` +21 `tests/test_round8_decoder.py` +10 `tests/test_fuzz_round8.py`, E7 prep `scripts/e7_real_elf_prepare.sh` + `tests/fixtures_elf/backend_forms_pie.elf` sha256 `78adf329...`/plan `997f1ff1...` +9 in `tests/test_e7_backend_forms.py`; fixture `tests/fixtures_elf/rattle_shapes_pie.elf` sha256 `ba79a5bf...`, plan `23e5cce3...` (1681 B), 15 certified functions mir 0..14 + probes 15..23, TEXT_SPAN 0xA00; earlier 2026-12-27 tooling layer `certcheck/tooling.py`/`certcheck/emit_cli.py`, bounded-widening/decoder-forms round `tests/test_widen_and_forms.py`, round-2 `tests/test_forms_round2.py`, round-3 `tests/test_hardening_round3.py`, round-4 `tests/test_index_constfold.py` (36 cases), round-5 additions in `tests/test_index_constfold.py` (7 cases, 43 total) and `tests/test_tooling.py` (1 case), round-6 `tests/test_index_constprop.py` (32 cases; 3 stale no-propagation expectations updated); `tests/test_certcheck.py` unchanged sha256 `1EA045D8B83CD208F405EE6C63D8CB1E26F129481FCCB3108FD19E7BEB486035`; reports `research/checker-round7-2026-12-29.md`, `research/checker-e7-prep-2026-12-29.md`);
 - `prototype/eval/` — dry-run E1'–E12' harness (125 rows: 69 pass, 0 fail, 56 blocked);
 - `prototype/manifest/gen_manifest.py` — toy manifest generator prototype;
 - key root/report docs (`README.md`, `STACK-BOUNDED.md`, `evaluation-plan.md`, `m1-status.md`,
@@ -164,7 +164,7 @@ recorded output is in `verify-output.txt`. It runs, in order:
   match the reported AnTT counts, LF-only/no BOM/no CR, zero
   `axiom|postulate|opaque|sorry|admit`, `m1` tree byte-identical to `rattle-src`;
 - `python -m unittest discover -s tests` in `prototype\budget` → `Ran 27 tests ... OK`;
-- `python -m unittest discover -s tests` in `prototype\cert-checker` → `Ran 773 tests ... OK` (no skips);
+- `python -m unittest discover -s tests` in `prototype\cert-checker` → `Ran 788 tests ... OK` (no skips);
 - `gen_manifest.py --tree m1\rattle --log <nonexistent> --out <tmp>` → exit 0,
   `modules_declared: 40`, `log_used: False`, `residual_channels` present;
 - eval harness in a temporary staging tree (`eval/` copied from `prototype/eval/eval/`,
@@ -203,7 +203,7 @@ D:\rq1-work\target\debug\antt.exe check --arena-nodes 33554432 --memory-limit 8G
 Set-Location "C:\Users\Avi\Documents\Default Project\prototype\budget"
 python -m unittest discover -s tests
 
-# Certificate-checker prototype: 773/773 tests, OK, no skips (synthesized + deterministic byte-built ELF fixtures; reference model)
+# Certificate-checker prototype: 788/788 tests, OK, no skips (synthesized + deterministic byte-built ELF fixtures; reference model)
 Set-Location "C:\Users\Avi\Documents\Default Project\prototype\cert-checker"
 python -m unittest discover -s tests
 
@@ -254,12 +254,12 @@ python -c "import hashlib,pathlib; root=pathlib.Path(r'C:\Users\Avi\Documents\De
 | Toy library declarations (static scan) | 1912 | PASS |
 | Toy AnTT check (manual) | 41 modules, 1912 admitted, 0 rejected, 0 holes, 229 dependency modules, 0 warnings, peak 18431.7 MB at 18.0 GB cap | not run by verifier (wrapper check recorded in `m1-status.md`) |
 | Budget prototype | 27/27 tests OK | PASS |
-| Cert-checker prototype | 773/773 tests OK, no skips | PASS |
+| Cert-checker prototype | 788/788 tests OK, no skips | PASS |
 | Manifest generator | exit 0; `modules_declared: 40` (+ Lib = 41); `log_used: False` | PASS |
 | Eval harness | 125 rows: 69 pass, 0 fail, 56 blocked | PASS |
 | Eval manifest `--verify` | `manifest OK: 125 rows (69 pass, 0 fail, 56 blocked); residual_channels=8; stack_overflow=OPEN_PENDING_HAS_RES` | PASS |
-| Eval determinism | staged `results.json` sha256 `33f7acf2…`, `manifest.json` sha256 `660751a5…` and `manifest.yaml` sha256 `b8121e3f…` match repo samples | PASS |
-| Checksum entries | 272 files in `checksums.sha256` now (includes `research/docs-773-2026-12-30.md`); 273 after `research/docs-1912-2026-12-30.md` | PASS |
+| Eval determinism | staged `results.json` sha256 `c45f64ac…`, `manifest.json` sha256 `15913736…` and `manifest.yaml` sha256 `29770f3f…` match repo samples | PASS |
+| Checksum entries | 275 files in `checksums.sha256` now (includes `research/docs-1912-2026-12-30.md` and `research/redteam-round10b-2026-12-30.md`); 276 after `research/docs-788-2026-12-30.md` | PASS |
 
 Per-module expected declarations (all 41 modules):
 `Allow 6, Check 111, ConcreteT1 87, H1Link 38, H1StepMatch 9, H1StepSound 4, HasRes 90, InToyFix 62, KeepBE 89,
@@ -540,7 +540,7 @@ Witness 57` (sum 1912).
   records the failed attempt (no prebuilt artifact; debug `antt.exe` exceeds 12 GiB cap;
   x86-model extracted and mounts ported to Python in `work-elf`; zero blocked eval rows are
   blocked solely on an ELF; P3.5 blocked). `prototype/cert-checker` is a Python reference
-  model (773 tests, no skips, synthesized fixtures after the 2026-12-30 round 10 + red-team round 10 and the 2026-12-29 round 7 + the 2026-12-27
+  model (788 tests, no skips, synthesized fixtures after the 2026-12-30 round 10 + red-team round 10 + red-team round 10b and the 2026-12-29 round 7 + the 2026-12-27
   round 6: 32 new tests in `tests/test_index_constprop.py` — decode `const_op`/`const_src`/
   `const_width`/`const_arg` metadata on pure register Neutral forms in `certcheck/decode.py`,
   `_const_result` single shared helper before the `_written_gprs` kill loop in
@@ -646,9 +646,9 @@ Witness 57` (sum 1912).
   only (`manifest_version: 0`), not P3.5.
 - **Documentation notes.** Status docs (`README.md`, `STACK-BOUNDED.md`, `evaluation-plan.md`,
   `m1-status.md`, `m1/README.md`, `paper-outline.md`, `research/README.md`) are reconciled to
-  the 1912 declarations / 41 modules state at HEAD `4d9d880` (library commit `942249a` `sw-lemmas` + `sw-lemmas2`; zero warnings, peak 18431.7 MB
-  at the 18.0 GB cap) and cert-checker 773 (no skips, round 10 + red-team round 10) in the 2026-12-30 twenty-second pass
-  (`research/docs-1912-2026-12-30.md`, `research/docs-773-2026-12-30.md`, `research/checker-round10-2026-12-30.md`, `research/redteam-round10-2026-12-30.md`, `research/integrate4-round10-2026-12-30.md`, `research/docs-1909-2026-12-30.md`, `research/sw-lemmas-2026-12-30.md`, `research/sw-lemmas2-2026-12-30.md`,
+  the 1912 declarations / 41 modules state at HEAD `35842f9` (library commit `942249a` `sw-lemmas` + `sw-lemmas2`; zero warnings, peak 18431.7 MB
+  at the 18.0 GB cap) and cert-checker 788 (no skips, round 10 + red-team round 10 + round 10b) in the 2026-12-30 twenty-third pass
+  (`research/docs-1912-2026-12-30.md`, `research/docs-788-2026-12-30.md`, `research/redteam-round10b-2026-12-30.md`, `research/docs-773-2026-12-30.md`, `research/checker-round10-2026-12-30.md`, `research/redteam-round10-2026-12-30.md`, `research/integrate4-round10-2026-12-30.md`, `research/docs-1909-2026-12-30.md`, `research/sw-lemmas-2026-12-30.md`, `research/sw-lemmas2-2026-12-30.md`,
   `research/docs-1906-round9-2026-12-29.md`, `research/docs-1906-2026-12-29.md`, `research/checker-round7-2026-12-29.md`,
   `research/redteam-round8-2026-12-29.md`, `research/checker-elf-exec-2026-12-29.md`,
   `research/checker-round9-2026-12-29.md`, `research/checker-round9-decoder-2026-12-29.md`,
