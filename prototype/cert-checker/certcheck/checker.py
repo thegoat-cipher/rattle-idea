@@ -387,6 +387,20 @@ def _const_result(ins: Instr, consts: Dict[str, int]) -> Optional[int]:
         if a >= (1 << (8 * w - 1)):
             return None
         return a >> count
+    if op in ("rol", "ror"):
+        if dest not in consts:
+            return None
+        a = consts[dest]
+        if a > mask:
+            return None
+        bits = 8 * w
+        count = int(ins.const_arg) & (0x3F if w == 8 else 0x1F)
+        c = count % bits
+        if c == 0:
+            return a
+        if op == "rol":
+            return ((a << c) | (a >> (bits - c))) & mask
+        return ((a >> c) | (a << (bits - c))) & mask
     if op in ("movzx", "movsx"):
         if ins.const_src is None or ins.const_src in ("rsp", "rbp"):
             return None
@@ -426,6 +440,116 @@ def _const_result(ins: Instr, consts: Dict[str, int]) -> Optional[int]:
     return None
 
 
+def _const_cl_updates(ins: Instr, consts: Dict[str, int]) -> Dict[str, int]:
+    """Exact result of a tracked 32/64-bit rotate by CL when CL is constant.
+
+    The rotate count is the low byte of rcx (cl) masked per operand width
+    (0x1F for 32-bit, 0x3F for 64-bit) and reduced modulo the operand bits;
+    a zero count leaves the value unchanged.  Unknown cl/dest kill only.
+    """
+    op = ins.const_cl
+    if op not in ("rol", "ror") or ins.const_op is not None:
+        return {}
+    if (ins.cls != "Neutral" or ins.extra_writes or ins.is_read or ins.is_write
+            or ins.base_reg is not None):
+        return {}
+    dest = ins.dest_reg
+    if dest in (None, "rsp", "rbp") or dest not in consts or "rcx" not in consts:
+        return {}
+    w = ins.const_width
+    if w not in (4, 8):
+        return {}
+    mask = (1 << (8 * w)) - 1
+    a = consts[dest]
+    if a > mask:
+        return {}
+    bits = 8 * w
+    count = (consts["rcx"] & 0xFF) & (0x3F if w == 8 else 0x1F)
+    c = count % bits
+    if c == 0:
+        return {dest: a}
+    if op == "rol":
+        return {dest: ((a << c) | (a >> (bits - c))) & mask}
+    return {dest: ((a >> c) | (a << (bits - c))) & mask}
+
+
+def _const_muldiv_updates(ins: Instr, consts: Dict[str, int]) -> Dict[str, int]:
+    """Exact rax/rdx results of 32/64-bit F7 /4-/7 one-operand mul/div ops.
+
+    mul/imul compute the full double-width product (low half -> rax, high half
+    -> rdx); 32-bit halves zero-extend each canonical GPR.  div/idiv require a
+    nonzero known divisor, divide the exact rdx:rax double-width dividend, drop
+    quotient overflow (fits-unchecked / #DE) to unknown, and keep the exact
+    quotient/remainder.  All inputs are only read at the operand width (32-bit
+    uses the low half of each tracked canonical constant).
+    """
+    op = ins.const_op
+    if op not in ("mul1", "imul1", "div", "idiv"):
+        return {}
+    if (ins.cls != "Neutral" or ins.is_read or ins.is_write
+            or ins.base_reg is not None or ins.dest_reg != "rax"
+            or ins.extra_writes != ("rdx",)):
+        return {}
+    src = ins.const_src
+    if src in (None, "rsp", "rbp") or src not in consts:
+        return {}
+    w = ins.const_width
+    if w not in (4, 8) or "rax" not in consts:
+        return {}
+    bits = 8 * w
+    mask = (1 << bits) - 1
+    a = consts["rax"] & mask
+    b = consts[src] & mask
+    if op == "mul1":
+        prod = a * b
+        return {"rax": prod & mask, "rdx": (prod >> bits) & mask}
+    if op == "imul1":
+        sa = a - (1 << bits) if a >= (1 << (bits - 1)) else a
+        sb = b - (1 << bits) if b >= (1 << (bits - 1)) else b
+        prod = sa * sb
+        return {"rax": prod & mask, "rdx": (prod >> bits) & mask}
+    if "rdx" not in consts:
+        return {}
+    hi = consts["rdx"] & mask
+    if op == "div":
+        if b == 0:
+            return {}
+        dividend = (hi << bits) | a
+        q, r = divmod(dividend, b)
+        if q > mask:
+            return {}
+        return {"rax": q, "rdx": r}
+    if b == 0:
+        return {}
+    total = (hi << bits) | a
+    two_bits = 2 * bits
+    if total >= (1 << (two_bits - 1)):
+        total -= 1 << two_bits
+    sb = b - (1 << bits) if b >= (1 << (bits - 1)) else b
+    q = abs(total) // abs(sb)
+    if (total < 0) != (sb < 0):
+        q = -q
+    r = total - q * sb
+    half = 1 << (bits - 1)
+    if q < -half or q > half - 1:
+        return {}
+    return {"rax": q & mask, "rdx": r & mask}
+
+
+def _const_updates(ins: Instr, consts: Dict[str, int]) -> Dict[str, int]:
+    """GPR constant updates produced by ins (computed on pre-write consts)."""
+    if ins.cls != "Neutral":
+        return {}
+    if ins.const_cl is not None:
+        return _const_cl_updates(ins, consts)
+    if ins.const_op in ("mul1", "imul1", "div", "idiv"):
+        return _const_muldiv_updates(ins, consts)
+    val = _const_result(ins, consts)
+    if val is not None and ins.dest_reg not in (None, "rsp", "rbp"):
+        return {ins.dest_reg: val}
+    return {}
+
+
 def _resolve_lea_accesses(instrs: List[Instr],
                           incoming: Set[int],
                           extra: Optional[Dict[str, Set[int]]] = None) -> Dict[int, LeaAccess]:
@@ -460,7 +584,10 @@ def _resolve_lea_accesses(instrs: List[Instr],
     constant state is cleared at incoming branch targets, calls/jumps/rets
     and leave; any other write to the register (including partial-width
     writes, which write the canonical GPR) kills it; constants are never
-    tracked through memory or multi-register arithmetic.
+    tracked through memory or multi-register arithmetic.  Round 10 adds
+    rol/ror by imm8/1/CL (CL filters through low byte and width mask) and
+    F7 /4-/7 one-operand 32/64-bit mul/imul/div/idiv rax/rdx results computed
+    from pre-write constants; quotient overflow and divide-by-zero drop.
 
     An indexed memory operand (index_reg/scale/sib_base_reg metadata,
     base_reg=None) whose SIB base register holds active provenance and whose
@@ -603,7 +730,7 @@ def _resolve_lea_accesses(instrs: List[Instr],
                 else:
                     active.pop(dest, None)
             handled.add(dest)
-        new_const = _const_result(ins, consts)
+        new_consts = _const_updates(ins, consts)
         for r in _written_gprs(ins):
             consts.pop(r, None)
             if r == "rbp":
@@ -618,8 +745,10 @@ def _resolve_lea_accesses(instrs: List[Instr],
                 and ins.dest_reg not in ("rsp", "rbp") and not ins.extra_writes
                 and 0 <= ins.const_imm < (1 << 64)):
             consts[ins.dest_reg] = ins.const_imm
-        elif new_const is not None:
-            consts[ins.dest_reg] = new_const
+        else:
+            for r in sorted(new_consts):
+                if r not in ("rsp", "rbp") and 0 <= new_consts[r] < (1 << 64):
+                    consts[r] = new_consts[r]
     return lea_map
 
 

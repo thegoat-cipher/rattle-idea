@@ -94,6 +94,14 @@ destination kill (dest_reg, rsp -> NonConstRsp, rbp -> OtherRbpWrite) with
 read-class width 8/4 memory metadata.  None of these new forms writes any
 GPR except the explicit 0F 2C/2D destination; memory operands are read-only
 and stack-relative operands use the normal StackOp read bounds.
+Round 10 adds rol/ror (C0/C1/D0/D1/D2/D3 /0 /1, byte/16/32/64 incl. 66; 16-bit
+66 shifts /4-/7 and rcl/rcr /2 /3 stay rejected), 32/64-bit register const
+metadata for rol/ror (const_op="rol"/"ror" for C1/D1; const_cl for D3 by CL)
+and 32/64-bit F7 /4-/7 one-operand mul/imul/div/idiv (dest_reg="rax",
+extra_writes=("rdx",), const_op="mul1"/"imul1"/"div"/"idiv", const_src,
+const_width; rsp/rbp operands rejected), plus packed integer SSE2
+66 0F 60-6D/74-76 (read width 16) and 66 0F 71/72/73 imm8 shift groups
+(XMM-only, mod=3, imm8 consumed).
 """
 
 from __future__ import annotations
@@ -146,9 +154,18 @@ class Instr:
     const_op: Optional[str] = None     # constant-propagation op updating dest_reg:
                                        # "mov" (reg copy), "zero" (xor/sub same reg),
                                        # "add"/"sub"/"inc"/"dec", "shl"/"shr"/
-                                       # "sal"/"sar", "lea", "movzx"/"movsx"
+                                       # "sal"/"sar", "lea", "movzx"/"movsx",
+                                       # "and"/"or"/"xor", "not"/"neg",
+                                       # "imul2"/"imul3", "rol"/"ror",
+                                       # "mul1"/"imul1"/"div"/"idiv" (implicit
+                                       # rax/rdx results from F7 /4-/7)
+    const_cl: Optional[str] = None     # by-CL rotate ("rol"/"ror") folding when
+                                       # rcx holds a tracked constant; const_op
+                                       # stays None for frozen by-CL metadata
     const_src: Optional[str] = None    # source GPR for const_op == "mov",
-                                       # lea base GPR, or movzx/movsx source
+                                       # lea base GPR, movzx/movsx source,
+                                       # bitwise reg source, imul source, or
+                                       # operand of F7 /4-/7 one-operand ops
     const_width: int = 0               # result width in bytes (4 or 8) for const_op
     const_arg: int = 0                 # signed immediate / shift count / lea disp /
                                        # movzx-movsx source width in bits
@@ -427,6 +444,7 @@ _ALLOWED_66_ONE = {
     0x90, 0x91, 0x92, 0x93, 0x94, 0x95, 0x96, 0x97, 0x98, 0x99, 0x89, 0x8B,
     0x01, 0x03, 0x09, 0x0B, 0x21, 0x23, 0x29, 0x2B, 0x31, 0x33, 0x39, 0x3B,
     0x85, 0x81, 0x83, 0xC7, 0xF7, 0xFF, 0x86, 0x87,
+    0xC0, 0xC1, 0xD0, 0xD1, 0xD2, 0xD3,
 }
 
 
@@ -1137,6 +1155,19 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
             dest_i = m["rm"]
             dest = REGS[dest_i]
             if ext in (0, 1, 4, 5, 6, 7):
+                if (not byte) and ext in (4, 5, 6, 7) and dest in ("rsp", "rbp"):
+                    raise DecodeError("unsupported_operand",
+                                      "stack pointer used as one-operand mul/div source")
+                if (byte and ext in (4, 5, 6, 7) and rex.present
+                        and m["rm"] in (4, 5)):
+                    raise DecodeError("unsupported_operand",
+                                      "spl/bpl used as one-operand mul/div source")
+                if (not byte) and w in (4, 8) and ext in (4, 5, 6, 7):
+                    cop = {4: "mul1", 5: "imul1", 6: "div", 7: "idiv"}[ext]
+                    return fin(instr("Neutral", dest_reg="rax",
+                                     extra_writes=("rdx",),
+                                     const_op=cop, const_src=dest,
+                                     const_width=w))
                 ex = ("rax", "rdx") if ext in (4, 5, 6, 7) else ()
                 return fin(instr("Neutral", extra_writes=ex))
             if byte:
@@ -1260,13 +1291,15 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
 
     if op in (0xC0, 0xC1, 0xD0, 0xD1, 0xD2, 0xD3):
         byte = op in (0xC0, 0xD0, 0xD2)
-        w = 1 if byte else size
+        w = 1 if byte else (2 if (p66 and not rex.W) else size)
         m = _modrm(c, rex)
         ext = m["reg"]
-        if ext not in (4, 5, 6, 7):
-            if ext in (0, 1, 2, 3):
-                raise DecodeError("unsupported_instr", "rotate/shift by ext not in subset")
-            raise DecodeError("decode", "shift extension out of range")
+        if ext in (2, 3):
+            raise DecodeError("unsupported_instr", "rcl/rcr rotate not in subset")
+        if ext not in (0, 1, 4, 5, 6, 7):
+            raise DecodeError("decode", "rotate/shift extension out of range")
+        if (not byte) and w == 2 and ext in (4, 5, 6, 7):
+            raise DecodeError("unsupported_instr", "16-bit 66 shift not in subset")
         shift_imm = None
         if op in (0xC0, 0xC1):
             shift_imm = c.u8()
@@ -1280,10 +1313,26 @@ def decode_one(buf: bytes, pos: int, pc: int) -> Instr:
                 if dk == "rbp":
                     return fin(instr("OtherRbpWrite"))
                 return fin(instr("Neutral", dest_reg=_byte_canon(dest_i, rex)))
+            if w == 2:
+                if dest == "rsp":
+                    return fin(instr("NonConstRsp", form="partial_rsp"))
+                if dest == "rbp":
+                    return fin(instr("OtherRbpWrite"))
+                return fin(instr("Neutral", dest_reg=dest))
             if dest == "rsp":
                 return fin(instr("NonConstRsp", form="alu_rsp_reg"))
             if dest == "rbp":
                 return fin(instr("OtherRbpWrite"))
+            if ext in (0, 1):
+                cop = "rol" if ext == 0 else "ror"
+                if op in (0xC1, 0xD1):
+                    return fin(instr("Neutral", dest_reg=dest,
+                                     const_op=cop, const_width=w,
+                                     const_arg=(shift_imm if op == 0xC1 else 1)))
+                if op == 0xD3:
+                    return fin(instr("Neutral", dest_reg=dest,
+                                     const_cl=cop, const_width=w))
+                return fin(instr("Neutral", dest_reg=dest))
             if op in (0xC1, 0xD1) and ext in (4, 5, 6, 7) and w in (4, 8):
                 # shl/shr/sal/sar reg, imm8 / 1: exact width-aware shift
                 cop = {4: "shl", 5: "shr", 6: "sal", 7: "sar"}[ext]
@@ -2173,6 +2222,31 @@ def _two_byte(c: _Cur, pc: int, rex: _Rex, pos: int, fin, instr,
         if m["base"] in ("rsp", "rbp"):
             return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=16, is_read=True))
         return fin(_other_mem(pc, m, 16, is_read=True, is_write=False))
+
+    # packed integer SSE2 (66 0F 60-6D punpck/pack/pcmpgt, 74-76 pcmpeq)
+    if op2 in (0x60, 0x61, 0x62, 0x63, 0x64, 0x65, 0x66, 0x67,
+               0x68, 0x69, 0x6A, 0x6B, 0x6C, 0x6D, 0x74, 0x75, 0x76):
+        if not p66 or pF0 or pF2 or pF3 or rex.W:
+            raise DecodeError("unsupported_instr", "packed integer 0F op requires 66 prefix (no REX.W)")
+        m = _modrm(c, rex)
+        if m["mod"] == 3:
+            return fin(instr("Neutral"))
+        if m["base"] in ("rsp", "rbp"):
+            return fin(instr("StackOp", base=m["base"], disp=m["disp"], width=16, is_read=True))
+        return fin(_other_mem(pc, m, 16, is_read=True, is_write=False))
+
+    # packed integer shifts by imm8 (66 0F 71/72/73)
+    if op2 in (0x71, 0x72, 0x73):
+        if not p66 or pF0 or pF2 or pF3 or rex.W:
+            raise DecodeError("unsupported_instr", "packed shift group requires 66 prefix (no REX.W)")
+        allowed = {0x71: (2, 4, 6), 0x72: (2, 4, 6), 0x73: (2, 3, 6, 7)}[op2]
+        m = _modrm(c, rex)
+        if m["reg"] not in allowed:
+            raise DecodeError("decode", "packed shift group extension invalid")
+        if m["mod"] != 3:
+            raise DecodeError("decode", "packed shift group requires register operand")
+        c.u8()
+        return fin(instr("Neutral"))
 
     # roundss/roundsd (66 0F 3A 0A/0B /r ib)
     if op2 == 0x3A:

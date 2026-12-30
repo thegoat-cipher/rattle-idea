@@ -109,7 +109,9 @@ conservative rejections, never silent acceptance:
    forms, `pushfq/popfq`, `loop`/`jrcxz`, segment moves, EVEX/unknown SSE/AVX
    forms (incl. movddup/shuffle/packed-integer arithmetic not in the table; round 9
    accepts packed ps/pd float arithmetic, 0F 54-57/66 DB/DF/EB/EF bitwise logical,
-   0F 5A converts, comiss/comisd and F2/F3 0F 2D cvtsd2si/cvtss2si), 0F AE forms
+   0F 5A converts, comiss/comisd and F2/F3 0F 2D cvtsd2si/cvtss2si; round 10 adds
+   66 0F 60-6D/74-76 packed integer and 66 0F 71-73 shift-by-imm8 groups, rol/ror
+   rotates, and 32/64-bit F7 /4-/7 one-operand mul/imul/div/idiv), 0F AE forms
    other than E8/F0/F8 fences and `/7` clflush (e.g. fxsave/xsave/ldmxcsr,
    prefixed or REX.R fences), prefetch with a register operand (`0F 18` mod=3),
    `0F BA /0–/3`, and LOCK on non-supported opcodes reject
@@ -121,7 +123,8 @@ conservative rejections, never silent acceptance:
    sizes.
 5. Stack-pointer escapes: stack-indexed operands `[rsp/rbp + index*scale]`,
    32-bit `mov GPR,esp/ebp`, 16-bit stack-pointer moves, `rsp/rbp` into XMM,
-   cmov/imul/mulx/ALU with `rsp/rbp` reject `unsupported_operand`; non-constant
+   cmov/imul/mulx/ALU and F7 /4-/7 one-operand mul/div with `rsp/rbp` (or REX
+   `spl/bpl` for byte F6) reject `unsupported_operand`; non-constant
    indexed memory operands (`[base+index*scale]`, `[index*scale+disp]`, indexed
    push/pop/movbe/crc32/clflush) through a lea-derived stack address reject
    `indexed_stack_access` (a SIB base with provenance plus a tracked in-block

@@ -1,9 +1,29 @@
 # certcheck — rq1-stack-cert/1 prototype checker (Python 3, stdlib only)
 
-Working dir: `D:\rq1-work\work-integrate3` (2026-12-29 round 9 integrated: current 659-test
-round-8 tree with red-team round-8 fixes + checker25 static ET_EXEC/E7 script + checker26
-legacy SSE decoder coverage, then red-team round 9 analyzer/provenance fixes; **708 tests
-green, no skips**). Round-9 pieces:
+Working dir: `D:\rq1-work\work-checker27` (2026-12-30 round 10 self red-team: current
+708-test integrated round-9 tree + round-10 rotate/one-operand mul-div/packed-integer
+decoder+constprop coverage; **751 tests green, no skips**). Round-10 pieces:
+- rotate decoder/constprop: `C0/C1/D0/D1/D2/D3 /0 /1` rol/ror (byte/16/32/64 incl. `66`
+  prefix; `66` 16-bit shifts still reject; rcl/rcr `/2 /3` reject) with exact 32/64-bit
+  const folding by imm8 / by 1 / by CL when `rcx` is a tracked constant via additive
+  `Instr.const_cl` (`const_op` stays None for by-CL metadata); imm8/CL counts masked
+  0x1F/0x3F then modulo operand bits; 16/8-bit rotates kill the canonical GPR only.
+- F7 `/4-/7` one-operand mul/imul/div/idiv: 32/64-bit register forms carry
+  `const_op="mul1"/"imul1"/"div"/"idiv"`, `dest_reg="rax"`, `extra_writes=("rdx",)`,
+  `const_src`/`const_width`; checker computes exact double-width rax/rdx products and
+  div/idiv quotient/remainder (nonzero divisor, quotient-overflow drop, 32-bit halves
+  zero-extend); 16/8-bit partial forms remain kill-only; register operand `rsp/rbp` (and
+  `spl/bpl` under REX) rejects `unsupported_operand`.
+- packed integer SSE2 decoder: `66 0F 60-6D` (punpck/pack/pcmpgt), `66 0F 74-76`
+  (pcmpeqb/w/d) read-class width-16 memory / Neutral register, `66 0F 71/72/73` grouped
+  packed shifts by imm8 XMM-only (`/2 /4 /6` on 71/72, `/2 /3 /6 /7` on 73; other
+  extensions decode error); bare MMX, F2/F3/LOCK, `REX.W` and invalid memory forms reject.
+- `tests/test_round10_decoder.py` 43 new tests; fixtures, `test_certcheck.py` and
+  `tests/test_round9_decoder.py` etc. unchanged. Self red-team: D3 vs D2 byte/word
+  encoding bug and F7 `TEST` ext-0 over-rejection fixed during audit; byte `spl/bpl`
+  mul/div source rejection added; regression tests cover aliasing of implicit rax/rdx,
+  wide-operand low-32 reads, count masking, overflow drops and partial kills.
+Round-9 pieces (preserved):
 - checker25 static ET_EXEC + E7 script: `certcheck/elf.py` accepts strict static non-PIE
   ET_EXEC only (no `PT_INTERP`, no `PT_DYNAMIC`, `e_entry` inside file-backed executable
   `PT_LOAD` bytes) with ET_DYN policy unchanged; `scripts/e7_real_elf_prepare.sh` static-only
@@ -307,6 +327,18 @@ call dip + `0F AE` fences/clflush + expanded fixture; `work-checker10` widening/
   tampered-bound rejections for read width 16/8/4; indexed lea-provenance rejection,
   stack base+index `unsupported_operand`, non-stack/provenance resolution; bare MMX
   and prefix rejections. Fixtures and hashes unchanged.
+- `tests/test_round10_decoder.py` — 43 cases (2026-12-30 round 10): rol/ror decode metadata
+  (imm8/by-1/by-CL, 32/64 const metadata; byte/16 partial kills; rsp/rbp classes; memory
+  RMW metadata; rcl/rcr and frozen 16-bit 66 shift rejections), rotate const propagation
+  (32/64 imm8/by-1/by-CL incl. CL count masking 0x1F/0x3F/low byte, rcx destination old-CL
+  semantics, unknown/high-width drops, partial kills, memory end-to-end), one-operand
+  F7 /4-/7 mul/imul/div/idiv decode metadata (32/64 const metadata, 16/8 partial, memory
+  read-class metadata, rsp/rbp and REX spl/bpl `unsupported_operand`, no-REX high-byte
+  allowed), mul/imul/div/idiv exact rax/rdx folding (32/64 signed/unsigned, zero-extend,
+  overflow/divide-zero drops and kill of old constants, aliasing implicit rax/rdx, wide
+  operands low-32, memory kill-only), packed integer `66 0F 60-6D/74-76/71-73` decode
+  and prefix/extension/truncation rejections, stack-bound end-to-end and indexed provenance
+  rejection. Fixtures/hashes unchanged.
 - `tests/test_elf_exec_static.py` — 12 cases (2026-12-29 checker25): strict static ET_EXEC
   positive parse/analyze/check/emit (jump-table RELRO slot, Rattle-shaped bodies, no-sections
   variant, non-zero 0x601000 base), ET_EXEC+PT_INTERP -> `interp`, ET_EXEC+PT_DYNAMIC
@@ -439,10 +471,9 @@ call dip + `0F AE` fences/clflush + expanded fixture; `work-checker10` widening/
   Windows host; tested here only by static assertions (no unittest skips).
 - `tests/last_run.txt` – exact verbose output of the last test run.
 
-Run: `python -m unittest discover -s tests` from `D:\rq1-work\work-integrate3`
-(708 tests, OK, no skips; ~30 s including subprocess CLI round trips; baseline 659 +
-12 new in `tests/test_elf_exec_static.py` + 19 new in `tests/test_round9_decoder.py` +
-18 new in `tests/test_redteam_round9.py`).
+Run: `python -m unittest discover -s tests` from `D:\rq1-work\work-checker27`
+(751 tests, OK, no skips; ~22 s; integrated baseline 708 + 43 new in
+`tests/test_round10_decoder.py`).
 
 ## Round 7 ELF shape policy
 
@@ -651,11 +682,11 @@ reject `unsupported_instr`.
 | `80/81/83` /0–/7 (+`66` 16-bit) | group-1 imm ALU (add,or,adc,sbb,and,sub,xor,cmp) | SubRspImm/AddRspImm for add/sub rsp with REX.W; Neutral/OtherRbpWrite/StackOp/NonConstRsp/partial_rsp otherwise; exact 64-bit `add/sub reg,imm` record `arith_op`/`arith_imm`; `81`/`83` reg,imm add/sub w=4/8 carry additive `const_op`/`const_width`/`const_arg` (round 6; 32-bit has `arith_op=None`); w=4/8 or/and/xor `/1 /4 /6` carry `const_op="or"/"and"/"xor"`/`const_width`/signed `const_arg` (round 8; 80 byte forms untracked) |
 | `04/05 + grp`, `0C/0D`, `14/15`, `1C/1D`, `24/25`, `2C/2D`, `34/35`, `3C/3D` | ALU accumulator-immediate (al/ax/eax/rax; add/or/adc/sbb/and/sub/xor/cmp) | Neutral (`dest_reg="rax"` for non-cmp writes; byte/16-bit forms partial-write kill; cmp writes nothing); add/sub (`05`/`2D`) keep exact REX.W `arith_op`/`arith_imm` and additive `const_op="add"/"sub"`/`const_width`/`const_arg` (round 6); 0D/25/35 carry `const_op="or"/"and"/"xor"`/`const_width` 8 with REX.W else 4/`const_arg=signed imm32` (round 8); `adc`/`sbb` and other groups kill only |
 | `00–3D` (r/m forms), `84/85` (+`66` 16-bit) | add/or/adc/sbb/and/sub/xor/cmp, test | Neutral / StackOp (read-only for cmp/test; read+write for ALU memory incl. `adc`/`sbb`) / OtherRbpWrite / NonConstRsp / partial_rsp / Guard (`cmp r,r15` either order, REX.W, `39`/`3B`; `reg` records the compared GPR); same-register `28/29/30/31` mod=3 dest==src w=4/8 (`sub`/`xor`) carry additive `const_op="zero"`/`const_width` (round 6); mod=3 w=4/8 non-stack and/or/xor reg,reg (`09/21/23/31/33`) carry `const_op="and"/"or"/"xor"`/`const_src`/`const_width` (round 8; opcode `0B` stays outside the frozen table) |
-| `F6/F7` /0–/7 (+`66` 16-bit) | test/not/neg/mul/imul/div/idiv | Neutral / StackOp / OtherRbpWrite / NonConstRsp / partial_rsp; mod=3 w=4/8 non-stack `F7 /2` not and `F7 /3` neg carry additive `const_op="not"/"neg"`/`const_width` (round 8; byte/word /4 /5 untouched) |
+| `F6/F7` /0–/7 (+`66` 16-bit) | test/not/neg/mul/imul/div/idiv | Neutral / StackOp / OtherRbpWrite / NonConstRsp / partial_rsp; mod=3 w=4/8 non-stack `F7 /2` not and `F7 /3` neg carry additive `const_op="not"/"neg"`/`const_width` (round 8); mod=3 w=4/8 `F7 /4-/7` one-operand forms carry `dest_reg="rax"`, `extra_writes=("rdx",)`, `const_op="mul1"/"imul1"/"div"/"idiv"`, `const_src`, `const_width` (round 10; 16/8-bit forms kill both rax/rdx, no const metadata); register operand `rsp/rbp` for `/4-/7` non-byte (and `spl/bpl` under REX for byte) → unsupported_operand; memory forms keep read-class metadata and `extra_writes=("rax","rdx")` |
 | `FE/FF` /0,/1 (+`66` 16-bit) | inc/dec r/m8 / r/m | Neutral / StackOp / OtherRbpWrite / NonConstRsp / partial_rsp; 64-bit register `inc/dec reg` record `arith_op`/`arith_imm`; `FF /0 /1` reg w=4/8 carry additive `const_op="inc"/"dec"`/`const_width`/`const_arg=1` (round 6) |
 | `FF /2`, `FF /4` | call/jmp r/m64 | CallInd / JmpInd (reg, [rip+disp], [rsp/rbp+disp], other-mem) |
 | `86/87` (+`F0` LOCK) | xchg r/m,r | Neutral / StackOp (read+write) / OtherRbpWrite / NonConstRsp (`xchg_rsp`, `partial_rsp`) |
-| `C0/C1/D0–D3` /4–/7 | shl/shr/sal/sar by imm8/1/CL | Neutral / StackOp / OtherRbpWrite / NonConstRsp; `C1 /4 /5 /6 /7` imm8 and `D1 /4 /5 /6 /7` by-1 w=4/8 carry additive `const_op="shl"/"shr"/"sal"/"sar"`/`const_width`/`const_arg` (round 6 + round 7); byte forms, by-CL and rotate have no metadata (kill only); `66` shift encodings reject `unsupported_instr` |
+| `C0/C1/D0–D3` /0–/7 (+`66` on rotate `/0 /1`, 16-bit rotate and `66`+REX.W 64-bit shifts; `66` 16-bit shift `/4–/7` rejects) | rol/ror (`/0 /1`), shl/shr/sal/sar by imm8/1/CL (`/4–/7`), rcl/rcr reject | Neutral / StackOp / OtherRbpWrite / NonConstRsp / partial_rsp; `C1 /4–/7` and `D1 /4–/7` w=4/8 carry additive `const_op="shl"/"shr"/"sal"/"sar"`/`const_width`/`const_arg` (round 6 + 7); round-10 `C1/D1 /0 /1` w=4/8 carry `const_op="rol"/"ror"`/`const_width`/`const_arg`, `D3 /0 /1` w=4/8 carry `const_cl="rol"/"ror"`/`const_width` (`const_op=None`, folded when rcx is a tracked constant); byte forms, 16-bit rotate, by-CL shifts and all memory RMW forms carry no const metadata (kill only); `66` 16-bit shift `/4–/7` encodings reject `unsupported_instr`; `/2 /3` reject `unsupported_instr`; REX.R group extension outside 0–7 rejects `decode` |
 | `0F A4/A5/AC/AD` | shld/shrd r/m,r,imm8/CL | Neutral (dest read+write, source reg read) / StackOp (read+write) / OtherRbpWrite / NonConstRsp; source rsp/rbp → unsupported_operand; LOCK/F2/F3 → unsupported_instr |
 | `0F 38 F0/F1` | movbe r, r/m / r/m, r | Neutral / StackOp / OtherRbpWrite / NonConstRsp (no flags); reg-form source rsp/rbp → unsupported_operand |
 | `F2 0F 38 F0/F1` (`66 F2 0F 38 F1` allowed) | crc32 r, r/m | Neutral / StackOp (read; width 1/2/4/8) / OtherRbpWrite / NonConstRsp; `66`+`F0` rejected; F3/F0 or other `0F 38` sub-opcodes → unsupported_instr |
@@ -686,6 +717,8 @@ reject `unsupported_instr`.
 | `F3 0F B8/BC/BD` | popcnt/lzcnt/tzcnt r, r/m | Neutral / StackOp / OtherRbpWrite / NonConstRsp / unsupported_operand |
 | `0F BC/BD` (no F2/F3) | bsf/bsr r, r/m (`66` 16-bit allowed) | Neutral (GPR dest write kill; 16-bit partial kill) / StackOp read dest kill / OtherRbpWrite / NonConstRsp / partial_rsp / source rsp/rbp → unsupported_operand; `F2`/`F0`/`66+B8` reject (round 8) |
 | `66 0F 70 /r ib` | pshufd xmm, xmm/m, imm8 | Neutral / StackOp (read; width 16) |
+| `66 0F 60–6D`, `66 0F 74–76` | punpck*/pack*/pcmpgt* / pcmpeqb/w/d xmm, xmm/m128 | Neutral (register) / StackOp read width 16 / Neutral non-stack memory read width 16; XMM-only dest, no GPR write; bare MMX, F2/F3/LOCK, `REX.W` and other prefixes reject `unsupported_instr` (round 10) |
+| `66 0F 71/72/73` | packed shift-by-imm8 groups (71/72 `/2 /4 /6`; 73 `/2 /3 /6 /7`) xmm, imm8 | Neutral (XMM-only, imm8 consumed; mod=3 required); bare MMX, F2/F3/LOCK, `REX.W` reject `unsupported_instr`; invalid extension/memory forms reject `decode` (round 10) |
 | `66 0F 3A 0A/0B /r ib` | roundss/roundsd xmm, xmm/m, imm8 | Neutral / StackOp (read; width 4/8) |
 | `C5/C4` VEX (maps 0F/0F38/0F3A) | vzeroupper, vmovups/upd/ss/sd, vmovaps/apd, vmovdqa/dqu, vmovq, packed/scalar float arith/converts, vucomis*, vpmovmskb/vmovmsk*, vpcmpeqq, vfmadd*, vpbroadcast*, rorx, mulx | Neutral / StackOp (read/write with VEX.L width 16/32 or scalar 4/8) / OtherRbpWrite / NonConstRsp / unsupported_operand |
 | `0F 1F /0` (+`66`) | multi-byte nop | Neutral |
@@ -831,8 +864,10 @@ unchanged, 32-bit copies carry `const_width=4`); same-register `xor`/`sub` zero 
 accumulator `05`/`2D` (`"add"`/`"sub"` with decoded signed imm8/imm32; 64-bit keeps existing
 `arith_op`/`arith_imm`, 32-bit gets `const_op` only); `FF /0 /1` inc/dec reg (`"inc"`/`"dec"`,
 arg 1); `C1 /4 /5 /6 /7` imm8 and `D1 /4 /5 /6 /7` by-1 (`"shl"`/`"shr"`/`"sal"`/`"sar"`,
-w=4/8 only; byte/word, by-CL `D2/D3` and rotate get no metadata and only kill; round 7 adds
-`sal`/`sar`; `66` on shift opcodes rejects `unsupported_instr`).
+w=4/8 only; byte/word and by-CL `D2/D3` shifts get no metadata and only kill; round 10 adds
+`rol`/`ror` `C1/D1 /0 /1` metadata and `D3 /0 /1` `const_cl`; `66` on 16-bit shift opcodes
+rejects `unsupported_instr`, while `66` rotate `/0 /1` is accepted; round 7 adds
+`sal`/`sar`).
 Round 7 constant propagation extensions (2026-12-29): `Instr` gains two more additive defaulted
 fields `const_index`/`const_scale` (defaults None/1) for lea sources. Pure register `Neutral`
 forms add:
@@ -848,7 +883,8 @@ forms add:
   * `63` REX.W mod=3 `movsxd r64,reg`: `const_op="movsx"`, `const_src`, `const_width=8`,
     `const_arg=32`; non-REX.W and memory forms carry no const_op.
   * `C1 /4 /5 /6 /7` imm8 and `D1 /4 /5 /6 /7` by-1 w=4/8: `const_op="shl"/"shr"/"sal"/"sar"`,
-    `const_width`, `const_arg` shift count; byte forms, by-CL and rotate keep no metadata.
+    `const_width`, `const_arg` shift count; byte forms, by-CL shifts and memory RMW keep no
+    metadata; round 10 adds `rol`/`ror` (`/0 /1`) metadata and `const_cl` for `D3 /0 /1`.
 `certcheck/checker.py` adds the single shared helper `_const_result(ins, consts)` computing the
 exact unsigned 64-bit result from the pre-instruction map: `"mov"` copies `src & mask` (32-bit
 zero-extends), `"zero"` is 0, `"add"/"sub"/"inc"/"dec"` require the dest in `consts` and accept
@@ -876,7 +912,23 @@ multiply, and keep the result only when the product fits the signed `8*w`-bit ra
 8/16-bit `80`/`66` partial-write bitwise/not/neg/imul forms stay untracked; `D2/D3`
 shift-by-CL stays untracked; one-operand `F7 /4 /5` mul/imul and all division untouched;
 `xchg` reg-reg not swapped in the single-dest const model; `0B` or r,r/m remains outside
-the frozen decoder table. Round 7 `_const_result` rules: lea adds `base const + index const * scale +
+the frozen decoder table.
+Round 10 additions (2026-12-30, `work-checker27`): `Instr` gains additive defaulted
+`const_cl` (by-CL rotate); `F7 /4-/7` register w=4/8 forms gain `const_op`
+`"mul1"/"imul1"/"div"/"idiv"` with `dest_reg="rax"`, `extra_writes=("rdx",)`, `const_src` and
+`const_width`. `_const_result` adds `"rol"/"ror"` (imm8/by-1 count masked 0x1F/0x3F then
+modulo operand bits; zero count keeps value; 32-bit zero-extends; operand constant wider than
+width drops). `_const_updates` wraps `_const_result` and adds `_const_cl_updates` (by-CL
+rotate when `rcx` tracked: count = low byte of rcx masked 0x1F/0x3F then modulo bits; uses
+pre-write rcx even when destination is rcx) and `_const_muldiv_updates` (mul1/imul1 exact
+double-width rax/rdx products; div/idiv exact quotient/remainder for a tracked rdx:rax
+dividend and nonzero divisor, quotient overflow or divide-by-zero drops to unknown; 32-bit
+halves zero-extend and wide tracked operands only contribute their low 32 bits on 32-bit
+forms). Updates are computed before the `_written_gprs` kill loop and installed after it, so
+aliases (`mul rax`, `mul edx`, `div edx`) use pre-write constants and every written GPR is
+cleared/replaced exactly. Frozen limits kept: 8/16-bit partial-width const folding, by-CL
+shifts (`D2/D3 /4-/7`), `xchg` constant swap, 66-prefixed shifts stay kill-only; 16/8-bit
+one-operand mul/div and all memory mul/div forms kill rax/rdx without folding. Round 7 `_const_result` rules: lea adds `base const + index const * scale +
 disp` and accepts only a result within `[0, mask]` with each base/index/product also within
 `[0, mask]` (64-bit exact; 32-bit requires the exact sum to fit 32 bits then zero-extends;
 wrap, underflow and index*scale overflow drop to unknown; lea requires base and/or index
@@ -958,8 +1010,9 @@ far call/jmp/ret, string ops (`A4–AF`), `xlat`, `syscall`, `int`, `int3`, `ud2
 `loop*`, `jrcxz`, push/pop segment, `mov` to/from segment regs, `FF /3,/5,/7`
 handled as decode, x87/MMX (including bare `0F DB/DF/EB/EF` MMX pand/pandn/por/pxor,
 all `0F 12/13` movlps/movhps/movhlps/movlpd forms, shuffles and packed-integer
-arithmetic outside the table), unknown SSE/AVX/VEX forms, rotations
-(`D0-D3 /0-/3`), LOCK on unsupported opcodes, and `66`/`F2`/`F3` on forms outside the table
+arithmetic outside the table (round 10 accepts `66 0F 60-6D/74-76` and `66 0F 71-73`),
+unknown SSE/AVX/VEX forms, rcl/rcr (`C0/C1/D0-D3 /2 /3`) and 16-bit `66` shifts (`/4-/7`),
+LOCK on unsupported opcodes, and `66`/`F2`/`F3` on forms outside the table
 (including `F3` + REX + `90`, which is not treated as pause, `66` with `F2`/`F3` on
 `0F 5x`, and `F2`/`F3`/`LOCK` on `0F 54-57` or the `66 0F DB/DF/EB/EF` logical forms).
 For `0F AE`: only `0F AE E8/F0/F8`
@@ -983,7 +1036,8 @@ Rejected as `decode`: unassigned long-mode opcodes (`06,07,0E,16,17,1E,1F,27,2F,
 group-3 extension > 7), `lea` reg form, LOCK with register operand, instructions > 15 bytes.
 Truncated end → `decode_overrun`.
 `unsupported_operand`: `[rsp/rbp + index*scale]` memory operands;
-`alu/cmov/imul/mulx GPR ← rsp/rbp` and 32-bit `mov GPR ← esp/ebp` (truncation cannot carry a
+`alu/cmov/imul/mulx GPR ← rsp/rbp`, `F7 /4-/7` one-operand mul/imul/div/idiv with an
+`rsp/rbp` register operand (byte `spl/bpl` under REX too), and 32-bit `mov GPR ← esp/ebp` (truncation cannot carry a
 64-bit stack pointer); 16-bit `mov` from rsp/rbp; byte `spl/bpl` copied into another GPR;
 `rsp/rbp` copied into an XMM register. 64-bit `mov GPR,rsp` / `mov GPR,rbp` and
 `lea GPR,[rsp/rbp+disp]` are accepted as LeaStackAddr stack-address origins (Neutral-like for
@@ -1178,6 +1232,33 @@ frame is not composed into the caller's `w_max`. Indirect calls still need resol
   section-header SHT_RELA/IRELATIVE on ET_EXEC unparsed/documented residual, ET_EXEC entry
   unaligned/last-byte allowed but analysis requires decodable regions, script untested on
   Linux; fixture hashes unchanged.
+- Round-10 self red-team notes and limits (2026-12-30, `work-checker27`): **751/751 tests
+  green** with no skips (708 integrated round-9 baseline unchanged incl. `test_certcheck.py`
+  sha256 `1EA045D8B83CD208F405EE6C63D8CB1E26F129481FCCB3108FD19E7BEB486035` + 43 new in
+  `tests/test_round10_decoder.py`; fixtures/plans byte-identical: rattle ELF
+  `ba79a5bfb0ef703c637351cb36f24274d92d14252838296665ade42e17a243f8` / plan
+  `23e5cce3602afc9e82218a5e415d0ee0d6521354b4ceb05b45d2cb002857ca7d`, backend ELF
+  `78adf329b12ab7a89755c8db3b4b332fa5e209b9c4657c81900e6c8d90922558` / plan
+  `997f1ff1051f8f9dbd02997b18b655d21f56be7956184d849ad60dcd5296bd04`). New forms: rotate
+  rol/ror (`C0/C1/D0/D1/D2/D3 /0 /1`, byte/16/32/64 incl. `66`; rcl/rcr `/2 /3` rejected;
+  16-bit `66` shifts `/4-/7` still `unsupported_instr`), F7 `/4-/7` one-operand 32/64-bit
+  register const metadata and exact rax/rdx folding, packed integer SSE2 `66 0F 60-6D/74-76`
+  (width-16 read-class memory / Neutral) and `66 0F 71-73` grouped imm8 shifts (XMM-only,
+  imm8 consumed). Self red-team findings fixed before delivery: (RT10-1) initial by-CL
+  rotate branch keyed on `D2` (byte) instead of `D3` (32/64), leaving 32/64 rotate by CL
+  unfolded; fixed and covered by metadata/fold tests. (RT10-2) initial F7 rsp/rbp rejection
+  also caught ext `/0 /1` TEST forms (`66 F7 C4 imm16`); restricted to `/4-/7` ext. (RT10-3)
+  byte F6 `/4-/7` REX `spl/bpl` operand now rejects `unsupported_operand` while no-REX
+  high-byte `ah/ch/dh/bh` stays accepted and REX.B-extended r12b/r13b decodes. (RT10-4)
+  16-bit rotate to `rsp` now classifies `NonConstRsp/partial_rsp` (was
+  `alu_rsp_reg`). Regression tests also cover alias sources (`mul edx`,
+  `div edx`), wide tracked operands low-32 reads, 66+REX.W 64-bit mul, CL low-byte/width
+  masking, quotient-overflow and divide-zero drop+kills, and partial-width kill-only.
+  Remaining limits: 8/16-bit partial-width const folding (frozen kill tests), by-CL shifts
+  `D2/D3 /4-/7`, `xchg` constant swap, 66-prefixed shifts stay kill-only; memory mul/div and
+  16/8-bit one-operand ops kill rax/rdx without folding; no XMM value/provenance tracking;
+  packed-integer SSE forms outside `66 0F 60-6D/74-76/71-73` remain rejected; rotate/mul/div
+  flag effects not modeled (flags are outside the stack-cert model as before).
 - Round-9 integrated notes and limits (2026-12-29, `work-integrate3`): 708/708 tests green
   with no skips (current 659 round-8 tree incl. red-team round-8 fixes + 12
   `test_elf_exec_static.py` + 19 `test_round9_decoder.py` + 18 `test_redteam_round9.py`; `tests/test_certcheck.py`

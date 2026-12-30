@@ -547,6 +547,67 @@ test_cmov_and_setcc_prefix_width_edges (test_redteam_round8.TestRound8DecoderEdg
 test_movq_forms_and_rsp_destination_rejection (test_redteam_round8.TestRound8DecoderEdges.test_movq_forms_and_rsp_destination_rejection) ... ok
 test_prefetch_extensions_and_metadata (test_redteam_round8.TestRound8DecoderEdges.test_prefetch_extensions_and_metadata) ... ok
 test_truncated_and_malformed_new_forms_raise_not_crash (test_redteam_round8.TestRound8DecoderEdges.test_truncated_and_malformed_new_forms_raise_not_crash) ... ok
+test_alternate_base_absolute_relro_jump_table (test_redteam_round9.TestRound9ExecAdversarial.test_alternate_base_absolute_relro_jump_table) ... ok
+test_dynamic_interp_and_machine_policy (test_redteam_round9.TestRound9ExecAdversarial.test_dynamic_interp_and_machine_policy) ... ok
+test_entry_boundaries_and_bss_entry (test_redteam_round9.TestRound9ExecAdversarial.test_entry_boundaries_and_bss_entry) ... ok
+test_exec_relro_requires_section_and_relro (test_redteam_round9.TestRound9ExecAdversarial.test_exec_relro_requires_section_and_relro) ... ok
+test_exec_symbol_discovery_and_job_emit (test_redteam_round9.TestRound9ExecAdversarial.test_exec_symbol_discovery_and_job_emit) ... ok
+test_exec_symbol_discovery_rejects_out_of_section_symbols (test_redteam_round9.TestRound9ExecAdversarial.test_exec_symbol_discovery_rejects_out_of_section_symbols) ... ok
+test_writable_exec_and_alignment_overlap (test_redteam_round9.TestRound9ExecAdversarial.test_writable_exec_and_alignment_overlap) ... ok
+test_5a_and_arithmetic_width_matrix (test_redteam_round9.TestRound9PrefixAndTruncation.test_5a_and_arithmetic_width_matrix) ... ok
+test_all_truncations_are_decode_errors (test_redteam_round9.TestRound9PrefixAndTruncation.test_all_truncations_are_decode_errors) ... ok
+test_bad_prefix_combinations_rejected (test_redteam_round9.TestRound9PrefixAndTruncation.test_bad_prefix_combinations_rejected) ... ok
+test_cvtsi_destination_classes_and_rex_r (test_redteam_round9.TestRound9PrefixAndTruncation.test_cvtsi_destination_classes_and_rex_r) ... ok
+test_mmx_and_unprefixed_legacy_rejections (test_redteam_round9.TestRound9PrefixAndTruncation.test_mmx_and_unprefixed_legacy_rejections) ... ok
+test_modrm_corners_and_metadata (test_redteam_round9.TestRound9PrefixAndTruncation.test_modrm_corners_and_metadata) ... ok
+test_cvtsi_rip_load_is_not_raw_pointer_provenance (test_redteam_round9.TestRound9ProvenanceSoundness.test_cvtsi_rip_load_is_not_raw_pointer_provenance) ... ok
+test_cvtssi_and_truncating_rip_loads_not_provenance (test_redteam_round9.TestRound9ProvenanceSoundness.test_cvtssi_and_truncating_rip_loads_not_provenance) ... ok
+test_exec_cvtsi_exploit_rejected (test_redteam_round9.TestRound9ProvenanceSoundness.test_exec_cvtsi_exploit_rejected) ... ok
+test_plain_mov_rip_load_provenance_still_works (test_redteam_round9.TestRound9ProvenanceSoundness.test_plain_mov_rip_load_provenance_still_works) ... ok
+test_stale_pointer_provenance_killed_by_cvtsi_dest (test_redteam_round9.TestRound9ProvenanceSoundness.test_stale_pointer_provenance_killed_by_cvtsi_dest) ... ok
+test_mul_fold_indexed_access_accept (test_round10_decoder.TestRound10EndToEnd.test_mul_fold_indexed_access_accept) ... ok
+test_rotate_fold_indexed_access_accept (test_round10_decoder.TestRound10EndToEnd.test_rotate_fold_indexed_access_accept) ... ok
+test_div32_quotient_remainder (test_round10_decoder.TestRound10MulDivConstProp.test_div32_quotient_remainder) ... ok
+test_div64_quotient_remainder (test_round10_decoder.TestRound10MulDivConstProp.test_div64_quotient_remainder) ... ok
+test_idiv32_signed_quotient_remainder (test_round10_decoder.TestRound10MulDivConstProp.test_idiv32_signed_quotient_remainder) ... ok
+test_idiv64_signed_quotient_remainder (test_round10_decoder.TestRound10MulDivConstProp.test_idiv64_signed_quotient_remainder) ... ok
+test_imul32_signed_low_high (test_round10_decoder.TestRound10MulDivConstProp.test_imul32_signed_low_high) ... ok
+test_imul64_signed_low_high (test_round10_decoder.TestRound10MulDivConstProp.test_imul64_signed_low_high) ... ok
+test_memory_muldiv_no_const_fold_and_kills (test_round10_decoder.TestRound10MulDivConstProp.test_memory_muldiv_no_const_fold_and_kills) ... ok
+test_mul32_low_high_zero_extend (test_round10_decoder.TestRound10MulDivConstProp.test_mul32_low_high_zero_extend) ... ok
+test_mul64_low_high_exact (test_round10_decoder.TestRound10MulDivConstProp.test_mul64_low_high_exact) ... ok
+test_mul_self_and_rdx_source (test_round10_decoder.TestRound10MulDivConstProp.test_mul_self_and_rdx_source) ... ok
+test_mul_unknown_sources_kill_both (test_round10_decoder.TestRound10MulDivConstProp.test_mul_unknown_sources_kill_both) ... ok
+test_partial_16_8_muldiv_kill_only (test_round10_decoder.TestRound10MulDivConstProp.test_partial_16_8_muldiv_kill_only) ... ok
+test_unknown_rdx_dividend_kills_rax (test_round10_decoder.TestRound10MulDivConstProp.test_unknown_rdx_dividend_kills_rax) ... ok
+test_one_operand_memory_metadata (test_round10_decoder.TestRound10MulDivDecode.test_one_operand_memory_metadata) ... ok
+test_one_operand_partial_and_byte_forms (test_round10_decoder.TestRound10MulDivDecode.test_one_operand_partial_and_byte_forms) ... ok
+test_one_operand_register_metadata (test_round10_decoder.TestRound10MulDivDecode.test_one_operand_register_metadata) ... ok
+test_one_operand_stack_pointer_rejections (test_round10_decoder.TestRound10MulDivDecode.test_one_operand_stack_pointer_rejections) ... ok
+test_packed_memory_stack_bounds_end_to_end (test_round10_decoder.TestRound10PackedIntegerDecode.test_packed_memory_stack_bounds_end_to_end) ... ok
+test_packed_shift_group_decode (test_round10_decoder.TestRound10PackedIntegerDecode.test_packed_shift_group_decode) ... ok
+test_packed_shift_group_rejections (test_round10_decoder.TestRound10PackedIntegerDecode.test_packed_shift_group_rejections) ... ok
+test_packed_two_operand_prefix_rejections (test_round10_decoder.TestRound10PackedIntegerDecode.test_packed_two_operand_prefix_rejections) ... ok
+test_packed_two_operand_register_and_memory (test_round10_decoder.TestRound10PackedIntegerDecode.test_packed_two_operand_register_and_memory) ... ok
+test_by_cl_rotate_uses_only_cl_low_byte (test_round10_decoder.TestRound10RedTeamRegressions.test_by_cl_rotate_uses_only_cl_low_byte) ... ok
+test_byte_high_register_not_stack_pointer (test_round10_decoder.TestRound10RedTeamRegressions.test_byte_high_register_not_stack_pointer) ... ok
+test_div32_ignores_high_bits_of_rdx_rax (test_round10_decoder.TestRound10RedTeamRegressions.test_div32_ignores_high_bits_of_rdx_rax) ... ok
+test_mul32_uses_low32_of_wide_operands (test_round10_decoder.TestRound10RedTeamRegressions.test_mul32_uses_low32_of_wide_operands) ... ok
+test_mul_66_rex_w_is_64bit (test_round10_decoder.TestRound10RedTeamRegressions.test_mul_66_rex_w_is_64bit) ... ok
+test_operand_overlaps_implicit_result_registers (test_round10_decoder.TestRound10RedTeamRegressions.test_operand_overlaps_implicit_result_registers) ... ok
+test_rol_ror_imm32_fold (test_round10_decoder.TestRound10RotateConstProp.test_rol_ror_imm32_fold) ... ok
+test_rol_ror_imm64_fold (test_round10_decoder.TestRound10RotateConstProp.test_rol_ror_imm64_fold) ... ok
+test_rotate_by_cl_fold_and_masking (test_round10_decoder.TestRound10RotateConstProp.test_rotate_by_cl_fold_and_masking) ... ok
+test_rotate_memory_end_to_end (test_round10_decoder.TestRound10RotateConstProp.test_rotate_memory_end_to_end) ... ok
+test_rotate_partial_widths_kill (test_round10_decoder.TestRound10RotateConstProp.test_rotate_partial_widths_kill) ... ok
+test_rotate_rcx_destination_uses_old_cl (test_round10_decoder.TestRound10RotateConstProp.test_rotate_rcx_destination_uses_old_cl) ... ok
+test_rotate_unknown_cl_and_value_kill (test_round10_decoder.TestRound10RotateConstProp.test_rotate_unknown_cl_and_value_kill) ... ok
+test_byte_and_16bit_rotate_only_kill (test_round10_decoder.TestRound10RotateDecode.test_byte_and_16bit_rotate_only_kill) ... ok
+test_rol_ror_cl_metadata (test_round10_decoder.TestRound10RotateDecode.test_rol_ror_cl_metadata) ... ok
+test_rol_ror_imm_metadata (test_round10_decoder.TestRound10RotateDecode.test_rol_ror_imm_metadata) ... ok
+test_rotate_memory_metadata (test_round10_decoder.TestRound10RotateDecode.test_rotate_memory_metadata) ... ok
+test_rotate_prefix_and_ext_rejections (test_round10_decoder.TestRound10RotateDecode.test_rotate_prefix_and_ext_rejections) ... ok
+test_rotate_rsp_rbp_classes (test_round10_decoder.TestRound10RotateDecode.test_rotate_rsp_rbp_classes) ... ok
 test_duplicate_dynamic_tag_rejected (test_round7_elf_shapes.TestDynamicTagPolicy.test_duplicate_dynamic_tag_rejected) ... ok
 test_dynamic_metadata_validation (test_round7_elf_shapes.TestDynamicTagPolicy.test_dynamic_metadata_validation) ... ok
 test_inert_dynamic_tags_accepted (test_round7_elf_shapes.TestDynamicTagPolicy.test_inert_dynamic_tags_accepted) ... ok
@@ -701,6 +762,6 @@ test_rip_store_then_load_after_escape_rejected (test_widen_and_forms.TestStackPt
 test_stack_slot_store_is_not_escape (test_widen_and_forms.TestStackPtrEscape.test_stack_slot_store_is_not_escape) ... ok
 
 ----------------------------------------------------------------------
-Ran 690 tests in 28.663s
+Ran 751 tests in 20.846s
 
 OK
