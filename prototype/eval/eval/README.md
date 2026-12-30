@@ -262,8 +262,8 @@ Schema notes:
   `cmp rsp,r15`; dynamic stage-L1 limited to literal/rodata_const).
 - `753 declarations / 15 modules` is a captured `work-thm1wire` check output
   (2026-12-24) parsed from `eval/artifacts/toy_check_753.txt`; antt was not
-  re-invoked. `STACK-BOUNDED.md` in the main repo shows the current 1906/41 state
-  (2026-12-29); this harness uses the captured 753/15 check output as instructed.
+  re-invoked. `STACK-BOUNDED.md` in the main repo shows the current 1909/41 state
+  (2026-12-30); this harness uses the captured 753/15 check output as instructed.
 - `stack_bounded` is schema-shaped dry-run data: `binary` null, budget fields
   null/unmeasured, `has_res_status: unproved` for arbitrary `K` (proved for
   `K_toy` only), `keep_b_link: false`, residual `stack_overflow`

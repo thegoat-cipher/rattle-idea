@@ -2,7 +2,7 @@
 
 Status: **partial M1 kill-gate artifact; M1 is not green.** This directory holds the AnTT
 toy library that typechecks under the Rattle tree at commit `3237c14` (commit dated
-2026-12-17). The library admits **1906 declarations in 41 modules** at HEAD `393189d` (round 0: 180; round 1:
+2026-12-17). The library admits **1909 declarations in 41 modules** at HEAD `942249a` (round 0: 180; round 1:
 220; partial round-2 baseline: 239; round 2: 279; round 3: 457; then L3 507, L2Sim 561,
 Replay 640, HasRes 729, Theorem1 16 + Theorem1Closed 14 + Theorem1L3 7 → 753; then
 ToyProgram 35 + L2SimInhabit 47 → 835; InToyFix 60 → 895; KeepBE 89 + Replay +6 + HasRes +1 +
@@ -39,12 +39,16 @@ structurally impossible with concrete MIR `Program`, P0 still blocked by `p0_not
 `Replay.call_over_budget_rejected`/`Check.toy_pc`/`toy_used`/`valid_used` (failed/reverted
 `L2SimBudget.project_calls_callFits` — `memory allocation of 4718592 bytes failed`, peak
 18429.4 MB, reverted byte-for-byte) → **1906 at 41 modules** (`Lib.antt` still 40 `pub mod`
-exports + `Lib` = 41); unused imports trimmed at
+exports + `Lib` = 41); then 2026-12-30 `sw-lemmas` adds 3 public lemmas (`L2SimBridge` 6 → 8:
+`callFitsState_calls`/`callFitsState_calls_of_le`, canonical direct call-step `CallFitsState`
+iff the stack-credit guard `st.used + w callee.id ≤ B`; `H1Link` 36 → 37: `AllowSoundSt_credit`
+projecting `(n : ℕ) × (st.used + n ≡ B)` from `AllowSoundSt`; report
+`research/sw-lemmas-2026-12-30.md`) → **1909 at 41 modules**; unused imports trimmed at
 `2f972ab` (890 unused names in 29 files, `use` lines only, 0 declaration changes, 0 warnings);
-verified at HEAD `393189d` (library `2f972ab` on `a1679d9` on `aa661f6` on `ca72f75` on `518c805` on `f529373` on `7dedf3f` on `522bc86` on `6bd11dd` on
+verified at HEAD `942249a` (library `942249a` sw-lemmas on `0773c1c` docs on `393189d` on `2f972ab` on `a1679d9` on `aa661f6` on `ca72f75` on `518c805` on `f529373` on `7dedf3f` on `522bc86` on `6bd11dd` on
 `07276ef` on `1737bfa` on `0034605` on `66ca182` on `7a793f8` on `25465b6` on `d5b4e30` on
-`ed3fd28` on `7826f32` on `a908441` on `71713cc` on `d29e743`), docs/artifact at `393189d`,
-2026-12-29; **0 warnings**, peak process/job 18431.5 MB at
+`ed3fd28` on `7826f32` on `a908441` on `71713cc` on `d29e743`), docs/artifact at `942249a`,
+2026-12-30; **0 warnings**, peak process/job 18431.7 MB at
 the 18.0 GB cap; no memory headroom recovered). Round 3
 (2026-12-24, commit `5d4a10b`) merged `Term.antt` (70), `Witness.antt` (57) +
 `Theorem1.antt` (13), the `Allow` ghost-cell pile with `Top`/`allow_split`/`allow_rejoin`
@@ -610,14 +614,14 @@ outputs (125 rows = 69 pass / 0 fail / 56 blocked; E7-SUITE expects `Ran 708 tes
 `33f7acf2acf86fa249cf8284943a7d4c88f534e2091478201017f91774afa55a`, manifest sha256
 `660751a5db0174f60142061745fc34c66a31ac978224d3b22b50d2ce621c168b`, manifest.yaml sha256
 `b8121e3f17172a445eb3a31c60324b0da816b3ff7602e08c2dc7740168fa927c`) and refreshes the
-artifact to `M1-toy-partial-1906` (41 modules / 1906 declarations, 708 cert tests, 253
+artifact to `M1-toy-partial-1906` (41 modules / 1906 declarations, 708 cert tests, 263
 checksum entries after `research/docs-1906-round9-2026-12-29.md`, `RESULT: PASS`). Reports:
 `research/leafk2-2026-12-29.md`, `research/h1link2-2026-12-29.md`,
 `research/aux-p2-2026-12-29.md`, `research/p03-realizability-2026-12-29.md`,
 `research/l2sim4-2026-12-29.md`, `research/proof6-2026-12-29.md`,
 `research/checker-round7-2026-12-29.md`, `research/redteam-constprop-2026-12-29.md`,
 `research/redteam-elf-2026-12-29.md`, `research/checker-round8-2026-12-29.md`,
-`research/checker-e7-prep-2026-12-29.md`, `research/docs-1906-2026-12-29.md`, `research/redteam-round8-2026-12-29.md`, `research/checker-elf-exec-2026-12-29.md`, `research/checker-round9-2026-12-29.md`, `research/checker-round9-decoder-2026-12-29.md`, `research/redteam-round9-2026-12-29.md`, `research/docs-1906-round9-2026-12-29.md`.
+`research/checker-e7-prep-2026-12-29.md`, `research/docs-1906-2026-12-29.md`, `research/redteam-round8-2026-12-29.md`, `research/checker-elf-exec-2026-12-29.md`, `research/checker-round9-2026-12-29.md`, `research/checker-round9-decoder-2026-12-29.md`, `research/redteam-round9-2026-12-29.md`, `research/docs-1906-round9-2026-12-29.md`. The 2026-12-30 `sw-lemmas` batch adds `L2SimBridge` 6 → 8 (`callFitsState_calls`, `callFitsState_calls_of_le`) and `H1Link` 36 → 37 (`AllowSoundSt_credit`) → **1909 declarations in 41 modules** at HEAD `942249a` (0 warnings, peak 18431.7 MB at the 18.0 GB cap; artifact `M1-toy-partial-1909`, 708 cert tests, 264 checksum entries before `research/docs-1909-2026-12-30.md`, **265 after**, `RESULT: PASS`; reports `research/sw-lemmas-2026-12-30.md`, `research/docs-1909-2026-12-30.md`; cert-checker 708/708, eval 125 rows 69/0/56, budget 27/27 unchanged; Linux host unavailable, runtime/real-ELF/E11-TABLETOP stay blocked).
 
 **Legacy `InToy` is uninhabited** (`intoy_uninhabited`), so legacy-`InToy` theorems
 are vacuous; the toy match/HasRes layer and the old-only replay/Theorem 1 wiring are ported
@@ -703,7 +707,7 @@ for round 2 (and [`../audit/implementation-round-1-2026-12-22.md`](../audit/impl
 for round 1), and [`../STACK-BOUNDED.md`](../STACK-BOUNDED.md) for the checked-versus-assumed
 manifest. The 2026-12-23 and 2026-12-24 batches are indexed in
 [`../research/README.md`](../research/README.md). The [`../artifact/`](../artifact/) package
-skeleton is refreshed to 1906/41 (`M1-toy-partial-1906`, 1906 declarations / 41 modules including `H1Link` 36, `L3Closure` 54, `LeafK` 26, `P03Concrete` 96, `L2SimBridge` 6, `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBudget` 2, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-29 pass, 708 cert tests, 263 checksum entries, `RESULT: PASS`)).
+skeleton is refreshed to 1909/41 (`M1-toy-partial-1909`, 1909 declarations / 41 modules including `H1Link` 37, `L3Closure` 54, `LeafK` 26, `P03Concrete` 96, `L2SimBridge` 8, `TableWitness` 18, `ResK` 43, `ResKModel` 14, `ResKReplay` 5, `ResKLeaf` 1, `H1StepMatch` 9, `H1StepSound` 2, `L2SimBudget` 2, `L2SimValidR` 1, `L2SimValidRLeaf` 1 and `L2SimHalting` 17; 2026-12-30 pass, 708 cert tests, 265 checksum entries, `RESULT: PASS`)).
 
 ## Contents
 
@@ -910,15 +914,16 @@ Counts:
 | `LeafK.antt` | `07276ef` | +25 (new module; `pub mod LeafK` in `Lib.antt`; visibility-only `pub` marks in `ResK` 2 and `TableWitness` 5) | 1876 | `../research/leafk-2026-12-27.md` |
 | `Term.antt`, `L3Closure.antt`, `H1Link.antt` | `f529373` | misc2 +9 (`Term` 70 → 75: `p2_fuel`/`p2_rec_fd`/`rootfuel_P2`/`run_terminates_P2`/`ends_exists_P2`; `L3Closure` 49 → 52: `l3cMeetsClaim_gen`/`l3cMeetsClaim_no_residual`/`l3cMeetsClaim_ends`; `H1Link` 33 → 34: `AllowSoundSt_used`; no new module; `Lib.antt` unchanged) | 1885 | `../research/misc2-2026-12-27.md` |
 | `L2SimBudget.antt` | `ca72f75` | +2 (new module; `pub mod L2SimBudget` in `Lib.antt`, 40 exports + `Lib` = 41 modules; visibility-only `pub` on `L2SimBridge.brMirCallsStep`) | 1887 | `../research/l2sim3-2026-12-27.md` |
-| 2026-12-29 batch | HEAD `393189d` | `L3Closure` +2 (52 → 54: `l3cMeetsClaim_gen_K`, `l3cMeetsClaim_always`), `LeafK` +1 (25 → 26: `theorem1_leaf_K_erun_ok`), `H1Link` +1 (34 → 35: `AllowSoundSt_of_credit`), then proof6 `AllowSoundSt_calls_used` (35 → 36; report `research/proof6-2026-12-29.md`), `Term` visibility-only `pub` `rootfuel_P2`/`run_terminates_P2`/`ends_exists_P2`, `P03Concrete` +13 (83 → 96 blocker package incl. `toyA_call_const`/`codeP1_zero_shape`/`codeP2_zero_shape`/`codeP2_base_shape`/`codeP2_rec_shape`/`codeP3_zero_shape`/`codeP1_enter_required`/`codeP2_enter_required`/`codeP3_enter_required`/`res_no_fault`/`res_no_handled_call`), `L2SimBridge` +1 (5 → 6: `flatCallBudget_of_succ`); visibility-only `pub` `StackMachine.project_step`/`stepB_erased`/`project_run`/`Replay.call_over_budget_rejected`/`Check.toy_pc`/`toy_used`/`valid_used`; `L2SimBudget.project_calls_callFits` reverted | **1906** | `../research/docs-1906-2026-12-29.md` |
-| **Final library** | HEAD `393189d` (library `2f972ab` on `a1679d9` on `aa661f6` on `ca72f75` on `518c805` on `f529373` on `7dedf3f` on `522bc86` on `6bd11dd` on `07276ef` on `1737bfa` on `0034605`) | — | **1906** | 41 modules, 229 dependency modules |
+| 2026-12-29 batch | HEAD `393189d` | `L3Closure` +2 (52 → 54: `l3cMeetsClaim_gen_K`, `l3cMeetsClaim_always`), `LeafK` +1 (25 → 26: `theorem1_leaf_K_erun_ok`), `H1Link` +1 (34 → 35: `AllowSoundSt_of_credit`), then proof6 `AllowSoundSt_calls_used` (35 → 36; report `research/proof6-2026-12-29.md`), `Term` visibility-only `pub` `rootfuel_P2`/`run_terminates_P2`/`ends_exists_P2`, `P03Concrete` +13 (83 → 96 blocker package incl. `toyA_call_const`/`codeP1_zero_shape`/`codeP2_zero_shape`/`codeP2_base_shape`/`codeP2_rec_shape`/`codeP3_zero_shape`/`codeP1_enter_required`/`codeP2_enter_required`/`codeP3_enter_required`/`res_no_fault`/`res_no_handled_call`), `L2SimBridge` +1 (5 → 6: `flatCallBudget_of_succ`); visibility-only `pub` `StackMachine.project_step`/`stepB_erased`/`project_run`/`Replay.call_over_budget_rejected`/`Check.toy_pc`/`toy_used`/`valid_used`; `L2SimBudget.project_calls_callFits` reverted | 1906 | `../research/docs-1906-2026-12-29.md` |
+| 2026-12-30 `sw-lemmas` batch | HEAD `942249a` | `L2SimBridge` +2 (6 → 8: `callFitsState_calls`, `callFitsState_calls_of_le`), `H1Link` +1 (36 → 37: `AllowSoundSt_credit`); no `Lib.antt` change, no new module, no trusted edit | **1909** | `../research/sw-lemmas-2026-12-30.md`, `../research/docs-1909-2026-12-30.md` |
+| **Final library** | HEAD `942249a` (library `942249a` sw-lemmas on `0773c1c` docs on `393189d` on `2f972ab` on `a1679d9` on `aa661f6` on `ca72f75` on `518c805` on `f529373` on `7dedf3f` on `522bc86` on `6bd11dd` on `07276ef` on `1737bfa` on `0034605`) | — | **1909** | 41 modules, 229 dependency modules |
 
-Final per-module: Allow 6, Check 111, ConcreteT1 87, H1Link 36, H1StepMatch 9, H1StepSound 2,
-HasRes 90, InToyFix 62, KeepBE 89, L2Sim 54, L2SimBridge 6, L2SimBudget 2, L2SimHalting 17, L2SimInhabit 47,
+Final per-module: Allow 6, Check 111, ConcreteT1 87, H1Link 37, H1StepMatch 9, H1StepSound 2,
+HasRes 90, InToyFix 62, KeepBE 89, L2Sim 54, L2SimBridge 8, L2SimBudget 2, L2SimHalting 17, L2SimInhabit 47,
 L2SimValidR 1, L2SimValidRLeaf 1, L3 50, L3Closure 54, LeafClose 80, LeafK 26, Lib 0, P03Concrete 96,
 PortR 171, PortR2 124, Replay 85, ResJudge 4, ResK 43, ResKLeaf 1, ResKModel 14,
 ResKReplay 5, ResourcesInst 25, StackMachine 72, TableWitness 18, Term 75, Theorem1 16,
-Theorem1Closed 12, Theorem1L3 7, Toy 124, ToyProgram 35, Vacuity 92, Witness 57 (sum 1906), 41
+Theorem1Closed 12, Theorem1L3 7, Toy 124, ToyProgram 35, Vacuity 92, Witness 57 (sum 1909), 41
 modules, 229 dependency modules. `Lib.antt` re-exports 40 modules (adds `pub mod L2SimBudget`
 between `pub mod L2SimBridge` and `pub mod L2SimHalting`; now 45 lines / 829 bytes); `Lib` is module 41.
 
@@ -1124,12 +1129,12 @@ AnTT. The copied files are byte-identical to the verified library (LF, no CR byt
 
 ## Check
 
-Fresh no-cache check on the build machine (exit 0; recorded for the 1906 state at HEAD `393189d` —
-library commit `2f972ab` (trim imports, 0 warnings) on `a1679d9` on `aa661f6` on `ca72f75` on `518c805` on `f529373` on `7dedf3f` on `522bc86` on `6bd11dd` on
+Fresh no-cache check on the build machine (exit 0; recorded for the 1909 state at HEAD `942249a` —
+library commit `942249a` sw-lemmas (`H1Link` 37, `L2SimBridge` 8) on `0773c1c` docs on `393189d` on `2f972ab` (trim imports, 0 warnings) on `a1679d9` on `aa661f6` on `ca72f75` on `518c805` on `f529373` on `7dedf3f` on `522bc86` on `6bd11dd` on
 `07276ef` on `1737bfa` on `0034605` on `66ca182` on `7a793f8` on `25465b6` on `d5b4e30` on
-`ed3fd28` on `7826f32` on `a908441` on `71713cc` on `d29e743`, docs/artifact at `393189d`,
-on 2026-12-29;
-**0 warnings**, peak process/job 18431.5 MB at the 18.0 GB cap; the
+`ed3fd28` on `7826f32` on `a908441` on `71713cc` on `d29e743`, docs/artifact at `942249a`,
+on 2026-12-30;
+**0 warnings**, peak process/job 18431.7 MB at the 18.0 GB cap; the
 safe wrapper
 `D:\rq1-work\check-stack.ps1` defaults to an 18 GiB Job Object cap because a 16 GiB cap OOMs
 at this size):
@@ -1139,20 +1144,20 @@ Set-Location D:\rq1-work\rattle-src\rattle
 D:\rq1-work\target\debug\antt.exe check --arena-nodes 33554432 --memory-limit 8GiB --no-cache -j 1 logic\stack\src
 ```
 
-Expected output summary (2026-12-29, 1906 declarations; per-module counts below updated for 2026-12-29: `H1Link` 36, `L2SimBridge` 6, `L3Closure` 54, `LeafK` 26, `P03Concrete` 96):
+Expected output summary (2026-12-30, 1909 declarations; per-module counts below updated for 2026-12-30: `H1Link` 37, `L2SimBridge` 8, `L3Closure` 54, `LeafK` 26, `P03Concrete` 96):
 
 ```text
 logic\stack\src\Allow.antt: 6 declaration(s) admitted, 0 rejected, 0 with holes
 logic\stack\src\Check.antt: 111 declaration(s) admitted, 0 rejected, 0 with holes
 logic\stack\src\ConcreteT1.antt: 87 declaration(s) admitted, 0 rejected, 0 with holes
-logic\stack\src\H1Link.antt: 35 declaration(s) admitted, 0 rejected, 0 with holes
+logic\stack\src\H1Link.antt: 37 declaration(s) admitted, 0 rejected, 0 with holes
 logic\stack\src\H1StepMatch.antt: 9 declaration(s) admitted, 0 rejected, 0 with holes
 logic\stack\src\H1StepSound.antt: 2 declaration(s) admitted, 0 rejected, 0 with holes
 logic\stack\src\HasRes.antt: 90 declaration(s) admitted, 0 rejected, 0 with holes
 logic\stack\src\InToyFix.antt: 62 declaration(s) admitted, 0 rejected, 0 with holes
 logic\stack\src\KeepBE.antt: 89 declaration(s) admitted, 0 rejected, 0 with holes
 logic\stack\src\L2Sim.antt: 54 declaration(s) admitted, 0 rejected, 0 with holes
-logic\stack\src\L2SimBridge.antt: 6 declaration(s) admitted, 0 rejected, 0 with holes
+logic\stack\src\L2SimBridge.antt: 8 declaration(s) admitted, 0 rejected, 0 with holes
 logic\stack\src\L2SimBudget.antt: 2 declaration(s) admitted, 0 rejected, 0 with holes
 logic\stack\src\L2SimHalting.antt: 17 declaration(s) admitted, 0 rejected, 0 with holes
 logic\stack\src\L2SimInhabit.antt: 47 declaration(s) admitted, 0 rejected, 0 with holes
@@ -1183,16 +1188,16 @@ logic\stack\src\Toy.antt: 124 declaration(s) admitted, 0 rejected, 0 with holes
 logic\stack\src\ToyProgram.antt: 35 declaration(s) admitted, 0 rejected, 0 with holes
 logic\stack\src\Vacuity.antt: 92 declaration(s) admitted, 0 rejected, 0 with holes
 logic\stack\src\Witness.antt: 57 declaration(s) admitted, 0 rejected, 0 with holes
-logic\stack\antt-project.json: library `RattleStack`: 41 module(s), 1906 declaration(s) admitted, 0 not, with 229 module(s) of its dependencies (229 elaborated)
-logic\stack\antt-project.json: 1 library checked together: 41 module(s), 1906 declaration(s) admitted, 0 not
+logic\stack\antt-project.json: library `RattleStack`: 41 module(s), 1909 declaration(s) admitted, 0 not, with 229 module(s) of its dependencies (229 elaborated)
+logic\stack\antt-project.json: 1 library checked together: 41 module(s), 1909 declaration(s) admitted, 0 not
 ```
 
-Per-module admitted declarations: `Allow` 6, `Check` 111, `ConcreteT1` 87, `H1Link` 36,
-`H1StepMatch` 9, `H1StepSound` 2, `HasRes` 90, `InToyFix` 62, `KeepBE` 89, `L2Sim` 54, `L2SimBridge` 6, `L2SimBudget` 2, `L2SimHalting` 17,
+Per-module admitted declarations: `Allow` 6, `Check` 111, `ConcreteT1` 87, `H1Link` 37,
+`H1StepMatch` 9, `H1StepSound` 2, `HasRes` 90, `InToyFix` 62, `KeepBE` 89, `L2Sim` 54, `L2SimBridge` 8, `L2SimBudget` 2, `L2SimHalting` 17,
 `L2SimInhabit` 47, `L2SimValidR` 1, `L2SimValidRLeaf` 1, `L3` 50, `L3Closure` 54, `LeafClose` 80, `LeafK` 26, `Lib` 0, `P03Concrete` 96,
 `PortR` 171, `PortR2` 124, `Replay` 85, `ResJudge` 4, `ResK` 43, `ResKLeaf` 1, `ResKModel` 14, `ResKReplay` 5, `ResourcesInst` 25,
 `StackMachine` 72, `TableWitness` 18, `Term` 75, `Theorem1` 16, `Theorem1Closed` 12,
-`Theorem1L3` 7, `Toy` 124, `ToyProgram` 35, `Vacuity` 92, `Witness` 57 (sum 1906). History:
+`Theorem1L3` 7, `Toy` 124, `ToyProgram` 35, `Vacuity` 92, `Witness` 57 (sum 1909). History:
 round 2 was 279 (Allow 2, Check 81, Lib 0, ResJudge 4, StackMachine 72, Toy 120); partial
 round-2 baseline was 239 (2/81/0/4/72/80); round 1 was 220 (2/81/0/4/56/77); round 0 was 180
 (2/80/0/4/33/61); round 3 was 457 (9 modules); L3 507, L2Sim 561, Replay 640, HasRes 729; late
